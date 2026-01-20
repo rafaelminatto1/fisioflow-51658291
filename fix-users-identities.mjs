@@ -24,6 +24,7 @@ DECLARE
   admin_user_id uuid;
   fisio_user_id uuid;
   estagiario_user_id uuid;
+  rafael_user_id uuid;
 BEGIN
   -- Obter instance_id
   SELECT id INTO v_instance_id FROM auth.instances LIMIT 1;
@@ -35,6 +36,7 @@ BEGIN
   SELECT id INTO admin_user_id FROM auth.users WHERE email = 'admin@activityfisio.com' LIMIT 1;
   SELECT id INTO fisio_user_id FROM auth.users WHERE email = 'fisio@activityfisio.com' LIMIT 1;
   SELECT id INTO estagiario_user_id FROM auth.users WHERE email = 'estagiario@activityfisio.com' LIMIT 1;
+  SELECT id INTO rafael_user_id FROM auth.users WHERE email = 'rafael.minatto@yahoo.com.br' LIMIT 1;
 
   -- Criar identity para admin (se não existir)
   IF admin_user_id IS NOT NULL AND NOT EXISTS (
@@ -109,6 +111,31 @@ BEGIN
       now()
     );
     RAISE NOTICE 'Identity criada para estagiario';
+  END IF;
+
+  -- Criar identity para rafael (se não existir)
+  IF rafael_user_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM auth.identities WHERE user_id = rafael_user_id AND provider = 'email'
+  ) THEN
+    INSERT INTO auth.identities (
+      id,
+      user_id,
+      identity_data,
+      provider,
+      last_sign_in_at,
+      created_at,
+      updated_at
+    )
+    VALUES (
+      gen_random_uuid(),
+      rafael_user_id,
+      jsonb_build_object('email', 'rafael.minatto@yahoo.com.br', 'email_verified', true, 'sub', rafael_user_id::text),
+      'email',
+      now(),
+      now(),
+      now()
+    );
+    RAISE NOTICE 'Identity criada para rafael';
   END IF;
 
   RAISE NOTICE 'Identities processadas';
