@@ -1,6 +1,9 @@
 // Firebase Collections
 export const COLLECTIONS = {
   USERS: 'users',
+  PROFILES: 'profiles',
+  USER_ROLES: 'user_roles',
+  PRESENCE: 'presence',
   PATIENTS: 'patients',
   EVALUATIONS: 'evaluations',
   EVALUATION_TEMPLATES: 'evaluation_templates',
