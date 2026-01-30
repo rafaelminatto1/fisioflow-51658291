@@ -1,39 +1,22 @@
-const { getDefaultConfig } = require('expo/metro-config');
+const { getDefaultConfig } = require('@expo/metro-config');
 const path = require('path');
 
+// Find the project and workspace root
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// Enable symlinks for monorepo support
-config.resolver.unstable_enableSymlinks = true;
+// 1. Watch all files within the monorepo
+config.watchFolders = [workspaceRoot];
 
-// WATCH: project root and workspace root
-config.watchFolders = [
-  projectRoot,
-  workspaceRoot,
-];
-
-// RESOLVE: search order for node_modules
+// 2. Let Metro know where to resolve packages and in what order
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
 ];
 
-// FEILDS: priority for web and native
-config.resolver.resolverMainFields = ['react-native', 'browser', 'main'];
-
-// EXTENSIONS: support for ESM packages
-config.resolver.sourceExts = ['jsx', 'js', 'ts', 'tsx', 'json', 'mjs', 'cjs'];
-
-// BLOCK: avoid git history
-config.resolver.blockList = [
-  /.*\.git\/.*/,
-];
+// 3. Force Metro to resolve (and bundle) packages from their source if needed
+config.resolver.disableHierarchicalLookup = true;
 
 module.exports = config;
-
-
-
-
