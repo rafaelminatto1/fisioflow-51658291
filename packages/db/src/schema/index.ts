@@ -95,3 +95,6 @@ export * from "./notifications";
 // Messaging & Chat
 export * from "./messaging";
 export * from "./ml";
+
+// Partnerships & Convênios
+export * from "./partnerships";
