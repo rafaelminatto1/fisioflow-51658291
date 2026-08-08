@@ -6,6 +6,7 @@ import { formatDateShort, isOverdue } from "@/lib/tarefas";
 import type { ApiTarefa, TarefaStatus } from "@/lib/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColorScheme";
+import { Card } from "@/components";
 
 const COLUMN_MOVE_OPTIONS: { label: string; status: TarefaStatus }[] = [
   { label: "Backlog", status: "BACKLOG" },
@@ -60,12 +61,12 @@ export function TarefaCard({ tarefa, onMoveCard }: Props) {
 
   return (
     <TouchableOpacity
-      style={[styles.card, { borderColor: colors.border }]}
       activeOpacity={0.75}
       onPress={() => router.push(`/tarefa-detail?id=${tarefa.id}`)}
       onLongPress={handleLongPress}
       delayLongPress={400}
     >
+      <Card style={{ marginBottom: 12 }}>
       <View style={styles.header}>
         <Text style={[styles.titulo, { color: colors.text }]} numberOfLines={2}>
           {tarefa.titulo}
@@ -137,24 +138,12 @@ export function TarefaCard({ tarefa, onMoveCard }: Props) {
             )}
           </View>
         </View>
-      )}
+      </Card>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",

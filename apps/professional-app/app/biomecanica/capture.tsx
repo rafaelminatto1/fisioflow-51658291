@@ -357,7 +357,7 @@ export default function CaptureScreen() {
             style={StyleSheet.absoluteFill}
             device={device}
             format={format}
-            isActive={!open} // pausa a câmera quando a gaveta está aberta
+            isActive={true} // evita travar a câmera no iOS
             video={true}
             onPose={capture.onPose}
             onDetectionCountChange={handleDetectionCount}
@@ -604,7 +604,7 @@ const styles = StyleSheet.create({
     marginTop: -5.5,
   },
 
-  topSafe: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 10 },
+  topSafe: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 10, elevation: 10 },
   topctl: {
     flexDirection: "row",
     alignItems: "center",
@@ -665,6 +665,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 24,
     right: 24,
+    zIndex: 10,
+    elevation: 10,
     textAlign: "center",
     fontSize: 12,
     fontFamily: font.semibold,
@@ -676,6 +678,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignSelf: "center",
     bottom: 234,
+    zIndex: 10,
+    elevation: 10,
     flexDirection: "row",
     gap: 4,
     backgroundColor: "rgba(10,14,22,0.7)",
@@ -693,6 +697,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 132,
+    zIndex: 10,
+    elevation: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
