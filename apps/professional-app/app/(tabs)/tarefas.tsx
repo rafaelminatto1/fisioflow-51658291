@@ -34,7 +34,7 @@ const FILTER_OPTIONS: { label: string; value: FilterOption }[] = [
 function TarefaCardSkeleton() {
   const _colors = useColors();
   return (
-    <Card style={{ borderRadius: 12, padding: 14, marginBottom: 10 }}>
+    <Card style={{ marginBottom: 12 }}>
       <View
         style={{
           flexDirection: "row",
@@ -82,8 +82,8 @@ function KanbanSkeleton() {
             </Text>
           </View>
           {[1, 2].map((card) => (
-            <View key={card} style={{ paddingHorizontal: 8, marginBottom: 8 }}>
-              <Card style={{ borderRadius: 10, padding: 10 }}>
+            <View key={card} style={{ paddingHorizontal: 8, marginBottom: 12 }}>
+              <Card>
                 <Skeleton width="80%" height={12} variant="text" />
                 <Skeleton width="50%" height={10} variant="text" style={{ marginTop: 6 }} />
               </Card>
