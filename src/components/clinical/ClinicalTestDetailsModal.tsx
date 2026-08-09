@@ -6,7 +6,6 @@ import {
   Edit3,
   ExternalLink,
   FileText,
-  Image as ImageIcon,
   Info,
   Link2,
   PlayCircle,
@@ -42,6 +41,13 @@ import { useAuth } from "@/hooks/useAuth";
 import { wikiService } from "@/lib/services/wikiService";
 import { clinicalTestsApi } from "@/api/v2/clinical";
 import { WikiPageCombobox } from "@/components/ui/WikiPageCombobox";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
 
 interface ClinicalTestDetailsModalProps {
   test: ClinicalTestCatalogRecord | null;
@@ -52,15 +58,6 @@ interface ClinicalTestDetailsModalProps {
   onAddToProtocol: (test: ClinicalTestCatalogRecord) => void;
   onNavigateToTest?: (testId: string) => void;
 }
-
-const MediaPlaceholder = ({ label }: { label: string }) => (
-  <div className="flex aspect-square flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 text-center shadow-sm transition-all hover:border-teal-300 hover:bg-white">
-    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100">
-      <ImageIcon className="h-5 w-5 text-slate-300" />
-    </div>
-    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</span>
-  </div>
-);
 
 export function ClinicalTestDetailsModal({
   test,
@@ -138,7 +135,13 @@ export function ClinicalTestDetailsModal({
 
   if (!test) return null;
 
-  const primaryImage = test?.image_url || test?.media_urls?.[0] || null;
+  const galleryItems = [
+    test?.image_url ? { url: test.image_url, label: "Imagem de Capa" } : null,
+    test?.initial_position_image_url ? { url: test.initial_position_image_url, label: "Posição Inicial" } : null,
+    test?.final_position_image_url ? { url: test.final_position_image_url, label: "Posição Final" } : null,
+    ...(test?.media_urls || []).map((url, i) => ({ url, label: `Galeria ${i + 1}` })),
+  ].filter(Boolean) as { url: string; label: string }[];
+
   const evidenceResources = test?.evidence_resources ?? [];
 
   const handleDownloadPDF = async () => {
@@ -224,33 +227,63 @@ export function ClinicalTestDetailsModal({
       <CustomModalBody className="p-0 sm:p-0">
         <div className="grid gap-8 p-6 md:grid-cols-12 lg:gap-10">
           <div className="space-y-5 md:col-span-6 lg:col-span-7">
-            {primaryImage ? (
-              <button
-                type="button"
-                onClick={() => setPreviewImage(primaryImage)}
-                className="group relative w-full cursor-zoom-in overflow-hidden rounded-3xl border border-slate-100 bg-slate-50 text-left shadow-sm"
-                aria-label={`Ampliar imagem do teste ${test.name}`}
-              >
-                {!imageLoaded[primaryImage] && (
-                  <Skeleton className="absolute inset-0 h-full w-full rounded-3xl" />
-                )}
-                <div className="aspect-video">
-                  <img
-                    src={primaryImage}
-                    alt={`Execução: ${test.name}`}
-                    onLoad={() => handleImageLoad(primaryImage)}
-                    className={cn(
-                      "h-full w-full object-contain transition-all duration-500 group-hover:scale-[1.02]",
-                      !imageLoaded[primaryImage] ? "opacity-0" : "opacity-100",
-                    )}
-                  />
-                </div>
-                <div className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
-                <div className="pointer-events-none absolute bottom-4 right-4 inline-flex translate-y-2 items-center gap-2 rounded-full border border-white/10 bg-slate-900/90 px-4 py-2 text-xs font-bold text-white opacity-0 shadow-2xl transition-all group-hover:translate-y-0 group-hover:opacity-100">
-                  <ZoomIn className="h-4 w-4" />
-                  Clique para ampliar
-                </div>
-              </button>
+            {galleryItems.length > 0 ? (
+              <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 shadow-sm">
+                <Carousel className="w-full">
+                  <CarouselContent>
+                    {galleryItems.map((item, index) => (
+                      <CarouselItem key={index}>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewImage(item.url)}
+                          className="group relative w-full cursor-zoom-in overflow-hidden outline-none"
+                          aria-label={`Ampliar imagem: ${item.label}`}
+                        >
+                          {!imageLoaded[item.url] && (
+                            <Skeleton className="absolute inset-0 h-full w-full" />
+                          )}
+                          <div className="aspect-video bg-slate-100/50">
+                            <img
+                              src={item.url}
+                              alt={`${test.name} - ${item.label}`}
+                              onLoad={() => handleImageLoad(item.url)}
+                              className={cn(
+                                "h-full w-full object-contain transition-all duration-500 group-hover:scale-[1.02]",
+                                !imageLoaded[item.url] ? "opacity-0" : "opacity-100",
+                              )}
+                            />
+                          </div>
+                          
+                          {/* Label overlay */}
+                          <div className="absolute top-4 left-4 inline-flex items-center rounded-full bg-slate-900/70 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-md">
+                            {item.label}
+                          </div>
+
+                          <div className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+                          <div className="pointer-events-none absolute bottom-4 right-4 inline-flex translate-y-2 items-center gap-2 rounded-full border border-white/10 bg-slate-900/90 px-4 py-2 text-xs font-bold text-white opacity-0 shadow-2xl transition-all group-hover:translate-y-0 group-hover:opacity-100">
+                            <ZoomIn className="h-4 w-4" />
+                            Ampliar
+                          </div>
+                        </button>
+                      </CarouselItem>
+                    ))}
+                  </CarouselContent>
+                  
+                  {galleryItems.length > 1 && (
+                    <>
+                      <CarouselPrevious className="absolute left-2 top-1/2 h-10 w-10 -translate-y-1/2 border-slate-200 bg-white/90 text-slate-700 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:text-teal-600 disabled:opacity-0" />
+                      <CarouselNext className="absolute right-2 top-1/2 h-10 w-10 -translate-y-1/2 border-slate-200 bg-white/90 text-slate-700 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:text-teal-600 disabled:opacity-0" />
+                      
+                      {/* Indicador de quantidade */}
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full bg-slate-900/60 px-3 py-1.5 backdrop-blur-md">
+                        {galleryItems.map((_, i) => (
+                          <div key={i} className="h-1.5 w-1.5 rounded-full bg-white/40" />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </Carousel>
+              </div>
             ) : (
               <div className="group relative w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 shadow-2xl">
                 <div className="aspect-video">
@@ -259,49 +292,12 @@ export function ClinicalTestDetailsModal({
                       <PlayCircle className="h-10 w-10 text-teal-400" />
                     </div>
                     <span className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">
-                      Visualização ilustrativa
+                      Sem imagens
                     </span>
                   </div>
                 </div>
               </div>
             )}
-
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                {
-                  url: test.initial_position_image_url,
-                  label: "Posição inicial",
-                },
-                { url: test.final_position_image_url, label: "Posição final" },
-              ].map((item) => (
-                <div key={item.label} className="space-y-2">
-                  <span className="pl-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                    {item.label}
-                  </span>
-                  {item.url ? (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewImage(item.url || null)}
-                      className="group relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-slate-100 bg-slate-50 shadow-sm transition-all active:scale-95"
-                    >
-                      <img
-                        src={item.url}
-                        alt={`${test.name} - ${item.label}`}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                      />
-                      <div className="absolute inset-0 bg-slate-900/0 transition-colors group-hover:bg-slate-900/10" />
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100">
-                        <div className="rounded-full border border-slate-100 bg-card p-2 text-slate-700 shadow-lg">
-                          <ZoomIn className="h-4 w-4" />
-                        </div>
-                      </div>
-                    </button>
-                  ) : (
-                    <MediaPlaceholder label={item.label} />
-                  )}
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="flex h-full flex-col gap-6 md:col-span-6 lg:col-span-5">

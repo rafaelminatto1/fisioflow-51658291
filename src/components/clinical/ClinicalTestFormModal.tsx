@@ -640,7 +640,7 @@ export function ClinicalTestFormModal({
                   htmlFor="media_urls"
                   className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-500 ml-1"
                 >
-                  <Video className="h-4 w-4" /> Vídeos (URLs)
+                  <Video className="h-4 w-4" /> Galeria Adicional (Imagens, GIFs e Vídeos)
                 </Label>
                 <div className="flex gap-2">
                   <MagicTextarea
