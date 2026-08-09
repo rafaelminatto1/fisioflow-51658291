@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const TaskItemView = (props: any) => {
   const { node, updateAttributes, editor, selected } = props;
   const isChecked = node.attrs.checked;
+  const clinicalType = node.attrs.clinicalType;
 
   return (
     <NodeViewWrapper
@@ -36,32 +37,51 @@ const TaskItemView = (props: any) => {
         />
       </div>
 
-      <div
-        className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all ml-2 self-start mt-0.5"
-        contentEditable={false}
-      >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            // Global signal for RichTextEditor
-            (window as any).__OPEN_EXERCISE_LIBRARY = true;
-            // Force editor focus to ensure signal is picked up
-            editor.commands.focus();
-          }}
-          className="flex items-center gap-1 bg-blue-50 text-blue-600 hover:bg-blue-100 px-2 py-1 rounded text-[9px] font-bold border border-blue-200 transition-all shadow-sm whitespace-nowrap active:scale-95"
-          title="Abrir Biblioteca de Exercícios"
+      {clinicalType === "exercises" && (
+        <div
+          className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all ml-2 self-start mt-0.5"
+          contentEditable={false}
         >
-          <Dumbbell className="w-3 h-3" />
-          BIBLIOTECA
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              // Global signal for RichTextEditor
+              (window as any).__OPEN_EXERCISE_LIBRARY = true;
+              // Force editor focus to ensure signal is picked up
+              editor.commands.focus();
+            }}
+            className="flex items-center gap-1 bg-blue-50 text-blue-600 hover:bg-blue-100 px-2 py-1 rounded text-[9px] font-bold border border-blue-200 transition-all shadow-sm whitespace-nowrap active:scale-95"
+            title="Abrir Biblioteca de Exercícios"
+          >
+            <Dumbbell className="w-3 h-3" />
+            BIBLIOTECA
+          </button>
+        </div>
+      )}
     </NodeViewWrapper>
   );
 };
 
 export const CustomTaskItem = TiptapTaskItem.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      clinicalType: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-clinical-type"),
+        renderHTML: (attributes) => {
+          if (!attributes.clinicalType) {
+            return {};
+          }
+          return {
+            "data-clinical-type": attributes.clinicalType,
+          };
+        },
+      },
+    };
+  },
   addNodeView() {
     return ReactNodeViewRenderer(TaskItemView);
   },
