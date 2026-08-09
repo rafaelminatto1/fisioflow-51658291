@@ -660,7 +660,7 @@ export default function Notes() {
     return (
       <>
         <div className="flex min-h-[calc(100vh-4rem)] min-w-0 flex-col overflow-hidden bg-background lg:flex-row">
-          <aside className="order-2 h-[38vh] min-h-0 w-full shrink-0 border-t border-border bg-card lg:order-1 lg:h-[calc(100vh-4rem)] lg:w-[280px] lg:border-t-0 lg:border-r xl:w-[320px]">
+          <aside className="order-2 h-[38vh] min-h-0 w-full shrink-0 border-t border-border bg-card lg:order-1 lg:h-[calc(100vh-4rem)] lg:w-[240px] lg:border-t-0 lg:border-r xl:w-[260px]">
             <NotesHome
               compact
               selectedNoteId={noteId}
