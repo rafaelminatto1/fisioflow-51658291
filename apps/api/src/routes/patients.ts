@@ -1,23 +1,23 @@
-import { Hono } from "hono";
-import { eq, and, sql, desc } from "drizzle-orm";
-import { patients, sessions } from "@fisioflow/db";
-import type { Env } from "../types/env";
-import { requireAuth, type AuthVariables } from "../lib/auth";
-import type { CustomVariables } from "../middleware/requestId";
-import { createDb, createPool } from "../lib/db";
-import { upsertContact, logContactActivity } from "../lib/contacts";
-import { withTenant } from "../lib/db-utils";
-import { stripHtml } from "../lib/stripHtml";
-import { triggerBackgroundEvent } from "../lib/backgroundEvents";
-import { registerPatientClinicalDetailRoutes } from "./patients/clinical-details";
-import { isUuid } from "../lib/validators";
+import { Hono } from 'hono';
+import { eq, and, sql, desc, or } from 'drizzle-orm';
+import { exerciseProtocols, patientProtocols, patients, sessions } from '@fisioflow/db';
+import type { Env } from '../types/env';
+import { requireAuth, type AuthVariables } from '../lib/auth';
+import type { CustomVariables } from '../middleware/requestId';
+import { createDb, createPool } from '../lib/db';
+import { upsertContact, logContactActivity } from '../lib/contacts';
+import { withTenant } from '../lib/db-utils';
+import { stripHtml } from '../lib/stripHtml';
+import { triggerBackgroundEvent } from '../lib/backgroundEvents';
+import { registerPatientClinicalDetailRoutes } from './patients/clinical-details';
+import { isUuid } from '../lib/validators';
 import {
   PATIENT_PENDING_FILTERS,
   PATIENT_PENDING_FILTER_KEYS,
   buildPatientPendingCountsSql,
   isPatientPendingFilterKey,
   patientPendingFilterClause,
-} from "../lib/clinical/patientPendingFilters";
+} from '../lib/clinical/patientPendingFilters';
 import {
   type DbRow,
   type PatientPayload,
@@ -26,9 +26,27 @@ import {
   nullableBoolean,
   nullableNumber,
   parseJsonObject,
-} from "./patients/shared";
+} from './patients/shared';
+import { z } from 'zod';
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables & CustomVariables }>();
+
+const createPatientProtocolSchema = z.object({
+  protocolId: z.string().uuid(),
+  startDate: z.string().date().optional(),
+  currentPhase: z.string().trim().max(250).optional().nullable(),
+  notes: z.string().trim().max(5000).optional().nullable(),
+});
+
+const updatePatientProtocolSchema = z
+  .object({
+    status: z.enum(['active', 'paused', 'completed', 'cancelled']).optional(),
+    progress: z.number().int().min(0).max(100).optional(),
+    currentPhase: z.string().trim().max(250).optional().nullable(),
+    notes: z.string().trim().max(5000).optional().nullable(),
+    endDate: z.string().date().optional().nullable(),
+  })
+  .refine((value) => Object.keys(value).length > 0, 'Nenhuma alteração informada');
 
 // Removed tableColumnsCache and helpers as we shift to Drizzle ORM
 
@@ -39,71 +57,71 @@ function dbErrorResponse(error: unknown): {
 } {
   const err = error as any;
   // NeonDbError exposes Postgres error code in `err.code`
-  if (err?.code === "23505") {
-    const constraint: string = err.constraint ?? "";
-    if (constraint.includes("email")) {
+  if (err?.code === '23505') {
+    const constraint: string = err.constraint ?? '';
+    if (constraint.includes('email')) {
       return {
-        message: "Já existe um paciente com este e-mail nesta clínica.",
+        message: 'Já existe um paciente com este e-mail nesta clínica.',
         status: 409,
       };
     }
-    if (constraint.includes("cpf")) {
-      return { message: "Já existe um paciente com este CPF.", status: 409 };
+    if (constraint.includes('cpf')) {
+      return { message: 'Já existe um paciente com este CPF.', status: 409 };
     }
     return {
-      message: "Registro duplicado: já existe um paciente com esses dados.",
+      message: 'Registro duplicado: já existe um paciente com esses dados.',
       status: 409,
     };
   }
-  const raw = err instanceof Error ? err.message : "Erro desconhecido";
+  const raw = err instanceof Error ? err.message : 'Erro desconhecido';
   return { message: raw, status: 500 };
 }
 
 function normalizeGenderToDb(value: unknown): string | null {
   const normalized = trimmedString(value)?.toLowerCase();
   if (!normalized) return null;
-  if (["m", "masculino", "male", "homem"].includes(normalized)) return "M";
-  if (["f", "feminino", "female", "mulher"].includes(normalized)) return "F";
-  if (["o", "outro", "other", "nao informado", "não informado"].includes(normalized)) return "O";
+  if (['m', 'masculino', 'male', 'homem'].includes(normalized)) return 'M';
+  if (['f', 'feminino', 'female', 'mulher'].includes(normalized)) return 'F';
+  if (['o', 'outro', 'other', 'nao informado', 'não informado'].includes(normalized)) return 'O';
   return normalized.toUpperCase();
 }
 
-function normalizeGenderFromDb(value: unknown): "masculino" | "feminino" | "outro" | null {
+function normalizeGenderFromDb(value: unknown): 'masculino' | 'feminino' | 'outro' | null {
   const normalized = trimmedString(value)?.toLowerCase();
   if (!normalized) return null;
-  if (["m", "masculino", "male", "homem"].includes(normalized)) return "masculino";
-  if (["f", "feminino", "female", "mulher"].includes(normalized)) return "feminino";
-  return "outro";
+  if (['m', 'masculino', 'male', 'homem'].includes(normalized)) return 'masculino';
+  if (['f', 'feminino', 'female', 'mulher'].includes(normalized)) return 'feminino';
+  return 'outro';
 }
 
 function normalizePatientStatus(value: unknown): string {
   const normalized = trimmedString(value)?.toLowerCase();
-  if (!normalized) return "Inicial";
-  if (["active", "ativo", "em tratamento", "em_tratamento", "in_progress"].includes(normalized)) {
-    return "Em Tratamento";
+  if (!normalized) return 'Inicial';
+  if (['active', 'ativo', 'em tratamento', 'em_tratamento', 'in_progress'].includes(normalized)) {
+    return 'Em Tratamento';
   }
-  if (["initial", "inicial", "novo", "new"].includes(normalized)) {
-    return "Inicial";
+  if (['initial', 'inicial', 'novo', 'new'].includes(normalized)) {
+    return 'Inicial';
   }
-  if (["recuperacao", "recuperação", "recovery"].includes(normalized)) {
-    return "Recuperação";
+  if (['recuperacao', 'recuperação', 'recovery'].includes(normalized)) {
+    return 'Recuperação';
   }
-  if (["concluido", "concluído", "completed", "complete"].includes(normalized)) {
-    return "Concluído";
+  if (['concluido', 'concluído', 'completed', 'complete'].includes(normalized)) {
+    return 'Concluído';
   }
-  if (["alta", "discharged"].includes(normalized)) {
-    return "Alta";
+  if (['alta', 'discharged'].includes(normalized)) {
+    return 'Alta';
   }
-  if (["arquivado", "archived"].includes(normalized)) {
-    return "Arquivado";
+  if (['arquivado', 'archived'].includes(normalized)) {
+    return 'Arquivado';
   }
-  return trimmedString(value) ?? "Inicial";
+  return trimmedString(value) ?? 'Inicial';
 }
 
 function _jsonbTextToString(value: unknown): string | undefined {
   if (value == null) return undefined;
-  if (typeof value === "string") return value;
-  if (typeof value === "object") {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object') {
     const text = (value as Record<string, unknown>).text;
     return text != null ? String(text) : undefined;
   }
@@ -115,13 +133,13 @@ function normalizeTextArray(value: unknown): string[] {
     return value.map((item) => trimmedString(item)).filter((item): item is string => Boolean(item));
   }
 
-  if (typeof value === "string") {
+  if (typeof value === 'string') {
     const normalized = value.trim();
     if (!normalized) return [];
 
-    if (normalized.startsWith("[") || normalized.startsWith("{")) {
+    if (normalized.startsWith('[') || normalized.startsWith('{')) {
       try {
-        const parsed = JSON.parse(normalized.replace(/^\{/, "[").replace(/\}$/, "]")) as unknown;
+        const parsed = JSON.parse(normalized.replace(/^\{/, '[').replace(/\}$/, ']')) as unknown;
         if (Array.isArray(parsed)) {
           return parsed
             .map((item) => trimmedString(item))
@@ -133,7 +151,7 @@ function normalizeTextArray(value: unknown): string[] {
     }
 
     return normalized
-      .split(",")
+      .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
   }
@@ -153,8 +171,8 @@ function deriveIsActive(body: PatientPayload): boolean {
   const status = trimmedString(body.status)?.toLowerCase();
   if (!status) return true;
   if (
-    ["inactive", "inativo", "archived", "arquivado", "deleted", "excluido", "excluído"].includes(
-      status,
+    ['inactive', 'inativo', 'archived', 'arquivado', 'deleted', 'excluido', 'excluído'].includes(
+      status
     )
   ) {
     return false;
@@ -190,7 +208,7 @@ function buildEmergencyContactPayload(body: PatientPayload): Record<string, unkn
   const name = trimmedString(body.emergency_contact ?? body.emergencyContact);
   const phone = trimmedString(body.emergency_phone ?? body.emergencyPhone);
   const relationship = trimmedString(
-    body.emergency_contact_relationship ?? body.emergencyContactRelationship,
+    body.emergency_contact_relationship ?? body.emergencyContactRelationship
   );
 
   if (!name && !phone && !relationship) return null;
@@ -204,7 +222,7 @@ function buildEmergencyContactPayload(body: PatientPayload): Record<string, unkn
 
 function buildInsurancePayload(body: PatientPayload): Record<string, unknown> | null {
   const provider = trimmedString(
-    body.health_insurance ?? body.insurance_plan ?? body.insurancePlan,
+    body.health_insurance ?? body.insurance_plan ?? body.insurancePlan
   );
   const plan = trimmedString(body.plan);
   const cardNumber = trimmedString(body.insurance_number ?? body.insuranceNumber);
@@ -262,14 +280,14 @@ function normalizePatientRow(row: DbRow) {
   const emergencyContact = parseJsonObject(rawEmergencyContact);
   const insurance = parseJsonObject(rawInsurance);
 
-  const name = trimmedString(fullName as string) ?? "Sem nome";
+  const name = trimmedString(fullName as string) ?? 'Sem nome';
 
   return {
     id: id ? String(id) : undefined,
     name,
     full_name: name,
-    organization_id: trimmedString(orgId as string) ?? "",
-    organizationId: trimmedString(orgId as string) ?? "",
+    organization_id: trimmedString(orgId as string) ?? '',
+    organizationId: trimmedString(orgId as string) ?? '',
     phone: trimmedString(phone as string) ?? null,
     phone_secondary: trimmedString(phoneSecondary as string) ?? null,
     email: trimmedString(row.email as string) ?? null,
@@ -293,7 +311,7 @@ function normalizePatientRow(row: DbRow) {
       trimmedString((emergencyContact?.name ?? rawEmergencyContact) as string) ?? null,
     emergency_contact_relationship:
       trimmedString(
-        (emergencyContact?.relationship ?? row.emergency_contact_relationship) as string,
+        (emergencyContact?.relationship ?? row.emergency_contact_relationship) as string
       ) ?? null,
     emergency_phone:
       trimmedString((emergencyContact?.phone ?? row.emergency_phone) as string) ?? null,
@@ -326,19 +344,16 @@ function normalizePatientRow(row: DbRow) {
       trimmedString((row.partner_company_name ?? row.partnerCompanyName) as string) ?? null,
     partnerCompanyName:
       trimmedString((row.partner_company_name ?? row.partnerCompanyName) as string) ?? null,
-    partnership_id:
-      trimmedString((row.partnership_id ?? row.partnershipId) as string) ?? null,
-    partnershipId:
-      trimmedString((row.partnership_id ?? row.partnershipId) as string) ?? null,
+    partnership_id: trimmedString((row.partnership_id ?? row.partnershipId) as string) ?? null,
+    partnershipId: trimmedString((row.partnership_id ?? row.partnershipId) as string) ?? null,
     partnership_role:
       trimmedString((row.partnership_role ?? row.partnershipRole) as string) ?? null,
-    partnershipRole:
-      trimmedString((row.partnership_role ?? row.partnershipRole) as string) ?? null,
+    partnershipRole: trimmedString((row.partnership_role ?? row.partnershipRole) as string) ?? null,
     main_condition: trimmedString(mainCondition as string) ?? null,
     mainCondition: trimmedString(mainCondition as string) ?? null,
     profession: trimmedString(row.profession as string) ?? null,
     observations: trimmedString((row.observations ?? row.notes) as string) ?? null,
-    status: trimmedString(row.status as string) ?? "Inicial",
+    status: trimmedString(row.status as string) ?? 'Inicial',
     progress: nullableNumber(row.progress) ?? 0,
     blood_type: trimmedString(bloodType as string) ?? null,
     weight_kg: nullableNumber(weightKg),
@@ -361,7 +376,7 @@ function normalizePatientRow(row: DbRow) {
 function buildPatientWritePayload(
   body: PatientPayload,
   organizationId: string,
-  isCreate: boolean,
+  isCreate: boolean
 ): Partial<typeof patients.$inferInsert> {
   const payload: any = {};
 
@@ -370,14 +385,14 @@ function buildPatientWritePayload(
   }
 
   if (body.full_name !== undefined || body.name !== undefined) {
-    payload.fullName = trimmedString(body.full_name ?? body.name) ?? "";
+    payload.fullName = trimmedString(body.full_name ?? body.name) ?? '';
   }
 
   if (body.email !== undefined) {
     payload.email = nullableString(body.email);
   }
   if (body.phone !== undefined || isCreate) {
-    payload.phone = nullableString(body.phone) ?? (isCreate ? "" : null);
+    payload.phone = nullableString(body.phone) ?? (isCreate ? '' : null);
   }
   if (body.phone_secondary !== undefined) {
     payload.phoneSecondary = nullableString(body.phone_secondary);
@@ -402,19 +417,19 @@ function buildPatientWritePayload(
   }
 
   // Address, Emergency Contact, Insurance are stored as JSONB in Drizzle/Postgres
-  if (["address", "city", "state", "zip_code"].some((key) => body[key] !== undefined)) {
+  if (['address', 'city', 'state', 'zip_code'].some((key) => body[key] !== undefined)) {
     payload.address = buildAddressPayload(body);
   }
   if (
-    ["emergency_contact", "emergency_phone", "emergency_contact_relationship"].some(
-      (key) => body[key] !== undefined,
+    ['emergency_contact', 'emergency_phone', 'emergency_contact_relationship'].some(
+      (key) => body[key] !== undefined
     )
   ) {
     payload.emergencyContact = buildEmergencyContactPayload(body);
   }
   if (
-    ["health_insurance", "insurance_plan", "insurance_number", "insurance_validity"].some(
-      (key) => body[key] !== undefined,
+    ['health_insurance', 'insurance_plan', 'insurance_number', 'insurance_validity'].some(
+      (key) => body[key] !== undefined
     )
   ) {
     payload.insurance = buildInsurancePayload(body);
@@ -486,7 +501,7 @@ function buildPatientWritePayload(
   }
   if (body.partner_company_name !== undefined || body.partnerCompanyName !== undefined) {
     payload.partnerCompanyName = nullableString(
-      body.partner_company_name ?? body.partnerCompanyName,
+      body.partner_company_name ?? body.partnerCompanyName
     );
   }
   if (body.partnership_id !== undefined || body.partnershipId !== undefined) {
@@ -512,14 +527,14 @@ function buildPatientWritePayload(
 
 function normalizePatientDirectoryRow(row: DbRow) {
   const mainCondition = trimmedString(
-    (row.mainCondition ?? row.main_condition ?? row.primaryPathology) as string,
+    (row.mainCondition ?? row.main_condition ?? row.primaryPathology) as string
   );
   const primaryPathology = trimmedString(
-    (row.primaryPathology ?? row.primary_pathology ?? row.mainCondition) as string,
+    (row.primaryPathology ?? row.primary_pathology ?? row.mainCondition) as string
   );
   const pathologyNames = normalizeTextArray(row.pathologyNames ?? row.pathology_names);
   const activePathologyNames = normalizeTextArray(
-    row.activePathologyNames ?? row.active_pathology_names,
+    row.activePathologyNames ?? row.active_pathology_names
   );
   const pathologyStatuses = normalizeTextArray(row.pathologyStatuses ?? row.pathology_statuses);
   const careProfiles = normalizeTextArray(row.careProfiles ?? row.care_profiles);
@@ -534,7 +549,7 @@ function normalizePatientDirectoryRow(row: DbRow) {
   const totalAppointments = nullableNumber(row.totalAppointments ?? row.total_appointments);
   const noShowCount = nullableNumber(row.noShowCount ?? row.no_show_count);
   const upcomingAppointmentsCount = nullableNumber(
-    row.upcomingAppointmentsCount ?? row.upcoming_appointments_count,
+    row.upcomingAppointmentsCount ?? row.upcoming_appointments_count
   );
   const openBalance = nullableNumber(row.openBalance ?? row.open_balance);
   const payerModel = trimmedString((row.payerModel ?? row.payer_model) as string) ?? null;
@@ -595,47 +610,49 @@ function normalizePatientDirectoryRow(row: DbRow) {
 
 // Removed buildInsertStatement and buildUpdateStatement as we shift to Drizzle ORM
 
-app.use("*", requireAuth);
+app.use('*', requireAuth);
 
-app.get("/", async (c) => {
-  const user = c.get("user");
+app.get('/', async (c) => {
+  const user = c.get('user');
   const pool = createPool(c.env);
 
-  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.organizationId || "");
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    user.organizationId || ''
+  );
   if (!user.organizationId || !isUUID) {
     return c.json({ data: [], total: 0 });
   }
 
-  const search = trimmedString(c.req.query("search"));
-  const requestedStatus = trimmedString(c.req.query("status"));
-  const classification = trimmedString(c.req.query("classification"));
-  const sortBy = trimmedString(c.req.query("sortBy"));
-  const hasSurgery = c.req.query("hasSurgery") === "true";
-  const mainCondition = trimmedString(c.req.query("condition"));
-  const pathologies = normalizeTextArray(c.req.queries("pathologies"));
-  const pathologyStatus = trimmedString(c.req.query("pathologyStatus"));
-  const careProfiles = normalizeTextArray(c.req.queries("careProfiles"));
-  const sports = normalizeTextArray(c.req.queries("sports"));
-  const therapyFocuses = normalizeTextArray(c.req.queries("therapyFocuses"));
-  const paymentModel = trimmedString(c.req.query("paymentModel"));
-  const financialStatus = trimmedString(c.req.query("financialStatus"));
-  const origin = trimmedString(c.req.query("origin"));
-  const partnerCompany = trimmedString(c.req.query("partnerCompany"));
-  const incompleteRegistration = c.req.query("incompleteRegistration") === "true";
+  const search = trimmedString(c.req.query('search'));
+  const requestedStatus = trimmedString(c.req.query('status'));
+  const classification = trimmedString(c.req.query('classification'));
+  const sortBy = trimmedString(c.req.query('sortBy'));
+  const hasSurgery = c.req.query('hasSurgery') === 'true';
+  const mainCondition = trimmedString(c.req.query('condition'));
+  const pathologies = normalizeTextArray(c.req.queries('pathologies'));
+  const pathologyStatus = trimmedString(c.req.query('pathologyStatus'));
+  const careProfiles = normalizeTextArray(c.req.queries('careProfiles'));
+  const sports = normalizeTextArray(c.req.queries('sports'));
+  const therapyFocuses = normalizeTextArray(c.req.queries('therapyFocuses'));
+  const paymentModel = trimmedString(c.req.query('paymentModel'));
+  const financialStatus = trimmedString(c.req.query('financialStatus'));
+  const origin = trimmedString(c.req.query('origin'));
+  const partnerCompany = trimmedString(c.req.query('partnerCompany'));
+  const incompleteRegistration = c.req.query('incompleteRegistration') === 'true';
   // Pendência clínica/operacional. O valor inválido é ignorado em vez de virar
   // 400: o parâmetro vem da URL da tela, e um link antigo não pode quebrar a
   // listagem inteira — pior desfecho seria a página em branco.
-  const pendingRaw = trimmedString(c.req.query("pending"));
+  const pendingRaw = trimmedString(c.req.query('pending'));
   const pending = isPatientPendingFilterKey(pendingRaw) ? pendingRaw : null;
-  const isMinimal = c.req.query("minimal") === "true";
+  const isMinimal = c.req.query('minimal') === 'true';
   const limit = Math.min(
     200,
-    Math.max(1, Number.parseInt(c.req.query("limit") ?? "100", 10) || 100),
+    Math.max(1, Number.parseInt(c.req.query('limit') ?? '100', 10) || 100)
   );
-  const offset = Math.max(0, Number.parseInt(c.req.query("offset") ?? "0", 10) || 0);
+  const offset = Math.max(0, Number.parseInt(c.req.query('offset') ?? '0', 10) || 0);
 
   try {
-    let cteSql = "";
+    let cteSql = '';
 
     if (isMinimal) {
       cteSql = `
@@ -816,10 +833,10 @@ app.get("/", async (c) => {
     };
 
     const normalizedStatus = requestedStatus?.toLowerCase();
-    if (normalizedStatus && normalizedStatus !== "all") {
-      if (["active", "ativo"].includes(normalizedStatus)) {
+    if (normalizedStatus && normalizedStatus !== 'all') {
+      if (['active', 'ativo'].includes(normalizedStatus)) {
         pushCondition(`directory."isActive" = $${paramIndex++}`, true);
-      } else if (["inactive", "inativo"].includes(normalizedStatus)) {
+      } else if (['inactive', 'inativo'].includes(normalizedStatus)) {
         pushCondition(`directory."isActive" = $${paramIndex++}`, false);
       } else {
         pushCondition(`directory.status = $${paramIndex++}`, requestedStatus!);
@@ -842,18 +859,18 @@ app.get("/", async (c) => {
 					OR unaccent(COALESCE(directory."partnerCompanyName", '')) ILIKE unaccent($${paramIndex})
 					OR unaccent(COALESCE(directory."professionalName", '')) ILIKE unaccent($${paramIndex})
 				)`,
-        searchValue,
+        searchValue
       );
       paramIndex += 1;
     }
 
-    if (mainCondition && mainCondition !== "all") {
+    if (mainCondition && mainCondition !== 'all') {
       pushCondition(
         `(
 					directory."mainCondition" = $${paramIndex}
 					OR directory."primaryPathology" = $${paramIndex}
 				)`,
-        mainCondition,
+        mainCondition
       );
       paramIndex += 1;
     }
@@ -863,14 +880,14 @@ app.get("/", async (c) => {
       paramIndex += 1;
     }
 
-    if (pathologyStatus && pathologyStatus !== "all") {
-      if (pathologyStatus === "active") {
+    if (pathologyStatus && pathologyStatus !== 'all') {
+      if (pathologyStatus === 'active') {
         baseConditions.push(`directory."hasActivePathology" = TRUE`);
-      } else if (pathologyStatus === "monitoring") {
+      } else if (pathologyStatus === 'monitoring') {
         baseConditions.push(`directory."hasMonitorPathology" = TRUE`);
-      } else if (pathologyStatus === "treated") {
+      } else if (pathologyStatus === 'treated') {
         baseConditions.push(`directory."hasTreatedPathology" = TRUE`);
-      } else if (pathologyStatus === "historical") {
+      } else if (pathologyStatus === 'historical') {
         baseConditions.push(`CARDINALITY(directory."pathologyNames") > 0`);
       }
     }
@@ -890,19 +907,19 @@ app.get("/", async (c) => {
       paramIndex += 1;
     }
 
-    if (paymentModel && paymentModel !== "all") {
+    if (paymentModel && paymentModel !== 'all') {
       pushCondition(`directory."payerModel" = $${paramIndex++}`, paymentModel);
     }
 
-    if (financialStatus && financialStatus !== "all") {
+    if (financialStatus && financialStatus !== 'all') {
       pushCondition(`directory."financialStatus" = $${paramIndex++}`, financialStatus);
     }
 
-    if (origin && origin !== "all") {
+    if (origin && origin !== 'all') {
       pushCondition(`directory.origin = $${paramIndex++}`, origin);
     }
 
-    if (partnerCompany && partnerCompany !== "all") {
+    if (partnerCompany && partnerCompany !== 'all') {
       pushCondition(`directory."partnerCompanyName" = $${paramIndex++}`, partnerCompany);
     }
 
@@ -921,42 +938,42 @@ app.get("/", async (c) => {
     }
 
     const finalConditions = [...baseConditions];
-    if (classification && classification !== "all") {
+    if (classification && classification !== 'all') {
       finalConditions.push(`directory.classification = $${paramIndex++}`);
       params.push(classification);
     }
 
-    const baseWhereSql = baseConditions.length > 0 ? `WHERE ${baseConditions.join(" AND ")}` : "";
+    const baseWhereSql = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : '';
     const finalWhereSql =
-      finalConditions.length > 0 ? `WHERE ${finalConditions.join(" AND ")}` : "";
+      finalConditions.length > 0 ? `WHERE ${finalConditions.join(' AND ')}` : '';
 
     let orderBy = `directory."createdAt" DESC`;
     switch (sortBy) {
-      case "created_at_asc":
+      case 'created_at_asc':
         orderBy = `directory."createdAt" ASC`;
         break;
-      case "name_asc":
+      case 'name_asc':
         orderBy = `directory."fullName" ASC`;
         break;
-      case "name_desc":
+      case 'name_desc':
         orderBy = `directory."fullName" DESC`;
         break;
-      case "main_condition_asc":
+      case 'main_condition_asc':
         orderBy = `COALESCE(directory."primaryPathology", directory."mainCondition") ASC NULLS LAST, directory."fullName" ASC`;
         break;
-      case "main_condition_desc":
+      case 'main_condition_desc':
         orderBy = `COALESCE(directory."primaryPathology", directory."mainCondition") DESC NULLS LAST, directory."fullName" ASC`;
         break;
-      case "next_appointment_asc":
+      case 'next_appointment_asc':
         orderBy = `directory."nextAppointmentDate" ASC NULLS LAST, directory."fullName" ASC`;
         break;
-      case "last_activity_desc":
+      case 'last_activity_desc':
         orderBy = `directory."lastAppointmentDate" DESC NULLS LAST, directory."fullName" ASC`;
         break;
-      case "open_balance_desc":
+      case 'open_balance_desc':
         orderBy = `directory."openBalance" DESC NULLS LAST, directory."fullName" ASC`;
         break;
-      case "risk_desc":
+      case 'risk_desc':
         orderBy = `
 					CASE directory.classification
 						WHEN 'at_risk' THEN 0
@@ -968,7 +985,7 @@ app.get("/", async (c) => {
 					directory."lastAppointmentDate" ASC NULLS LAST
 				`;
         break;
-      case "created_at_desc":
+      case 'created_at_desc':
       default:
         orderBy = `directory."createdAt" DESC`;
         break;
@@ -984,17 +1001,17 @@ app.get("/", async (c) => {
     // Otimização: data/summary/facets/total são independentes — rodam em
     // paralelo (Promise.all), 1 roundtrip em vez de 4 seriais ao banco.
     const runData = async () => {
-    try {
-      const startData = Date.now();
-      const safeLimit = isNaN(limit) ? 20 : limit;
-      const safeOffset = isNaN(offset) ? 0 : offset;
+      try {
+        const startData = Date.now();
+        const safeLimit = isNaN(limit) ? 20 : limit;
+        const safeOffset = isNaN(offset) ? 0 : offset;
 
-      // Otimização: Se não houver filtros complexos, poderíamos filtrar pacientes primeiro.
-      // Mas como classification e financialStatus são calculados, precisamos da CTE completa.
-      // Adicionamos logging para monitorar.
+        // Otimização: Se não houver filtros complexos, poderíamos filtrar pacientes primeiro.
+        // Mas como classification e financialStatus são calculados, precisamos da CTE completa.
+        // Adicionamos logging para monitorar.
 
-      dataResult = await pool.query(
-        `
+        dataResult = await pool.query(
+          `
 					${cteSql}
 					SELECT *, COUNT(*) OVER()::int AS "__total"
 					FROM directory_rows directory
@@ -1002,39 +1019,39 @@ app.get("/", async (c) => {
 					ORDER BY ${orderBy}
 					LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
 				`,
-        [...params, safeLimit, safeOffset],
-      );
-      const duration = Date.now() - startData;
-      console.log(
-        `[Patients/List] Data query took ${duration}ms (Limit: ${safeLimit}, Offset: ${safeOffset})`,
-      );
-
-      if (duration > 5000) {
-        console.warn(
-          `[Patients/List] SLOW QUERY DETECTED: ${duration}ms for org ${user.organizationId}`,
+          [...params, safeLimit, safeOffset]
         );
+        const duration = Date.now() - startData;
+        console.log(
+          `[Patients/List] Data query took ${duration}ms (Limit: ${safeLimit}, Offset: ${safeOffset})`
+        );
+
+        if (duration > 5000) {
+          console.warn(
+            `[Patients/List] SLOW QUERY DETECTED: ${duration}ms for org ${user.organizationId}`
+          );
+        }
+      } catch (e: any) {
+        console.error('[Patients/List] Data Query Error:', {
+          message: e.message,
+          stack: e.stack,
+          params: [...params, limit, offset],
+          querySnippet: finalWhereSql,
+        });
+        throw new Error(`Data query failed: ${e.message}`);
       }
-    } catch (e: any) {
-      console.error("[Patients/List] Data Query Error:", {
-        message: e.message,
-        stack: e.stack,
-        params: [...params, limit, offset],
-        querySnippet: finalWhereSql,
-      });
-      throw new Error(`Data query failed: ${e.message}`);
-    }
     };
 
     const runSummary = async () => {
-    let summaryParams: any[] = [];
-    try {
-      const startSummary = Date.now();
-      summaryParams = params.slice(
-        0,
-        params.length - (classification && classification !== "all" ? 1 : 0),
-      );
-      summaryResult = await pool.query(
-        `
+      let summaryParams: any[] = [];
+      try {
+        const startSummary = Date.now();
+        summaryParams = params.slice(
+          0,
+          params.length - (classification && classification !== 'all' ? 1 : 0)
+        );
+        summaryResult = await pool.query(
+          `
 					${cteSql}
 					SELECT
 						COUNT(*)::int AS total,
@@ -1061,25 +1078,25 @@ app.get("/", async (c) => {
 					FROM directory_rows directory
 					${baseWhereSql}
 				`,
-        summaryParams,
-      );
-      console.log(`[Patients/List] Summary query took ${Date.now() - startSummary}ms`);
-    } catch (e: any) {
-      console.error("[Patients/List] Summary Query Error:", {
-        message: e.message,
-        params: summaryParams,
-        baseWhere: baseWhereSql,
-      });
-      // Do not throw, return partial data
-      summaryResult = { rows: [] };
-    }
+          summaryParams
+        );
+        console.log(`[Patients/List] Summary query took ${Date.now() - startSummary}ms`);
+      } catch (e: any) {
+        console.error('[Patients/List] Summary Query Error:', {
+          message: e.message,
+          params: summaryParams,
+          baseWhere: baseWhereSql,
+        });
+        // Do not throw, return partial data
+        summaryResult = { rows: [] };
+      }
     };
 
     const runFacets = async () => {
-    try {
-      const startFacets = Date.now();
-      facetsResult = await pool.query(
-        `
+      try {
+        const startFacets = Date.now();
+        facetsResult = await pool.query(
+          `
 					SELECT
 						ARRAY(
 							SELECT DISTINCT pp.name
@@ -1124,32 +1141,32 @@ app.get("/", async (c) => {
 							ORDER BY 1
 						) AS partners
 				`,
-        [user.organizationId],
-      );
-      console.log(`[Patients/List] Facets query took ${Date.now() - startFacets}ms`);
-    } catch (e: any) {
-      console.error("[Patients/List] Facets Query Error:", e.message, e.stack);
-      facetsResult = { rows: [] };
-    }
+          [user.organizationId]
+        );
+        console.log(`[Patients/List] Facets query took ${Date.now() - startFacets}ms`);
+      } catch (e: any) {
+        console.error('[Patients/List] Facets Query Error:', e.message, e.stack);
+        facetsResult = { rows: [] };
+      }
     };
 
     const runTotal = async () => {
-    try {
-      const startTotal = Date.now();
-      totalResult = await pool.query(
-        `
+      try {
+        const startTotal = Date.now();
+        totalResult = await pool.query(
+          `
 					${cteSql}
 					SELECT COUNT(*)::int AS total
 					FROM directory_rows directory
 					${finalWhereSql}
 				`,
-        params,
-      );
-      console.log(`[Patients/List] Total query took ${Date.now() - startTotal}ms`);
-    } catch (e: any) {
-      console.error("[Patients/List] Total Query Error:", e.message, e.stack);
-      totalResult = { rows: [] };
-    }
+          params
+        );
+        console.log(`[Patients/List] Total query took ${Date.now() - startTotal}ms`);
+      } catch (e: any) {
+        console.error('[Patients/List] Total Query Error:', e.message, e.stack);
+        totalResult = { rows: [] };
+      }
     };
 
     await Promise.all([runData(), runSummary(), runFacets(), runTotal()]);
@@ -1185,7 +1202,7 @@ app.get("/", async (c) => {
       },
     });
   } catch (error) {
-    const requestId = c.get("requestId") || "unknown";
+    const requestId = c.get('requestId') || 'unknown';
     console.error(`[Patients/List] Critical Error [Req: ${requestId}]:`, error);
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : undefined;
@@ -1194,12 +1211,12 @@ app.get("/", async (c) => {
       {
         data: [],
         total: 0,
-        error: "Erro ao listar pacientes",
+        error: 'Erro ao listar pacientes',
         details: errorMessage,
         requestId,
-        stack: c.env.ENVIRONMENT !== "production" ? errorStack : undefined,
+        stack: c.env.ENVIRONMENT !== 'production' ? errorStack : undefined,
       },
-      500,
+      500
     );
   }
 });
@@ -1215,12 +1232,12 @@ app.get("/", async (c) => {
  * Contagem zero é devolvida como zero, nunca omitida: sumir com a opção faz a
  * pessoa concluir que o dado não existe, quando o que existe é a boa notícia.
  */
-app.get("/pending-counts", async (c) => {
-  const user = c.get("user");
+app.get('/pending-counts', async (c) => {
+  const user = c.get('user');
   const pool = createPool(c.env);
 
   try {
-    const result = await pool.query(buildPatientPendingCountsSql("$1"), [user.organizationId]);
+    const result = await pool.query(buildPatientPendingCountsSql('$1'), [user.organizationId]);
     const row = (result.rows[0] ?? {}) as Record<string, unknown>;
 
     return c.json({
@@ -1235,18 +1252,18 @@ app.get("/pending-counts", async (c) => {
         // o tamanho da base.
         total: Number(row.total ?? 0),
         contrato:
-          "cada contagem usa exatamente o mesmo predicado SQL que GET /api/patients?pending=<key> aplica na listagem",
+          'cada contagem usa exatamente o mesmo predicado SQL que GET /api/patients?pending=<key> aplica na listagem',
       },
     });
   } catch (error) {
-    console.error("[Patients/PendingCounts] Error:", error);
-    return c.json({ error: "Erro ao contar pendências" }, 500);
+    console.error('[Patients/PendingCounts] Error:', error);
+    return c.json({ error: 'Erro ao contar pendências' }, 500);
   }
 });
 
-app.get("/last-updated", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/last-updated', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
 
   try {
     const result = await db
@@ -1259,14 +1276,14 @@ app.get("/last-updated", async (c) => {
       data: { last_updated_at: lastUpdated ? String(lastUpdated) : null },
     });
   } catch (error) {
-    console.error("[Patients/LastUpdated] Error:", error);
+    console.error('[Patients/LastUpdated] Error:', error);
     return c.json({ data: { last_updated_at: null } });
   }
 });
 
-app.get("/birthdays", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/birthdays', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
 
   try {
     const result = await db
@@ -1289,21 +1306,21 @@ app.get("/birthdays", async (c) => {
           withTenant(patients, user.organizationId),
           sql`COALESCE(${patients.archived}, FALSE) = FALSE`,
           sql`EXTRACT(MONTH FROM ${patients.legacyDateOfBirth}) = EXTRACT(MONTH FROM CURRENT_DATE)`,
-          sql`EXTRACT(DAY FROM ${patients.legacyDateOfBirth}) = EXTRACT(DAY FROM CURRENT_DATE)`,
-        ),
+          sql`EXTRACT(DAY FROM ${patients.legacyDateOfBirth}) = EXTRACT(DAY FROM CURRENT_DATE)`
+        )
       );
 
-    c.header("Cache-Control", "no-cache");
+    c.header('Cache-Control', 'no-cache');
     return c.json({ data: result.map((row) => normalizePatientRow(row as DbRow)) });
   } catch (error: any) {
-    console.error("[Patients/Birthdays] Error:", error.message);
+    console.error('[Patients/Birthdays] Error:', error.message);
     return c.json({ data: [] });
   }
 });
 
-app.get("/by-profile/:profileId", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/by-profile/:profileId', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
   const { profileId } = c.req.param();
 
   try {
@@ -1316,16 +1333,16 @@ app.get("/by-profile/:profileId", async (c) => {
     const row = result[0];
     return c.json({ data: row ? normalizePatientRow(row as DbRow) : null });
   } catch (error) {
-    console.error("[Patients/ByProfile] Error:", error);
+    console.error('[Patients/ByProfile] Error:', error);
     return c.json({ data: null });
   }
 });
 
-app.post("/", async (c) => {
-  const user = c.get("user");
+app.post('/', async (c) => {
+  const user = c.get('user');
   const db = createDb(c.env);
 
-  console.log("[Patients/Create] Request received", {
+  console.log('[Patients/Create] Request received', {
     organizationId: user.organizationId,
     userId: user.uid,
   });
@@ -1334,7 +1351,7 @@ app.post("/", async (c) => {
 
   const fullName = trimmedString(body.full_name ?? body.name);
   if (!fullName) {
-    return c.json({ error: "Nome é obrigatório" }, 400);
+    return c.json({ error: 'Nome é obrigatório' }, 400);
   }
 
   try {
@@ -1351,13 +1368,13 @@ app.post("/", async (c) => {
         telefone: insertValues.phone ?? null,
         email: insertValues.email ?? null,
         cpf: insertValues.cpf ?? null,
-        lifecycleStage: "customer",
+        lifecycleStage: 'customer',
         ownerId: user.uid,
         origem: insertValues.origin ?? null,
       });
       (insertValues as any).contactId = contact.id;
     } catch (contactErr) {
-      console.warn("[Patients/Create] upsertContact falhou (segue sem):", contactErr);
+      console.warn('[Patients/Create] upsertContact falhou (segue sem):', contactErr);
     }
 
     const [patient] = await db
@@ -1366,8 +1383,8 @@ app.post("/", async (c) => {
       .returning();
 
     if (!patient) {
-      console.error("[Patients/Create] Insert failed - no patient returned from DB");
-      return c.json({ error: "Erro ao criar paciente: Nenhum dado retornado do banco." }, 500);
+      console.error('[Patients/Create] Insert failed - no patient returned from DB');
+      return c.json({ error: 'Erro ao criar paciente: Nenhum dado retornado do banco.' }, 500);
     }
 
     // Sincroniza primary_patient_id no contact + activity
@@ -1378,18 +1395,18 @@ app.post("/", async (c) => {
           `UPDATE contacts SET primary_patient_id = COALESCE(primary_patient_id, $1),
                                 updated_at = NOW()
             WHERE id = $2`,
-          [patient.id, (patient as any).contactId],
+          [patient.id, (patient as any).contactId]
         );
         await logContactActivity(pool, {
           organizationId: user.organizationId,
           contactId: (patient as any).contactId,
-          tipo: "patient_created",
-          titulo: "Paciente cadastrado",
+          tipo: 'patient_created',
+          titulo: 'Paciente cadastrado',
           refPatientId: patient.id,
           createdBy: user.uid,
         });
       } catch (err) {
-        console.warn("[Patients/Create] sync contact pós-insert falhou:", err);
+        console.warn('[Patients/Create] sync contact pós-insert falhou:', err);
       }
     }
 
@@ -1397,7 +1414,7 @@ app.post("/", async (c) => {
     triggerBackgroundEvent(
       c.env,
       c.executionCtx,
-      "patient.created",
+      'patient.created',
       {
         organizationId: user.organizationId,
         patientId: patient.id,
@@ -1405,29 +1422,29 @@ app.post("/", async (c) => {
         email: patient.email,
         phone: patient.phone,
       },
-      { id: user.uid },
+      { id: user.uid }
     );
 
     return c.json({ data: normalizePatientRow(patient as DbRow) }, 201);
   } catch (error) {
-    console.error("[Patients/Create] Error:", error);
-    console.error("[Patients/Create] Stack:", error instanceof Error ? error.stack : "N/A");
+    console.error('[Patients/Create] Error:', error);
+    console.error('[Patients/Create] Stack:', error instanceof Error ? error.stack : 'N/A');
     const { message, status } = dbErrorResponse(error);
     return c.json(
       {
-        error: status === 409 ? message : "Erro ao criar paciente",
+        error: status === 409 ? message : 'Erro ao criar paciente',
         details: message,
       },
-      status,
+      status
     );
   }
 });
 
-app.get("/:id/stats", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/:id/stats', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
   const { id } = c.req.param();
-  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+  if (!isUuid(id)) return c.json({ error: 'ID inválido' }, 400);
 
   try {
     // Drizzle approach for stats: using sql template literal for complex aggregation
@@ -1457,8 +1474,8 @@ app.get("/:id/stats", async (c) => {
         and(
           sql`patient_id = ${id}::uuid`,
           sql`organization_id = ${user.organizationId}::uuid`,
-          sql`deleted_at IS NULL`,
-        ),
+          sql`deleted_at IS NULL`
+        )
       );
 
     const stats = result[0] ?? {
@@ -1475,43 +1492,43 @@ app.get("/:id/stats", async (c) => {
       },
     });
   } catch (error) {
-    console.error("[Patients/Stats] Error:", error);
+    console.error('[Patients/Stats] Error:', error);
     return c.json({
       data: { totalSessions: 0, upcomingAppointments: 0, lastVisit: null },
     });
   }
 });
 
-app.get("/:id", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/:id', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
   const { id } = c.req.param();
-  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+  if (!isUuid(id)) return c.json({ error: 'ID inválido' }, 400);
 
   try {
     const conditions = withTenant(patients, user.organizationId, eq(patients.id, id));
     const result = await db.select().from(patients).where(conditions).limit(1);
     const row = result[0];
-    if (!row) return c.json({ error: "Paciente não encontrado" }, 404);
+    if (!row) return c.json({ error: 'Paciente não encontrado' }, 404);
 
     return c.json({ data: normalizePatientRow(row as DbRow) });
   } catch (error: any) {
-    console.error("[Patients/Get] Error:", error.message);
-    return c.json({ error: "Erro ao buscar paciente" }, 500);
+    console.error('[Patients/Get] Error:', error.message);
+    return c.json({ error: 'Erro ao buscar paciente' }, 500);
   }
 });
 
 const updatePatientHandler = async (c: any) => {
-  const user = c.get("user");
+  const user = c.get('user');
   const db = createDb(c.env);
   const { id } = c.req.param();
-  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+  if (!isUuid(id)) return c.json({ error: 'ID inválido' }, 400);
   const body = (await c.req.json()) as PatientPayload;
 
   try {
     const updateValues = buildPatientWritePayload(body, user.organizationId, false);
     if (Object.keys(updateValues).length === 0) {
-      return c.json({ error: "Nenhum campo para atualizar" }, 400);
+      return c.json({ error: 'Nenhum campo para atualizar' }, 400);
     }
 
     if ((body as any).version !== undefined) {
@@ -1538,50 +1555,50 @@ const updatePatientHandler = async (c: any) => {
           .where(withTenant(patients, user.organizationId, eq(patients.id, id)));
         if (check.length > 0) {
           return c.json(
-            { error: "Conflito de versão. O registro foi atualizado por outro usuário." },
-            409,
+            { error: 'Conflito de versão. O registro foi atualizado por outro usuário.' },
+            409
           );
         }
       }
-      return c.json({ error: "Paciente não encontrado" }, 404);
+      return c.json({ error: 'Paciente não encontrado' }, 404);
     }
     return c.json({ data: normalizePatientRow(row as DbRow) });
   } catch (error) {
-    console.error("[Patients/Update] Error:", error);
+    console.error('[Patients/Update] Error:', error);
     const { message, status } = dbErrorResponse(error);
     return c.json(
       {
-        error: status === 409 ? message : "Erro ao atualizar paciente",
+        error: status === 409 ? message : 'Erro ao atualizar paciente',
         details: message,
       },
-      status,
+      status
     );
   }
 };
 
-app.put("/:id", updatePatientHandler);
-app.patch("/:id", updatePatientHandler);
+app.put('/:id', updatePatientHandler);
+app.patch('/:id', updatePatientHandler);
 
-app.delete("/:id", async (c) => {
-  const user = c.get("user");
+app.delete('/:id', async (c) => {
+  const user = c.get('user');
   const db = createDb(c.env);
   const { id } = c.req.param();
-  const mode = c.req.query("mode"); // 'hard' for real deletion, restricted to admin
-  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+  const mode = c.req.query('mode'); // 'hard' for real deletion, restricted to admin
+  if (!isUuid(id)) return c.json({ error: 'ID inválido' }, 400);
 
-  const isAdmin = user.role === "admin" || user.email === "REDACTED_EMAIL";
+  const isAdmin = user.role === 'admin' || user.email === 'REDACTED_EMAIL';
 
   try {
-    if (isAdmin && mode === "hard") {
+    if (isAdmin && mode === 'hard') {
       console.log(
-        `[Patients/Delete] Hard delete requested by admin ${user.email} for patient ${id}`,
+        `[Patients/Delete] Hard delete requested by admin ${user.email} for patient ${id}`
       );
       const result = await db
         .delete(patients)
         .where(withTenant(patients, user.organizationId, eq(patients.id, id)))
         .returning({ id: patients.id });
 
-      if (!result.length) return c.json({ error: "Paciente não encontrado" }, 404);
+      if (!result.length) return c.json({ error: 'Paciente não encontrado' }, 404);
       return c.json({ success: true, deleted: true });
     }
 
@@ -1591,7 +1608,7 @@ app.delete("/:id", async (c) => {
       .update(patients)
       .set({
         isActive: false,
-        status: "Arquivado",
+        status: 'Arquivado',
         deletedAt: new Date(),
         updatedAt: new Date(),
       })
@@ -1599,23 +1616,23 @@ app.delete("/:id", async (c) => {
       .returning({ id: patients.id });
 
     const row = result[0];
-    if (!row) return c.json({ error: "Paciente não encontrado" }, 404);
+    if (!row) return c.json({ error: 'Paciente não encontrado' }, 404);
     return c.json({ success: true, archived: true });
   } catch (error) {
-    console.error("[Patients/Delete] Error:", error);
+    console.error('[Patients/Delete] Error:', error);
     return c.json(
       {
-        error: "Erro ao processar exclusão/arquivamento",
-        details: error instanceof Error ? error.message : "Erro desconhecido",
+        error: 'Erro ao processar exclusão/arquivamento',
+        details: error instanceof Error ? error.message : 'Erro desconhecido',
       },
-      500,
+      500
     );
   }
 });
 
-app.get("/:id/timeline", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/:id/timeline', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
   const { id } = c.req.param();
 
   try {
@@ -1636,7 +1653,7 @@ app.get("/:id/timeline", async (c) => {
       })
       .from(sql`communication_logs`)
       .where(
-        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`),
+        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`)
       );
 
     // 2. Fetch Appointments
@@ -1652,7 +1669,7 @@ app.get("/:id/timeline", async (c) => {
       })
       .from(sql`appointments`)
       .where(
-        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`),
+        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`)
       );
 
     // 3. Fetch Evolutions (SOAP) from real session records so the timeline can
@@ -1665,17 +1682,17 @@ app.get("/:id/timeline", async (c) => {
       .limit(50);
 
     const evolutions = sessionRows.map((row) => {
-      const observacao = typeof row.observacao === "string" ? row.observacao : "";
+      const observacao = typeof row.observacao === 'string' ? row.observacao : '';
       const preview = stripHtml(observacao);
 
       return {
         id: row.id,
-        entry_type: "evolution",
-        category: "clinical",
-        status: String(row.status ?? "draft"),
+        entry_type: 'evolution',
+        category: 'clinical',
+        status: String(row.status ?? 'draft'),
         created_at: new Date(row.createdAt).toISOString(),
         appointment_id: row.appointmentId ?? undefined,
-        record_date: row.date ? new Date(row.date).toISOString().split("T")[0] : undefined,
+        record_date: row.date ? new Date(row.date).toISOString().split('T')[0] : undefined,
         observacao,
         pain_scale: row.painScale ?? null,
         procedures: Array.isArray(row.procedures) ? row.procedures : [],
@@ -1704,13 +1721,13 @@ app.get("/:id/timeline", async (c) => {
         and(
           sql`linked_entity_type = 'patient'`,
           sql`linked_entity_id = ${id}::uuid`,
-          sql`organization_id = ${user.organizationId}::uuid`,
-        ),
+          sql`organization_id = ${user.organizationId}::uuid`
+        )
       );
 
     // 5. Mensagens WhatsApp — só para admins (fisios/estagiários não acessam CRM)
     let waMessages: Array<Record<string, unknown>> = [];
-    if (String(user.role ?? "").toLowerCase() === "admin") {
+    if (String(user.role ?? '').toLowerCase() === 'admin') {
       try {
         waMessages = await db
           .select({
@@ -1726,39 +1743,39 @@ app.get("/:id/timeline", async (c) => {
           .where(
             and(
               sql`m.organization_id = ${user.organizationId}::uuid`,
-              sql`m.conversation_id IN (SELECT id FROM wa_conversations WHERE patient_id = ${id}::uuid)`,
-            ),
+              sql`m.conversation_id IN (SELECT id FROM wa_conversations WHERE patient_id = ${id}::uuid)`
+            )
           )
           .orderBy(sql`m.created_at DESC`)
           .limit(30);
       } catch (err) {
-        console.error("[Patients/Timeline] wa_messages fetch failed (non-fatal):", err);
+        console.error('[Patients/Timeline] wa_messages fetch failed (non-fatal):', err);
       }
     }
 
     // Combine and Sort
     const timeline = [...comms, ...appointments, ...evolutions, ...taskRows, ...waMessages].sort(
-      (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
 
     return c.json({ data: timeline });
   } catch (error) {
-    console.error("[Patients/Timeline] Error:", error);
+    console.error('[Patients/Timeline] Error:', error);
     return c.json(
       {
-        error: "Erro ao carregar linha do tempo",
-        details: error instanceof Error ? error.message : "Erro desconhecido",
+        error: 'Erro ao carregar linha do tempo',
+        details: error instanceof Error ? error.message : 'Erro desconhecido',
       },
-      500,
+      500
     );
   }
 });
 
-app.get("/:id/export", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "read");
+app.get('/:id/export', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'read');
   const { id } = c.req.param();
-  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+  if (!isUuid(id)) return c.json({ error: 'ID inválido' }, 400);
 
   try {
     // 1. Dados Básicos
@@ -1769,14 +1786,14 @@ app.get("/:id/export", async (c) => {
       .limit(1);
 
     const patient = patientResult[0];
-    if (!patient) return c.json({ error: "Paciente não encontrado" }, 404);
+    if (!patient) return c.json({ error: 'Paciente não encontrado' }, 404);
 
     // 2. Prontuários (Medical Records) e suas sub-entidades
     const medicalRecords = await db
       .select()
       .from(sql`medical_records`)
       .where(
-        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`),
+        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`)
       );
 
     // 3. Sessões e Evoluções (SOAP)
@@ -1790,7 +1807,7 @@ app.get("/:id/export", async (c) => {
       .select()
       .from(sql`appointments`)
       .where(
-        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`),
+        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`)
       );
 
     // 5. Histórico Financeiro
@@ -1798,7 +1815,7 @@ app.get("/:id/export", async (c) => {
       .select()
       .from(sql`payments`)
       .where(
-        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`),
+        and(sql`patient_id = ${id}::uuid`, sql`organization_id = ${user.organizationId}::uuid`)
       );
 
     const exportData = {
@@ -1810,26 +1827,26 @@ app.get("/:id/export", async (c) => {
       appointments: patientAppointments,
       financialHistory,
       legalNotice:
-        "Este arquivo contém dados sensíveis protegidos pela LGPD. O uso indevido destas informações é de responsabilidade do portador.",
+        'Este arquivo contém dados sensíveis protegidos pela LGPD. O uso indevido destas informações é de responsabilidade do portador.',
     };
 
     return c.json({ data: exportData });
   } catch (error) {
-    console.error("[Patients/Export] Error:", error);
-    return c.json({ error: "Erro ao exportar dados do paciente" }, 500);
+    console.error('[Patients/Export] Error:', error);
+    return c.json({ error: 'Erro ao exportar dados do paciente' }, 500);
   }
 });
 
 // LGPD Direito ao Esquecimento — anonimização irreversível
-app.post("/:id/forget", async (c) => {
-  const user = c.get("user");
-  const db = createDb(c.env, "write");
+app.post('/:id/forget', async (c) => {
+  const user = c.get('user');
+  const db = createDb(c.env, 'write');
   const { id } = c.req.param();
-  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+  if (!isUuid(id)) return c.json({ error: 'ID inválido' }, 400);
 
   const role = (user as any).role;
-  if (role !== "admin" && role !== "owner") {
-    return c.json({ error: "Apenas administradores podem executar anonimização LGPD" }, 403);
+  if (role !== 'admin' && role !== 'owner') {
+    return c.json({ error: 'Apenas administradores podem executar anonimização LGPD' }, 403);
   }
 
   try {
@@ -1840,17 +1857,17 @@ app.post("/:id/forget", async (c) => {
       .limit(1);
 
     const patient = patientResult[0];
-    if (!patient) return c.json({ error: "Paciente não encontrado" }, 404);
+    if (!patient) return c.json({ error: 'Paciente não encontrado' }, 404);
 
     // Hash determinístico do ID para permitir referências estatísticas sem reidentificação
     const hashSeed = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(`${user.organizationId}:${id}:forget`),
+      'SHA-256',
+      new TextEncoder().encode(`${user.organizationId}:${id}:forget`)
     );
     const anonSuffix = Array.from(new Uint8Array(hashSeed))
       .slice(0, 4)
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
 
     const anonEmail = `anonimizado-${anonSuffix}@lgpd.invalid`;
     const anonName = `Paciente Anonimizado ${anonSuffix}`;
@@ -1871,7 +1888,7 @@ app.post("/:id/forget", async (c) => {
         insuranceNumber: null,
         profession: null,
         isActive: false,
-        status: "Anonimizado",
+        status: 'Anonimizado',
         deletedAt: new Date(),
         updatedAt: new Date(),
       } as any)
@@ -1896,12 +1913,199 @@ app.post("/:id/forget", async (c) => {
       anonymized: true,
       anonSuffix,
       message:
-        "Dados pessoais anonimizados. Histórico clínico mantido sob pseudônimo para fins estatísticos.",
+        'Dados pessoais anonimizados. Histórico clínico mantido sob pseudônimo para fins estatísticos.',
     });
   } catch (error) {
-    console.error("[Patients/Forget] Error:", error);
-    return c.json({ error: "Erro ao anonimizar dados do paciente" }, 500);
+    console.error('[Patients/Forget] Error:', error);
+    return c.json({ error: 'Erro ao anonimizar dados do paciente' }, 500);
   }
+});
+
+// ===== ATRIBUIÇÕES DE PROTOCOLO =====
+app.get('/:patientId/protocols', requireAuth, async (c) => {
+  const user = c.get('user');
+  const { patientId } = c.req.param();
+  if (!isUuid(patientId)) return c.json({ error: 'Paciente inválido' }, 400);
+
+  const db = createDb(c.env, 'read');
+  const [patient] = await db
+    .select({ id: patients.id })
+    .from(patients)
+    .where(withTenant(patients, user.organizationId, eq(patients.id, patientId)))
+    .limit(1);
+  if (!patient) return c.json({ error: 'Paciente não encontrado' }, 404);
+
+  const data = await db
+    .select({
+      id: patientProtocols.id,
+      organizationId: patientProtocols.organizationId,
+      patientId: patientProtocols.patientId,
+      protocolId: patientProtocols.protocolId,
+      professionalId: patientProtocols.professionalId,
+      startDate: patientProtocols.startDate,
+      endDate: patientProtocols.endDate,
+      status: patientProtocols.status,
+      progress: patientProtocols.progress,
+      currentPhase: patientProtocols.currentPhase,
+      notes: patientProtocols.notes,
+      createdAt: patientProtocols.createdAt,
+      updatedAt: patientProtocols.updatedAt,
+      protocol: {
+        id: exerciseProtocols.id,
+        name: exerciseProtocols.name,
+        conditionName: exerciseProtocols.conditionName,
+        weeksTotal: exerciseProtocols.weeksTotal,
+        phases: exerciseProtocols.phases,
+        evidenceLevel: exerciseProtocols.evidenceLevel,
+      },
+    })
+    .from(patientProtocols)
+    .innerJoin(exerciseProtocols, eq(patientProtocols.protocolId, exerciseProtocols.id))
+    .where(
+      withTenant(patientProtocols, user.organizationId, eq(patientProtocols.patientId, patientId))
+    )
+    .orderBy(desc(patientProtocols.createdAt));
+
+  return c.json({ data });
+});
+
+app.post('/:patientId/protocols', requireAuth, async (c) => {
+  const user = c.get('user');
+  const { patientId } = c.req.param();
+  if (!isUuid(patientId)) return c.json({ error: 'Paciente inválido' }, 400);
+
+  const parsed = createPatientProtocolSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return c.json({ error: 'Dados de protocolo inválidos', issues: parsed.error.flatten() }, 400);
+  }
+
+  const db = createDb(c.env);
+  const [patient, protocol] = await Promise.all([
+    db
+      .select({ id: patients.id })
+      .from(patients)
+      .where(withTenant(patients, user.organizationId, eq(patients.id, patientId)))
+      .limit(1)
+      .then((rows) => rows[0]),
+    db
+      .select({
+        id: exerciseProtocols.id,
+        phases: exerciseProtocols.phases,
+      })
+      .from(exerciseProtocols)
+      .where(
+        and(
+          eq(exerciseProtocols.id, parsed.data.protocolId),
+          eq(exerciseProtocols.isActive, true),
+          or(
+            eq(exerciseProtocols.isPublic, true),
+            eq(exerciseProtocols.organizationId, user.organizationId)
+          )
+        )
+      )
+      .limit(1)
+      .then((rows) => rows[0]),
+  ]);
+
+  if (!patient) return c.json({ error: 'Paciente não encontrado' }, 404);
+  if (!protocol) return c.json({ error: 'Protocolo não encontrado' }, 404);
+
+  try {
+    const [created] = await db
+      .insert(patientProtocols)
+      .values({
+        organizationId: user.organizationId,
+        patientId,
+        protocolId: protocol.id,
+        professionalId: user.uid,
+        startDate: parsed.data.startDate,
+        currentPhase: parsed.data.currentPhase ?? protocol.phases?.[0]?.name ?? null,
+        notes: parsed.data.notes ?? null,
+      })
+      .returning();
+    return c.json({ data: created }, 201);
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') {
+      return c.json({ error: 'Este protocolo já está ativo para o paciente' }, 409);
+    }
+    console.error('[Patients/Protocols] create failed', {
+      patientId,
+      protocolId: parsed.data.protocolId,
+      organizationId: user.organizationId,
+      error,
+    });
+    return c.json({ error: 'Não foi possível aplicar o protocolo' }, 500);
+  }
+});
+
+app.on(['PATCH', 'PUT'], '/:patientId/protocols/:assignmentId', requireAuth, async (c) => {
+  const user = c.get('user');
+  const { patientId, assignmentId } = c.req.param();
+  if (!isUuid(patientId) || !isUuid(assignmentId)) {
+    return c.json({ error: 'Identificador inválido' }, 400);
+  }
+
+  const parsed = updatePatientProtocolSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return c.json({ error: 'Alterações inválidas', issues: parsed.error.flatten() }, 400);
+  }
+
+  const update = {
+    ...parsed.data,
+    endDate:
+      parsed.data.endDate ??
+      (parsed.data.status === 'completed' || parsed.data.status === 'cancelled'
+        ? new Date().toISOString().slice(0, 10)
+        : undefined),
+    updatedAt: new Date(),
+  };
+
+  const db = createDb(c.env);
+  const [updated] = await db
+    .update(patientProtocols)
+    .set(update)
+    .where(
+      withTenant(
+        patientProtocols,
+        user.organizationId,
+        eq(patientProtocols.id, assignmentId),
+        eq(patientProtocols.patientId, patientId)
+      )
+    )
+    .returning();
+
+  if (!updated) return c.json({ error: 'Atribuição não encontrada' }, 404);
+  return c.json({ data: updated });
+});
+
+app.delete('/:patientId/protocols/:assignmentId', requireAuth, async (c) => {
+  const user = c.get('user');
+  const { patientId, assignmentId } = c.req.param();
+  if (!isUuid(patientId) || !isUuid(assignmentId)) {
+    return c.json({ error: 'Identificador inválido' }, 400);
+  }
+
+  const db = createDb(c.env);
+  const [removed] = await db
+    .update(patientProtocols)
+    .set({
+      status: 'cancelled',
+      endDate: new Date().toISOString().slice(0, 10),
+      deletedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      withTenant(
+        patientProtocols,
+        user.organizationId,
+        eq(patientProtocols.id, assignmentId),
+        eq(patientProtocols.patientId, patientId)
+      )
+    )
+    .returning({ id: patientProtocols.id });
+
+  if (!removed) return c.json({ error: 'Atribuição não encontrada' }, 404);
+  return c.json({ data: { id: removed.id, deleted: true } });
 });
 
 registerPatientClinicalDetailRoutes(app);

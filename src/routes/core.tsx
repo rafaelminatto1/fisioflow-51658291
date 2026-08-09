@@ -15,7 +15,6 @@ const GoogleCallback = lazy(
 
 // Lazy loads - Core pages
 const Schedule = lazy(() => import(/* webpackChunkName: "schedule" */ "@/pages/Schedule"));
-const Index = lazy(() => import(/* webpackChunkName: "dashboard" */ "@/pages/Index"));
 const Patients = lazy(() => import(/* webpackChunkName: "patients" */ "@/pages/Patients"));
 const Exercises = lazy(() => import(/* webpackChunkName: "exercises" */ "@/pages/Exercises"));
 // Exercises sub-pages (children of /exercises layout route via <Outlet/> in Exercises.tsx)
@@ -90,7 +89,10 @@ const AvaliacaoInicial = lazy(
   () => import(/* webpackChunkName: "avaliacao-inicial" */ "@/pages/AvaliacaoInicial"),
 );
 const BoardsMain = lazy(
-  () => import(/* webpackChunkName: "boards-main" */ "@/pages/Boards"),
+  () => import(/* webpackChunkName: "boards-main" */ "@/pages/BoardsMain"),
+);
+const BoardDetail = lazy(
+  () => import(/* webpackChunkName: "boards-detail" */ "@/pages/BoardDetail"),
 );
 
 const semanticExerciseSearchElement = (
@@ -163,6 +165,26 @@ export const coreRoutes = (
         <RouteErrorBoundary routeName="BoardsMain">
           <ProtectedRoute>
             <BoardsMain />
+          </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
+    <Route
+      path="/boards/new"
+      element={
+        <RouteErrorBoundary routeName="BoardCreate">
+          <ProtectedRoute>
+            <BoardDetail />
+          </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
+    <Route
+      path="/boards/:boardId"
+      element={
+        <RouteErrorBoundary routeName="BoardDetail">
+          <ProtectedRoute>
+            <BoardDetail />
           </ProtectedRoute>
         </RouteErrorBoundary>
       }

@@ -19,7 +19,7 @@ const App = () => {
 
       // Known route prefixes for 404 detection
       const knownPrefixes = [
-        "/", "/dashboard", "/welcome", "/auth", "/pre-cadastro",
+        "/", "/welcome", "/auth", "/pre-cadastro",
         "/feedback-pre-cadastro", "/pending-approval", "/privacidade", "/privacy",
         "/pacientes", "/patients", "/patient-evolution", "/patient-evolution-report",
         "/session-evolution", "/financial", "/financeiro", "/agenda", "/schedule",

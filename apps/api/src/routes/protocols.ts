@@ -7,24 +7,30 @@
  * DELETE /api/protocols/:id      — excluir protocolo (auth)
  */
 
-import { exerciseProtocols, protocolExercises } from "@fisioflow/db";
-import { and, eq, or, sql } from "drizzle-orm";
-import { Hono } from "hono";
-import { type AuthVariables, requireAuth } from "../lib/auth";
-import { createDb } from "../lib/db";
-import { searchFilter } from "../lib/db-utils";
-import { removeProtocolFromIndex, syncProtocolToIndex } from "../lib/contentIndexing";
-import type { Env } from "../types/env";
+import {
+  exerciseProtocols,
+  patientProtocols,
+  patients,
+  protocolExercises,
+  sessions,
+} from '@fisioflow/db';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { type AuthVariables, requireAuth } from '../lib/auth';
+import { createDb } from '../lib/db';
+import { searchFilter } from '../lib/db-utils';
+import { removeProtocolFromIndex, syncProtocolToIndex } from '../lib/contentIndexing';
+import type { Env } from '../types/env';
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
 const KV_TTL = 3600;
-const KV_LIST_PREFIX = "protocols:v1:list:";
+const KV_LIST_PREFIX = 'protocols:v1:list:';
 
 async function kvGet(env: Env, key: string): Promise<unknown | null> {
   if (!env.FISIOFLOW_CONFIG) return null;
   try {
-    return await env.FISIOFLOW_CONFIG.get(key, "json");
+    return await env.FISIOFLOW_CONFIG.get(key, 'json');
   } catch {
     return null;
   }
@@ -46,8 +52,8 @@ async function kvDelete(env: Env, ...keys: string[]): Promise<void> {
 }
 
 // ===== LISTA DE PROTOCOLOS =====
-app.get("/", async (c) => {
-  const { q, type, evidenceLevel, icd10, page = "1", limit = "20", professionalId } = c.req.query();
+app.get('/', async (c) => {
+  const { q, type, evidenceLevel, icd10, page = '1', limit = '20', professionalId } = c.req.query();
 
   // Cache only unfiltered public protocol lists
   const isDefaultQuery = !q && !type && !evidenceLevel && !icd10 && !professionalId;
@@ -76,18 +82,18 @@ app.get("/", async (c) => {
       eq(
         exerciseProtocols.protocolType,
         type as
-          | "pos_operatorio"
-          | "patologia"
-          | "preventivo"
-          | "esportivo"
-          | "funcional"
-          | "neurologico"
-          | "respiratorio",
-      ),
+          | 'pos_operatorio'
+          | 'patologia'
+          | 'preventivo'
+          | 'esportivo'
+          | 'funcional'
+          | 'neurologico'
+          | 'respiratorio'
+      )
     );
   }
   if (evidenceLevel) {
-    conditions.push(eq(exerciseProtocols.evidenceLevel, evidenceLevel as "A" | "B" | "C" | "D"));
+    conditions.push(eq(exerciseProtocols.evidenceLevel, evidenceLevel as 'A' | 'B' | 'C' | 'D'));
   }
 
   const where = and(...conditions);
@@ -140,16 +146,98 @@ app.get("/", async (c) => {
 });
 
 // ===== DETALHE DO PROTOCOLO =====
-app.get("/:id", async (c) => {
-  const db = await createDb(c.env);
-  const rawId = c.req.param("id") || "";
-  const id = rawId.trim();
-  
-  if (!id || id === "undefined" || id === "null") {
-    return c.json({ error: "ID inválido" }, 400);
+app.get('/:id/operations', requireAuth, async (c) => {
+  const user = c.get('user');
+  const id = (c.req.param('id') || '').trim();
+  if (!id || id === 'undefined' || id === 'null') {
+    return c.json({ error: 'ID inválido' }, 400);
   }
 
-  const professionalId = c.req.header("x-professional-id") || c.req.query("professionalId");
+  const db = await createDb(c.env, 'read');
+  const [protocol] = await db
+    .select({ id: exerciseProtocols.id })
+    .from(exerciseProtocols)
+    .where(
+      and(
+        or(eq(exerciseProtocols.id, id), eq(exerciseProtocols.slug, id)),
+        eq(exerciseProtocols.isActive, true),
+        or(
+          eq(exerciseProtocols.isPublic, true),
+          eq(exerciseProtocols.organizationId, user.organizationId)
+        )
+      )
+    )
+    .limit(1);
+
+  if (!protocol) return c.json({ error: 'Protocolo não encontrado' }, 404);
+
+  const activePatients = await db
+    .select({
+      assignmentId: patientProtocols.id,
+      patientId: patients.id,
+      patientName: patients.fullName,
+      patientPhotoUrl: patients.photoUrl,
+      startDate: patientProtocols.startDate,
+      progress: patientProtocols.progress,
+      currentPhase: patientProtocols.currentPhase,
+      updatedAt: patientProtocols.updatedAt,
+    })
+    .from(patientProtocols)
+    .innerJoin(patients, eq(patientProtocols.patientId, patients.id))
+    .where(
+      and(
+        eq(patientProtocols.organizationId, user.organizationId),
+        eq(patientProtocols.protocolId, protocol.id),
+        eq(patientProtocols.status, 'active'),
+        isNull(patientProtocols.deletedAt)
+      )
+    )
+    .orderBy(patientProtocols.updatedAt);
+
+  const [clinical] = await db
+    .select({
+      sessions: sql<number>`count(${sessions.id})::int`,
+      averagePain: sql<number | null>`round(avg(${sessions.painScale})::numeric, 1)`,
+      lastSessionAt: sql<string | null>`max(${sessions.date})::text`,
+    })
+    .from(sessions)
+    .innerJoin(patientProtocols, eq(sessions.patientId, patientProtocols.patientId))
+    .where(
+      and(
+        eq(patientProtocols.organizationId, user.organizationId),
+        eq(patientProtocols.protocolId, protocol.id),
+        eq(patientProtocols.status, 'active'),
+        isNull(patientProtocols.deletedAt),
+        sql`${sessions.date}::date >= ${patientProtocols.startDate}`
+      )
+    );
+
+  const averageProgress = activePatients.length
+    ? Math.round(
+        activePatients.reduce((sum, assignment) => sum + assignment.progress, 0) /
+          activePatients.length
+      )
+    : 0;
+
+  return c.json({
+    data: {
+      activePatients,
+      summary: { activeCount: activePatients.length, averageProgress },
+      clinical: clinical ?? { sessions: 0, averagePain: null, lastSessionAt: null },
+    },
+  });
+});
+
+app.get('/:id', async (c) => {
+  const db = await createDb(c.env);
+  const rawId = c.req.param('id') || '';
+  const id = rawId.trim();
+
+  if (!id || id === 'undefined' || id === 'null') {
+    return c.json({ error: 'ID inválido' }, 400);
+  }
+
+  const professionalId = c.req.header('x-professional-id') || c.req.query('professionalId');
   const condition = or(eq(exerciseProtocols.id, id), eq(exerciseProtocols.slug, id));
 
   const visibilityCondition = professionalId
@@ -160,16 +248,10 @@ app.get("/:id", async (c) => {
     const protocol = await db
       .select()
       .from(exerciseProtocols)
-      .where(
-        and(
-          condition,
-          eq(exerciseProtocols.isActive, true),
-          visibilityCondition
-        )
-      )
+      .where(and(condition, eq(exerciseProtocols.isActive, true), visibilityCondition))
       .limit(1);
 
-    if (!protocol.length) return c.json({ error: "Protocolo não encontrado" }, 404);
+    if (!protocol.length) return c.json({ error: 'Protocolo não encontrado' }, 404);
 
     const protocolExs = await db
       .select()
@@ -184,24 +266,24 @@ app.get("/:id", async (c) => {
       },
     });
   } catch (error: any) {
-    console.error("[API/Protocols] Error fetching protocol:", error);
-    return c.json({ error: "Erro interno", details: error.message }, 500);
+    console.error('[API/Protocols] Error fetching protocol:', error);
+    return c.json({ error: 'Erro interno', details: error.message }, 500);
   }
 });
 
 // ===== CRIAR PROTOCOLO (AUTH) =====
-app.post("/", requireAuth, async (c) => {
-  const user = c.get("user");
+app.post('/', requireAuth, async (c) => {
+  const user = c.get('user');
   const db = await createDb(c.env);
   const body = await c.req.json();
 
   // Gerar slug a partir do nome
   const slug = body.name
     ?.toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 
   const [created] = await db
     .insert(exerciseProtocols)
@@ -229,7 +311,7 @@ app.post("/", requireAuth, async (c) => {
     })
     .returning();
 
-  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + "p1:l20", KV_LIST_PREFIX + "p1:l500"));
+  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + 'p1:l20', KV_LIST_PREFIX + 'p1:l500'));
   c.executionCtx.waitUntil(syncProtocolToIndex(c.env, created.id));
   return c.json({ data: created }, 201);
 });
@@ -243,8 +325,8 @@ app.post("/", requireAuth, async (c) => {
  *
  * A tela de protocolos do app já oferecia "duplicar" e recebia 404.
  */
-app.post("/:id/duplicate", requireAuth, async (c) => {
-  const user = c.get("user");
+app.post('/:id/duplicate', requireAuth, async (c) => {
+  const user = c.get('user');
   const db = await createDb(c.env);
   const { id } = c.req.param();
 
@@ -257,22 +339,22 @@ app.post("/:id/duplicate", requireAuth, async (c) => {
         // Só dá para copiar o que se pode ver: público do catálogo ou da própria org.
         or(
           eq(exerciseProtocols.isPublic, true),
-          eq(exerciseProtocols.organizationId, user.organizationId),
-        ),
-      ),
+          eq(exerciseProtocols.organizationId, user.organizationId)
+        )
+      )
     )
     .limit(1);
 
-  if (!source) return c.json({ error: "Protocolo não encontrado" }, 404);
+  if (!source) return c.json({ error: 'Protocolo não encontrado' }, 404);
 
   const name = `${source.name} (cópia)`;
   const slug = `${
     name
       .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") || "protocolo"
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'protocolo'
   }-${Date.now()}`;
 
   const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = source as any;
@@ -289,12 +371,12 @@ app.post("/:id/duplicate", requireAuth, async (c) => {
     })
     .returning();
 
-  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + "p1:l20", KV_LIST_PREFIX + "p1:l500"));
+  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + 'p1:l20', KV_LIST_PREFIX + 'p1:l500'));
   return c.json({ data: created }, 201);
 });
 
 // ===== ATUALIZAR PROTOCOLO (AUTH) =====
-app.put("/:id", requireAuth, async (c) => {
+app.put('/:id', requireAuth, async (c) => {
   const db = await createDb(c.env);
   const { id } = c.req.param();
   const body = await c.req.json();
@@ -307,7 +389,7 @@ app.put("/:id", requireAuth, async (c) => {
       .where(eq(exerciseProtocols.id, id))
       .limit(1);
 
-    if (!existing.length) return c.json({ error: "Protocolo não encontrado" }, 404);
+    if (!existing.length) return c.json({ error: 'Protocolo não encontrado' }, 404);
 
     const clientDate = new Date(body.updatedAt);
     const serverDate = existing[0].updatedAt;
@@ -320,10 +402,10 @@ app.put("/:id", requireAuth, async (c) => {
         .limit(1);
       return c.json(
         {
-          error: "Conflito de versão. Os dados foram atualizados por outro usuário.",
+          error: 'Conflito de versão. Os dados foram atualizados por outro usuário.',
           serverData: currentData[0],
         },
-        409,
+        409
       );
     }
   }
@@ -331,23 +413,23 @@ app.put("/:id", requireAuth, async (c) => {
   // Campos permitidos para atualização
   const updateData: Record<string, unknown> = {};
   const allowedFields = [
-    "name",
-    "conditionName",
-    "protocolType",
-    "evidenceLevel",
-    "description",
-    "objectives",
-    "contraindications",
-    "weeksTotal",
-    "phases",
-    "milestones",
-    "restrictions",
-    "progressionCriteria",
-    "references",
-    "icd10Codes",
-    "tags",
-    "clinicalTests",
-    "isPublic",
+    'name',
+    'conditionName',
+    'protocolType',
+    'evidenceLevel',
+    'description',
+    'objectives',
+    'contraindications',
+    'weeksTotal',
+    'phases',
+    'milestones',
+    'restrictions',
+    'progressionCriteria',
+    'references',
+    'icd10Codes',
+    'tags',
+    'clinicalTests',
+    'isPublic',
   ];
 
   for (const field of allowedFields) {
@@ -360,10 +442,10 @@ app.put("/:id", requireAuth, async (c) => {
   if (body.name) {
     updateData.slug = body.name
       .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
   }
 
   updateData.updatedAt = new Date();
@@ -374,15 +456,15 @@ app.put("/:id", requireAuth, async (c) => {
     .where(eq(exerciseProtocols.id, id))
     .returning();
 
-  if (!updated) return c.json({ error: "Protocolo não encontrado" }, 404);
+  if (!updated) return c.json({ error: 'Protocolo não encontrado' }, 404);
 
-  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + "p1:l20", KV_LIST_PREFIX + "p1:l500"));
+  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + 'p1:l20', KV_LIST_PREFIX + 'p1:l500'));
   c.executionCtx.waitUntil(syncProtocolToIndex(c.env, id));
   return c.json({ data: updated });
 });
 
 // ===== EXCLUIR PROTOCOLO (AUTH, soft-delete) =====
-app.delete("/:id", requireAuth, async (c) => {
+app.delete('/:id', requireAuth, async (c) => {
   const db = await createDb(c.env);
   const { id } = c.req.param();
 
@@ -392,16 +474,16 @@ app.delete("/:id", requireAuth, async (c) => {
     .where(eq(exerciseProtocols.id, id))
     .returning({ id: exerciseProtocols.id });
 
-  if (!deleted) return c.json({ error: "Protocolo não encontrado" }, 404);
+  if (!deleted) return c.json({ error: 'Protocolo não encontrado' }, 404);
 
-  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + "p1:l20", KV_LIST_PREFIX + "p1:l500"));
+  c.executionCtx.waitUntil(kvDelete(c.env, KV_LIST_PREFIX + 'p1:l20', KV_LIST_PREFIX + 'p1:l500'));
   c.executionCtx.waitUntil(removeProtocolFromIndex(c.env, id));
   return c.json({ success: true });
 });
 
 // ===== ADICIONAR EXERCÍCIO AO PROTOCOLO =====
-app.post("/:id/exercises", requireAuth, async (c) => {
-  const user = c.get("user");
+app.post('/:id/exercises', requireAuth, async (c) => {
+  const user = c.get('user');
   const db = await createDb(c.env);
   const { id } = c.req.param();
   const body = await c.req.json();
@@ -412,7 +494,7 @@ app.post("/:id/exercises", requireAuth, async (c) => {
     .where(eq(exerciseProtocols.id, id))
     .limit(1);
 
-  if (!existingProtocol.length) return c.json({ error: "Protocolo não encontrado" }, 404);
+  if (!existingProtocol.length) return c.json({ error: 'Protocolo não encontrado' }, 404);
 
   const [created] = await db
     .insert(protocolExercises)
@@ -440,7 +522,7 @@ app.post("/:id/exercises", requireAuth, async (c) => {
 });
 
 // ===== ATUALIZAR EXERCÍCIO DO PROTOCOLO =====
-app.put("/:id/exercises/:exerciseId", requireAuth, async (c) => {
+app.put('/:id/exercises/:exerciseId', requireAuth, async (c) => {
   const db = await createDb(c.env);
   const { id, exerciseId } = c.req.param();
   const body = await c.req.json();
@@ -452,7 +534,7 @@ app.put("/:id/exercises/:exerciseId", requireAuth, async (c) => {
       .where(and(eq(protocolExercises.id, exerciseId), eq(protocolExercises.protocolId, id)))
       .limit(1);
 
-    if (!existing.length) return c.json({ error: "Exercício do protocolo não encontrado" }, 404);
+    if (!existing.length) return c.json({ error: 'Exercício do protocolo não encontrado' }, 404);
 
     const clientDate = new Date(body.updatedAt);
     const serverDate = existing[0].updatedAt;
@@ -465,24 +547,24 @@ app.put("/:id/exercises/:exerciseId", requireAuth, async (c) => {
         .limit(1);
       return c.json(
         {
-          error: "Conflito de versão. Os dados foram atualizados por outro usuário.",
+          error: 'Conflito de versão. Os dados foram atualizados por outro usuário.',
           serverData: currentData[0],
         },
-        409,
+        409
       );
     }
   }
 
   const updateData: Record<string, unknown> = {};
   const allowedFields = [
-    "phaseWeekStart",
-    "phaseWeekEnd",
-    "setsRecommended",
-    "repsRecommended",
-    "durationSeconds",
-    "frequencyPerWeek",
-    "progressionNotes",
-    "orderIndex",
+    'phaseWeekStart',
+    'phaseWeekEnd',
+    'setsRecommended',
+    'repsRecommended',
+    'durationSeconds',
+    'frequencyPerWeek',
+    'progressionNotes',
+    'orderIndex',
   ];
 
   for (const field of allowedFields) {
@@ -499,7 +581,7 @@ app.put("/:id/exercises/:exerciseId", requireAuth, async (c) => {
     .where(and(eq(protocolExercises.id, exerciseId), eq(protocolExercises.protocolId, id)))
     .returning();
 
-  if (!updated) return c.json({ error: "Exercício do protocolo não encontrado" }, 404);
+  if (!updated) return c.json({ error: 'Exercício do protocolo não encontrado' }, 404);
 
   await db
     .update(exerciseProtocols)
@@ -510,7 +592,7 @@ app.put("/:id/exercises/:exerciseId", requireAuth, async (c) => {
 });
 
 // ===== REMOVER EXERCÍCIO DO PROTOCOLO =====
-app.delete("/:id/exercises/:exerciseId", requireAuth, async (c) => {
+app.delete('/:id/exercises/:exerciseId', requireAuth, async (c) => {
   const db = await createDb(c.env);
   const { id, exerciseId } = c.req.param();
 
@@ -519,7 +601,7 @@ app.delete("/:id/exercises/:exerciseId", requireAuth, async (c) => {
     .where(and(eq(protocolExercises.id, exerciseId), eq(protocolExercises.protocolId, id)))
     .returning({ id: protocolExercises.id });
 
-  if (!deleted) return c.json({ error: "Exercício do protocolo não encontrado" }, 404);
+  if (!deleted) return c.json({ error: 'Exercício do protocolo não encontrado' }, 404);
 
   await db
     .update(exerciseProtocols)
