@@ -35,17 +35,19 @@ function insertClinicalBlock(
   title: string,
   nextBlockType: "bulletList" | "paragraph" | "taskList",
   defaultItems?: string[],
+  clinicalType?: string,
 ) {
   let nextBlockHtml = "";
 
   if (nextBlockType === "bulletList") {
     nextBlockHtml = "<ul><li><p></p></li></ul>";
   } else if (nextBlockType === "taskList") {
+    const attr = clinicalType ? ` data-clinical-type="${clinicalType}"` : "";
     const itemsHtml = defaultItems
       ? defaultItems
-          .map((item) => `<li data-type="taskItem" data-checked="false"><p>${item}</p></li>`)
+          .map((item) => `<li data-type="taskItem" data-checked="false"${attr}><p>${item}</p></li>`)
           .join("")
-      : '<li data-type="taskItem" data-checked="false"><p></p></li>';
+      : `<li data-type="taskItem" data-checked="false"${attr}><p></p></li>`;
     nextBlockHtml = `<ul data-type="taskList">${itemsHtml}</ul>`;
   } else {
     nextBlockHtml = "<p></p>";
@@ -248,7 +250,7 @@ export const getSuggestionItems = ({
         insertClinicalBlock(editor, range, "📋", "Procedimentos", "taskList", [
           "Avaliação inicial",
           "Ultrassom terapêutico — 10 min",
-        ]);
+        ], "procedures");
       },
     },
     {
@@ -261,7 +263,7 @@ export const getSuggestionItems = ({
         insertClinicalBlock(editor, range, "🏋️", "Exercícios", "taskList", [
           "Alongamento cervical — 3x15 rep",
           "Fortalecimento quadríceps — 3x10 rep",
-        ]);
+        ], "exercises");
       },
     },
     {
@@ -274,7 +276,7 @@ export const getSuggestionItems = ({
       command: ({ editor, range }: any) => {
         insertClinicalBlock(editor, range, "🏠", "Exercícios para Casa", "taskList", [
           "Mobilidade de quadril — 3x10 rep",
-        ]);
+        ], "exercises");
       },
     },
     {
