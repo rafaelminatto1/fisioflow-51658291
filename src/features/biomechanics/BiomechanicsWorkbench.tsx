@@ -38,6 +38,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useWorkbench, useJobPolling, usePatchAssessment, useValidateAssessment, useGeneratePdf, useSignAssessment } from "./hooks/useBiomechanicsAssessment";
 import { useEventMarkers } from "./hooks/useEventMarkers";
 import { useAssessmentStore } from "./stores/assessmentStore";
+import { useCanvasStore } from "./stores/canvasStore";
 
 import { AssessmentHeader } from "./components/AssessmentHeader";
 import { FPSConfig } from "./components/FPSConfig";
@@ -212,6 +213,7 @@ export function BiomechanicsWorkbench({
   }, [localDraft]);
 
   const handleRestoreDraft = () => {
+    clearPendingChanges(); // ensures pendingChanges transitions null → restored
     restoreLocalDraft();
     setShowDraftDialog(false);
   };
@@ -240,6 +242,9 @@ export function BiomechanicsWorkbench({
   // ── Canvas state ──────────────────────────────────────────────────────────
   const [completedAngles] = useState<CompletedAngle[]>([]);
   const [trajectories] = useState<Trajectory[]>([]);
+  const totalFrames = useCanvasStore((s) => s.totalFrames);
+  const currentFrame = useCanvasStore((s) => s.currentFrame);
+  const seekToFrame = useCanvasStore((s) => s.seekToFrame);
 
   // ── Auto-save: debounce 2 s ────────────────────────────────────────────────
   useEffect(() => {
@@ -249,7 +254,7 @@ export function BiomechanicsWorkbench({
       clearPendingChanges();
     }, 2000);
     return () => clearTimeout(timer);
-  }, [pendingChanges]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pendingChanges, assessmentId, patchAssessment.mutate, clearPendingChanges]);
 
   // ── Protocol panel collapse ───────────────────────────────────────────────
   const [protocolOpen, setProtocolOpen] = useState(false);
@@ -397,8 +402,8 @@ export function BiomechanicsWorkbench({
                     supersededAt: null,
                     createdAt: new Date(),
                   }))}
-                  totalFrames={0}
-                  currentFrame={0}
+                  totalFrames={totalFrames}
+                  currentFrame={currentFrame}
                   fps={declaredFps}
                   onEventAdd={(type, frameIndex) => {
                     addEvent(type, frameIndex, declaredFps);
@@ -407,7 +412,7 @@ export function BiomechanicsWorkbench({
                   onEventMove={(id, newFrame) => {
                     moveEvent(id, newFrame, declaredFps);
                   }}
-                  onSeek={(_frame) => {}}
+                  onSeek={seekToFrame}
                   activeAddType={activeAddType}
                   onActiveAddTypeChange={setActiveAddType}
                   disabled={isSigned}
