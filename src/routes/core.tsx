@@ -8,6 +8,7 @@ import { Route, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RouteErrorBoundary } from "@/components/error";
 import { PageLayout } from "@/components/layout/PageLayout";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/routing/appRoutes";
 
 const GoogleCallback = lazy(
   () => import(/* webpackChunkName: "google-callback" */ "@/pages/auth/GoogleCallback"),
@@ -131,7 +132,7 @@ export const coreRoutes = (
     <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
     {/* Redirects */}
-    <Route path="/" element={<Navigate to="/boards" replace />} />
+    <Route path="/" element={<Navigate to={DEFAULT_AUTHENTICATED_ROUTE} replace />} />
     <Route path="/calendar" element={<Navigate to="/agenda" replace />} />
     <Route path="/pacientes" element={<Navigate to="/patients" replace />} />
     <Route path="/pacientes/novo" element={<Navigate to="/patients/new" replace />} />
