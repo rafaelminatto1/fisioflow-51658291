@@ -129,7 +129,7 @@ export function NotesHome({
                 key={item.id}
                 type="button"
                 onClick={() => onChangeFilter?.(item.id)}
-                className={`flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition lg:w-full ${active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+                className={`flex shrink-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-semibold transition lg:w-full ${active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
               >
                 <Icon className="size-3.5" />
                 {item.label}
