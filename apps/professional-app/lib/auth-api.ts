@@ -1,5 +1,5 @@
 import { fetchApi } from "./api";
-import { getToken, setToken, clearToken } from "./token-storage";
+import { getToken, setToken, clearToken, getRefreshToken, setRefreshToken, clearRefreshToken } from "./token-storage";
 
 export interface AuthResponse {
   user: any;
@@ -22,6 +22,9 @@ export const authApi = {
       throw new Error("Token não recebido do servidor");
     }
     await setToken(data.token);
+    if (data.refreshToken) {
+      await setRefreshToken(data.refreshToken);
+    }
     return data;
   },
 
@@ -36,6 +39,7 @@ export const authApi = {
       }
     } finally {
       await clearToken();
+      await clearRefreshToken();
     }
   },
 
@@ -61,10 +65,11 @@ export const authApi = {
           return data.user || data;
         } catch {
           await clearToken();
+          await clearRefreshToken();
           throw new Error("Falha ao validar sessão");
         }
       }
-      throw new Error("Falha ao validar sessão");
+      throw err;
     }
   },
 
@@ -83,15 +88,18 @@ export const authApi = {
 
     isRefreshing = true;
     refreshPromise = (async () => {
+      const refreshToken = await getRefreshToken();
       const currentToken = await getToken();
-      if (!currentToken) {
+      
+      const tokenToSend = refreshToken || currentToken;
+      if (!tokenToSend) {
         throw new Error("Token não disponível");
       }
 
       try {
         const data = await fetchApi<AuthResponse>("/api/auth/refresh", {
           method: "POST",
-          data: { token: currentToken },
+          data: { token: tokenToSend },
           skipAuth: true,
         });
 
@@ -100,10 +108,10 @@ export const authApi = {
         }
 
         await setToken(data.token);
+        if (data.refreshToken) {
+          await setRefreshToken(data.refreshToken);
+        }
         return data;
-      } catch (error) {
-        await clearToken();
-        throw error;
       } finally {
         isRefreshing = false;
         refreshPromise = null;

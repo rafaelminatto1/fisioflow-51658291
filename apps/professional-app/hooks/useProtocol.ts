@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { TreatmentProtocol } from "@/types";
 import { fetchApi } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
 
 function mapProtocolDetail(raw: any): TreatmentProtocol {
   const exercisesSource = raw.protocolExercises ?? raw.exercises ?? [];
@@ -38,18 +39,21 @@ function mapProtocolDetail(raw: any): TreatmentProtocol {
 }
 
 export function useProtocol(id: string | null) {
+  const { user } = useAuthStore();
   const {
     data: protocol,
     isLoading,
     error,
     refetch,
   } = useQuery({
-    queryKey: ["protocol", id],
+    queryKey: ["protocol", id, user?.id],
     queryFn: async () => {
       if (!id) return null;
 
       try {
-        const response = await fetchApi<any>(`/api/protocols/${id}`);
+        const response = await fetchApi<any>(`/api/protocols/${id}`, {
+          params: user?.id ? { professionalId: user.id } : undefined,
+        });
         if (!response?.data) return null;
         return mapProtocolDetail(response.data);
       } catch (err: any) {

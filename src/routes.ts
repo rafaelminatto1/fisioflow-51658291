@@ -34,6 +34,9 @@ export default [
       route("patient-evolution-report/:patientId", "pages/PatientEvolutionReport.tsx"),
       route("session-evolution/:appointmentId", "pages/SessionEvolutionPage.tsx"),
 
+      // Gestão & Operação
+      route("boards", "pages/Boards.tsx"),
+
       // Financeiro
       route("financial", "pages/Financial.tsx"),
       route("financeiro/fluxo-caixa", "pages/financeiro/FluxoCaixaPage.tsx"),
@@ -83,6 +86,10 @@ export default [
       // Telemedicina
       route("telemedicine", "pages/Telemedicine.tsx"),
       route("telemedicine-room/:roomId", "pages/TelemedicineRoom.tsx"),
+
+      // Biomechanics — unified workbench
+      route("clinical/biomechanics", "pages/clinical/biomechanics/index.tsx", { id: "biomechanics-root" }),
+      route("clinical/biomechanics/:assessmentId", "pages/clinical/biomechanics/index.tsx", { id: "biomechanics-assessment" }),
 
       // Settings
       route("settings", "pages/Settings.tsx"),

@@ -14,7 +14,7 @@ function withQuery(
 }
 
 export const tarefasApi = {
-  list: (params?: { projectId?: string }) =>
+  list: (params?: { projectId?: string; boardId?: string }) =>
     request<{ data: Record<string, unknown>[] }>(withQuery("/api/tarefas", params)),
   create: (data: Record<string, unknown>) =>
     request<{ data: Record<string, unknown> }>("/api/tarefas", {

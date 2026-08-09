@@ -83,7 +83,7 @@ function ClinicalTestCard({
       className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-left shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-[transform,box-shadow,border-color] duration-300 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 hover:-translate-y-1 hover:border-sky-300 hover:shadow-[0_18px_38px_rgba(15,23,42,0.09)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
       style={{ animationDelay: `${(index % 12) * 40}ms` }}
     >
-      <div className="relative h-44 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-50 to-sky-50/60">
+      <div className="relative h-28 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-50 to-sky-50/60">
         {imageUrl && !imageFailed ? (
           <img
             src={imageUrl}
@@ -93,31 +93,32 @@ function ClinicalTestCard({
             onError={() => setImageFailed(true)}
           />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-300">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white bg-white/70 shadow-sm">
-              <ImageIcon className="h-7 w-7" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-slate-300">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white bg-white/70 shadow-sm">
+              <ImageIcon className="h-5 w-5" />
             </span>
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em]">
-              Ilustração clínica
+            <span className="text-[9px] font-extrabold uppercase tracking-[0.16em]">
+              Ilustração
             </span>
           </div>
         )}
 
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-2">
           <span
-            className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] shadow-sm ${getBadgeColor(test.category)}`}
+            className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] shadow-sm backdrop-blur-sm ${getBadgeColor(test.category)}`}
           >
             {test.category || "Geral"}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-slate-900/80 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-white shadow-sm backdrop-blur-sm">
-            {test.is_builtin ? <Sparkles className="h-3 w-3" /> : null}
-            {test.is_builtin ? "Curadoria" : "Clínica"}
-          </span>
+          {!test.is_builtin && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-slate-900/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-white shadow-sm backdrop-blur-sm">
+              Clínica
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <div className="flex items-center justify-between gap-3 text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">
           <span className="truncate">{test.target_joint || "Sem região"}</span>
           <span className="inline-flex shrink-0 items-center gap-1 text-sky-600">
             Explorar
@@ -126,17 +127,17 @@ function ClinicalTestCard({
         </div>
 
         <div>
-          <h3 className="text-base font-black leading-tight tracking-[-0.02em] text-slate-900 transition-colors group-hover:text-sky-700">
+          <h3 className="text-sm font-black leading-tight tracking-[-0.02em] text-slate-900 transition-colors group-hover:text-sky-700">
             {test.name}
           </h3>
-          {test.name_en ? (
-            <p className="mt-1 truncate text-[11px] font-semibold italic text-slate-400">
-              {test.name_en}
+          {test.display_subtitle ? (
+            <p className="truncate text-[10px] font-semibold text-slate-400">
+              {test.display_subtitle}
             </p>
           ) : null}
         </div>
 
-        <p className="line-clamp-2 min-h-10 text-xs font-medium leading-5 text-slate-500">
+        <p className="line-clamp-2 text-[11px] font-medium leading-snug text-slate-500">
           {test.purpose || "Sem objetivo clínico cadastrado."}
         </p>
 
@@ -222,12 +223,12 @@ export function ClinicalTestsGrid({
             key={`clinical-test-skeleton-${index}`}
             className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
           >
-            <Skeleton className="h-44 w-full rounded-none" />
-            <div className="space-y-3 p-4">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-5 w-3/4" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-none" />
+            <div className="space-y-2 p-3">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-10 w-full rounded-xl" />
             </div>
           </div>
         ))}

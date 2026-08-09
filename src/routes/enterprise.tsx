@@ -56,26 +56,11 @@ const BoardDetail = lazy(
 const ClinicalTestsLibrary = lazy(
   () => import(/* webpackChunkName: "clinical-tests" */ "@/pages/ClinicalTestsLibrary"),
 );
-const BiomechanicsAnalysisPage = lazy(
-  () => import(/* webpackChunkName: "biomechanics" */ "@/pages/clinical/BiomechanicsAnalysisPage"),
-);
-const JumpAnalysisPage = lazy(
-  () => import(/* webpackChunkName: "jump-analysis" */ "@/pages/clinical/jump/JumpAnalysisPage"),
-);
-const GaitAnalysisPage = lazy(
-  () => import(/* webpackChunkName: "gait-analysis" */ "@/pages/clinical/gait/GaitAnalysisPage"),
-);
-const PostureAnalysisPage = lazy(
+const BiomechanicsWorkbench = lazy(
   () =>
     import(
-      /* webpackChunkName: "posture-analysis" */ "@/pages/clinical/posture/PostureAnalysisPage"
-    ),
-);
-const FunctionalAnalysisPage = lazy(
-  () =>
-    import(
-      /* webpackChunkName: "functional-analysis" */ "@/pages/clinical/functional/FunctionalAnalysisPage"
-    ),
+      /* webpackChunkName: "biomechanics-workbench" */ "@/features/biomechanics/BiomechanicsWorkbench"
+    ).then((m) => ({ default: m.BiomechanicsWorkbench })),
 );
 const TherapistOccupancy = lazy(
   () => import(/* webpackChunkName: "occupancy" */ "@/pages/TherapistOccupancy"),
@@ -275,7 +260,7 @@ export const enterpriseRoutes = (
       path="/biomechanics"
       element={
         <ProtectedRoute>
-          <BiomechanicsAnalysisPage />
+          <BiomechanicsWorkbench />
         </ProtectedRoute>
       }
     />
@@ -283,7 +268,7 @@ export const enterpriseRoutes = (
       path="/clinical/biomechanics/jump"
       element={
         <ProtectedRoute>
-          <JumpAnalysisPage />
+          <BiomechanicsWorkbench defaultTab="jump" />
         </ProtectedRoute>
       }
     />
@@ -291,7 +276,7 @@ export const enterpriseRoutes = (
       path="/clinical/biomechanics/gait"
       element={
         <ProtectedRoute>
-          <GaitAnalysisPage />
+          <BiomechanicsWorkbench defaultTab="gait" />
         </ProtectedRoute>
       }
     />
@@ -299,7 +284,7 @@ export const enterpriseRoutes = (
       path="/clinical/biomechanics/running"
       element={
         <ProtectedRoute>
-          <GaitAnalysisPage />
+          <BiomechanicsWorkbench defaultTab="gait" />
         </ProtectedRoute>
       }
     />
@@ -307,7 +292,7 @@ export const enterpriseRoutes = (
       path="/clinical/biomechanics/treadmill"
       element={
         <ProtectedRoute>
-          <GaitAnalysisPage />
+          <BiomechanicsWorkbench defaultTab="gait" />
         </ProtectedRoute>
       }
     />
@@ -315,7 +300,7 @@ export const enterpriseRoutes = (
       path="/clinical/biomechanics/posture"
       element={
         <ProtectedRoute>
-          <PostureAnalysisPage />
+          <BiomechanicsWorkbench defaultTab="posture" />
         </ProtectedRoute>
       }
     />
@@ -323,7 +308,7 @@ export const enterpriseRoutes = (
       path="/clinical/biomechanics/functional"
       element={
         <ProtectedRoute>
-          <FunctionalAnalysisPage />
+          <BiomechanicsWorkbench defaultTab="functional" />
         </ProtectedRoute>
       }
     />

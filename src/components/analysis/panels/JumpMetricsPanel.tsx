@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowUp } from "lucide-react";
 import { JumpMetrics } from "@/types/biomechanics";
-import { powerZone } from "@/utils/biomechanics-formulas";
+import { powerZone } from "@/features/biomechanics/lib/formulas";
 
 interface JumpMetricsPanelProps {
   jumpEvents: { takeoff?: number; landing?: number };

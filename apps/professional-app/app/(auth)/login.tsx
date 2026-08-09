@@ -12,6 +12,7 @@ import {
   Image,
   Alert,
 } from "react-native";
+import * as Haptics from "expo-haptics";
 import { Link, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -50,11 +51,13 @@ export default function LoginScreen() {
 
     if (!email.trim()) {
       setLocalError("Digite seu email");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
 
     if (!password) {
       setLocalError("Digite sua senha");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
 
@@ -67,8 +70,10 @@ export default function LoginScreen() {
       if (isAvailable && !isEnabled) {
         await enable();
       }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace("/(tabs)");
     } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       // Error handled by store
     }
   };
@@ -87,13 +92,18 @@ export default function LoginScreen() {
       const storedEmail = await SecureStore.getItemAsync("user_email");
       if (storedEmail) {
         try {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           router.replace("/(tabs)");
         } catch {
           setLocalError("Erro na autenticação. Tente login manual.");
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       } else {
         setLocalError("Credenciais não salvas. Faça login manual uma vez.");
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
 

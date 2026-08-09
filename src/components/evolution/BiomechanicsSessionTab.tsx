@@ -23,24 +23,24 @@ import { biomechanicsApi, sessionsApi, type BiomechanicsData } from "@/api/v2";
 
 type StudioType = "gait" | "jump" | "posture" | "functional" | "comparison";
 
-const GaitAnalysisStudio = lazy(() =>
-  import("@/components/analysis/studios/GaitAnalysisStudio").then((m) => ({
-    default: m.GaitAnalysisStudio,
+const GaitStudio = lazy(() =>
+  import("@/features/biomechanics/studios/GaitStudio").then((m) => ({
+    default: m.GaitStudio,
   })),
 );
-const JumpAnalysisStudio = lazy(() =>
-  import("@/components/analysis/studios/JumpAnalysisStudio").then((m) => ({
-    default: m.JumpAnalysisStudio,
+const JumpStudio = lazy(() =>
+  import("@/features/biomechanics/studios/JumpStudio").then((m) => ({
+    default: m.JumpStudio,
   })),
 );
-const PostureAnalysisStudio = lazy(() =>
-  import("@/components/analysis/studios/PostureAnalysisStudio").then((m) => ({
-    default: m.PostureAnalysisStudio,
+const PostureStudio = lazy(() =>
+  import("@/features/biomechanics/studios/PostureStudio").then((m) => ({
+    default: m.PostureStudio,
   })),
 );
-const FunctionalAnalysisStudio = lazy(() =>
-  import("@/components/analysis/studios/FunctionalAnalysisStudio").then((m) => ({
-    default: m.FunctionalAnalysisStudio,
+const FunctionalStudio = lazy(() =>
+  import("@/features/biomechanics/studios/FunctionalStudio").then((m) => ({
+    default: m.FunctionalStudio,
   })),
 );
 const VisualComparisonStudio = lazy(() =>
@@ -190,25 +190,25 @@ export const BiomechanicsSessionTab: React.FC<BiomechanicsSessionTabProps> = ({
       case "gait":
         return (
           <Suspense fallback={<StudioLoadingFallback label={selectedLabel} />}>
-            <GaitAnalysisStudio onDataUpdate={handleStudioData} />
+            <GaitStudio events={[]} fps={30} onMetricsChange={handleStudioData} />
           </Suspense>
         );
       case "jump":
         return (
           <Suspense fallback={<StudioLoadingFallback label={selectedLabel} />}>
-            <JumpAnalysisStudio onDataUpdate={handleStudioData} />
+            <JumpStudio events={[]} fps={30} onMetricsChange={handleStudioData} />
           </Suspense>
         );
       case "posture":
         return (
           <Suspense fallback={<StudioLoadingFallback label={selectedLabel} />}>
-            <PostureAnalysisStudio onDataUpdate={handleStudioData} />
+            <PostureStudio fps={30} onAngleCapture={handleStudioData} />
           </Suspense>
         );
       case "functional":
         return (
           <Suspense fallback={<StudioLoadingFallback label={selectedLabel} />}>
-            <FunctionalAnalysisStudio onDataUpdate={handleStudioData} />
+            <FunctionalStudio fps={30} />
           </Suspense>
         );
       case "comparison":

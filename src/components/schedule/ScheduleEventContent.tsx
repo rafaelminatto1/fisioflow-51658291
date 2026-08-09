@@ -180,7 +180,7 @@ export function ScheduleEventContent({
         )}
         {hasNoShowRisk && (
           <span
-            className="ml-auto flex shrink-0 items-center gap-0.5 rounded bg-red-100 px-1 text-red-700 dark:bg-red-900/40 dark:text-red-400"
+            className="ml-auto flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"
             title="Paciente faltou nas duas últimas sessões registradas"
           >
             <AlertTriangle className="h-2.5 w-2.5" />

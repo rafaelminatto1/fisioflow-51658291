@@ -58,7 +58,9 @@ export interface JumpMetrics {
 export interface GaitMetrics {
   cadenceVal: number;
   cadence: string;
-  oscillationCm: number;
+  /** Oscilação vertical do CoM em metros — Morin 2005: g × tc² / π²
+   * @deprecated oscillationCm foi removido; use deltaYM (metros) */
+  deltaYM: number;
   oscillation: string;
   legStiffness: string | null;
   kvert: string | null;

@@ -24,12 +24,28 @@ describe("copilot tools registry", () => {
       .map((t) => t.name)
       .sort();
     expect(names).toEqual([
+      "get_daily_appointments",
       "get_patient_history",
       "schedule_session",
       "search_clinical_knowledge",
       "search_evidence",
       "search_exercises",
+      "search_patients",
     ]);
+  });
+
+  it("get_daily_appointments queries appointments by date", async () => {
+    const t = buildRegistry().find((t) => t.name === "get_daily_appointments")!;
+    const out: any = await t.execute(ctx, { date: "2026-08-01" });
+    expect(out.date).toBe("2026-08-01");
+    expect(sql).toHaveBeenCalled();
+  });
+
+  it("search_patients queries patients by name", async () => {
+    const t = buildRegistry().find((t) => t.name === "search_patients")!;
+    const out: any = await t.execute(ctx, { q: "Silva" });
+    expect(Array.isArray(out)).toBe(true);
+    expect(sql).toHaveBeenCalled();
   });
 
   it("search_evidence delegates to runSearch", async () => {

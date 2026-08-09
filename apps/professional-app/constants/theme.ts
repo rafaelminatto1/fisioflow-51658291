@@ -21,14 +21,14 @@
  */
 
 export const palette = {
-  /** Azul Activity. Use com parcimônia. */
-  primary: "#0080FF",
-  primaryDark: "#0066CC",
-  primaryLight: "#4DA6FF",
+  /** Azul Primary The Kinetic Sanctuary */
+  primary: "#2196F3",
+  primaryDark: "#1976D2",
+  primaryLight: "#64B5F6",
   /** Fundo de chip/realce em azul. */
-  primarySoft: "#DBEBFF",
-  primaryTint: "#F0F7FF",
-  primaryText: "#0064C7",
+  primarySoft: "#E3F2FD",
+  primaryTint: "#F0F8FF",
+  primaryText: "#1565C0",
 
   /** Teal clínico — segunda cor, para acento não acionável. */
   accent: "#2DD4A7",
@@ -39,7 +39,7 @@ export const palette = {
   surface: "#F9FAFB",
   surfaceHover: "#F3F4F6",
 
-  text: "#0B1220",
+  text: "#131313",
   textSecondary: "#6B7280",
   textMuted: "#9CA3AF",
 
@@ -58,28 +58,28 @@ export const palette = {
 } as const;
 
 export const paletteDark = {
-  primary: "#0080FF",
-  primaryDark: "#0066CC",
-  primaryLight: "#4DA6FF",
+  primary: "#2196F3",
+  primaryDark: "#1976D2",
+  primaryLight: "#64B5F6",
   primarySoft: "#0B2942",
   primaryTint: "#08192B",
-  primaryText: "#7CC0FF",
+  primaryText: "#90CAF9",
 
   accent: "#2DD4A7",
   accentDark: "#14B8A6",
 
-  background: "#0B1220",
-  card: "#111A2B",
-  surface: "#1F2937",
-  surfaceHover: "#374151",
+  background: "#131313", // Tonal Layering Base
+  card: "#1C1C1C", // Surface container low
+  surface: "#252525", // Surface container
+  surfaceHover: "#353535", // Surface container high
 
-  text: "#F9FAFB",
-  textSecondary: "#D1D5DB",
-  textMuted: "#9CA3AF",
+  text: "#FFFFFF",
+  textSecondary: "#A3A3A3",
+  textMuted: "#737373",
 
-  border: "#374151",
-  borderSoft: "#2A3441",
-  borderStrong: "#4B5563",
+  border: "#353535", // Utilizado para Ghost Borders (reduzir opacidade em componentes)
+  borderSoft: "#252525",
+  borderStrong: "#454545",
 
   error: "#F87171",
   errorSoft: "#7F1D1D",

@@ -95,7 +95,7 @@ export function FinancialSummaryCard({
 
           <View style={styles.amountContainer}>
             <Text style={[styles.amount, { color: colors.text }]}>
-              R$ {amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              R$ {(Number(amount) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
             </Text>
             {subtitle && (
               <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text>

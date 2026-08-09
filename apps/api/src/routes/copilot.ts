@@ -7,6 +7,7 @@ import { buildRegistry } from "../agents/tools";
 import { makeCallModel } from "../lib/copilot/workersAiAdapter";
 import { runCopilot } from "../lib/copilot/runCopilot";
 import type { CopilotMessage } from "../lib/copilot/types";
+import { tryDirectIntentBypass } from "../lib/copilot/intentClassifier";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -38,7 +39,9 @@ const SYSTEM: CopilotMessage = {
     "Para condutas e protocolos internos, chame PRIMEIRO search_clinical_knowledge e fundamente a resposta nos trechos retornados, " +
     "CITANDO o título da fonte (protocolo/página da wiki). Se a base não cobrir a pergunta, diga claramente que não encontrou nos " +
     "protocolos indexados e oriente conferir a fonte — nunca invente conduta, dose ou nível de evidência. " +
-    "Use as demais ferramentas quando precisar de dados (evidência científica, exercícios, histórico do paciente). " +
+    "Use as demais ferramentas quando precisar de dados (evidência científica, exercícios, histórico do paciente, agenda e consultas de hoje, busca de pacientes). " +
+    "Para consultar agendamentos ou consultas da agenda (ex: de hoje ou de uma data), chame a ferramenta get_daily_appointments. " +
+    "Para buscar pacientes por nome ou telefone, chame a ferramenta search_patients. " +
     "Ao chamar search_evidence, formule a query em INGLÊS com termos clínicos (o PubMed é indexado em inglês); " +
     "responda ao usuário em PT-BR. Ao apresentar evidência, LISTE cada artigo retornado em tópicos com título, PMID e ano, " +
     "e finalize com uma conclusão clínica curta. Não invente dados nem PMIDs; use apenas o que as ferramentas retornaram.",
@@ -52,8 +55,32 @@ export async function runCopilotChat(
   messages: CopilotMessage[],
   modelKey?: string,
 ) {
+  // 1. Direct Sub-150ms Bypass Check (Hyperdrive Direct SQL for Agenda & Patient search)
+  const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+  if (lastUserMsg?.content) {
+    const directBypass = await tryDirectIntentBypass(env, user, lastUserMsg.content);
+    if (directBypass) {
+      return directBypass;
+    }
+  }
+
+  // 2. Intelligent Auto-Routing Model Selection (if modelKey is not explicitly passed)
+  let selectedKey = modelKey;
+  if (!selectedKey && lastUserMsg?.content) {
+    const text = lastUserMsg.content.toLowerCase();
+    if (/evid[êe]ncia|artigo|pubmed|estudo|pesquisa|meta-an[áa]lise/i.test(text)) {
+      selectedKey = "llama_3_3_70b";
+    } else if (/racioc[íi]nio|diagn[óo]stico|conduta|quadro|hip[óo]tese/i.test(text)) {
+      selectedKey = "deepseek_r1";
+    } else if (/protocolo|cpg|tendinopatia|lca|hernia/i.test(text)) {
+      selectedKey = "qwen_2_5_72b";
+    } else {
+      selectedKey = "llama_3_1_8b";
+    }
+  }
+
   const tools = buildRegistry();
-  const model = (modelKey && COPILOT_MODELS[modelKey]) || undefined;
+  const model = COPILOT_MODELS[selectedKey || "llama_3_3_70b"] || COPILOT_MODELS.llama_3_3_70b;
   const callModel = makeCallModel(env, tools, model);
   return runCopilot({
     callModel,

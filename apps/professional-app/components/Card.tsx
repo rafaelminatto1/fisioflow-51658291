@@ -41,8 +41,7 @@ export function Card({ children, style, padding = "md", elevated = false }: Card
         styles.card,
         elevated && shadow.popover,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
+          backgroundColor: colors.card,
           padding: getPadding(),
         },
         style,
@@ -56,6 +55,5 @@ export function Card({ children, style, padding = "md", elevated = false }: Card
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
-    borderWidth: 1,
   },
 });

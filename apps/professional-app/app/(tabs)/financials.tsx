@@ -86,12 +86,12 @@ export default function FinancialsScreen() {
 
   const totalRevenue =
     records?.reduce(
-      (acc, record) => acc + (record.payment_status === "paid" ? record.final_value : 0),
+      (acc, record) => acc + (record.payment_status === "paid" ? Number(record.final_value) || 0 : 0),
       0,
     ) || 0;
   const totalPending =
     records?.reduce(
-      (acc, record) => acc + (record.payment_status === "pending" ? record.final_value : 0),
+      (acc, record) => acc + (record.payment_status === "pending" ? Number(record.final_value) || 0 : 0),
       0,
     ) || 0;
 
@@ -180,7 +180,7 @@ export default function FinancialsScreen() {
       } catch {}
       
       const current = byDate.get(date) || 0;
-      byDate.set(date, current + (r.payment_status === "paid" ? r.final_value : 0));
+      byDate.set(date, current + (r.payment_status === "paid" ? Number(r.final_value) || 0 : 0));
     });
 
     return Array.from(byDate.entries()).map(([date, value]) => ({
@@ -377,7 +377,7 @@ export default function FinancialsScreen() {
                               amount: new Intl.NumberFormat("pt-BR", {
                                 style: "currency",
                                 currency: "BRL",
-                              }).format(record.final_value),
+                              }).format(Number(record.final_value) || 0),
                               date: (() => {
                                 try {
                                   const d = new Date(record.session_date);
@@ -482,9 +482,10 @@ export default function FinancialsScreen() {
                   </View>
                   <View style={[styles.nfseFooter, { borderTopColor: colors.border + "50" }]}>
                     <Text style={[styles.nfseValue, { color: colors.text }]}>
-                      R${" "}
-                      {nfse.valor_servico.toLocaleString("pt-BR", {
-                        minimumFractionDigits: 2,
+                      {" "}
+                      {Number(nfse.valor_servico || 0).toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
                       })}
                     </Text>
                     {nfse.link_nfse ? (

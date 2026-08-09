@@ -26,11 +26,26 @@ const routeImports: Record<string, () => Promise<unknown>> = {
   "/inteligencia": () => import("@/pages/IntelligenceHub"),
 
   // Biomecânica submenu
-  "/biomechanics": () => import("@/pages/clinical/BiomechanicsAnalysisPage"),
-  "/clinical/biomechanics/posture": () => import("@/pages/clinical/BiomechanicsAnalysisPage"),
-  "/clinical/biomechanics/gait": () => import("@/pages/clinical/BiomechanicsAnalysisPage"),
-  "/clinical/biomechanics/jump": () => import("@/pages/clinical/BiomechanicsAnalysisPage"),
-  "/clinical/biomechanics/functional": () => import("@/pages/clinical/BiomechanicsAnalysisPage"),
+  "/biomechanics": () =>
+    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
+      default: m.BiomechanicsWorkbench,
+    })),
+  "/clinical/biomechanics/posture": () =>
+    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
+      default: m.BiomechanicsWorkbench,
+    })),
+  "/clinical/biomechanics/gait": () =>
+    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
+      default: m.BiomechanicsWorkbench,
+    })),
+  "/clinical/biomechanics/jump": () =>
+    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
+      default: m.BiomechanicsWorkbench,
+    })),
+  "/clinical/biomechanics/functional": () =>
+    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
+      default: m.BiomechanicsWorkbench,
+    })),
 
   // Financeiro submenu
   "/financeiro/recibos": () => import("@/pages/financeiro/RecibosPage"),
