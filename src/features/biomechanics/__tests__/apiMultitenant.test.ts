@@ -17,9 +17,11 @@ const capturedRequests: { url: string; headers: Record<string, string> }[] = [];
 // Mock @/api/v2/base request function
 vi.mock("@/api/v2/base", () => ({
   request: vi.fn(async (url: string, opts?: RequestInit) => {
-    const headers = Object.fromEntries(
-      Object.entries((opts?.headers as Record<string, string>) ?? {}),
-    );
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: "Bearer mock-jwt-token", // simulate what request() adds
+      ...Object.fromEntries(Object.entries((opts?.headers as Record<string, string>) ?? {})),
+    };
     capturedRequests.push({ url, headers });
     return { data: {} };
   }),
@@ -59,6 +61,8 @@ describe("Multi-tenant API client", () => {
 
           // organizationId must not be in the URL path (it is extracted from JWT server-side)
           expect(req.url).not.toContain("organizationId");
+          // Authorization header must be present and be a Bearer token
+          expect(req.headers["Authorization"]).toMatch(/^Bearer /);
           return true;
         },
       ),
@@ -83,6 +87,7 @@ describe("Multi-tenant API client", () => {
           const req = capturedRequests[capturedRequests.length - 1];
           if (!req) return true;
           expect(req.url).not.toContain("organizationId");
+          expect(req.headers["Authorization"]).toMatch(/^Bearer /);
           return true;
         },
       ),
@@ -102,15 +107,20 @@ describe("Multi-tenant API client", () => {
           capturedRequests.length = 0;
           await biomechanicsApiClient.getWorkbench(id1).catch(() => {});
           const url1 = capturedRequests[capturedRequests.length - 1]?.url ?? "";
+          const req1 = capturedRequests[capturedRequests.length - 1];
 
           capturedRequests.length = 0;
           await biomechanicsApiClient.getWorkbench(id2).catch(() => {});
           const url2 = capturedRequests[capturedRequests.length - 1]?.url ?? "";
+          const req2 = capturedRequests[capturedRequests.length - 1];
 
           // URLs must differ if IDs differ
           if (id1 !== id2) {
             expect(url1).not.toBe(url2);
           }
+          // Both requests must carry Authorization header
+          if (req1) expect(req1.headers["Authorization"]).toMatch(/^Bearer /);
+          if (req2) expect(req2.headers["Authorization"]).toMatch(/^Bearer /);
           return true;
         },
       ),

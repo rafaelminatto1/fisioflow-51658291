@@ -2,8 +2,9 @@ import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Activity } from "lucide-react";
-import { GaitEvent, GaitMetrics } from "@/types/biomechanics";
+import type { GaitMetrics } from "@/features/biomechanics/lib/formulas";
 import { oscillationZone, cadenceZone } from "@/features/biomechanics/lib/formulas";
+import type { GaitEvent } from "@/types/biomechanics";
 
 interface GaitMetricsPanelProps {
   gaitEvents: GaitEvent[];
@@ -79,8 +80,9 @@ export const GaitMetricsPanel: React.FC<GaitMetricsPanelProps> = ({
 
         {gaitMetrics &&
           (() => {
-            const osc = oscillationZone(gaitMetrics.deltaYM * 100);
-            const cad = cadenceZone(gaitMetrics.cadenceVal);
+            const oscillationCm = gaitMetrics.deltaYM * 100;
+            const osc = oscillationZone(oscillationCm);
+            const cad = cadenceZone(gaitMetrics.cadenceStepsPerMin);
             return (
               <div className="space-y-2 pt-2 border-t border-green-500/10">
                 {/* Cadência */}
@@ -92,7 +94,9 @@ export const GaitMetricsPanel: React.FC<GaitMetricsPanelProps> = ({
                     <span className="text-[9px] text-muted-foreground">{cad.label}</span>
                   </div>
                   <div className="text-right">
-                    <span className={`text-xl font-black ${cad.color}`}>{gaitMetrics.cadence}</span>
+                    <span className={`text-xl font-black ${cad.color}`}>
+                      {gaitMetrics.cadenceStepsPerMin.toFixed(0)}
+                    </span>
                     <span className="text-[9px] font-bold text-muted-foreground ml-1">spm</span>
                   </div>
                 </div>
@@ -107,33 +111,14 @@ export const GaitMetricsPanel: React.FC<GaitMetricsPanelProps> = ({
                     </div>
                     <div className="text-right">
                       <span className={`text-xl font-black ${osc.color}`}>
-                        {gaitMetrics.oscillation}
+                        {oscillationCm.toFixed(1)}
                       </span>
                       <span className="text-[9px] font-bold text-muted-foreground ml-1">cm</span>
                     </div>
                   </div>
                 </div>
-                {/* Tempos brutos */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="text-center p-1.5 bg-muted/10 rounded-lg">
-                    <p className="text-sm font-black">
-                      {gaitMetrics.tcMs}
-                      <span className="text-[9px] ml-0.5">ms</span>
-                    </p>
-                    <p className="text-[8px] text-muted-foreground uppercase font-bold">
-                      tc (Contato)
-                    </p>
-                  </div>
-                  <div className="text-center p-1.5 bg-muted/10 rounded-lg">
-                    <p className="text-sm font-black">
-                      {gaitMetrics.tfMs}
-                      <span className="text-[9px] ml-0.5">ms</span>
-                    </p>
-                    <p className="text-[8px] text-muted-foreground uppercase font-bold">tf (Voo)</p>
-                  </div>
-                </div>
                 {/* Rigidez */}
-                {gaitMetrics.legStiffness && gaitMetrics.kvert ? (
+                {gaitMetrics.klegKNm != null && gaitMetrics.kvertKNm != null ? (
                   <div className="space-y-1 pt-1 border-t border-green-500/10">
                     <p className="text-[9px] font-black uppercase text-muted-foreground">
                       Rigidez · Sine-Wave
@@ -141,14 +126,16 @@ export const GaitMetricsPanel: React.FC<GaitMetricsPanelProps> = ({
                     <div className="grid grid-cols-2 gap-2">
                       <div className="text-center p-1.5 bg-muted/10 rounded-lg">
                         <p className="text-sm font-black text-primary">
-                          {gaitMetrics.legStiffness}
+                          {gaitMetrics.klegKNm.toFixed(2)}
                         </p>
                         <p className="text-[8px] text-muted-foreground uppercase font-bold">
                           kleg (kN/m)
                         </p>
                       </div>
                       <div className="text-center p-1.5 bg-muted/10 rounded-lg">
-                        <p className="text-sm font-black text-primary">{gaitMetrics.kvert}</p>
+                        <p className="text-sm font-black text-primary">
+                          {gaitMetrics.kvertKNm.toFixed(2)}
+                        </p>
                         <p className="text-[8px] text-muted-foreground uppercase font-bold">
                           kvert (kN/m)
                         </p>

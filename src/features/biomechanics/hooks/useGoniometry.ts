@@ -15,7 +15,7 @@
  *     useGoniometry({ onAngleMeasured: handleAnnotation });
  */
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useCanvasStore } from "../stores/canvasStore";
 import {
   calcGoniometryAngle,
@@ -63,6 +63,12 @@ export interface UseGoniometryReturn {
 export function useGoniometry(options: UseGoniometryOptions = {}): UseGoniometryReturn {
   const { onAngleMeasured } = options;
 
+  // Stable ref so the effect never re-runs due to callback identity changes.
+  const onAngleMeasuredRef = useRef(onAngleMeasured);
+  useEffect(() => {
+    onAngleMeasuredRef.current = onAngleMeasured;
+  });
+
   const goniometerPoints = useCanvasStore((s) => s.goniometerPoints);
   const clearGoniometerPoints = useCanvasStore((s) => s.clearGoniometerPoints);
   const currentFrame = useCanvasStore((s) => s.currentFrame);
@@ -70,6 +76,12 @@ export function useGoniometry(options: UseGoniometryOptions = {}): UseGoniometry
   const [currentAngle, setCurrentAngle] = useState<number | null>(null);
   const [angleHistory, setAngleHistory] = useState<AngleHistoryEntry[]>([]);
   const [isRecording, setIsRecording] = useState(false);
+
+  // Stable ref for clearGoniometerPoints so it never appears in effect deps.
+  const clearRef = useRef(clearGoniometerPoints);
+  useEffect(() => {
+    clearRef.current = clearGoniometerPoints;
+  });
 
   // ── Compute angle when 3 points are present ──────────────────────────────
   useEffect(() => {
@@ -91,25 +103,22 @@ export function useGoniometry(options: UseGoniometryOptions = {}): UseGoniometry
       ]);
     }
 
-    // Notify parent (e.g. to create an annotation)
-    onAngleMeasured?.(result, [a, b, c]);
+    // Notify parent (e.g. to create an annotation) — via stable ref to avoid
+    // this effect re-running when the caller re-renders with a new callback.
+    onAngleMeasuredRef.current?.(result, [a, b, c]);
 
-    // Auto-clear so the next measurement can begin
-    clearGoniometerPoints();
-  }, [
-    goniometerPoints,
-    currentFrame,
-    isRecording,
-    onAngleMeasured,
-    clearGoniometerPoints,
-  ]);
+    // Auto-clear via stable ref so the next measurement can begin.
+    clearRef.current();
+
+    // Stable deps only — callbacks are accessed via refs.
+  }, [goniometerPoints, currentFrame, isRecording]);
 
   const toggleRecording = useCallback(() => setIsRecording((prev) => !prev), []);
 
   const clear = useCallback(() => {
-    clearGoniometerPoints();
+    clearRef.current();
     setCurrentAngle(null);
-  }, [clearGoniometerPoints]);
+  }, []);
 
   return { currentAngle, angleHistory, isRecording, toggleRecording, clear };
 }

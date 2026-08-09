@@ -64,6 +64,7 @@ export function FPSConfig({
   const handlePresetChange = useCallback(
     (presetStr: string) => {
       const fps = parseInt(presetStr, 10) as FpsPreset;
+      if (isNaN(fps)) return; // "custom" option selected — ignore
       setCustomRaw("");
       setCustomError(null);
       setDeclaredFps(fps);

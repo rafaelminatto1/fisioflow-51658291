@@ -77,7 +77,7 @@ export function ProtocolPanel({
       (pendingChanges?.analysisData?.["checklist"] as Record<string, boolean>) ?? {};
     const fromDraft =
       (localDraft?.analysisData?.["checklist"] as Record<string, boolean>) ?? {};
-    return { ...fromPending, ...fromDraft };
+    return { ...fromDraft, ...fromPending };
   }, [pendingChanges, localDraft]);
 
   const handleCheck = useCallback(

@@ -62,7 +62,7 @@ export function UILayer({
 }: UILayerProps) {
   const timecode = framesToTimecode(currentFrame, fps);
   const hudText = `F ${currentFrame}/${totalFrames > 0 ? totalFrames - 1 : 0}  ${timecode}`;
-  const hudWidth = hudText.length * 7 + LABEL_PADDING * 2;
+  const hudWidth = Math.max(120, hudText.length * 7 + LABEL_PADDING * 2);
 
   return (
     <Layer listening={false}>
@@ -70,7 +70,7 @@ export function UILayer({
       {completedAngles.map((ca) => {
         const [, b] = ca.points;
         const labelText = `${ca.angleDeg.toFixed(1)}°`;
-        const labelWidth = labelText.length * 8 + LABEL_PADDING * 2;
+        const labelWidth = Math.max(56, labelText.length * 8 + LABEL_PADDING * 2);
         const labelHeight = LABEL_FONT_SIZE + LABEL_PADDING * 2;
 
         // Position label to the right of vertex B; shift left if too close to edge

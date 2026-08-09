@@ -60,6 +60,14 @@ export function VideoLayer({
   const currentFrame = useCanvasStore((s) => s.currentFrame);
   const isPlaying = useCanvasStore((s) => s.isPlaying);
 
+  // ── Stable refs for callbacks so effects never go stale ──────────────────
+
+  const onVideoReadyRef = useRef(onVideoReady);
+  useEffect(() => { onVideoReadyRef.current = onVideoReady; });
+
+  const onLetterboxChangeRef = useRef(onLetterboxChange);
+  useEffect(() => { onLetterboxChangeRef.current = onLetterboxChange; });
+
   // ── Create the hidden video element once ──────────────────────────────────
 
   useEffect(() => {
@@ -73,7 +81,7 @@ export function VideoLayer({
     const onLoadedMetadata = () => {
       const totalF = Math.round(video.duration * fps);
       setTotalFrames(totalF);
-      onVideoReady?.({ videoWidth: video.videoWidth, videoHeight: video.videoHeight });
+      onVideoReadyRef.current?.({ videoWidth: video.videoWidth, videoHeight: video.videoHeight });
     };
 
     const onTimeUpdate = () => {
@@ -124,8 +132,10 @@ export function VideoLayer({
 
   const startRAFLoop = useCallback(() => {
     const draw = () => {
+      const video = videoRef.current;
       const imgNode = imageRef.current;
-      if (imgNode) {
+      // Only draw if video has data and page is visible
+      if (imgNode && video && video.readyState >= 2 && document.visibilityState !== "hidden") {
         const layer = imgNode.getLayer();
         if (layer) layer.batchDraw();
       }
@@ -167,7 +177,7 @@ export function VideoLayer({
     if (key === lastLetterboxRef.current) return;
     lastLetterboxRef.current = key;
 
-    onLetterboxChange?.({
+    onLetterboxChangeRef.current?.({
       offsetX,
       offsetY,
       scale,

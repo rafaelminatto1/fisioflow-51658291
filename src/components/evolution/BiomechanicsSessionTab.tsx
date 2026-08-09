@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { biomechanicsApi, sessionsApi, type BiomechanicsData } from "@/api/v2";
+import { useAssessmentStore } from "@/features/biomechanics/stores/assessmentStore";
 
 type StudioType = "gait" | "jump" | "posture" | "functional" | "comparison";
 
@@ -119,6 +120,8 @@ export const BiomechanicsSessionTab: React.FC<BiomechanicsSessionTabProps> = ({
   existingBiomechanics,
 }) => {
   const { toast } = useToast();
+  const patientMass = useAssessmentStore((s) => s.patientMass);
+  const legLength = useAssessmentStore((s) => s.legLength);
   const [selectedStudio, setSelectedStudio] = useState<StudioType | null>(
     (existingBiomechanics?.type as StudioType) || null,
   );
@@ -190,13 +193,27 @@ export const BiomechanicsSessionTab: React.FC<BiomechanicsSessionTabProps> = ({
       case "gait":
         return (
           <Suspense fallback={<StudioLoadingFallback label={selectedLabel} />}>
-            <GaitStudio events={[]} fps={30} onMetricsChange={handleStudioData} />
+            <GaitStudio
+              events={[]}
+              fps={30}
+              metrics={null}
+              mass={patientMass}
+              legLength={legLength}
+              onEventsChange={() => {}}
+              onMetricsChange={handleStudioData}
+            />
           </Suspense>
         );
       case "jump":
         return (
           <Suspense fallback={<StudioLoadingFallback label={selectedLabel} />}>
-            <JumpStudio events={[]} fps={30} onMetricsChange={handleStudioData} />
+            <JumpStudio
+              events={[]}
+              fps={30}
+              metrics={null}
+              mass={patientMass}
+              onMetricsChange={handleStudioData}
+            />
           </Suspense>
         );
       case "posture":

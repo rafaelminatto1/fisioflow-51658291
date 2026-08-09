@@ -57,9 +57,8 @@ export interface UseEventMarkersReturn {
 
 // ─── ID generator ─────────────────────────────────────────────────────────────
 
-let _idCounter = 0;
 function genId(): string {
-  return `local-event-${Date.now()}-${++_idCounter}`;
+  return `local-event-${crypto.randomUUID()}`;
 }
 
 // ─── tc/tf derivation ─────────────────────────────────────────────────────────

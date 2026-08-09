@@ -134,7 +134,7 @@ export function EventTimeline({
       draggingRef.current = {
         id: event.id,
         startX: e.clientX,
-        startFrame: event.frameIndex ?? framesToMs(event.timeMs, fps) / (1000 / fps),
+        startFrame: event.frameIndex ?? Math.round((event.timeMs / 1000) * fps),
       };
       setDraggingId(event.id);
 
