@@ -197,7 +197,8 @@ describe("BiomechanicsWorkbench", () => {
   describe("no assessment placeholder", () => {
     it("shows placeholder when no assessmentId provided", async () => {
       await renderWorkbench({ assessmentId: undefined });
-      expect(screen.getByText(/nenhuma avaliação selecionada/i)).toBeInTheDocument();
+      expect(screen.getByText(/laboratório de biomecânica/i)).toBeInTheDocument();
+      expect(screen.getByText(/para abrir uma avaliação/i)).toBeInTheDocument();
     });
   });
 

@@ -12,8 +12,8 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
-const repoRoot = path.resolve(__dirname, "../..");
-const coverageDir = path.resolve(__dirname, "coverage");
+const repoRoot = path.resolve(import.meta.dirname, "../..");
+const coverageDir = path.resolve(import.meta.dirname, "coverage");
 
 export default defineConfig({
   root: repoRoot,
@@ -31,8 +31,8 @@ export default defineConfig({
 
     // Setup files for test configuration
     setupFiles: [
-      path.resolve(__dirname, "src/test/polyfills.ts"),
-      path.resolve(__dirname, "src/test/setup.ts"),
+      path.resolve(import.meta.dirname, "src/test/polyfills.ts"),
+      path.resolve(import.meta.dirname, "src/test/setup.ts"),
     ],
 
     // Enable CSS modules for component tests
