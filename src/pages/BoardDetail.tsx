@@ -1,6 +1,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, Plus, Users, Target, RotateCcw } from "lucide-react";
 import { BoardHeader, type BoardView } from "@/components/boards/BoardHeader";
 import { BoardCalendarView } from "@/components/boards/BoardCalendarView";
 import { BoardListView } from "@/components/boards/BoardListView";
@@ -14,6 +15,7 @@ import type { BoardLabel } from "@/types/boards";
 import { Button } from "@/components/ui/button";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { cn } from "@/lib/utils";
 import {
   Sheet,
   SheetContent,
@@ -37,6 +39,19 @@ import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useAuth } from "@/hooks/useAuth";
 import type { Tarefa } from "@/types/tarefas";
 import { LazyTaskDetailModal } from "@/components/tarefas/v2/LazyComponents";
+
+const BOARD_TABS = [
+  { id: 'fluxo-pacientes', label: 'Fluxo de pacientes', icon: Users, href: '/boards' },
+  { id: 'tarefas-equipe', label: 'Tarefas da equipe', icon: Target, href: '/boards/tarefas-equipe' },
+  { id: 'reengajamento', label: 'Reengajamento', icon: RotateCcw, href: '/boards/reengajamento' },
+] as const;
+
+const getActiveTabId = (boardId: string | undefined, boardName: string | undefined) => {
+  if (!boardId) return 'fluxo-pacientes';
+  if (boardId === 'tarefas-equipe' || boardName?.toLowerCase().includes('tarefa')) return 'tarefas-equipe';
+  if (boardId === 'reengajamento' || boardName?.toLowerCase().includes('reengaj')) return 'reengajamento';
+  return 'fluxo-pacientes';
+};
 
 export default function BoardDetail() {
   const { boardId } = useParams<{ boardId: string }>();
@@ -158,6 +173,34 @@ export default function BoardDetail() {
           onOpenSidebar={() => setSidebarOpen(true)}
           stats={boardStats}
         />
+
+        {/* Board Tabs Navigation */}
+        <div className="mx-auto max-w-[1600px] px-4 pb-2 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-1 border-b border-border">
+            {BOARD_TABS.map((tab) => (
+              <Link
+                key={tab.id}
+                to={tab.href}
+                className={cn(
+                  'flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors',
+                  getActiveTabId(boardId, board?.name) === tab.id
+                    ? 'text-primary border-primary'
+                    : 'text-muted-foreground hover:text-foreground border-transparent'
+                )}
+              >
+                <tab.icon className="h-4 w-4" />
+                {tab.label}
+              </Link>
+            ))}
+            <Link
+              to="/boards/new"
+              className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-primary border-b-2 -mb-px border-primary hover:bg-primary/5 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              Novo board
+            </Link>
+          </div>
+        </div>
 
         <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6 lg:px-8">
           <div className="overflow-hidden rounded-[28px] border border-border/60 bg-card shadow-sm lg:hidden">

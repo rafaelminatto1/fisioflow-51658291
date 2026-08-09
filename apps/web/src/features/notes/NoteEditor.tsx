@@ -145,7 +145,7 @@ export function NoteEditor({
       </header>
 
       <div
-        className={`grid min-h-[calc(100vh-4rem)] grid-cols-1 ${isContextOpen ? '2xl:grid-cols-[minmax(0,1fr)_336px]' : ''}`}
+        className={`grid min-h-[calc(100vh-4rem)] grid-cols-1 ${isContextOpen ? 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}
       >
         <main className="min-w-0 px-5 py-8 sm:px-10 lg:px-[clamp(2.5rem,8vw,9rem)] xl:py-12">
           <div className="mx-auto max-w-3xl">
@@ -269,7 +269,7 @@ export function NoteEditor({
       <button
         type="button"
         onClick={() => setIsContextOpen((open) => !open)}
-        className="fixed right-4 bottom-4 left-4 z-30 mx-auto inline-flex w-fit max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-sm font-bold shadow-lg backdrop-blur transition hover:bg-muted 2xl:hidden"
+        className="fixed right-4 bottom-4 left-4 z-30 mx-auto inline-flex w-fit max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-sm font-bold shadow-lg backdrop-blur transition hover:bg-muted lg:hidden"
         aria-expanded={isContextOpen}
       >
         <UsersRound className="size-4 text-primary" />
@@ -386,8 +386,8 @@ function NoteContextPanel({
   ];
 
   return (
-    <aside className="border-t border-border bg-card/70 px-5 py-6 2xl:border-t-0 2xl:border-l">
-      <div className="mx-auto max-w-md space-y-5 2xl:mx-0">
+    <aside className="border-t border-border bg-card px-5 py-6 lg:border-t-0 lg:border-l">
+      <div className="mx-auto max-w-md space-y-5 lg:mx-0">
         <div
           className="-mx-1 flex gap-1 overflow-x-auto border-b border-border pb-2"
           role="tablist"
@@ -565,7 +565,11 @@ function PropertyPill({
 }) {
   return (
     <span
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 font-semibold ${tone === 'patient' ? 'bg-blue-500/10 text-blue-700' : 'bg-muted text-muted-foreground'}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ${
+        tone === 'patient'
+          ? 'bg-primary/10 text-primary'
+          : 'bg-muted text-muted-foreground'
+      }`}
     >
       <Icon className="size-3.5 shrink-0" />
       <span className="max-w-[180px] truncate">{label}</span>
@@ -593,15 +597,15 @@ function LinkedTask({
 }) {
   const done = task.status === 'done';
   return (
-    <div className="rounded-md border border-border bg-card p-3 shadow-xs">
+    <div className="rounded-[13px] border border-border bg-card p-[13px] shadow-xs transition hover:shadow-md">
       <div className="flex items-start gap-2.5">
         <button
           type="button"
           onClick={() => onToggle?.(task.id, done ? 'todo' : 'done')}
-          className="mt-0.5 rounded-sm text-muted-foreground hover:text-accent"
+          className="mt-[3px] rounded-sm text-muted-foreground hover:text-accent"
           aria-label={done ? 'Marcar tarefa como pendente' : 'Concluir tarefa'}
         >
-          {done ? <CheckCircle2 className="size-4 text-accent" /> : <Circle className="size-4" />}
+          {done ? <CheckCircle2 className="size-[18px] text-emerald-500" /> : <Circle className="size-[18px]" />}
         </button>
         <button
           type="button"
@@ -609,27 +613,45 @@ function LinkedTask({
           className="min-w-0 flex-1 text-left"
         >
           <span
-            className={`block text-sm font-semibold ${done ? 'text-muted-foreground line-through' : ''}`}
+            className={`block text-[13px] font-extrabold leading-snug ${done ? 'text-muted-foreground line-through' : ''}`}
           >
             {task.title}
           </span>
-          <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-            {task.dueLabel ? <span>{task.dueLabel}</span> : null}
-            {task.assignee ? <span>{task.assignee.initials}</span> : null}
+          <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+            {task.dueLabel ? (
+              <span className={`inline-flex items-center gap-1 ${task.status === 'todo' && task.dueLabel.includes('atrasada') ? 'text-destructive' : ''}`}>
+                {task.dueLabel}
+              </span>
+            ) : null}
+            {task.assignee ? (
+              <span className="ml-auto grid size-[22px] shrink-0 place-items-center rounded-full bg-primary/10 text-[8.5px] font-extrabold text-primary">
+                {task.assignee.initials}
+              </span>
+            ) : null}
           </span>
         </button>
       </div>
-      <span
-        className={`mt-2 inline-flex rounded-sm border px-1.5 py-0.5 text-[10px] font-bold uppercase ${taskStyles[task.status]}`}
-      >
-        {task.status === 'in-progress'
-          ? 'Em andamento'
-          : task.status === 'todo'
-            ? 'A fazer'
-            : task.status === 'done'
-              ? 'Concluída'
-              : 'Arquivada'}
-      </span>
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ${
+            task.status === 'in-progress'
+              ? 'bg-primary/10 text-primary'
+              : task.status === 'todo'
+                ? 'bg-muted text-muted-foreground'
+                : task.status === 'done'
+                  ? 'bg-emerald-500/10 text-emerald-700'
+                  : 'bg-destructive/10 text-destructive'
+          }`}
+        >
+          {task.status === 'in-progress'
+            ? 'Em andamento'
+            : task.status === 'todo'
+              ? 'A fazer'
+              : task.status === 'done'
+                ? 'Concluída'
+                : 'Arquivada'}
+        </span>
+      </div>
     </div>
   );
 }

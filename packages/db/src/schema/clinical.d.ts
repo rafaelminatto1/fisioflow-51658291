@@ -1489,6 +1489,40 @@ export declare const clinicalTestTemplates: import("drizzle-orm/pg-core").PgTabl
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        nameEn: import("drizzle-orm/pg-core").PgColumn<{
+            name: "name_en";
+            tableName: "clinical_test_templates";
+            dataType: "string";
+            columnType: "PgText";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        displaySubtitle: import("drizzle-orm/pg-core").PgColumn<{
+            name: "display_subtitle";
+            tableName: "clinical_test_templates";
+            dataType: "string";
+            columnType: "PgText";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         category: import("drizzle-orm/pg-core").PgColumn<{
             name: "category";
             tableName: "clinical_test_templates";

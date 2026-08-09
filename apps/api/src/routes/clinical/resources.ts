@@ -1,5 +1,5 @@
-import { createDb } from "../../lib/db";
-import { requireAuth } from "../../lib/auth";
+import { createDb } from '../../lib/db';
+import { requireAuth } from '../../lib/auth';
 import {
   conductLibrary,
   clinicalTestTemplates,
@@ -11,15 +11,15 @@ import {
   prescribedExercises,
   patientObjectives,
   patientObjectiveAssignments,
-} from "@fisioflow/db";
-import { eq, and, or, sql, asc, desc, inArray } from "drizzle-orm";
+} from '@fisioflow/db';
+import { eq, and, or, sql, asc, desc, inArray } from 'drizzle-orm';
 import {
   type ClinicalRouteApp,
   normalizeEvolutionTemplateRow,
   normalizeJsonArray,
   normalizeStandardizedTestRow,
   normalizeTextArray,
-} from "./shared";
+} from './shared';
 
 function normalizeClinicalTestTemplateRow(row: Record<string, any>) {
   const organizationId = row.organization_id ?? row.organizationId ?? null;
@@ -49,18 +49,49 @@ function normalizeClinicalTestTemplateRow(row: Record<string, any>) {
   };
 }
 
+// Keep reads compatible while the optional translated-label migration rolls
+// through every environment. Selecting the stable contract avoids a complete
+// catalog outage when an older production database lacks name_en/subtitle.
+const clinicalTestTemplateStableColumns = {
+  id: clinicalTestTemplates.id,
+  organizationId: clinicalTestTemplates.organizationId,
+  createdBy: clinicalTestTemplates.createdBy,
+  name: clinicalTestTemplates.name,
+  category: clinicalTestTemplates.category,
+  targetJoint: clinicalTestTemplates.targetJoint,
+  purpose: clinicalTestTemplates.purpose,
+  execution: clinicalTestTemplates.execution,
+  positiveSign: clinicalTestTemplates.positiveSign,
+  reference: clinicalTestTemplates.reference,
+  sensitivitySpecificity: clinicalTestTemplates.sensitivitySpecificity,
+  tags: clinicalTestTemplates.tags,
+  type: clinicalTestTemplates.type,
+  fieldsDefinition: clinicalTestTemplates.fieldsDefinition,
+  regularitySessions: clinicalTestTemplates.regularitySessions,
+  layoutType: clinicalTestTemplates.layoutType,
+  imageUrl: clinicalTestTemplates.imageUrl,
+  initialPositionImageUrl: clinicalTestTemplates.initialPositionImageUrl,
+  finalPositionImageUrl: clinicalTestTemplates.finalPositionImageUrl,
+  mediaUrls: clinicalTestTemplates.mediaUrls,
+  isCustom: clinicalTestTemplates.isCustom,
+  wikiPageId: clinicalTestTemplates.wikiPageId,
+  deletedAt: clinicalTestTemplates.deletedAt,
+  createdAt: clinicalTestTemplates.createdAt,
+  updatedAt: clinicalTestTemplates.updatedAt,
+};
+
 export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
   // ===== CONDUCT LIBRARY =====
 
-  app.get("/conduct-library", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/conduct-library', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
-    const category = c.req.query("category");
+    const category = c.req.query('category');
 
     const conditions = [
       or(
         eq(conductLibrary.organizationId, user.organizationId),
-        sql`${conductLibrary.organizationId} IS NULL`,
+        sql`${conductLibrary.organizationId} IS NULL`
       ),
     ];
 
@@ -77,8 +108,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result });
   });
 
-  app.get("/conduct-library/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/conduct-library/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -90,23 +121,23 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
           eq(conductLibrary.id, id),
           or(
             eq(conductLibrary.organizationId, user.organizationId),
-            sql`${conductLibrary.organizationId} IS NULL`,
-          ),
-        ),
+            sql`${conductLibrary.organizationId} IS NULL`
+          )
+        )
       )
       .limit(1);
 
-    if (!result) return c.json({ error: "Conduta não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Conduta não encontrada' }, 404);
     return c.json({ data: result });
   });
 
-  app.post("/conduct-library", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/conduct-library', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
     if (!body.title || !body.category || !body.conduct_text) {
-      return c.json({ error: "title, category e conduct_text são obrigatórios" }, 400);
+      return c.json({ error: 'title, category e conduct_text são obrigatórios' }, 400);
     }
 
     const [result] = await db
@@ -124,8 +155,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result }, 201);
   });
 
-  app.put("/conduct-library/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/conduct-library/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as Record<string, any>;
@@ -142,39 +173,39 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(and(eq(conductLibrary.id, id), eq(conductLibrary.organizationId, user.organizationId)))
       .returning();
 
-    if (!result) return c.json({ error: "Conduta não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Conduta não encontrada' }, 404);
     return c.json({ data: result });
   });
 
-  app.delete("/conduct-library/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/conduct-library/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
     await db
       .delete(conductLibrary)
       .where(
-        and(eq(conductLibrary.id, id), eq(conductLibrary.organizationId, user.organizationId)),
+        and(eq(conductLibrary.id, id), eq(conductLibrary.organizationId, user.organizationId))
       );
 
     return c.json({ ok: true });
   });
 
-  app.get("/test-templates", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/test-templates', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
-    const idsParam = c.req.query("ids");
+    const idsParam = c.req.query('ids');
 
     const conditions = [
       or(
         eq(clinicalTestTemplates.organizationId, user.organizationId),
-        sql`${clinicalTestTemplates.organizationId} IS NULL`,
+        sql`${clinicalTestTemplates.organizationId} IS NULL`
       ),
     ];
 
     if (idsParam) {
       const ids = idsParam
-        .split(",")
+        .split(',')
         .map((id) => id.trim())
         .filter(Boolean);
       if (ids.length > 0) {
@@ -183,7 +214,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     }
 
     const query = db
-      .select()
+      .select(clinicalTestTemplateStableColumns)
       .from(clinicalTestTemplates)
       .where(and(...conditions))
       .orderBy(asc(clinicalTestTemplates.name));
@@ -191,14 +222,14 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     const resultRows = dataResult;
 
     const data = resultRows.map((row: Record<string, any>) =>
-      normalizeClinicalTestTemplateRow(row as any),
+      normalizeClinicalTestTemplateRow(row as any)
     );
 
     return c.json({ data });
   });
 
-  app.get("/test-templates/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/test-templates/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -206,25 +237,29 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       eq(clinicalTestTemplates.id, id),
       or(
         eq(clinicalTestTemplates.organizationId, user.organizationId),
-        sql`${clinicalTestTemplates.organizationId} IS NULL`,
-      ),
+        sql`${clinicalTestTemplates.organizationId} IS NULL`
+      )
     );
-    const query = db.select().from(clinicalTestTemplates).where(conditions).limit(1);
+    const query = db
+      .select(clinicalTestTemplateStableColumns)
+      .from(clinicalTestTemplates)
+      .where(conditions)
+      .limit(1);
     const result = await query;
     const row = result[0];
 
-    if (!row) return c.json({ error: "Teste clínico não encontrado" }, 404);
+    if (!row) return c.json({ error: 'Teste clínico não encontrado' }, 404);
 
     return c.json({ data: normalizeClinicalTestTemplateRow(row as any) });
   });
 
-  app.post("/test-templates", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/test-templates', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
     if (!body.name || !body.category || !body.target_joint) {
-      return c.json({ error: "name, category e target_joint são obrigatórios" }, 400);
+      return c.json({ error: 'name, category e target_joint são obrigatórios' }, 400);
     }
 
     const [result] = await db
@@ -241,7 +276,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
         reference: body.reference ?? null,
         sensitivitySpecificity: body.sensitivity_specificity ?? null,
         tags: Array.isArray(body.tags) ? body.tags : [],
-        type: body.type ?? "special_test",
+        type: body.type ?? 'special_test',
         fieldsDefinition: body.fields_definition ?? [],
         regularitySessions:
           body.regularity_sessions != null ? Number(body.regularity_sessions) : null,
@@ -258,8 +293,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: normalizeClinicalTestTemplateRow(result as any) }, 201);
   });
 
-  app.put("/test-templates/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/test-templates/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as Record<string, any>;
@@ -279,7 +314,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
             ? body.sensitivity_specificity || null
             : undefined,
         tags: body.tags !== undefined ? (Array.isArray(body.tags) ? body.tags : []) : undefined,
-        type: body.type !== undefined ? body.type || "special_test" : undefined,
+        type: body.type !== undefined ? body.type || 'special_test' : undefined,
         fieldsDefinition:
           body.fields_definition !== undefined ? (body.fields_definition ?? []) : undefined,
         regularitySessions:
@@ -305,8 +340,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
               : []
             : undefined,
         isCustom: body.is_custom !== undefined ? body.is_custom === true : undefined,
-        wikiPageId:
-          body.wiki_page_id !== undefined ? body.wiki_page_id || null : undefined,
+        wikiPageId: body.wiki_page_id !== undefined ? body.wiki_page_id || null : undefined,
         updatedAt: new Date(),
       })
       .where(
@@ -314,19 +348,19 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
           eq(clinicalTestTemplates.id, id),
           or(
             eq(clinicalTestTemplates.organizationId, user.organizationId),
-            sql`${clinicalTestTemplates.organizationId} IS NULL`,
-          ),
-        ),
+            sql`${clinicalTestTemplates.organizationId} IS NULL`
+          )
+        )
       )
       .returning();
 
-    if (!result) return c.json({ error: "Teste clínico não encontrado" }, 404);
+    if (!result) return c.json({ error: 'Teste clínico não encontrado' }, 404);
 
     return c.json({ data: normalizeClinicalTestTemplateRow(result as any) });
   });
 
-  app.delete("/test-templates/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/test-templates/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -335,19 +369,19 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(clinicalTestTemplates.id, id),
-          eq(clinicalTestTemplates.organizationId, user.organizationId),
-        ),
+          eq(clinicalTestTemplates.organizationId, user.organizationId)
+        )
       );
 
     return c.json({ ok: true });
   });
 
-  app.get("/standardized-tests", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/standardized-tests', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
-    const patientId = c.req.query("patientId");
+    const patientId = c.req.query('patientId');
 
-    if (!patientId) return c.json({ error: "patientId é obrigatório" }, 400);
+    if (!patientId) return c.json({ error: 'patientId é obrigatório' }, 400);
 
     const result = await db
       .select({
@@ -374,21 +408,21 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(standardizedTestResults.organizationId, user.organizationId),
-          eq(standardizedTestResults.patientId, patientId),
-        ),
+          eq(standardizedTestResults.patientId, patientId)
+        )
       )
       .orderBy(desc(standardizedTestResults.createdAt));
 
     return c.json({ data: result.map((row) => normalizeStandardizedTestRow(row as any)) });
   });
 
-  app.post("/standardized-tests", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/standardized-tests', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
     if (!body.patient_id || !body.test_type || !body.test_name) {
-      return c.json({ error: "patient_id, test_type e test_name são obrigatórios" }, 400);
+      return c.json({ error: 'patient_id, test_type e test_name são obrigatórios' }, 400);
     }
 
     const [result] = await db
@@ -397,14 +431,14 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
         organizationId: user.organizationId,
         patientId: body.patient_id,
         testType: String(
-          body.test_type ?? body.scale_name ?? body.test_name ?? "custom",
+          body.test_type ?? body.scale_name ?? body.test_name ?? 'custom'
         ).toLowerCase(),
-        testName: String(body.test_name ?? body.scale_name ?? "Teste padronizado"),
+        testName: String(body.test_name ?? body.scale_name ?? 'Teste padronizado'),
         scaleName: String(
-          body.scale_name ?? body.test_type ?? body.test_name ?? "CUSTOM",
+          body.scale_name ?? body.test_type ?? body.test_name ?? 'CUSTOM'
         ).toUpperCase(),
-        score: body.score !== undefined ? String(body.score) : "0", // Adjust based on DB type if needed, usually string or decimal in Drizzle for precise scores
-        maxScore: body.max_score !== undefined ? String(body.max_score) : "0",
+        score: body.score !== undefined ? String(body.score) : '0', // Adjust based on DB type if needed, usually string or decimal in Drizzle for precise scores
+        maxScore: body.max_score !== undefined ? String(body.max_score) : '0',
         interpretation: body.interpretation ?? null,
         answers: body.answers ?? body.responses ?? {},
         responses: body.responses ?? body.answers ?? {},
@@ -419,8 +453,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: normalizeStandardizedTestRow(result as any) }, 201);
   });
 
-  app.get("/pain-maps", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/pain-maps', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { patientId, evolutionId } = c.req.query();
 
@@ -457,8 +491,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: mapsWithPoints });
   });
 
-  app.post("/pain-maps", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/pain-maps', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
@@ -501,8 +535,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result }, 201);
   });
 
-  app.put("/pain-maps/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/pain-maps/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as Record<string, any>;
@@ -519,12 +553,12 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(and(eq(painMaps.id, id), eq(painMaps.organizationId, user.organizationId)))
       .returning();
 
-    if (!result) return c.json({ error: "Mapa de dor não encontrado" }, 404);
+    if (!result) return c.json({ error: 'Mapa de dor não encontrado' }, 404);
     return c.json({ data: result });
   });
 
-  app.delete("/pain-maps/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/pain-maps/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -534,19 +568,19 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(and(eq(painMaps.id, id), eq(painMaps.organizationId, user.organizationId)))
       .limit(1);
 
-    if (!check) return c.json({ error: "Mapa de dor não encontrado" }, 404);
+    if (!check) return c.json({ error: 'Mapa de dor não encontrado' }, 404);
 
     await db.update(painMaps).set({ deletedAt: new Date() }).where(eq(painMaps.id, id));
     return c.json({ ok: true });
   });
 
-  app.get("/evolution-templates", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/evolution-templates', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { ativo } = c.req.query();
 
     const conditions = [eq(evolutionTemplates.organizationId, user.organizationId)];
-    if (ativo !== undefined) conditions.push(eq(evolutionTemplates.ativo, ativo === "true"));
+    if (ativo !== undefined) conditions.push(eq(evolutionTemplates.ativo, ativo === 'true'));
 
     const result = await db
       .select()
@@ -557,8 +591,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result.map((row) => normalizeEvolutionTemplateRow(row as any)) });
   });
 
-  app.get("/evolution-templates/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/evolution-templates/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -568,26 +602,26 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(evolutionTemplates.id, id),
-          eq(evolutionTemplates.organizationId, user.organizationId),
-        ),
+          eq(evolutionTemplates.organizationId, user.organizationId)
+        )
       )
       .limit(1);
 
-    if (!result) return c.json({ error: "Template não encontrado" }, 404);
+    if (!result) return c.json({ error: 'Template não encontrado' }, 404);
     return c.json({ data: normalizeEvolutionTemplateRow(result as any) });
   });
 
-  app.post("/evolution-templates", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/evolution-templates', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
-    const name = String(body.nome ?? body.name ?? "").trim();
-    if (!name) return c.json({ error: "name é obrigatório" }, 400);
+    const name = String(body.nome ?? body.name ?? '').trim();
+    if (!name) return c.json({ error: 'name é obrigatório' }, 400);
 
-    const type = String(body.tipo ?? body.type ?? "fisioterapia");
+    const type = String(body.tipo ?? body.type ?? 'fisioterapia');
     const description = body.descricao ?? body.description ?? null;
-    const content = String(body.conteudo ?? body.content ?? "");
+    const content = String(body.conteudo ?? body.content ?? '');
     const camposPadrao = normalizeJsonArray(body.campos_padrao ?? body.blocks);
     const tags = normalizeTextArray(body.tags);
 
@@ -613,8 +647,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: normalizeEvolutionTemplateRow(result as any) }, 201);
   });
 
-  app.put("/evolution-templates/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/evolution-templates/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as Record<string, any>;
@@ -624,7 +658,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     };
 
     if (body.nome !== undefined || body.name !== undefined) {
-      const nameVal = String(body.nome ?? body.name ?? "");
+      const nameVal = String(body.nome ?? body.name ?? '');
       updateData.nome = nameVal;
       updateData.name = nameVal;
     }
@@ -637,7 +671,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       updateData.description = descVal;
     }
     if (body.conteudo !== undefined || body.content !== undefined) {
-      const contentVal = String(body.conteudo ?? body.content ?? "");
+      const contentVal = String(body.conteudo ?? body.content ?? '');
       updateData.conteudo = contentVal;
       updateData.content = contentVal;
     }
@@ -657,17 +691,17 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(evolutionTemplates.id, id),
-          eq(evolutionTemplates.organizationId, user.organizationId),
-        ),
+          eq(evolutionTemplates.organizationId, user.organizationId)
+        )
       )
       .returning();
 
-    if (!result) return c.json({ error: "Template não encontrado" }, 404);
+    if (!result) return c.json({ error: 'Template não encontrado' }, 404);
     return c.json({ data: normalizeEvolutionTemplateRow(result as any) });
   });
 
-  app.delete("/evolution-templates/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/evolution-templates/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -677,12 +711,12 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(evolutionTemplates.id, id),
-          eq(evolutionTemplates.organizationId, user.organizationId),
-        ),
+          eq(evolutionTemplates.organizationId, user.organizationId)
+        )
       )
       .limit(1);
 
-    if (!check) return c.json({ error: "Template não encontrado" }, 404);
+    if (!check) return c.json({ error: 'Template não encontrado' }, 404);
 
     await db
       .update(evolutionTemplates)
@@ -691,8 +725,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ ok: true });
   });
 
-  app.get("/prescriptions", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/prescriptions', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { patientId, therapistId, status } = c.req.query();
 
@@ -710,7 +744,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result });
   });
 
-  app.get("/prescriptions/qr/:qrCode", async (c) => {
+  app.get('/prescriptions/qr/:qrCode', async (c) => {
     const db = createDb(c.env);
     const { qrCode } = c.req.param();
 
@@ -724,7 +758,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result });
   });
 
-  app.put("/prescriptions/qr/:qrCode", async (c) => {
+  app.put('/prescriptions/qr/:qrCode', async (c) => {
     const db = createDb(c.env);
     const { qrCode } = c.req.param();
     const body = (await c.req.json()) as any;
@@ -740,7 +774,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     }
 
     if (Object.keys(updateData).length === 1) {
-      return c.json({ error: "Nenhum campo permitido para atualização" }, 400);
+      return c.json({ error: 'Nenhum campo permitido para atualização' }, 400);
     }
 
     const [result] = await db
@@ -749,12 +783,12 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(eq(exercisePrescriptions.qrCode, qrCode))
       .returning();
 
-    if (!result) return c.json({ error: "Prescrição não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Prescrição não encontrada' }, 404);
     return c.json({ data: result });
   });
 
-  app.get("/prescriptions/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/prescriptions/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -764,21 +798,21 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(exercisePrescriptions.id, id),
-          eq(exercisePrescriptions.organizationId, user.organizationId),
-        ),
+          eq(exercisePrescriptions.organizationId, user.organizationId)
+        )
       )
       .limit(1);
 
-    if (!result) return c.json({ error: "Prescrição não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Prescrição não encontrada' }, 404);
     return c.json({ data: result });
   });
 
-  app.post("/prescriptions", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/prescriptions', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as any;
 
-    if (!body.title) return c.json({ error: "title é obrigatório" }, 400);
+    if (!body.title) return c.json({ error: 'title é obrigatório' }, 400);
 
     const [result] = await db
       .insert(exercisePrescriptions)
@@ -792,17 +826,19 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
         notes: body.notes ?? null,
         validityDays: body.validity_days != null ? Number(body.validity_days) : 30,
         validUntil: body.valid_until ? new Date(body.valid_until) : null,
-        targetWeeklyFrequency: body.target_weekly_frequency != null ? Number(body.target_weekly_frequency) : 3,
-        hasHomeExercises: body.has_home_exercises !== undefined ? Boolean(body.has_home_exercises) : true,
-        status: body.status ?? "ativo",
+        targetWeeklyFrequency:
+          body.target_weekly_frequency != null ? Number(body.target_weekly_frequency) : 3,
+        hasHomeExercises:
+          body.has_home_exercises !== undefined ? Boolean(body.has_home_exercises) : true,
+        status: body.status ?? 'ativo',
       })
       .returning();
 
     return c.json({ data: result }, 201);
   });
 
-  app.put("/prescriptions/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/prescriptions/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as any;
@@ -832,17 +868,17 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(exercisePrescriptions.id, id),
-          eq(exercisePrescriptions.organizationId, user.organizationId),
-        ),
+          eq(exercisePrescriptions.organizationId, user.organizationId)
+        )
       )
       .returning();
 
-    if (!result) return c.json({ error: "Prescrição não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Prescrição não encontrada' }, 404);
     return c.json({ data: result });
   });
 
-  app.delete("/prescriptions/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/prescriptions/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -852,12 +888,12 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(exercisePrescriptions.id, id),
-          eq(exercisePrescriptions.organizationId, user.organizationId),
-        ),
+          eq(exercisePrescriptions.organizationId, user.organizationId)
+        )
       )
       .limit(1);
 
-    if (!check) return c.json({ error: "Prescrição não encontrada" }, 404);
+    if (!check) return c.json({ error: 'Prescrição não encontrada' }, 404);
 
     await db
       .update(exercisePrescriptions)
@@ -866,15 +902,15 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ ok: true });
   });
 
-  app.get("/prescribed-exercises", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/prescribed-exercises', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { patientId, active } = c.req.query();
 
     const where = [eq(prescribedExercises.organizationId, user.organizationId)];
     if (patientId) where.push(eq(prescribedExercises.patientId, patientId));
     if (active !== undefined) {
-      where.push(eq(prescribedExercises.isActive, active === "true"));
+      where.push(eq(prescribedExercises.isActive, active === 'true'));
     } else {
       where.push(eq(prescribedExercises.isActive, true));
     }
@@ -908,13 +944,13 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result });
   });
 
-  app.post("/prescribed-exercises", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/prescribed-exercises', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as any;
 
     if (!body.patient_id || !body.exercise_id) {
-      return c.json({ error: "patient_id e exercise_id são obrigatórios" }, 400);
+      return c.json({ error: 'patient_id e exercise_id são obrigatórios' }, 400);
     }
 
     const [result] = await db
@@ -940,8 +976,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result }, 201);
   });
 
-  app.put("/prescribed-exercises/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/prescribed-exercises/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as any;
@@ -961,17 +997,17 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(prescribedExercises.id, id),
-          eq(prescribedExercises.organizationId, user.organizationId),
-        ),
+          eq(prescribedExercises.organizationId, user.organizationId)
+        )
       )
       .returning();
 
-    if (!result) return c.json({ error: "Prescrição de exercício não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Prescrição de exercício não encontrada' }, 404);
     return c.json({ data: result });
   });
 
-  app.delete("/prescribed-exercises/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/prescribed-exercises/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -981,17 +1017,17 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(prescribedExercises.id, id),
-          eq(prescribedExercises.organizationId, user.organizationId),
-        ),
+          eq(prescribedExercises.organizationId, user.organizationId)
+        )
       )
       .returning({ id: prescribedExercises.id });
 
-    if (!result) return c.json({ error: "Prescrição de exercício não encontrada" }, 404);
+    if (!result) return c.json({ error: 'Prescrição de exercício não encontrada' }, 404);
     return c.json({ ok: true });
   });
 
-  app.get("/patient-objectives", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/patient-objectives', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
 
     const result = await db
@@ -1002,21 +1038,21 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
           eq(patientObjectives.isActive, true),
           or(
             eq(patientObjectives.organizationId, user.organizationId),
-            sql`${patientObjectives.organizationId} IS NULL`,
-          ),
-        ),
+            sql`${patientObjectives.organizationId} IS NULL`
+          )
+        )
       )
       .orderBy(asc(patientObjectives.category), asc(patientObjectives.name));
 
     return c.json({ data: result });
   });
 
-  app.post("/patient-objectives", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/patient-objectives', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
-    if (!body.nome && !body.name) return c.json({ error: "name é obrigatório" }, 400);
+    if (!body.nome && !body.name) return c.json({ error: 'name é obrigatório' }, 400);
 
     const [result] = await db
       .insert(patientObjectives)
@@ -1038,8 +1074,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result }, 201);
   });
 
-  app.put("/patient-objectives/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.put('/patient-objectives/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
     const body = (await c.req.json()) as Record<string, any>;
@@ -1067,19 +1103,16 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .update(patientObjectives)
       .set(updateData)
       .where(
-        and(
-          eq(patientObjectives.id, id),
-          eq(patientObjectives.organizationId, user.organizationId),
-        ),
+        and(eq(patientObjectives.id, id), eq(patientObjectives.organizationId, user.organizationId))
       )
       .returning();
 
-    if (!result) return c.json({ error: "Objetivo não encontrado" }, 404);
+    if (!result) return c.json({ error: 'Objetivo não encontrado' }, 404);
     return c.json({ data: result });
   });
 
-  app.delete("/patient-objectives/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/patient-objectives/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -1087,21 +1120,18 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .update(patientObjectives)
       .set({ isActive: false, updatedAt: new Date() })
       .where(
-        and(
-          eq(patientObjectives.id, id),
-          eq(patientObjectives.organizationId, user.organizationId),
-        ),
+        and(eq(patientObjectives.id, id), eq(patientObjectives.organizationId, user.organizationId))
       );
 
     return c.json({ ok: true });
   });
 
-  app.get("/patient-objective-assignments", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.get('/patient-objective-assignments', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { patientId } = c.req.query();
 
-    if (!patientId) return c.json({ error: "patientId é obrigatório" }, 400);
+    if (!patientId) return c.json({ error: 'patientId é obrigatório' }, 400);
 
     const result = await db
       .select({
@@ -1126,29 +1156,29 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .from(patientObjectiveAssignments)
       .innerJoin(
         patientObjectives,
-        eq(patientObjectives.id, patientObjectiveAssignments.objectiveId),
+        eq(patientObjectives.id, patientObjectiveAssignments.objectiveId)
       )
       .where(
         and(
           eq(patientObjectiveAssignments.organizationId, user.organizationId),
-          eq(patientObjectiveAssignments.patientId, patientId),
-        ),
+          eq(patientObjectiveAssignments.patientId, patientId)
+        )
       )
       .orderBy(
         asc(patientObjectiveAssignments.priority),
-        desc(patientObjectiveAssignments.createdAt),
+        desc(patientObjectiveAssignments.createdAt)
       );
 
     return c.json({ data: result });
   });
 
-  app.post("/patient-objective-assignments", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.post('/patient-objective-assignments', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const body = (await c.req.json()) as Record<string, any>;
 
     if (!body.patient_id || !body.objective_id) {
-      return c.json({ error: "patient_id e objective_id são obrigatórios" }, 400);
+      return c.json({ error: 'patient_id e objective_id são obrigatórios' }, 400);
     }
 
     const [result] = await db
@@ -1166,8 +1196,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     return c.json({ data: result }, 201);
   });
 
-  app.delete("/patient-objective-assignments/:id", requireAuth, async (c) => {
-    const user = c.get("user");
+  app.delete('/patient-objective-assignments/:id', requireAuth, async (c) => {
+    const user = c.get('user');
     const db = createDb(c.env);
     const { id } = c.req.param();
 
@@ -1176,8 +1206,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .where(
         and(
           eq(patientObjectiveAssignments.id, id),
-          eq(patientObjectiveAssignments.organizationId, user.organizationId),
-        ),
+          eq(patientObjectiveAssignments.organizationId, user.organizationId)
+        )
       );
 
     return c.json({ ok: true });
@@ -1187,17 +1217,17 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
    * POST /api/clinical/verify-test
    * Valida a execução de um teste clínico (ex: Lachman, Thomas) usando dados de visão.
    */
-  app.post("/verify-test", requireAuth, async (c) => {
-    const _user = c.get("user");
+  app.post('/verify-test', requireAuth, async (c) => {
+    const _user = c.get('user');
     const body = (await c.req.json()) as Record<string, any>;
     const { test_id, pose_data, _patient_id } = body;
 
     if (!test_id || !pose_data) {
-      return c.json({ error: "test_id e pose_data são obrigatórios" }, 400);
+      return c.json({ error: 'test_id e pose_data são obrigatórios' }, 400);
     }
 
     try {
-      const { runThinkingModel } = await import("../../lib/ai-native");
+      const { runThinkingModel } = await import('../../lib/ai-native');
 
       // Heurística Básica: Se for um teste de joelho (ex: Lachman)
       // O PoseData contém as articulações detectadas pelo HUD mobile.
@@ -1224,9 +1254,9 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
 
       const result = await runThinkingModel(c.env, {
         prompt,
-        model: "gemini-1.5-flash",
+        model: 'gemini-1.5-flash',
         temperature: 0.2,
-        responseFormat: "json",
+        responseFormat: 'json',
       });
 
       const jsonMatch = result.content.match(/\{[\s\S]*\}/);
@@ -1234,8 +1264,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
 
       return c.json({ success: true, data: validation });
     } catch (error: any) {
-      console.error("[Clinical/Verify] Error:", error);
-      return c.json({ error: "Falha na validação inteligente do teste" }, 500);
+      console.error('[Clinical/Verify] Error:', error);
+      return c.json({ error: 'Falha na validação inteligente do teste' }, 500);
     }
   });
 }

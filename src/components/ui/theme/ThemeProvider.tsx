@@ -10,21 +10,21 @@
  * - System preference detection
  */
 
-import type React from "react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type React from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 // ============================================================================
 // DEFINIÇÃO DE TIPOS
 // ============================================================================
 
-export type ColorScheme = "default" | "blue" | "green" | "emerald" | "orange" | "rose";
+export type ColorScheme = 'default' | 'blue' | 'green' | 'emerald' | 'orange' | 'rose';
 
-export type FontSize = "sm" | "md" | "lg" | "xl";
+export type FontSize = 'sm' | 'md' | 'lg' | 'xl';
 
-export type AnimationSpeed = "off" | "reduced" | "normal" | "fast";
+export type AnimationSpeed = 'off' | 'reduced' | 'normal' | 'fast';
 
 export interface ThemePreferences {
-  mode: "light" | "dark" | "system";
+  mode: 'light' | 'dark' | 'system';
   colorScheme: ColorScheme;
   fontSize: FontSize;
   animationSpeed: AnimationSpeed;
@@ -48,28 +48,28 @@ export interface ThemeContextValue {
 
 const COLOR_SCHEMES: Record<ColorScheme, { primary: string; secondary: string }> = {
   default: {
-    primary: "#2563eb",
-    secondary: "#3b82f6",
+    primary: '#0080ff',
+    secondary: '#18a999',
   },
   blue: {
-    primary: "#2563eb",
-    secondary: "#3b82f6",
+    primary: '#0080ff',
+    secondary: '#3399ff',
   },
   green: {
-    primary: "#059669",
-    secondary: "#10b981",
+    primary: '#059669',
+    secondary: '#10b981',
   },
   emerald: {
-    primary: "#7c3aed",
-    secondary: "#10b981",
+    primary: '#059669',
+    secondary: '#10b981',
   },
   orange: {
-    primary: "#ea580c",
-    secondary: "#f97316",
+    primary: '#ea580c',
+    secondary: '#f97316',
   },
   rose: {
-    primary: "#e11d48",
-    secondary: "#f43f5e",
+    primary: '#e11d48',
+    secondary: '#f43f5e',
   },
 };
 
@@ -78,10 +78,10 @@ const COLOR_SCHEMES: Record<ColorScheme, { primary: string; secondary: string }>
 // ============================================================================
 
 const FONT_SIZES: Record<FontSize, { root: string; heading: string; body: string }> = {
-  sm: { root: "14px", heading: "18px", body: "14px" },
-  md: { root: "16px", heading: "20px", body: "16px" },
-  lg: { root: "18px", heading: "22px", body: "18px" },
-  xl: { root: "20px", heading: "24px", body: "20px" },
+  sm: { root: '14px', heading: '18px', body: '14px' },
+  md: { root: '16px', heading: '20px', body: '16px' },
+  lg: { root: '18px', heading: '22px', body: '18px' },
+  xl: { root: '20px', heading: '24px', body: '20px' },
 };
 
 // ============================================================================
@@ -90,10 +90,10 @@ const FONT_SIZES: Record<FontSize, { root: string; heading: string; body: string
 
 const ANIMATION_DURATIONS: Record<AnimationSpeed, { fast: string; normal: string; slow: string }> =
   {
-    off: { fast: "0ms", normal: "0ms", slow: "0ms" },
-    reduced: { fast: "150ms", normal: "200ms", slow: "300ms" },
-    normal: { fast: "100ms", normal: "200ms", slow: "400ms" },
-    fast: { fast: "50ms", normal: "100ms", slow: "200ms" },
+    off: { fast: '0ms', normal: '0ms', slow: '0ms' },
+    reduced: { fast: '150ms', normal: '200ms', slow: '300ms' },
+    normal: { fast: '100ms', normal: '200ms', slow: '400ms' },
+    fast: { fast: '50ms', normal: '100ms', slow: '200ms' },
   };
 
 // ============================================================================
@@ -101,10 +101,10 @@ const ANIMATION_DURATIONS: Record<AnimationSpeed, { fast: string; normal: string
 // ============================================================================
 
 const DEFAULT_PREFERENCES: ThemePreferences = {
-  mode: "system",
-  colorScheme: "default",
-  fontSize: "md",
-  animationSpeed: "normal",
+  mode: 'system',
+  colorScheme: 'default',
+  fontSize: 'md',
+  animationSpeed: 'normal',
   highContrast: false,
   reduceMotion: false,
 };
@@ -113,19 +113,19 @@ const DEFAULT_PREFERENCES: ThemePreferences = {
 // STORAGE KEY
 // ============================================================================
 
-const THEME_STORAGE_KEY = "fisioflow_theme_preferences";
+const THEME_STORAGE_KEY = 'fisioflow_theme_preferences';
 
 // ============================================================================
 // THEME CONTEXT
 // ============================================================================
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
-ThemeContext.displayName = "ThemeContext";
+ThemeContext.displayName = 'ThemeContext';
 
 export const useTheme = () => {
   const context = useContext(ThemeContext);
   if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
+    throw new Error('useTheme must be used within a ThemeProvider');
   }
   return context;
 };
@@ -152,7 +152,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
         };
       }
     } catch (error) {
-      console.error("Failed to load theme preferences:", error);
+      console.error('Failed to load theme preferences:', error);
     }
     return { ...DEFAULT_PREFERENCES, ...defaultPreferences };
   }, [defaultPreferences]);
@@ -161,8 +161,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
 
   // Determinar modo atual (light/dark)
   const resolvedMode = useMemo(() => {
-    if (preferences.mode === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    if (preferences.mode === 'system') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
     return preferences.mode;
   }, [preferences.mode]);
@@ -172,7 +172,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
     try {
       localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(newPreferences));
     } catch (error) {
-      console.error("Failed to save theme preferences:", error);
+      console.error('Failed to save theme preferences:', error);
     }
   }, []);
 
@@ -183,13 +183,13 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
       setPreferences(newPreferences);
       savePreferences(newPreferences);
     },
-    [preferences, savePreferences],
+    [preferences, savePreferences]
   );
 
   // Toggle light/dark mode
   const toggleMode = useCallback(() => {
     setTheme({
-      mode: resolvedMode === "light" ? "dark" : "light",
+      mode: resolvedMode === 'light' ? 'dark' : 'light',
     });
   }, [resolvedMode, setTheme]);
 
@@ -198,7 +198,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
     (size: FontSize) => {
       setTheme({ fontSize: size });
     },
-    [setTheme],
+    [setTheme]
   );
 
   // Set animation speed
@@ -206,7 +206,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
     (speed: AnimationSpeed) => {
       setTheme({ animationSpeed: speed });
     },
-    [setTheme],
+    [setTheme]
   );
 
   // Toggle high contrast
@@ -226,41 +226,41 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
     const root = document.documentElement;
 
     // Remove todas as classes de tema
-    root.classList.remove("light", "dark", "high-contrast", "reduced-motion");
-    root.classList.remove("text-small", "text-medium", "text-large", "text-xlarge");
-    root.classList.remove("anim-off", "anim-reduced", "anim-normal", "anim-fast");
+    root.classList.remove('light', 'dark', 'high-contrast', 'reduced-motion');
+    root.classList.remove('text-small', 'text-medium', 'text-large', 'text-xlarge');
+    root.classList.remove('anim-off', 'anim-reduced', 'anim-normal', 'anim-fast');
     root.classList.remove(
-      "scheme-default",
-      "scheme-blue",
-      "scheme-green",
-      "scheme-emerald",
-      "scheme-orange",
-      "scheme-rose",
+      'scheme-default',
+      'scheme-blue',
+      'scheme-green',
+      'scheme-emerald',
+      'scheme-orange',
+      'scheme-rose'
     );
 
     // Aplicar modo
-    if (resolvedMode === "dark") {
-      root.classList.add("dark");
+    if (resolvedMode === 'dark') {
+      root.classList.add('dark');
     } else {
-      root.classList.add("light");
+      root.classList.add('light');
     }
 
     // Aplicar alto contraste
     if (preferences.highContrast) {
-      root.classList.add("high-contrast");
+      root.classList.add('high-contrast');
     }
 
     // Aplicar redução de movimento
-    if (preferences.reduceMotion || preferences.animationSpeed === "off") {
-      root.classList.add("reduced-motion");
+    if (preferences.reduceMotion || preferences.animationSpeed === 'off') {
+      root.classList.add('reduced-motion');
     }
 
     // Aplicar tamanho de fonte
     const fontSizeClassMap: Record<FontSize, string> = {
-      sm: "text-small",
-      md: "text-medium",
-      lg: "text-large",
-      xl: "text-xlarge",
+      sm: 'text-small',
+      md: 'text-medium',
+      lg: 'text-large',
+      xl: 'text-xlarge',
     };
     root.classList.add(fontSizeClassMap[preferences.fontSize]);
 
@@ -275,28 +275,28 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
     const fonts = FONT_SIZES[preferences.fontSize];
     const animations = ANIMATION_DURATIONS[preferences.animationSpeed];
 
-    root.style.setProperty("--color-primary", colors.primary);
-    root.style.setProperty("--color-secondary", colors.secondary);
-    root.style.setProperty("--font-root", fonts.root);
-    root.style.setProperty("--font-heading", fonts.heading);
-    root.style.setProperty("--font-body", fonts.body);
-    root.style.setProperty("--anim-fast", animations.fast);
-    root.style.setProperty("--anim-normal", animations.normal);
-    root.style.setProperty("--anim-slow", animations.slow);
+    root.style.setProperty('--color-primary', colors.primary);
+    root.style.setProperty('--color-secondary', colors.secondary);
+    root.style.setProperty('--font-root', fonts.root);
+    root.style.setProperty('--font-heading', fonts.heading);
+    root.style.setProperty('--font-body', fonts.body);
+    root.style.setProperty('--anim-fast', animations.fast);
+    root.style.setProperty('--anim-normal', animations.normal);
+    root.style.setProperty('--anim-slow', animations.slow);
   }, [preferences, resolvedMode]);
 
   // Ouvir mudanças de preferência do sistema
   useEffect(() => {
-    if (preferences.mode !== "system") return;
+    if (preferences.mode !== 'system') return;
 
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = () => {
       // Force re-render
       setTheme({});
     };
 
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
   }, [preferences.mode, setTheme]);
 
   const value: ThemeContextValue = {
@@ -313,7 +313,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
     <ThemeContext.Provider value={value}>
       <style suppressHydrationWarning>{`
         body {
-          transition: ${preferences.animationSpeed === "off" ? "none" : "background-color 0.2s, color 0.2s"};
+          transition: ${preferences.animationSpeed === 'off' ? 'none' : 'background-color 0.2s, color 0.2s'};
         }
       `}</style>
       {children}
@@ -325,16 +325,16 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children, defaultP
 // COMPONENTE DE CONTROLE DE TEMA
 // ============================================================================
 
-import { Contrast, Moon, Settings, Sun, Type, Zap } from "lucide-react";
+import { Contrast, Moon, Settings, Sun, Type, Zap } from 'lucide-react';
 
 export const ThemeControls: React.FC = () => {
   const { theme, toggleMode } = useTheme();
 
   const resolvedMode =
-    theme.mode === "system"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
+    theme.mode === 'system'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light'
       : theme.mode;
 
   return (
@@ -343,9 +343,9 @@ export const ThemeControls: React.FC = () => {
       <button
         onClick={toggleMode}
         className="p-2 rounded-xl text-slate-500 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-300 magnetic-button glow-on-hover active:scale-95"
-        title={resolvedMode === "light" ? "Mudar para modo escuro" : "Mudar para modo claro"}
+        title={resolvedMode === 'light' ? 'Mudar para modo escuro' : 'Mudar para modo claro'}
       >
-        {resolvedMode === "light" ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+        {resolvedMode === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
       </button>
     </div>
   );
@@ -355,9 +355,9 @@ export const ThemeControls: React.FC = () => {
 // COMPONENTE DE CONFIGURAÇÃO DE TEMA (FULL)
 // ============================================================================
 
-import { Label } from "../label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../select";
-import { Switch } from "../switch";
+import { Label } from '../label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../select';
+import { Switch } from '../switch';
 
 export const ThemeSettings: React.FC = () => {
   const { theme, setTheme, resetTheme } = useTheme();
@@ -374,7 +374,7 @@ export const ThemeSettings: React.FC = () => {
         <Label>Modo de cores</Label>
         <Select
           value={theme.mode}
-          onValueChange={(value) => setTheme({ mode: value as "light" | "dark" | "system" })}
+          onValueChange={(value) => setTheme({ mode: value as 'light' | 'dark' | 'system' })}
         >
           <SelectTrigger>
             <SelectValue />
@@ -397,8 +397,8 @@ export const ThemeSettings: React.FC = () => {
               onClick={() => setTheme({ colorScheme: scheme })}
               className={`p-4 rounded-lg border-2 transition-all hover:scale-105 ${
                 theme.colorScheme === scheme
-                  ? "border-primary ring-2 ring-primary"
-                  : "border-border"
+                  ? 'border-primary ring-2 ring-primary'
+                  : 'border-border'
               }`}
               style={{ backgroundColor: COLOR_SCHEMES[scheme].primary }}
               title={scheme}

@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useNavPreload } from '@/hooks/useIntelligentPreload';
-import { usePrefetchRoute } from '@/hooks/usePrefetchRoute';
 import { useToast } from '@/hooks/use-toast';
 import {
   LayoutDashboard,
@@ -32,7 +31,6 @@ import {
   Video,
   LinkIcon,
   Brain,
-  Sparkles,
   Shield,
   ShieldAlert,
   Receipt,
@@ -119,6 +117,7 @@ const mainMenuItems = [
   },
   { icon: Users, label: 'Pacientes', href: APP_ROUTES.PATIENTS },
   { icon: MessageSquare, label: 'CRM · WhatsApp', href: '/crm' },
+  { icon: LayoutGrid, label: 'Boards', href: '/boards' },
 ];
 
 const clinicaMenuItems = [
@@ -166,7 +165,6 @@ const rotinaSubmenu = [
   { icon: BarChart3, label: 'Briefing do Dia', href: '/briefing' },
   { icon: Activity, label: 'Monitor de Atividades', href: '/monitor' },
   { icon: CalendarDays, label: 'Eventos', href: '/eventos' },
-  { icon: LayoutGrid, label: 'Boards', href: '/boards' },
   { icon: Zap, label: 'Automações', href: '/automacoes' },
 ];
 
@@ -285,7 +283,6 @@ export function Sidebar() {
     location.pathname === '/briefing' ||
     location.pathname === '/monitor' ||
     location.pathname === '/eventos' ||
-    location.pathname === '/boards' ||
     location.pathname === '/automacoes';
   const isClinicaGestaoActive =
     location.pathname === '/telemedicine' ||
@@ -322,18 +319,18 @@ export function Sidebar() {
         to={item.href}
         onMouseEnter={() => preloadRoute(item.href)}
         className={cn(
-          'flex items-center gap-3 rounded-2xl transition-all duration-500 group relative overflow-hidden',
-          collapsed ? 'justify-center px-2 py-3.5' : 'px-4 py-3',
+          'group relative flex items-center gap-3 overflow-hidden rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5',
           isActive
-            ? 'bg-primary/10 dark:bg-primary/20 text-primary font-black'
-            : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50 dark:hover:text-white'
+            ? 'bg-primary/10 text-primary font-extrabold'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
         )}
       >
         <div className="relative flex-shrink-0">
           <Icon
             className={cn(
-              'h-5 w-5 transition-all duration-500',
-              isActive ? 'scale-110' : 'group-hover:scale-110 group-hover:text-primary'
+              'h-[18px] w-[18px] transition-colors duration-150',
+              isActive ? 'text-primary' : 'group-hover:text-primary'
             )}
           />
           {collapsed && unread > 0 && (
@@ -344,7 +341,7 @@ export function Sidebar() {
         </div>
         {!collapsed && (
           <div className="flex items-center justify-between flex-1">
-            <span className="text-xs font-bold uppercase tracking-widest">{item.label}</span>
+            <span className="text-xs font-bold tracking-[0.035em]">{item.label}</span>
             {unread > 0 ? (
               <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center leading-none shadow-sm">
                 {unreadLabel}
@@ -372,23 +369,22 @@ export function Sidebar() {
         id="main-navigation"
         tabIndex={-1}
         className={cn(
-          'hidden md:flex bg-card border-r border-border/40 transition-all duration-500 ease-in-out flex-col h-screen sticky top-0 shadow-premium-lg z-50',
-          collapsed ? 'w-[84px]' : 'w-[240px]'
+          'sticky top-0 z-50 hidden h-screen flex-col border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
+          collapsed ? 'w-[76px]' : 'w-[248px]'
         )}
       >
-        {/* Premium Header */}
-        <div className="p-6 relative">
+        <div className="relative border-b border-border px-4 py-4">
           <div className="flex items-center justify-between">
             <Link to="/agenda" className="flex items-center gap-3 group">
-              <div className="h-10 w-10 rounded-2xl bg-primary flex items-center justify-center shrink-0 shadow-lg shadow-primary/20 rotate-3 group-hover:rotate-0 transition-transform duration-500">
-                <Activity className="h-6 w-6 text-white" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-primary/15 bg-primary/10">
+                <img src="/brand/activity-logo.svg" alt="" className="h-8 w-8 object-contain" />
               </div>
               {!collapsed && (
                 <div className="flex flex-col animate-in fade-in slide-in-from-left-2">
-                  <span className="text-xl font-black tracking-tighter text-foreground">
+                  <span className="text-lg font-black tracking-tight text-foreground">
                     FisioFlow
                   </span>
-                  <span className="text-[10px] font-bold text-primary/80 uppercase tracking-[0.2em] leading-none">
+                  <span className="text-[9px] font-extrabold uppercase leading-none tracking-[0.16em] text-primary">
                     Mooca Fisio
                   </span>
                 </div>
@@ -412,7 +408,7 @@ export function Sidebar() {
               variant="ghost"
               size="icon"
               onClick={() => setCollapsed(false)}
-              className="absolute -right-4 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white dark:bg-slate-900 shadow-premium-md border border-border/40 z-50"
+              className="absolute -right-4 top-1/2 z-50 h-8 w-8 -translate-y-1/2 rounded-full border border-border bg-card shadow-sm"
               aria-label="Expandir sidebar"
               title="Expandir sidebar"
             >
@@ -428,13 +424,11 @@ export function Sidebar() {
               onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
               aria-label="Buscar paciente... (⌘K)"
               data-testid="open-global-search"
-              className="w-full h-10 px-3 rounded-xl bg-muted/50 border border-border/50 flex items-center justify-between group hover:bg-primary/5 hover:border-primary/20 transition-all"
+              className="group flex h-10 w-full items-center justify-between rounded-xl border border-border bg-muted/60 px-3 transition-colors hover:border-primary/25 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-center gap-2 text-muted-foreground group-hover:text-primary/70 transition-colors">
                 <Search className="h-4 w-4" />
-                <span className="text-[11px] font-bold uppercase tracking-wider">
-                  Buscar paciente...
-                </span>
+                <span className="text-[11px] font-bold tracking-wide">Buscar paciente...</span>
               </div>
               <kbd className="h-5 px-1.5 rounded bg-background border border-border text-[9px] font-black text-muted-foreground">
                 ⌘ K

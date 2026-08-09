@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -6,15 +6,16 @@ import {
   DialogTitle,
   DialogFooter,
   DialogDescription,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { PatientCombobox } from "@/components/ui/patient-combobox";
-import { useActivePatients } from "@/hooks/patients/usePatients";
-import { ExerciseProtocol } from "@/hooks/useExerciseProtocols";
-import { goalsApi, patientsApi } from "@/api/v2";
-import { toast } from "sonner";
-import { fisioLogger as logger } from "@/lib/errors/logger";
-import { Loader2, Check } from "lucide-react";
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { PatientCombobox } from '@/components/ui/patient-combobox';
+import { useActivePatients } from '@/hooks/patients/usePatients';
+import { ExerciseProtocol } from '@/hooks/useExerciseProtocols';
+import { patientProtocolsApi } from '@/api/v2';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { fisioLogger as logger } from '@/lib/errors/logger';
+import { Loader2, Check } from 'lucide-react';
 
 interface ApplyProtocolModalProps {
   protocol: ExerciseProtocol;
@@ -23,49 +24,31 @@ interface ApplyProtocolModalProps {
 }
 
 export function ApplyProtocolModal({ protocol, open, onOpenChange }: ApplyProtocolModalProps) {
-  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [isApplying, setIsApplying] = useState(false);
+  const queryClient = useQueryClient();
   const { data: patients = [], isLoading: isLoadingPatients } = useActivePatients();
 
   const handleApply = async () => {
     if (!selectedPatientId) {
-      toast.error("Selecione um paciente");
+      toast.error('Selecione um paciente');
       return;
     }
 
     setIsApplying(true);
     try {
-      // Apply as a pathology/condition to the patient
-      await patientsApi.createPathology(selectedPatientId, {
-        pathology_name: protocol.condition_name,
-        status: "em_tratamento",
-        diagnosis_date: new Date().toISOString().split("T")[0],
-        notes: `Protocolo aplicado: ${protocol.name} (${protocol.id})`,
-      });
-
-      // Also optionally add the first milestone as a goal
-      if (
-        protocol.milestones &&
-        Array.isArray(protocol.milestones) &&
-        protocol.milestones.length > 0
-      ) {
-        const firstMilestone = protocol.milestones[0];
-        const targetDate = new Date();
-        targetDate.setDate(targetDate.getDate() + firstMilestone.week * 7);
-
-        await goalsApi.create({
-          patient_id: selectedPatientId,
-          description: `Marco Protocolo: ${firstMilestone.description}`,
-          target_date: targetDate.toISOString().split("T")[0],
-          status: "em_andamento",
-        });
-      }
+      await patientProtocolsApi.create(selectedPatientId, { protocolId: protocol.id });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['patient-protocols', selectedPatientId] }),
+        queryClient.invalidateQueries({ queryKey: ['protocol-operations', protocol.id] }),
+      ]);
 
       toast.success(`Protocolo ${protocol.name} aplicado com sucesso!`);
+      setSelectedPatientId('');
       onOpenChange(false);
     } catch (error) {
-      logger.error("Error applying protocol to patient", error, "ApplyProtocolModal");
-      toast.error("Erro ao aplicar protocolo");
+      logger.error('Error applying protocol to patient', error, 'ApplyProtocolModal');
+      toast.error('Erro ao aplicar protocolo');
     } finally {
       setIsApplying(false);
     }

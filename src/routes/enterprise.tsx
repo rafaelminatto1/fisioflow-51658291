@@ -5,7 +5,6 @@
 
 import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { MainLayout } from "@/components/layout/MainLayout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { showFeature } from "@/lib/featureFlags/envFlags";
 
@@ -47,10 +46,7 @@ const ProjectDetails = lazy(
 );
 
 // Boards / Tasks
-const BoardsHome = lazy(() => import(/* webpackChunkName: "boards-home" */ "@/pages/BoardsHome"));
-const BoardDetail = lazy(
-  () => import(/* webpackChunkName: "boards-detail" */ "@/pages/BoardDetail"),
-);
+// Moved to core.tsx
 
 // Clinical
 const ClinicalTestsLibrary = lazy(
@@ -140,28 +136,6 @@ export const enterpriseRoutes = (
     />
 
     {/* Tasks / Boards */}
-    <Route path="/tarefas" element={<Navigate to="/boards" replace />} />
-    <Route path="/tarefas-v2" element={<Navigate to="/boards" replace />} />
-    <Route
-      path="/boards"
-      element={
-        <ProtectedRoute>
-          <MainLayout>
-            <BoardsHome />
-          </MainLayout>
-        </ProtectedRoute>
-      }
-    />
-    <Route
-      path="/boards/:boardId"
-      element={
-        <ProtectedRoute>
-          <MainLayout>
-            <BoardDetail />
-          </MainLayout>
-        </ProtectedRoute>
-      }
-    />
 
     {/* Enterprise Features */}
     <Route

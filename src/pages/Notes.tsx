@@ -749,7 +749,7 @@ export default function Notes() {
             />
           </main>
         </div>
-        <div className="fixed right-4 bottom-4 left-4 z-20 flex flex-wrap justify-center gap-2 lg:left-[360px]">
+        <div className="fixed right-4 bottom-20 2xl:bottom-4 left-4 z-20 flex flex-wrap justify-center gap-2 lg:left-[360px]">
           <Button variant="outline" size="sm" onClick={() => setMentionOpen(true)}>
             <AtSign className="mr-2 size-4" />
             Mencionar paciente

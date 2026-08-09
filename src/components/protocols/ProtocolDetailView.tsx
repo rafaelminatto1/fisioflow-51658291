@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -21,21 +21,24 @@ import {
   Target,
   Trash2,
   TrendingUp,
+  Users,
   Zap,
-} from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import { ExerciseProtocol } from "@/hooks/useExerciseProtocols";
-import { useOrganizations } from "@/hooks/useOrganizations";
-import { getProtocolCategory, PROTOCOL_CATEGORIES, PROTOCOL_DETAILS } from "@/data/protocols";
-import { fisioLogger as logger } from "@/lib/errors/logger";
-import { clinicalTestsApi } from "@/api/v2";
-import { ApplyProtocolModal } from "./ApplyProtocolModal";
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Progress } from '@/components/ui/progress';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { ExerciseProtocol } from '@/hooks/useExerciseProtocols';
+import { useOrganizations } from '@/hooks/useOrganizations';
+import { getProtocolCategory, PROTOCOL_CATEGORIES, PROTOCOL_DETAILS } from '@/data/protocols';
+import { fisioLogger as logger } from '@/lib/errors/logger';
+import { clinicalTestsApi, protocolsApi } from '@/api/v2';
+import { ApplyProtocolModal } from './ApplyProtocolModal';
 
 interface ProtocolDetailViewProps {
   protocol: ExerciseProtocol;
@@ -55,7 +58,7 @@ interface Restriction {
   weekStart: number;
   weekEnd?: number;
   description: string;
-  type: "weight_bearing" | "range_of_motion" | "activity" | "general";
+  type: 'weight_bearing' | 'range_of_motion' | 'activity' | 'general';
 }
 
 interface LinkedClinicalTest {
@@ -90,14 +93,14 @@ export function ProtocolDetailView({
     protocol.phases && protocol.phases.length > 0 ? protocol.phases : details?.phases || []
   ) as ProtocolPhase[];
   const [expandedPhases, setExpandedPhases] = useState<string[]>(() =>
-    phases[0]?.name ? [phases[0].name] : [],
+    phases[0]?.name ? [phases[0].name] : []
   );
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const { currentOrganization } = useOrganizations();
   const navigate = useNavigate();
 
   const { data: linkedTests = [] } = useQuery({
-    queryKey: ["protocol-linked-tests", protocol.id, protocol.clinical_tests],
+    queryKey: ['protocol-linked-tests', protocol.id, protocol.clinical_tests],
     queryFn: async () => {
       const testIds = protocol.clinical_tests || [];
       if (testIds.length === 0) return [];
@@ -112,9 +115,14 @@ export function ProtocolDetailView({
     enabled: !!protocol.clinical_tests && protocol.clinical_tests.length > 0,
   });
 
+  const { data: operations, isLoading: isLoadingOperations } = useQuery({
+    queryKey: ['protocol-operations', protocol.id],
+    queryFn: async () => (await protocolsApi.operations(protocol.id)).data,
+  });
+
   const togglePhase = (phaseName: string) => {
     setExpandedPhases((prev) =>
-      prev.includes(phaseName) ? prev.filter((phase) => phase !== phaseName) : [...prev, phaseName],
+      prev.includes(phaseName) ? prev.filter((phase) => phase !== phaseName) : [...prev, phaseName]
     );
   };
 
@@ -126,45 +134,45 @@ export function ProtocolDetailView({
   const expectedOutcomes = details?.expectedOutcomes ?? [];
   const summaryCards = [
     {
-      label: "Semanas",
+      label: 'Semanas',
       value: protocol.weeks_total,
       icon: Calendar,
-      tone: "text-primary",
+      tone: 'text-primary',
     },
     {
-      label: "Fases",
+      label: 'Fases',
       value: phases.length,
       icon: Dumbbell,
-      tone: "text-indigo-600",
+      tone: 'text-indigo-600',
     },
     {
-      label: "Marcos",
+      label: 'Marcos',
       value: milestones.length,
       icon: Target,
-      tone: "text-emerald-600",
+      tone: 'text-emerald-600',
     },
     {
-      label: "Alertas",
+      label: 'Alertas',
       value: restrictions.length,
       icon: Shield,
-      tone: "text-amber-600",
+      tone: 'text-amber-600',
     },
   ];
 
   const handleExportPDF = async () => {
     try {
-      const { generateProtocolPdf } = await import("@/utils/generateProtocolPdf");
+      const { generateProtocolPdf } = await import('@/utils/generateProtocolPdf');
       await generateProtocolPdf(protocol, currentOrganization);
-      toast.success("PDF do protocolo gerado com sucesso!");
+      toast.success('PDF do protocolo gerado com sucesso!');
     } catch (error) {
-      logger.error("Error generating PDF", error, "ProtocolDetailView");
-      toast.error("Erro ao gerar PDF do protocolo");
+      logger.error('Error generating PDF', error, 'ProtocolDetailView');
+      toast.error('Erro ao gerar PDF do protocolo');
     }
   };
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
-    toast.success("Link copiado para a área de transferência!");
+    toast.success('Link copiado para a área de transferência!');
   };
 
   return (
@@ -192,19 +200,19 @@ export function ProtocolDetailView({
                     {protocol.name}
                   </h1>
                   <Badge
-                    variant={protocol.protocol_type === "pos_operatorio" ? "default" : "secondary"}
+                    variant={protocol.protocol_type === 'pos_operatorio' ? 'default' : 'secondary'}
                     className="h-5 px-2 text-[10px] font-bold uppercase tracking-[0.18em]"
                   >
-                    {protocol.protocol_type === "pos_operatorio" ? "Pós-Operatório" : "Patologia"}
+                    {protocol.protocol_type === 'pos_operatorio' ? 'Pós-Operatório' : 'Patologia'}
                   </Badge>
                   {protocol.evidence_level && (
                     <Badge
                       variant="outline"
                       className={cn(
-                        "h-5 gap-1 px-2 text-[10px] font-bold uppercase tracking-[0.18em]",
-                        protocol.evidence_level === "A"
-                          ? "border-amber-500/20 bg-amber-500/10 text-amber-600"
-                          : "border-primary/20 bg-primary/10 text-primary",
+                        'h-5 gap-1 px-2 text-[10px] font-bold uppercase tracking-[0.18em]',
+                        protocol.evidence_level === 'A'
+                          ? 'border-amber-500/20 bg-amber-500/10 text-amber-600'
+                          : 'border-primary/20 bg-primary/10 text-primary'
                       )}
                     >
                       <Zap className="h-3 w-3 fill-current" />
@@ -306,7 +314,7 @@ export function ProtocolDetailView({
 
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="space-y-6 xl:col-span-8">
-          <Card className="overflow-hidden border-primary/10 bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.12),transparent_34%),linear-gradient(180deg,rgba(255,255,255,0.96),rgba(248,250,252,0.98))] p-6 shadow-sm dark:bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.18),transparent_34%),linear-gradient(180deg,rgba(2,6,23,0.96),rgba(15,23,42,0.96))]">
+          <Card className="overflow-hidden border-border bg-card p-6 shadow-sm">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Activity className="h-5 w-5" />
@@ -320,7 +328,7 @@ export function ProtocolDetailView({
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   {details?.description ||
-                    "Protocolo organizado para aplicação clínica com foco em acompanhamento, progressão e segurança."}
+                    'Protocolo organizado para aplicação clínica com foco em acompanhamento, progressão e segurança.'}
                 </p>
               </div>
             </div>
@@ -353,7 +361,7 @@ export function ProtocolDetailView({
                 </div>
                 <div className="relative">
                   <div className="h-2 w-full overflow-hidden rounded-full bg-muted/60">
-                    <div className="h-full rounded-full bg-gradient-to-r from-primary via-sky-400 to-emerald-500" />
+                    <div className="h-full rounded-full bg-primary" />
                   </div>
                   <div className="mt-2.5 flex justify-between">
                     {phases.slice(0, 5).map((phase, i) => (
@@ -364,7 +372,7 @@ export function ProtocolDetailView({
                       >
                         <div className="h-1.5 w-1.5 rounded-full bg-primary/60" />
                         <span className="line-clamp-1 text-[10px] font-medium text-muted-foreground px-1">
-                          {phase.name?.split(":")[0] ?? `F${i + 1}`}
+                          {phase.name?.split(':')[0] ?? `F${i + 1}`}
                         </span>
                       </div>
                     ))}
@@ -401,7 +409,7 @@ export function ProtocolDetailView({
                   const weekInfo = phase.weeks
                     ? phase.weeks
                     : phase.weekStart != null
-                      ? `${phase.weekStart}${phase.weekEnd != null ? ` - ${phase.weekEnd}` : "+"} semanas`
+                      ? `${phase.weekStart}${phase.weekEnd != null ? ` - ${phase.weekEnd}` : '+'} semanas`
                       : `${index + 1}`;
                   const goals = phase.goals || [];
                   const criteria = phase.criteria || [];
@@ -689,6 +697,78 @@ export function ProtocolDetailView({
         </div>
 
         <div className="space-y-6 xl:sticky xl:top-24 xl:self-start xl:col-span-4">
+          <Card className="border-border bg-card p-5 shadow-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+                  Operação clínica
+                </p>
+                <h2 className="mt-1 text-lg font-semibold">Pacientes em acompanhamento</h2>
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Users className="h-4 w-4" />
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-border bg-background p-3">
+                <p className="text-xl font-bold">{operations?.summary.activeCount ?? 0}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">ativos</p>
+              </div>
+              <div className="rounded-xl border border-border bg-background p-3">
+                <p className="text-xl font-bold">{operations?.summary.averageProgress ?? 0}%</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">progresso</p>
+              </div>
+              <div className="rounded-xl border border-border bg-background p-3">
+                <p className="text-xl font-bold">{operations?.clinical.sessions ?? 0}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">sessões</p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {isLoadingOperations ? (
+                <div className="h-20 animate-pulse rounded-xl bg-muted" />
+              ) : operations?.activePatients.length ? (
+                operations.activePatients.slice(0, 5).map((assignment) => (
+                  <button
+                    key={assignment.assignmentId}
+                    type="button"
+                    onClick={() => navigate(`/patients/${assignment.patientId}?tab=evolution`)}
+                    className="flex w-full items-center gap-3 rounded-xl border border-border bg-background p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Avatar className="h-9 w-9">
+                      <AvatarImage src={assignment.patientPhotoUrl ?? undefined} />
+                      <AvatarFallback>
+                        {assignment.patientName
+                          .split(' ')
+                          .slice(0, 2)
+                          .map((part) => part[0])
+                          .join('')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold">{assignment.patientName}</p>
+                        <span className="text-xs text-muted-foreground">
+                          {assignment.progress}%
+                        </span>
+                      </div>
+                      <Progress value={assignment.progress} className="mt-2 h-1.5" />
+                      <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                        {assignment.currentPhase || 'Fase inicial'}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              ) : (
+                <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
+                  Nenhum paciente está usando este protocolo. Aplique-o para iniciar o
+                  acompanhamento.
+                </div>
+              )}
+            </div>
+          </Card>
+
           <Card className="border-border/60 bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -722,7 +802,7 @@ export function ProtocolDetailView({
                   key={item.label}
                   className="flex flex-col items-center rounded-2xl border border-border/60 bg-background py-3 shadow-sm"
                 >
-                  <span className={cn("text-xl font-bold leading-none", item.tone)}>
+                  <span className={cn('text-xl font-bold leading-none', item.tone)}>
                     {item.value}
                   </span>
                   <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground text-center leading-tight">
@@ -835,7 +915,7 @@ export function ProtocolDetailView({
                         className="border-amber-500/15 bg-card text-amber-700 dark:text-amber-300"
                       >
                         W{restriction.weekStart}
-                        {restriction.weekEnd != null ? ` - W${restriction.weekEnd}` : "+"}
+                        {restriction.weekEnd != null ? ` - W${restriction.weekEnd}` : '+'}
                       </Badge>
                     </div>
                     <p className="mt-2 text-sm leading-5 text-foreground">
