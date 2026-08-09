@@ -89,6 +89,9 @@ const EvolucaoClinica = lazy(
 const AvaliacaoInicial = lazy(
   () => import(/* webpackChunkName: "avaliacao-inicial" */ "@/pages/AvaliacaoInicial"),
 );
+const BoardsMain = lazy(
+  () => import(/* webpackChunkName: "boards-main" */ "@/pages/Boards"),
+);
 
 const semanticExerciseSearchElement = (
   <RouteErrorBoundary routeName="SemanticExerciseSearch">
@@ -126,7 +129,7 @@ export const coreRoutes = (
     <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
     {/* Redirects */}
-    <Route path="/" element={<Navigate to="/agenda" replace />} />
+    <Route path="/" element={<Navigate to="/boards" replace />} />
     <Route path="/calendar" element={<Navigate to="/agenda" replace />} />
     <Route path="/pacientes" element={<Navigate to="/patients" replace />} />
     <Route path="/pacientes/novo" element={<Navigate to="/patients/new" replace />} />
@@ -155,11 +158,11 @@ export const coreRoutes = (
       }
     />
     <Route
-      path="/dashboard"
+      path="/boards"
       element={
-        <RouteErrorBoundary routeName="Dashboard">
+        <RouteErrorBoundary routeName="BoardsMain">
           <ProtectedRoute>
-            <Index />
+            <BoardsMain />
           </ProtectedRoute>
         </RouteErrorBoundary>
       }
