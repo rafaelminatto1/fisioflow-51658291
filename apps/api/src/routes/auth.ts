@@ -206,8 +206,14 @@ app.post("/login", loginRateLimit, async (c) => {
       }
     }
 
+    const sessionTokenMatch = extractSessionCookieHeader(neonRes)?.match(/__Secure-neon-auth\.session_token=([^;]+)/);
+    const sessionToken = neonData.session?.token || 
+      (neonData.token && !looksLikeJwt(neonData.token) ? neonData.token : null) || 
+      (sessionTokenMatch ? sessionTokenMatch[1] : null);
+
     return c.json({
       token,
+      refreshToken: sessionToken,
       user: {
         id: userProfile?.id || userId || neonData.user?.id || email,
         email: userProfile?.email || neonData.user?.email || email,

@@ -601,6 +601,11 @@ app.get("/", async (c) => {
   const user = c.get("user");
   const pool = createPool(c.env);
 
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.organizationId || "");
+  if (!user.organizationId || !isUUID) {
+    return c.json({ data: [], total: 0 });
+  }
+
   const search = trimmedString(c.req.query("search"));
   const requestedStatus = trimmedString(c.req.query("status"));
   const classification = trimmedString(c.req.query("classification"));

@@ -145,6 +145,12 @@ export interface Env {
   GOOGLE_MAPS_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_AUTH_CLIENT_ID?: string;
+  GOOGLE_AUTH_CLIENT_SECRET?: string;
+  APPLE_AUTH_CLIENT_ID?: string;
+  APPLE_AUTH_TEAM_ID?: string;
+  APPLE_AUTH_PRIVATE_KEY?: string;
+  APPLE_AUTH_KEY_ID?: string;
   GOOGLE_REDIRECT_URI?: string;
   DICOM_BASE_URL?: string;
   DICOM_AUTH_TOKEN?: string;

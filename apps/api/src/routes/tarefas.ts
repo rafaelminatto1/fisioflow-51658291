@@ -489,6 +489,12 @@ app.get("/", requireAuth, async (c) => {
       sql += ` AND project_id = $${idx++}`;
       params.push(projectId);
     }
+
+    if (c.req.query("boardId")) {
+      sql += ` AND board_id = $${idx++}`;
+      params.push(c.req.query("boardId"));
+    }
+
     sql += " ORDER BY order_index ASC, created_at DESC";
 
     const result = await db.query(sql, params);

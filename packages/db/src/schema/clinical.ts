@@ -151,6 +151,8 @@ export const clinicalTestTemplates = pgTable("clinical_test_templates", {
   organizationId: uuid("organization_id"),
   createdBy: uuid("created_by"),
   name: text("name").notNull(),
+  nameEn: text("name_en"),
+  displaySubtitle: text("display_subtitle"),
   category: text("category").notNull(),
   targetJoint: text("target_joint").notNull(),
   purpose: text("purpose"),

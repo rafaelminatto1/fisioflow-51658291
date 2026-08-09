@@ -45,8 +45,9 @@ export function Skeleton({
 }
 
 export function CardSkeleton() {
+  const colors = useColors();
   return (
-    <View style={styles.cardSkeleton}>
+    <View style={[styles.cardSkeleton, { backgroundColor: colors.card }]}>
       <View style={styles.cardHeader}>
         <Skeleton width={40} height={40} variant="circular" />
         <View style={styles.headerText}>
@@ -78,8 +79,9 @@ export function TransactionListSkeleton({ count = 3 }: { count?: number }) {
 }
 
 export function SummaryCardSkeleton() {
+  const colors = useColors();
   return (
-    <View style={styles.summaryCardSkeleton}>
+    <View style={[styles.summaryCardSkeleton, { backgroundColor: colors.card }]}>
       <Skeleton width={32} height={32} variant="circular" />
       <Skeleton width={100} height={20} variant="text" style={{ marginTop: 8 }} />
       <Skeleton width={60} height={14} variant="text" style={{ marginTop: 4 }} />
@@ -92,11 +94,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   cardSkeleton: {
-    backgroundColor: "#fff",
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    borderWidth: 1,
   },
   cardHeader: {
     flexDirection: "row",

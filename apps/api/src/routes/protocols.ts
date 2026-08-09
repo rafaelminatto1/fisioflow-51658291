@@ -150,8 +150,7 @@ app.get("/:id", async (c) => {
   }
 
   const professionalId = c.req.header("x-professional-id") || c.req.query("professionalId");
-  const isUuid = /^[0-9a-f-]{36}$/i.test(id);
-  const condition = isUuid ? eq(exerciseProtocols.id, id) : eq(exerciseProtocols.slug, id);
+  const condition = or(eq(exerciseProtocols.id, id), eq(exerciseProtocols.slug, id));
 
   const visibilityCondition = professionalId
     ? or(eq(exerciseProtocols.isPublic, true), eq(exerciseProtocols.createdBy, professionalId))
@@ -165,7 +164,7 @@ app.get("/:id", async (c) => {
         and(
           condition,
           eq(exerciseProtocols.isActive, true),
-          isUuid ? undefined : visibilityCondition
+          visibilityCondition
         )
       )
       .limit(1);

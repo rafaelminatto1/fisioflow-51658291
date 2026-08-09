@@ -17,6 +17,22 @@ export interface ClinicalDiagnosticCluster {
 
 export const diagnosticClusters: ClinicalDiagnosticCluster[] = [
   {
+    id: "cluster-cervical-radiculopathy",
+    name: "Cluster de Radiculopatia Cervical (Wainner)",
+    target_joint: "Cervical",
+    condition: "Radiculopatia Cervical",
+    description: "Wainner RS, et al. (Spine, 2003) - DOI: 10.1097/00007632-200301010-00014",
+    tests: [
+      "builtin-spurling-test",
+      "builtin-cervical-distraction",
+      "builtin-ultt-a",
+      "builtin-cervical-rotation-less-60"
+    ],
+    interpretation: "A presença de 3 ou mais testes positivos aumenta significativamente a probabilidade de radiculopatia cervical (LR+ 6.1). 4 positivos (LR+ 30.3).",
+    logic: "min_count",
+    min_count_required: 3,
+  },
+  {
     id: "cluster-subacromial-impingement",
     name: "Cluster de Impacto Subacromial (Park et al.)",
     target_joint: "Ombro",

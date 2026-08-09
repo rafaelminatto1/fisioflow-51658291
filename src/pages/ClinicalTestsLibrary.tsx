@@ -12,6 +12,7 @@ import {
   Layers3,
   Plus,
   ScrollText,
+  Activity,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -272,46 +273,20 @@ export default function ClinicalTestsLibrary() {
         <div className="-mx-2 min-h-screen bg-background text-foreground xs:-mx-4 md:mx-0">
           <main className="px-3 pb-24 pt-2 sm:px-4">
             <div className="space-y-4">
-              <header className="flex flex-col gap-4 border-b border-slate-200/80 pb-4 lg:flex-row lg:items-end lg:justify-between">
+              <header className="flex flex-col gap-3 border-b border-slate-200/80 pb-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-sky-600">
-                    Clínica · Catálogo e calculadoras
-                  </p>
-                  <h1 className="mt-1 text-2xl font-black tracking-[-0.035em] text-slate-950 sm:text-[28px]">
-                    Biblioteca de Testes Clínicos
+                  <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl flex items-center gap-2">
+                    Biblioteca de Testes
+                    <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                      {catalogStats.total} testes
+                    </span>
                   </h1>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-500">
-                    <span>
-                      <b className="font-black tabular-nums text-slate-900">
-                        {catalogStats.total}
-                      </b>{" "}
-                      testes
-                    </span>
-                    <span>
-                      <b className="font-black tabular-nums text-slate-900">
-                        {catalogStats.orthopedic}
-                      </b>{" "}
-                      ortopedia
-                    </span>
-                    <span>
-                      <b className="font-black tabular-nums text-slate-900">
-                        {catalogStats.sports}
-                      </b>{" "}
-                      esportiva
-                    </span>
-                    <span>
-                      <b className="font-black tabular-nums text-slate-900">
-                        {catalogStats.postOperative}
-                      </b>{" "}
-                      pós-op
-                    </span>
-                  </div>
                 </div>
 
                 <Button
                   onClick={handleCreateNew}
                   size="sm"
-                  className="min-h-10 shrink-0 gap-1.5 rounded-xl bg-sky-500 px-4 font-extrabold shadow-[0_8px_18px_rgba(14,165,233,0.22)] hover:bg-sky-600"
+                  className="bg-sky-500 hover:bg-sky-600 gap-1.5 font-bold rounded-lg"
                 >
                   <Plus className="h-4 w-4" />
                   Novo teste
@@ -355,22 +330,16 @@ export default function ClinicalTestsLibrary() {
                 inputRef={searchInputRef}
               />
 
-              <section
-                aria-labelledby="clusters-title"
-                className="grid gap-2.5 lg:grid-cols-[auto_1fr] lg:items-stretch"
-              >
-                <div className="flex items-center gap-2 px-1 text-[9px] font-black uppercase tracking-[0.18em] text-slate-400 lg:w-24 lg:flex-col lg:items-start lg:justify-center">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
-                    <Layers3 className="h-4 w-4" />
-                  </span>
-                  <span id="clusters-title">Clusters</span>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+              <section aria-labelledby="clusters-title" className="my-2">
+                <div className="flex overflow-x-auto pb-2 -mx-2 px-2 sm:mx-0 sm:px-0 gap-2 no-scrollbar items-center">
+                  <div className="flex items-center gap-1.5 pr-2 mr-2 border-r border-slate-200 shrink-0 text-slate-400">
+                    <Layers3 className="h-4 w-4 text-violet-500" />
+                    <span id="clusters-title" className="text-xs font-bold uppercase tracking-wider text-slate-500">Clusters</span>
+                  </div>
                   {diagnosticClusters.map((cluster) => {
                     const active = selectedClusterId === cluster.id;
                     const rule =
-                      cluster.logic === "min_count" &&
-                      cluster.min_count_required
+                      cluster.logic === "min_count" && cluster.min_count_required
                         ? `positivo com ${cluster.min_count_required}+`
                         : cluster.logic === "all"
                           ? "todos positivos"
@@ -382,24 +351,20 @@ export default function ClinicalTestsLibrary() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleClusterChange(cluster.id)}
-                        className={`group flex min-h-[76px] items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[transform,border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 ${
+                        className={`group relative flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2 text-sm transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-1 overflow-hidden ${
                           active
-                            ? "border-violet-400 bg-violet-50 shadow-[0_8px_20px_rgba(124,58,237,0.12)]"
-                            : "border-violet-200/80 bg-violet-50/40 hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50"
+                            ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-bold shadow-[0_4px_12px_rgba(124,58,237,0.3)] border border-transparent scale-[1.02]"
+                            : "bg-white border border-slate-200/80 text-slate-600 font-medium hover:bg-slate-50 hover:border-slate-300 hover:shadow-sm"
                         }`}
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
-                          <Layers3 className="h-4 w-4" />
+                        {active && (
+                          <div className="absolute inset-0 bg-[linear-gradient(45deg,transparent_25%,rgba(255,255,255,0.2)_50%,transparent_75%)] bg-[length:250%_250%] opacity-50" />
+                        )}
+                        <Activity className={`h-4 w-4 relative z-10 ${active ? "text-white" : "text-violet-500 group-hover:text-violet-600 transition-colors"}`} />
+                        <span className="relative z-10">{cluster.name}</span>
+                        <span className={`relative z-10 text-[10px] px-2 py-0.5 rounded-full font-bold tracking-wide transition-colors ${active ? "bg-white/20 text-white backdrop-blur-md" : "bg-slate-100 text-slate-500 group-hover:bg-slate-200"}`}>
+                          {cluster.tests.length}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-xs font-black leading-4 text-slate-800">
-                            {cluster.name}
-                          </span>
-                          <span className="mt-1 block truncate text-[10px] font-bold text-slate-500">
-                            {cluster.tests.length} testes · {rule}
-                          </span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-violet-400 transition-transform group-hover:translate-x-0.5" />
                       </button>
                     );
                   })}

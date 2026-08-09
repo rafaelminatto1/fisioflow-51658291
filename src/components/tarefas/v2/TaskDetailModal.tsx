@@ -314,12 +314,16 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
   };
 
   const addChecklistItem = (checklistIndex: number) => {
-    const checklist = checklistFields[checklistIndex];
+    const currentChecklists = form.getValues("checklists") || [];
+    const checklist = currentChecklists[checklistIndex];
+    if (!checklist) return;
     const updatedItems = [
-      ...checklist.items,
+      ...(checklist.items || []),
       { id: crypto.randomUUID(), text: "", completed: false },
     ];
-    updateChecklist(checklistIndex, { ...checklist, items: updatedItems });
+    const updatedChecklists = [...currentChecklists];
+    updatedChecklists[checklistIndex] = { ...checklist, items: updatedItems };
+    form.setValue("checklists", updatedChecklists, { shouldDirty: true });
   };
 
   const updateChecklistItem = (
@@ -327,16 +331,24 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
     itemIndex: number,
     updates: Partial<{ text: string; completed: boolean }>,
   ) => {
-    const checklist = checklistFields[checklistIndex];
-    const updatedItems = [...checklist.items];
+    const currentChecklists = form.getValues("checklists") || [];
+    const checklist = currentChecklists[checklistIndex];
+    if (!checklist) return;
+    const updatedItems = [...(checklist.items || [])];
     updatedItems[itemIndex] = { ...updatedItems[itemIndex], ...updates };
-    updateChecklist(checklistIndex, { ...checklist, items: updatedItems });
+    const updatedChecklists = [...currentChecklists];
+    updatedChecklists[checklistIndex] = { ...checklist, items: updatedItems };
+    form.setValue("checklists", updatedChecklists, { shouldDirty: true });
   };
 
   const removeChecklistItem = (checklistIndex: number, itemIndex: number) => {
-    const checklist = checklistFields[checklistIndex];
-    const updatedItems = checklist.items.filter((_, i) => i !== itemIndex);
-    updateChecklist(checklistIndex, { ...checklist, items: updatedItems });
+    const currentChecklists = form.getValues("checklists") || [];
+    const checklist = currentChecklists[checklistIndex];
+    if (!checklist) return;
+    const updatedItems = (checklist.items || []).filter((_, i) => i !== itemIndex);
+    const updatedChecklists = [...currentChecklists];
+    updatedChecklists[checklistIndex] = { ...checklist, items: updatedItems };
+    form.setValue("checklists", updatedChecklists, { shouldDirty: true });
   };
 
   const addAttachment = (type: "link" | "file") => {
@@ -1235,30 +1247,32 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
                     </div>
 
                     <div className="space-y-4">
-                      {checklistFields.map((checklist, checklistIndex) => (
-                        <Card
-                          key={checklist.id}
-                          className="border-slate-100 shadow-sm overflow-hidden"
-                        >
-                          <CardHeader className="p-4 border-b bg-slate-50/50">
-                            <div className="flex items-center justify-between">
-                              <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-700 uppercase tracking-wider">
-                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                {checklist.title}
-                              </CardTitle>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-slate-400 hover:text-destructive"
-                                onClick={() => removeChecklist(checklistIndex)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </CardHeader>
-                          <CardContent className="p-4 space-y-2 bg-white">
-                            {checklist.items.map((item, itemIndex) => (
+                      {checklistFields.map((checklistField, checklistIndex) => {
+                        const checklist = checklists?.[checklistIndex] || checklistField;
+                        return (
+                          <Card
+                            key={checklistField.id}
+                            className="border-slate-100 shadow-sm overflow-hidden"
+                          >
+                            <CardHeader className="p-4 border-b bg-slate-50/50">
+                              <div className="flex items-center justify-between">
+                                <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-700 uppercase tracking-wider">
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                                  {checklist.title}
+                                </CardTitle>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-destructive"
+                                  onClick={() => removeChecklist(checklistIndex)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </CardHeader>
+                            <CardContent className="p-4 space-y-2 bg-white">
+                              {checklist.items?.map((item, itemIndex) => (
                               <div
                                 key={item.id}
                                 className="flex items-center gap-3 group bg-slate-50/50 p-2 rounded-xl transition-all hover:bg-slate-50"
@@ -1336,7 +1350,8 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
                             </Button>
                           </CardContent>
                         </Card>
-                      ))}
+                      );
+                    })}
                     </div>
                   </TabsContent>
 

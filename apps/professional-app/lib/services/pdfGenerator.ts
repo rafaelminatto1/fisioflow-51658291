@@ -447,13 +447,13 @@ export async function generateReceiptPDF(
           <p class="text-main">
             Recebemos de <strong>${patient.name}</strong> 
             ${patient.document ? `(CPF: ${patient.document})` : ""} a importância de 
-            <strong>R$ ${transaction.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</strong>
+            <strong>R$ ${Number(transaction.amount || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</strong>
             referente a <strong>${transaction.description || "Serviços de Fisioterapia"}</strong>, 
             realizado em ${format(new Date(transaction.date), "dd/MM/yyyy", { locale: ptBR })}.
           </p>
 
           <div class="amount-box">
-            Valor Total: R$ ${transaction.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            Valor Total: R$ ${Number(transaction.amount || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
           </div>
 
           ${

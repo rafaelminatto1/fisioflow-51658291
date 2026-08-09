@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Activity } from "lucide-react";
 import { GaitEvent, GaitMetrics } from "@/types/biomechanics";
-import { oscillationZone, cadenceZone } from "@/utils/biomechanics-formulas";
+import { oscillationZone, cadenceZone } from "@/features/biomechanics/lib/formulas";
 
 interface GaitMetricsPanelProps {
   gaitEvents: GaitEvent[];
@@ -79,7 +79,7 @@ export const GaitMetricsPanel: React.FC<GaitMetricsPanelProps> = ({
 
         {gaitMetrics &&
           (() => {
-            const osc = oscillationZone(gaitMetrics.oscillationCm);
+            const osc = oscillationZone(gaitMetrics.deltaYM * 100);
             const cad = cadenceZone(gaitMetrics.cadenceVal);
             return (
               <div className="space-y-2 pt-2 border-t border-green-500/10">

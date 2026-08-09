@@ -162,7 +162,7 @@ export const BiomechanicsReportView: React.FC<BiomechanicsReportViewProps> = ({
                   <Text style={styles.signatureBannerTitle}>Documento Assinado Digitalmente</Text>
                   <Text style={styles.signatureBannerSub}>
                     Assinado por: {result.signature?.signer} em{" "}
-                    {new Date(result.signature?.signedAt || "").toLocaleString("pt-BR")}
+                    {result.signature?.signedAt ? new Date(result.signature.signedAt).toLocaleString("pt-BR") : "Data não disponível"}
                   </Text>
                 </View>
               </View>

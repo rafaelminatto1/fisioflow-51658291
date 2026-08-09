@@ -177,3 +177,167 @@
 .fc .fc-v-event {
   opacity: var(--agenda-card-opacity, 1) !important;
 }
+
+/* ================================================================
+ * 9. Estados visuais especiais de eventos
+ * ================================================================ */
+
+/* (Item 1) Eventos bloqueados — hachura diagonal sutil */
+.fc-event-blocked {
+  background-image: repeating-linear-gradient(
+    45deg,
+    hsl(var(--muted) / 0.6),
+    hsl(var(--muted) / 0.6) 6px,
+    hsl(var(--muted) / 0.35) 6px,
+    hsl(var(--muted) / 0.35) 12px
+  ) !important;
+  border-left: 3px solid hsl(var(--muted-foreground) / 0.5) !important;
+  opacity: 0.7 !important;
+}
+
+/* (Item 1) Eventos-tarefa (não-paciente) — borda lateral + bg discreto */
+.fc-event-task {
+  border-left: 3px solid hsl(var(--primary) / 0.6) !important;
+  background: hsl(var(--primary) / 0.06) !important;
+}
+
+/* (Item 2) Feedback de arraste (drag) */
+.fc-event-dragging {
+  opacity: 0.5 !important;
+  box-shadow: 0 8px 24px hsl(var(--foreground) / 0.18) !important;
+  cursor: grabbing !important;
+  transform: scale(1.02) !important;
+  transition: opacity 120ms ease, box-shadow 120ms ease, transform 120ms ease !important;
+}
+
+/* (Item 10) Evento selecionado — outline inline (não afeta layout) */
+.fc-event-selected-inline {
+  outline: 2px solid hsl(var(--primary)) !important;
+  outline-offset: -2px !important;
+  box-shadow: 0 0 0 4px hsl(var(--primary) / 0.15) !important;
+}
+
+/* ================================================================
+ * 10. Link "+N mais" (dayGrid / overflow)
+ * ================================================================ */
+
+/* (Item 3) Link de overflow estilizado */
+.fc .fc-daygrid-more-link {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  color: hsl(var(--primary)) !important;
+  cursor: pointer !important;
+  padding: 1px 6px !important;
+  border-radius: 6px !important;
+  background: hsl(var(--primary) / 0.08) !important;
+  transition: background 120ms ease !important;
+}
+
+.fc .fc-daygrid-more-link:hover {
+  background: hsl(var(--primary) / 0.16) !important;
+}
+
+/* ================================================================
+ * 11. Estado vazio de slots (subtom discreto)
+ * ================================================================ */
+
+/* (Item 4) Slots sem eventos — aparência muted sutil */
+.fc .fc-timegrid-slot-lane:empty {
+  background: hsl(var(--muted) / 0.15) !important;
+}
+
+/* ================================================================
+ * 12. Destaque do dia atual
+ * ================================================================ */
+
+/* (Item 6) Dia atual — bg mais forte + borda inferior no header */
+.fc .fc-day-today {
+  background: hsl(var(--primary) / 0.06) !important;
+}
+
+.fc .fc-col-header-cell.fc-day-today {
+  border-bottom: 2px solid hsl(var(--primary)) !important;
+}
+
+/* ================================================================
+ * 13. Tema pastel — fallback dark mode
+ * ================================================================ */
+
+/* (Item 7) Pastel em dark mode: aumentar contraste do bg */
+.dark .fc-event-pastel {
+  background: hsl(var(--card)) !important;
+  border: 1px solid hsl(var(--border) / 0.8) !important;
+}
+
+.dark .fc-event-pastel .fc-event-patient-name {
+  color: hsl(var(--foreground)) !important;
+}
+
+/* ================================================================
+ * 14. Labels de horário — legibilidade aprimorada
+ * ================================================================ */
+
+/* (Item 8) Slot labels: 11px, sem uppercase (mais legível) */
+.fc .fc-timegrid-slot-label-cushion {
+  font-size: 11px !important;
+  text-transform: none !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* ================================================================
+ * 15. Responsividade — breakpoints mobile/tablet
+ * ================================================================ */
+
+/* (Item 9) Tablet */
+@media (max-width: 1024px) {
+  :root {
+    --agenda-header-height: 38px;
+  }
+
+  .fc .fc-col-header-cell-cushion {
+    font-size: 9px !important;
+    padding: 6px 2px !important;
+  }
+
+  .fc .fc-timegrid-slot-label-cushion {
+    font-size: 10px !important;
+  }
+
+  .fc .fc-timegrid-col-events {
+    margin-right: 8px !important;
+  }
+}
+
+/* (Item 9) Mobile */
+@media (max-width: 640px) {
+  :root {
+    --agenda-slot-height: 10px;
+    --agenda-header-height: 34px;
+  }
+
+  .fc .fc-col-header-cell-cushion {
+    font-size: 8px !important;
+    letter-spacing: 0.04em !important;
+    padding: 4px 1px !important;
+  }
+
+  .fc .fc-timegrid-slot-label-cushion {
+    font-size: 9px !important;
+  }
+
+  .fc .fc-timegrid-col-events {
+    margin-right: 4px !important;
+  }
+
+  .fc .fc-timegrid-event-harness {
+    padding: 1px 2px !important;
+  }
+
+  .fc-event-patient-name {
+    font-size: calc(10px * var(--agenda-font-scale, 1)) !important;
+  }
+
+  .fc .fc-event-main .mt-auto {
+    font-size: calc(8px * var(--agenda-font-scale, 1)) !important;
+  }
+}

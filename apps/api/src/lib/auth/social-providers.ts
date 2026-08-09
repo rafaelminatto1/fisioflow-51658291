@@ -19,8 +19,8 @@ export interface AppleProviderConfig {
 
 export function getGoogleConfig(env: Env): GoogleProviderConfig {
   return {
-    clientId: env.GOOGLE_AUTH_CLIENT_ID || "",
-    clientSecret: env.GOOGLE_AUTH_CLIENT_SECRET || "",
+    clientId: env.GOOGLE_AUTH_CLIENT_ID || env.GOOGLE_CLIENT_ID || "",
+    clientSecret: env.GOOGLE_AUTH_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || "",
   };
 }
 

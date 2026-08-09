@@ -157,7 +157,7 @@ export function TransactionCard({
               </Text>
             </View>
             <Text style={[styles.amount, { color: colors.text }]}>
-              R$ {amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              R$ {(Number(amount) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
             </Text>
           </View>
 

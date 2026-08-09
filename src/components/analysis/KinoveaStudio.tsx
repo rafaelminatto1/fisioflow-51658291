@@ -262,7 +262,8 @@ export const KinoveaStudio: React.FC<KinoveaStudioProps> = ({
 
     const g = 9.81;
     const cadenceVal = 120 / (tc + tf); // steps/min (ambos pés)
-    const oscillationCm = ((g * Math.pow(tc, 2)) / (Math.PI * Math.PI)) * 100; // Morin 2005
+    // Correção: deltaYM = g × tc² / π² (modelo spring-mass Morin 2005) — em metros
+    const deltaYM = (g * Math.pow(tc, 2)) / (Math.PI * Math.PI);
 
     // Leg stiffness — requer massa e comprimento de perna
     let legStiffnessKNm: number | null = null;
@@ -270,8 +271,7 @@ export const KinoveaStudio: React.FC<KinoveaStudioProps> = ({
     if (patientMass != null && legLength != null) {
       const L0 = legLength / 100; // cm → m
       const Fmax = (Math.PI * patientMass * g * (tc + tf)) / tc;
-      const deltaY = (g * Math.pow(tc, 2)) / (Math.PI * Math.PI);
-      kvertKNm = Fmax / deltaY / 1000;
+      kvertKNm = Fmax / deltaYM / 1000;
       const underSqrt = Math.pow(L0, 2) - Math.pow((runSpeed * tc) / 2, 2);
       if (underSqrt > 0) {
         const deltaL = L0 - Math.sqrt(underSqrt);
@@ -282,8 +282,8 @@ export const KinoveaStudio: React.FC<KinoveaStudioProps> = ({
     return {
       cadenceVal,
       cadence: cadenceVal.toFixed(1),
-      oscillationCm,
-      oscillation: oscillationCm.toFixed(1),
+      deltaYM,
+      oscillation: (deltaYM * 100).toFixed(1),
       legStiffness: legStiffnessKNm?.toFixed(1) ?? null,
       kvert: kvertKNm?.toFixed(1) ?? null,
       tcMs: (tc * 1000).toFixed(0),
@@ -813,7 +813,7 @@ export const KinoveaStudio: React.FC<KinoveaStudioProps> = ({
 
                 {gaitMetrics &&
                   (() => {
-                    const osc = oscillationZone(gaitMetrics.oscillationCm);
+                    const osc = oscillationZone(gaitMetrics.deltaYM * 100);
                     const cad = cadenceZone(gaitMetrics.cadenceVal);
                     return (
                       <div className="space-y-2 pt-2 border-t border-green-500/10">

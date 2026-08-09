@@ -14,6 +14,7 @@ export interface EvidenceArticle {
   oaStatus: "open" | "closed" | "unknown";
   studyType: string | null;
   url: string;
+  uspProxyUrl?: string;
   raw?: unknown;
 }
 

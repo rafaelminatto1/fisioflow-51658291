@@ -27,6 +27,7 @@ export type ClinicalTestCatalogRecord = ClinicalTestTemplateRecord & {
   cluster_id?: string | null;
   aliases_pt?: string[];
   aliases_en?: string[];
+  display_subtitle?: string | null;
 };
 
 export interface ClinicalEvidenceResource {
@@ -80,6 +81,7 @@ interface BaseCatalogInput {
   cluster_id?: string;
   aliases_pt?: string[];
   aliases_en?: string[];
+  display_subtitle?: string;
 }
 
 function createSvgDataUrl(svg: string) {
@@ -307,6 +309,7 @@ function createBuiltinTest(input: BaseCatalogInput): ClinicalTestCatalogRecord {
     evidence_resources: input.evidence_resources ?? [],
     aliases_pt: input.aliases_pt ?? [],
     aliases_en: input.aliases_en ?? [],
+    display_subtitle: input.display_subtitle ?? null,
   };
 }
 
@@ -555,6 +558,7 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
     id: "builtin-fadir-test",
     name: "FADIR",
     name_en: "Flexion Adduction Internal Rotation",
+    display_subtitle: "Flexion Adduction Internal Rotation",
     category: "Ortopedia",
     target_joint: "Quadril",
     type: "special_test",
@@ -576,8 +580,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-faber-test",
-    name: "Teste de Patrick (FABER)",
+    name: "FABER",
     name_en: "FABER Test",
+    display_subtitle: "Teste de Patrick | Patrick's Test",
     category: "Ortopedia",
     target_joint: "Quadril",
     type: "special_test",
@@ -738,8 +743,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-tug-test",
-    name: "Timed Up and Go",
+    name: "Timed Up and Go (TUG)",
     name_en: "Timed Up and Go",
+    display_subtitle: "TUG Test",
     category: "Pós-Operatório",
     target_joint: "Membro Inferior",
     type: "functional_test",
@@ -1035,8 +1041,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-oxford-scale",
-    name: "Escala Oxford (Força)",
+    name: "Escala Oxford",
     name_en: "MRC Scale",
+    display_subtitle: "MRC Scale (Força Muscular)",
     category: "Pós-Operatório",
     target_joint: "Geral",
     type: "functional_test",
@@ -1146,8 +1153,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-lasegue-test",
-    name: "Lasègue (SLR)",
+    name: "Lasègue",
     name_en: "Lasegue Test",
+    display_subtitle: "Straight Leg Raise (SLR)",
     category: "Ortopedia",
     target_joint: "Coluna",
     type: "special_test",
@@ -1244,8 +1252,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-ultt1-median",
-    name: "ULTT 1 (Mediano)",
+    name: "ULTT 1",
     name_en: "ULTT 1",
+    display_subtitle: "Upper Limb Tension Test 1 | Nervo Mediano",
     category: "Ortopedia",
     target_joint: "Membro Superior",
     type: "special_test",
@@ -1547,8 +1556,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-empty-can-jobe",
-    name: "Teste de Jobe (Empty Can)",
+    name: "Teste de Jobe",
     name_en: "Empty Can Test",
+    display_subtitle: "Empty Can Test | Supraspinatus Test",
     category: "Ortopedia",
     target_joint: "Ombro",
     type: "special_test",
@@ -1912,8 +1922,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-gerber-liftoff",
-    name: "Teste de Gerber (Lift-off)",
+    name: "Teste de Gerber",
     name_en: "Lift-off Test",
+    display_subtitle: "Lift-off Test",
     category: "Ortopedia",
     target_joint: "Ombro",
     type: "special_test",
@@ -2006,8 +2017,9 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
   }),
   createBuiltinTest({
     id: "builtin-sppb",
-    name: "Short Physical Performance Battery (SPPB)",
+    name: "SPPB",
     name_en: "SPPB",
+    display_subtitle: "Short Physical Performance Battery",
     category: "Pós-Operatório",
     target_joint: "Geral",
     type: "performance_test",
@@ -2031,6 +2043,96 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
     ],
     fieldsDefinition: [{ id: "sppb_total", label: "Escore SPPB (0-12)", type: "number" }],
   }),
+  createBuiltinTest({
+    id: "builtin-cervical-distraction",
+    name: "Distração Cervical",
+    name_en: "Cervical Distraction Test",
+    display_subtitle: "Cervical Distraction Test",
+    category: "Ortopedia",
+    target_joint: "Cervical",
+    type: "special_test",
+    purpose: "Aliviar dor radicular cervical.",
+    execution: "Com o paciente sentado ou deitado, aplique tração axial suave na cabeça.",
+    positive_sign: "Diminuição ou alívio dos sintomas radiculares no membro superior.",
+    reference: "Wainner et al. (2003).",
+    tags: ["cervical", "radiculopatia", "tração"],
+    evidence_label: "Cluster de Wainner",
+    evidence_summary: "Altamente específico quando combinado no cluster de radiculopatia.",
+    source_label: "Curadoria FisioFlow",
+    sort_order: 81,
+    illustration: "cervical-radicular",
+    fieldsDefinition: [
+      { id: "symptom_relief", label: "Alívio dos Sintomas", type: "boolean" },
+    ],
+  }),
+  createBuiltinTest({
+    id: "builtin-valgus-stress-knee",
+    name: "Estresse em Valgo (Joelho)",
+    name_en: "Valgus Stress Test",
+    display_subtitle: "Valgus Stress Test | LCM",
+    category: "Ortopedia",
+    target_joint: "Joelho",
+    type: "special_test",
+    purpose: "Avaliar a integridade do Ligamento Colateral Medial (LCM).",
+    execution: "Com o joelho a 30° de flexão, aplique uma força em valgo estabilizando o fêmur.",
+    positive_sign: "Laxidez excessiva (abertura medial) ou dor comparada ao lado são.",
+    reference: "Magee, D. J. (2014). Orthopedic Physical Assessment.",
+    tags: ["joelho", "lcm", "ligamento"],
+    evidence_label: "Padrão Clínico",
+    evidence_summary: "Teste primário para lesão do ligamento colateral medial.",
+    source_label: "Curadoria FisioFlow",
+    sort_order: 25,
+    illustration: "knee-stability",
+    fieldsDefinition: [
+      { id: "pain", label: "Presença de Dor", type: "boolean" },
+      { id: "laxity", label: "Abertura Articular (mm)", type: "number" },
+    ],
+  }),
+  createBuiltinTest({
+    id: "builtin-varus-stress-knee",
+    name: "Estresse em Varo (Joelho)",
+    name_en: "Varus Stress Test",
+    display_subtitle: "Varus Stress Test | LCL",
+    category: "Ortopedia",
+    target_joint: "Joelho",
+    type: "special_test",
+    purpose: "Avaliar a integridade do Ligamento Colateral Lateral (LCL).",
+    execution: "Com o joelho a 30° de flexão, aplique uma força em varo estabilizando o fêmur.",
+    positive_sign: "Laxidez excessiva (abertura lateral) ou dor.",
+    reference: "Magee, D. J. (2014).",
+    tags: ["joelho", "lcl", "ligamento"],
+    evidence_label: "Padrão Clínico",
+    evidence_summary: "Teste primário para lesão do ligamento colateral lateral.",
+    source_label: "Curadoria FisioFlow",
+    sort_order: 26,
+    illustration: "knee-stability",
+    fieldsDefinition: [
+      { id: "pain", label: "Presença de Dor", type: "boolean" },
+      { id: "laxity", label: "Abertura Articular (mm)", type: "number" },
+    ],
+  }),
+  createBuiltinTest({
+    id: "builtin-apley-distraction",
+    name: "Tração de Apley",
+    name_en: "Apley's Distraction Test",
+    display_subtitle: "Apley Distraction Test",
+    category: "Ortopedia",
+    target_joint: "Joelho",
+    type: "special_test",
+    purpose: "Diferenciar lesões meniscais de lesões ligamentares.",
+    execution: "Paciente em prono, joelho a 90°. Fixe a coxa, tracione a tíbia para cima e rode internamente/externamente.",
+    positive_sign: "Dor durante a tração e rotação (sugere lesão ligamentar, não meniscal).",
+    reference: "Apley, A. G. (1947).",
+    tags: ["joelho", "ligamentar", "diagnóstico diferencial"],
+    evidence_label: "Clássico",
+    evidence_summary: "Usado em conjunto com a Compressão de Apley.",
+    source_label: "Curadoria FisioFlow",
+    sort_order: 33,
+    illustration: "knee-stability",
+    fieldsDefinition: [
+      { id: "pain", label: "Dor na Tração", type: "boolean" },
+    ],
+  })
 ];
 
 export const clinicalTestCategoryOptions = [

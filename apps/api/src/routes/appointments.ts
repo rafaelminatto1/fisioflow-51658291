@@ -119,6 +119,11 @@ app.get("/", requireAuth, async (c) => {
   const user = c.get("user");
   const db = createDb(c.env, "read");
   try {
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.organizationId || "");
+    if (!user.organizationId || !isUUID) {
+      return c.json({ data: [] });
+    }
+
     const { dateFrom, dateTo, therapistId, patientId, status, limit = "100" } = c.req.query();
 
     // Validar formato de datas (YYYY-MM-DD)
