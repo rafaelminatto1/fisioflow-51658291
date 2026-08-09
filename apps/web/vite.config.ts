@@ -1,6 +1,7 @@
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 import path from "path";
 import { visualizer } from "rollup-plugin-visualizer";
 import type { PluginOption } from "vite";
@@ -12,7 +13,7 @@ import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
 import { VitePWA } from "vite-plugin-pwa";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 
-const repoRoot = path.resolve(__dirname, "../..");
+const repoRoot = path.resolve(import.meta.dirname, "../..");
 const mediaPipeWasmDir = path.resolve(repoRoot, "node_modules/@mediapipe/tasks-vision/wasm");
 const mediaPipeWasmFiles = [
   "vision_wasm_internal.js",
@@ -171,10 +172,9 @@ export default defineConfig(({ mode }) => {
   const plugins: PluginOption[] = [
     debugBuildPlugin(debugBuild),
     tailwindcss(),
-    react({
-      babel: {
-        plugins: [["babel-plugin-react-compiler", { target: "19" }]],
-      },
+    react(),
+    babel({
+      presets: [reactCompilerPreset({ target: "19" })],
     }),
     mockMobileModules(),
     htmlPlugin(appVersion, buildTime),
@@ -380,20 +380,20 @@ export default defineConfig(({ mode }) => {
           "node_modules/react-grid-layout/dist/legacy.mjs",
         ),
         globalthis: "globalthis",
-        fs: path.resolve(__dirname, "src/lib/node-stub.ts"),
-        path: path.resolve(__dirname, "src/lib/node-stub.ts"),
-        crypto: path.resolve(__dirname, "src/lib/node-stub.ts"),
-        stream: path.resolve(__dirname, "src/lib/node-stub.ts"),
-        util: path.resolve(__dirname, "src/lib/node-stub.ts"),
-        "@mediapipe/pose": path.resolve(__dirname, "src/lib/mediapipe-pose-stub.ts"),
+        fs: path.resolve(import.meta.dirname, "src/lib/node-stub.ts"),
+        path: path.resolve(import.meta.dirname, "src/lib/node-stub.ts"),
+        crypto: path.resolve(import.meta.dirname, "src/lib/node-stub.ts"),
+        stream: path.resolve(import.meta.dirname, "src/lib/node-stub.ts"),
+        util: path.resolve(import.meta.dirname, "src/lib/node-stub.ts"),
+        "@mediapipe/pose": path.resolve(import.meta.dirname, "src/lib/mediapipe-pose-stub.ts"),
         "@mediapipe/drawing_utils": path.resolve(
-          __dirname,
+          import.meta.dirname,
           "src/lib/mediapipe-drawing-utils-stub.ts",
         ),
       },
     },
     build: {
-      outDir: path.resolve(__dirname, "dist"),
+      outDir: path.resolve(import.meta.dirname, "dist"),
       emptyOutDir: true,
       target: "es2022",
       cssTarget: "es2020",
