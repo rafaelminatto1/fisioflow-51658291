@@ -62,6 +62,12 @@ const BiomechanicsWorkbench = lazy(
       /* webpackChunkName: "biomechanics-workbench" */ "@/features/biomechanics/BiomechanicsWorkbench"
     ).then((m) => ({ default: m.BiomechanicsWorkbench })),
 );
+const BiomechanicsLandingPage = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "biomechanics-landing" */ "@/pages/BiomechanicsLandingPage"
+    ),
+);
 const TherapistOccupancy = lazy(
   () => import(/* webpackChunkName: "occupancy" */ "@/pages/TherapistOccupancy"),
 );
@@ -260,7 +266,7 @@ export const enterpriseRoutes = (
       path="/biomechanics"
       element={
         <ProtectedRoute>
-          <BiomechanicsWorkbench />
+          <BiomechanicsLandingPage />
         </ProtectedRoute>
       }
     />

@@ -127,15 +127,36 @@ function WorkbenchSkeleton() {
 
 // ─── No assessment placeholder ─────────────────────────────────────────────────
 
-function NoAssessmentPlaceholder() {
+function NoAssessmentPlaceholder({ defaultTab }: { defaultTab?: BiomechanicsModule }) {
+  const moduleLabel = defaultTab
+    ? { gait: "Corrida & Marcha", jump: "Performance de Salto", posture: "Postura & Escoliose", functional: "Gesto Funcional" }[defaultTab]
+    : null;
+
   return (
-    <div className="flex flex-col items-center justify-center gap-4 py-24 text-center text-muted-foreground">
+    <div className="flex flex-col items-center justify-center gap-5 py-24 text-center text-muted-foreground px-4">
       <AlertCircle className="h-10 w-10 opacity-30" />
-      <p className="text-sm">
-        Nenhuma avaliação selecionada.
-        <br />
-        Acesse esta página a partir do perfil do paciente ou crie uma nova avaliação.
-      </p>
+      <div>
+        <p className="text-base font-semibold text-foreground">
+          {moduleLabel ? `Análise de ${moduleLabel}` : "Laboratório de Biomecânica"}
+        </p>
+        <p className="text-sm mt-1 max-w-xs mx-auto">
+          Para abrir uma avaliação, acesse o perfil do paciente e selecione ou crie uma avaliação biomecânica.
+        </p>
+      </div>
+      <div className="flex gap-3">
+        <a
+          href="/patients"
+          className="inline-flex items-center gap-2 rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-muted transition-colors"
+        >
+          Ir para Pacientes
+        </a>
+        <a
+          href="/biomechanics"
+          className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90 transition-colors"
+        >
+          Avaliações recentes
+        </a>
+      </div>
     </div>
   );
 }
@@ -270,7 +291,7 @@ export function BiomechanicsWorkbench({
 
   // ── Render: no assessmentId ───────────────────────────────────────────────
   if (!assessmentId) {
-    return <NoAssessmentPlaceholder />;
+    return <NoAssessmentPlaceholder defaultTab={defaultTab} />;
   }
 
   // ── Render: loading ───────────────────────────────────────────────────────
