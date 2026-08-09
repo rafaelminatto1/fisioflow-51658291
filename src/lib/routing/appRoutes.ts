@@ -22,6 +22,8 @@ export const APP_ROUTES = {
   CRM_CAMPAIGNS: "/crm/campaigns",
 } as const;
 
+export const DEFAULT_AUTHENTICATED_ROUTE = APP_ROUTES.AGENDA;
+
 export const patientRoutes = {
   profile: (patientId: string) => `${APP_ROUTES.PATIENTS}/${patientId}`,
   clinicalTab: (patientId: string) => `${APP_ROUTES.PATIENTS}/${patientId}?tab=clinical`,
