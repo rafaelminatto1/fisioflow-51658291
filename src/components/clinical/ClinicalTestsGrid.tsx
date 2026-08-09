@@ -11,7 +11,6 @@ import {
   FileText,
   Image as ImageIcon,
   Search,
-  Sparkles,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -83,7 +82,7 @@ function ClinicalTestCard({
       className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-left shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-[transform,box-shadow,border-color] duration-300 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 hover:-translate-y-1 hover:border-sky-300 hover:shadow-[0_18px_38px_rgba(15,23,42,0.09)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
       style={{ animationDelay: `${(index % 12) * 40}ms` }}
     >
-      <div className="relative h-28 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-50 to-sky-50/60">
+      <div className="relative h-48 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-50 to-sky-50/60">
         {imageUrl && !imageFailed ? (
           <img
             src={imageUrl}
@@ -94,18 +93,18 @@ function ClinicalTestCard({
           />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-slate-300">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white bg-white/70 shadow-sm">
-              <ImageIcon className="h-5 w-5" />
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white bg-white/70 shadow-sm">
+              <ImageIcon className="h-6 w-6" />
             </span>
-            <span className="text-[9px] font-extrabold uppercase tracking-[0.16em]">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em]">
               Ilustração
             </span>
           </div>
         )}
 
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-2">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
           <span
-            className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] shadow-sm backdrop-blur-sm ${getBadgeColor(test.category)}`}
+            className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] shadow-sm backdrop-blur-sm ${getBadgeColor(test.category)}`}
           >
             {test.category || "Geral"}
           </span>
@@ -115,54 +114,41 @@ function ClinicalTestCard({
             </span>
           )}
         </div>
+
+        {metrics.length > 0 && (
+          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded-xl border border-white/20 bg-slate-900/70 p-1.5 shadow-lg backdrop-blur-md">
+            {metrics.map((metric, i) => (
+              <div key={metric.label} className={`flex flex-col items-center px-1.5 ${i > 0 ? "border-l border-white/20" : ""}`}>
+                <span className="text-[7px] font-black uppercase tracking-widest text-white/70">{metric.label}</span>
+                <span className="text-[10px] font-bold text-white">{metric.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <div className="flex items-center justify-between gap-3 text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
           <span className="truncate">{test.target_joint || "Sem região"}</span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-sky-600">
+          <span className="inline-flex shrink-0 items-center gap-1 text-sky-600 transition-colors group-hover:text-sky-500">
             Explorar
-            <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
           </span>
         </div>
 
         <div>
-          <h3 className="text-sm font-black leading-tight tracking-[-0.02em] text-slate-900 transition-colors group-hover:text-sky-700">
+          <h3 className="text-base font-black leading-tight tracking-tight text-slate-900 transition-colors group-hover:text-sky-700">
             {test.name}
           </h3>
-          {test.display_subtitle ? (
-            <p className="truncate text-[10px] font-semibold text-slate-400">
+          {test.display_subtitle && (
+            <p className="mt-1 truncate text-xs font-semibold text-slate-400">
               {test.display_subtitle}
             </p>
-          ) : null}
+          )}
         </div>
 
-        <p className="line-clamp-2 text-[11px] font-medium leading-snug text-slate-500">
-          {test.purpose || "Sem objetivo clínico cadastrado."}
-        </p>
-
-        {metrics.length > 0 ? (
-          <div
-            className={`grid gap-2 rounded-xl bg-slate-50 p-2.5 ${metrics.length === 1 ? "grid-cols-1" : metrics.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
-          >
-            {metrics.map((metric) => (
-              <div
-                key={metric.label}
-                className="min-w-0 border-l-2 border-sky-400 pl-2 first:border-l-0 first:pl-0"
-              >
-                <p className="text-[8px] font-black uppercase tracking-[0.14em] text-slate-400">
-                  {metric.label}
-                </p>
-                <p className="mt-0.5 text-sm font-black tabular-nums text-slate-800">
-                  {metric.value}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
         {test.regularity_sessions ? (
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold text-slate-500">
+          <div className="mt-1 inline-flex w-fit items-center gap-2 text-xs font-bold text-slate-500">
             <CalendarClock className="h-3.5 w-3.5 text-sky-600" />
             Reteste
             <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-700">
@@ -171,25 +157,12 @@ function ClinicalTestCard({
           </div>
         ) : null}
 
-        {(test.tags?.length ?? 0) > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {(test.tags ?? []).slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-bold text-slate-500"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+        <div className="mt-auto flex items-center gap-3 border-t border-slate-100 pt-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
             {test.wiki_page_id ? (
-              <BookOpen className="h-3.5 w-3.5" />
+              <BookOpen className="h-4 w-4" />
             ) : (
-              <FileText className="h-3.5 w-3.5" />
+              <FileText className="h-4 w-4" />
             )}
           </span>
           <div className="min-w-0">
@@ -202,7 +175,6 @@ function ClinicalTestCard({
                 : "Sem anexo local"}
             </p>
           </div>
-          <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-1 group-hover:text-sky-500" />
         </div>
       </div>
     </button>

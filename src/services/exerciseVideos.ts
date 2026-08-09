@@ -138,7 +138,7 @@ export const ALLOWED_VIDEO_FORMATS = [
 ] as const;
 export const ALLOWED_VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov", ".avi"] as const;
 
-export const ALLOWED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".avif"] as const;
+export const ALLOWED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"] as const;
 
 // ============================================================================
 // SERVICE
