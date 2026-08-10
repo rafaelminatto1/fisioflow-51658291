@@ -676,7 +676,15 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       (e) => e.name === "collaboration",
     );
     if (collaborationId && isCollaborationLoaded && !hasExplicitExternalUpdate) {
-      if (hasExplicitExternalUpdate) lastExternalValueRevision.current = externalValueRevision;
+      // A projeção HTTP é a recuperação durável caso uma sala nova ainda não
+      // possua estado Yjs. Semear somente um documento realmente vazio evita
+      // apagar edições locais/remotas e permite reabrir a nota após fechar o
+      // navegador, inclusive quando o autosave HTTP foi o último a concluir.
+      const incoming = normalizeIncomingEditorHtml(value || "");
+      const current = normalizeEditorHtml(editor.getHTML());
+      if (incoming && incoming !== "<p></p>" && (!current || current === "<p></p>")) {
+        editor.commands.setContent(incoming, { emitUpdate: true });
+      }
       return;
     }
 
