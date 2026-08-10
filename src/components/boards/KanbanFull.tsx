@@ -263,6 +263,7 @@ export function KanbanFull({
 
   const totalVisibleTasks = Object.values(grouped).reduce((total, list) => total + list.length, 0);
   const hasActiveFilters = Boolean(search || activeFilterCount > 0);
+  const isReordering = reorderColumns.isPending || reorderTasks.isPending;
 
   const handleDragEnd = useCallback(
     async (result: DropResult) => {
@@ -621,7 +622,7 @@ export function KanbanFull({
                   availableColumns={sortedColumns}
                   isDeletingColumn={deleteColumn.isPending}
                   onUpdateColumnWip={handleUpdateColumnWip}
-                  isDragDisabled={hasActiveFilters || reorderTasks.isPending}
+                  isDragDisabled={hasActiveFilters || isReordering}
                 />
               ))}
               {provided.placeholder}
