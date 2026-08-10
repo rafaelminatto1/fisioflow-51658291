@@ -79,6 +79,40 @@ Text conflicts use Yjs/CRDT merge. Scalar properties use field-level version che
 - Screenshots, app-switcher previews, clipboard behavior, and share extensions are restricted for protected clinical screens where iOS permits.
 - Feature flags can disable clinical offline, AI, imports, or sharing independently if an incident occurs.
 
+### Capability matrix and enforcement boundary
+
+Capabilities are defined per organization and evaluated at request time and replay time:
+
+| Area | Example capabilities |
+| --- | --- |
+| Notes/blocks | `note:view`, `note:create`, `note:edit`, `note:finalize`, `note:amend` |
+| Clinical links | `clinical:read`, `clinical:link`, `clinical:export` |
+| Knowledge | `knowledge:read`, `knowledge:edit`, `knowledge:graph` |
+| Attachments/OCR | `attachment:view`, `attachment:upload`, `attachment:ocr` |
+| Search/AI | `search:full_text`, `search:semantic`, `ai:query` |
+| Sharing/export | `note:share`, `note:export`, `patient:export` |
+| Offline | `offline:request`, `offline:clinical`, `device:revoke` |
+
+The same capability check runs in HTTP routes, Durable Object ticket issuance, every sync-operation replay, projection/index generation, graph expansion, OCR/AI retrieval, attachment URL creation, and export jobs. Revocation invalidates leases, marks cached records for wipe, invalidates index visibility, and is covered by cross-tenant and post-revocation tests.
+
+### Trusted-device and key lifecycle
+
+Enrollment requires a fresh authenticated session, explicit organization policy approval, device-generated key material, platform attestation where available, and a short-lived server lease bound to user, organization, device key, and monotonic counter. Leases reject replayed counters and are renewed only while online. Local database keys are wrapped by Keychain/Secure Enclave access controls; key rotation creates a new wrapped key and re-encrypts in bounded transactions. iCloud backup is excluded.
+
+Failed biometric/passcode attempts trigger platform lockout and local key backoff. Logout locks immediately. Remote revoke is guaranteed only when the device next reaches the service; until then, local access is blocked by the expired lease and the key is wiped when policy permits. Reinstall/device migration requires a new enrollment and never exports clinical keys. Offline audit events are append-only, hash-chained, bounded, and uploaded with integrity checks; overflow locks protected writes instead of silently dropping evidence.
+
+### Clinical record integrity
+
+Official evolution records and signed/finalized clinical notes are immutable. Corrections use an authenticated amendment/addendum with author, professional identity/CREFITO, legal timestamp, reason, and link to the original. Yjs collaboration is disabled after finalization; a stale client cannot merge into a finalized record. Conflicts produce an amendment review item, never a silent merge. Draft knowledge notes may merge normally.
+
+### LGPD implementation rules
+
+Each sensitive offline feature records lawful basis, consent state, policy version, retention class, and legal hold. Clinical records follow the applicable 20-year retention requirement; deletion requests produce an audited export and anonymization workflow where legal retention prevents deletion. Export is a versioned JSON/HTML/PDF/attachment archive with provenance and checksum. AI requests use the minimum authorized fields, no provider training retention, explicit processor configuration, and redacted analytics. Audit delivery has retry, D1 retention policy, offline integrity verification, and an incident alert when delivery cannot be completed.
+
+### Search and projection privacy
+
+Every full-text, OCR, semantic, backlink, graph, and AI query applies tenant and capability filters at query time, even when an index is stale. Permission changes emit invalidation events; stale entries are hidden immediately and re-indexed asynchronously. Tests prove a revoked user receives no result, graph edge, backlink, OCR text, embedding match, or AI context after revocation.
+
 ## Native application plan
 
 - Expo SDK 55 / React Native with native stack and tabs, platform-safe areas, native menus/modals, `expo-image`, virtualized lists, and stable callbacks.
@@ -108,6 +142,12 @@ The public release is one coordinated launch, but implementation proceeds behind
 6. Data migration/import rehearsal, accessibility, performance, security, TestFlight, disaster recovery, and production canary.
 7. Public launch with kill switches, rollback builds, support runbooks, and post-launch monitoring.
 
+### Launch parity and go/no-go criteria
+
+P0 for launch: authenticated note create/edit/read, trusted-device enrollment, encrypted clinical offline, reconnect sync, permissions/revocation, patient/session links, attachments, search, templates, revisions/amendments, and production recovery. P1: graph visualization, OCR, audio transcription, importers, advanced AI, and share extension; P1 may remain flag-controlled without blocking the launch.
+
+The parity matrix records each P0/P1 feature for desktop, iPhone 15, and iPad 10, with an explicit native adaptation or “not applicable” decision. Launch targets are: 99.5% successful sync operations, 99.9% API availability, crash-free sessions ≥99.5%, p95 note-open <2 seconds online and <500 ms from local cache, bounded local queue ≤500 MB, attachment retry without duplication, zero authorization leakage, and zero unresolved P0 security findings. A 24-hour canary, migration reconciliation ≥99.99%, tested restore RPO ≤15 minutes/RTO ≤1 hour, security/LGPD sign-off, and support escalation owner are required before public release. Rollback decisions are made at the canary checkpoint; destructive schema changes use expand/contract migrations and backup verification.
+
 ## Validation requirements
 
 - Unit, property, API, RLS, audit, migration, import/export, and sync protocol tests.
@@ -115,7 +155,11 @@ The public release is one coordinated launch, but implementation proceeds behind
 - Offline tests with airplane mode, process kill, clock skew, duplicate operations, partial uploads, revoked device, and corrupted local database.
 - Collaboration tests with two browsers plus native client, concurrent text edits, scalar conflicts, delete/recreate, and reconnect.
 - Security tests for tenant isolation, capability escalation, key leakage, screenshot/clipboard protections, expired leases, and audit completeness.
-- Production smoke test: login, create/edit note, close browser/app, reopen, verify title/body, attach media, navigate Boards, search, and confirm API health.
+- Security adversarial tests for stale/replayed/forged operations, lease theft, key rotation, audit tampering, search leakage, attachment MIME spoofing/malware, deep-link/share-extension leakage, app upgrade/downgrade, low storage, and suspended background tasks.
+- Clinical integrity tests for finalization, signatures, amendments, CREFITO identity, legal timestamps, and blocked merges.
+- Import tests for dry-run preview, mapping/provenance, duplicates, unsupported features, encrypted archives, size/rate limits, resumability, rollback, and reconciliation.
+- Accessibility target is WCAG 2.2 AA on web plus VoiceOver, Switch Control, keyboard-only navigation, focus/rotor order, contrast, Dynamic Type at largest size, reduced motion/transparency, and Pencil/keyboard alternatives on both iPad orientations.
+- Production smoke test: login, create/edit note, close browser/app, reopen, verify title/body, attach media, open a board and create a task, search, revoke a test device, and confirm API health.
 
 ## Out of scope for the first public launch
 
