@@ -5,7 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { View, ActivityIndicator, StyleSheet, AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth";
@@ -22,6 +22,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { useSyncStore } from "@/store/sync-store";
 import { SyncConflictModal } from "@/components/ui/SyncConflictModal";
 import { fetchApi } from "@/lib/api";
+import { clinicalVault } from "@/lib/clinical-vault";
 
 // Initialize Sentry — only in production builds (native SDK not available via Metro)
 const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -160,6 +161,16 @@ function RootLayoutContent() {
     });
 
     return () => unsubscribe();
+  }, []);
+
+  // A clinical session must never remain unlocked while the app is in the
+  // background or the device is being switched. This is intentionally
+  // independent of the current offline feature flag.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") clinicalVault.lock();
+    });
+    return () => subscription.remove();
   }, []);
 
   if (isLoading || !fontsLoaded) {
