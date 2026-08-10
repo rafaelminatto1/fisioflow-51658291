@@ -56,7 +56,7 @@ Create shared packages for note entities, block schemas, validation, capability 
 - Durable Objects + Yjs remain the real-time document layer for active collaborative sessions.
 - Every mutation receives an idempotency key and records actor, organization, device, base version, operation type, and audit metadata.
 - HTML/text/search projections are generated from canonical document state and indexed asynchronously through the existing queues/search infrastructure.
-- R2 stores encrypted media and document objects behind short-lived authorized URLs.
+- R2 stores encrypted media and document objects behind short-lived authorized URLs. Media uses organization-scoped keys, rotation records, MIME/content sniffing, malware scanning, size/rate quotas, checksum verification, and URLs invalidated on revoke or delete. Local attachment caches have encrypted eviction, low-storage handling, wipe retry, and no backup inclusion. Retention/deletion jobs remove server objects and local tombstones according to record class and legal hold.
 
 ### Client synchronization
 
@@ -79,6 +79,8 @@ Text conflicts use Yjs/CRDT merge. Scalar properties use field-level version che
 - Screenshots, app-switcher previews, clipboard behavior, and share extensions are restricted for protected clinical screens where iOS permits.
 - Feature flags can disable clinical offline, AI, imports, or sharing independently if an incident occurs.
 
+Desktop/PWA clinical offline is P1 and disabled by default for the first public launch because browser storage and wipe guarantees vary by browser and operating system. Desktop supports online clinical work and non-sensitive offline drafts. Native iPhone/iPad is the P0 trusted-device surface for clinical offline. A later managed-desktop mode may use a signed desktop shell, WebCrypto-wrapped keys, WebAuthn/OS unlock, IndexedDB encryption, cache partitioning, explicit backup exclusion, lease expiry, and wipe tests before being enabled.
+
 ### Capability matrix and enforcement boundary
 
 Capabilities are defined per organization and evaluated at request time and replay time:
@@ -93,7 +95,7 @@ Capabilities are defined per organization and evaluated at request time and repl
 | Sharing/export | `note:share`, `note:export`, `patient:export` |
 | Offline | `offline:request`, `offline:clinical`, `device:revoke` |
 
-The same capability check runs in HTTP routes, Durable Object ticket issuance, every sync-operation replay, projection/index generation, graph expansion, OCR/AI retrieval, attachment URL creation, and export jobs. Revocation invalidates leases, marks cached records for wipe, invalidates index visibility, and is covered by cross-tenant and post-revocation tests.
+Resource authorization additionally requires organization scope, patient assignment/professional scope, note-level ACL inheritance, relation traversal permission, and the sensitivity of every block. A mixed-sensitivity note never exposes a protected block through a public graph edge, backlink, search result, export, or AI context. The same capability and resource check runs in HTTP routes, Durable Object ticket issuance, every sync-operation replay, projection/index generation, graph expansion, OCR/AI retrieval, attachment URL creation, and export jobs. Revocation invalidates leases, marks cached records for wipe, invalidates index visibility, and is covered by cross-tenant, cross-patient, indirect-link, and post-revocation tests.
 
 ### Trusted-device and key lifecycle
 
@@ -105,9 +107,13 @@ Failed biometric/passcode attempts trigger platform lockout and local key backof
 
 Official evolution records and signed/finalized clinical notes are immutable. Corrections use an authenticated amendment/addendum with author, professional identity/CREFITO, legal timestamp, reason, and link to the original. Yjs collaboration is disabled after finalization; a stale client cannot merge into a finalized record. Conflicts produce an amendment review item, never a silent merge. Draft knowledge notes may merge normally.
 
+### Document authority and finalization transaction
+
+For a draft document, the Yjs Durable Object is authoritative for the collaborative operation stream. Postgres is the durable business-record authority for metadata, finalized snapshots, permissions, and projections. The DO persists a versioned Yjs update and an outbox event; a projection worker consumes the outbox idempotently. Recovery replays the last acknowledged Yjs update before accepting new operations. Finalization acquires a note lock, verifies the latest Yjs state and authorization, writes a Postgres snapshot/revision plus finalized hash in one transaction, marks the DO finalized, and rejects further ticket issuance, mutation replay, and reconnect updates. If either side fails, the record remains draft and the outbox is retried; no half-finalized state is visible.
+
 ### LGPD implementation rules
 
-Each sensitive offline feature records lawful basis, consent state, policy version, retention class, and legal hold. Clinical records follow the applicable 20-year retention requirement; deletion requests produce an audited export and anonymization workflow where legal retention prevents deletion. Export is a versioned JSON/HTML/PDF/attachment archive with provenance and checksum. AI requests use the minimum authorized fields, no provider training retention, explicit processor configuration, and redacted analytics. Audit delivery has retry, D1 retention policy, offline integrity verification, and an incident alert when delivery cannot be completed.
+Each sensitive offline feature records lawful basis, consent state, policy version, retention class, and legal hold. Retention is assigned by record class: official clinical evolution/medical records follow the period approved by the clinic's legal/compliance owner; operational notes, drafts, and media use separately documented periods. Legal hold overrides deletion. Deletion requests produce an audited export and anonymization workflow where an approved retention obligation prevents deletion. The release requires documented legal sign-off for the selected periods and anonymization rules. Export is a versioned JSON/HTML/PDF/attachment archive with provenance and checksum. AI requests use the minimum authorized fields, no provider training retention, approved processors only, documented cross-border transfer safeguards, and redacted analytics. Audit delivery has retry, D1 retention policy, offline integrity verification, and an incident alert when delivery cannot be completed.
 
 ### Search and projection privacy
 
@@ -118,6 +124,7 @@ Every full-text, OCR, semantic, backlink, graph, and AI query applies tenant and
 - Expo SDK 55 / React Native with native stack and tabs, platform-safe areas, native menus/modals, `expo-image`, virtualized lists, and stable callbacks.
 - Keep native-only dependencies inside the mobile app package; share only platform-neutral packages.
 - EAS production builds, TestFlight internal and external groups, App Store metadata, privacy manifests, encryption declarations, Face ID usage text, background modes, share extension, and deep-link configuration.
+- Required declarations: `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSSpeechRecognitionUsageDescription`, and `NSFaceIDUsageDescription`; privacy-manifest API reasons; share-extension App Group, entitlements, accepted UTTypes, size limits, and activation rules; bounded background tasks/uploads; Keychain accessibility class and iCloud backup exclusion; export-compliance/encryption answers, privacy labels, and in-app account deletion. App Review acceptance requires clear consent, no hidden clinical collection, working account-deletion request, and reviewer test credentials/process.
 - iPhone 15 and iPad 10 device matrix covering portrait/landscape, keyboard, Pencil, Dynamic Type, reduced motion, poor network, interrupted upload, locked device, expired lease, and revoked device.
 
 ## UX improvements identified from production review
@@ -146,7 +153,7 @@ The public release is one coordinated launch, but implementation proceeds behind
 
 P0 for launch: authenticated note create/edit/read, trusted-device enrollment, encrypted clinical offline, reconnect sync, permissions/revocation, patient/session links, attachments, search, templates, revisions/amendments, and production recovery. P1: graph visualization, OCR, audio transcription, importers, advanced AI, and share extension; P1 may remain flag-controlled without blocking the launch.
 
-The parity matrix records each P0/P1 feature for desktop, iPhone 15, and iPad 10, with an explicit native adaptation or “not applicable” decision. Launch targets are: 99.5% successful sync operations, 99.9% API availability, crash-free sessions ≥99.5%, p95 note-open <2 seconds online and <500 ms from local cache, bounded local queue ≤500 MB, attachment retry without duplication, zero authorization leakage, and zero unresolved P0 security findings. A 24-hour canary, migration reconciliation ≥99.99%, tested restore RPO ≤15 minutes/RTO ≤1 hour, security/LGPD sign-off, and support escalation owner are required before public release. Rollback decisions are made at the canary checkpoint; destructive schema changes use expand/contract migrations and backup verification.
+The parity matrix records each P0/P1 feature for desktop, iPhone 15, and iPad 10, with an explicit native adaptation or “not applicable” decision. Metrics are measured over the 24-hour canary and first seven launch days: sync success = acknowledged operations / attempted operations (excluding user-cancelled actions), crash-free sessions = sessions without a fatal native/web crash, API availability = successful health probes and request SLO windows, migration reconciliation = records with matching checksums / records migrated, and offline failure = an operation lost, duplicated, or unexpectedly blocked after a successful local commit. Launch targets are: sync success ≥99.5%, API availability ≥99.9%, crash-free sessions ≥99.5%, p95 note-open <2 seconds online and <500 ms from local cache, bounded local queue ≤500 MB, attachment retry without duplication, zero authorization leakage, and zero unresolved P0 security findings. The canary represents at least 10% of active organizations and normal peak-hour write volume. RPO ≤15 minutes/RTO ≤1 hour includes acknowledged server writes and a documented disposition for queued device writes. Security/LGPD sign-off and a support escalation owner are required before public release. Rollback decisions are made at the canary checkpoint; destructive schema changes use expand/contract migrations and backup verification.
 
 ## Validation requirements
 
