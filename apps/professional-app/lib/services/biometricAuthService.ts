@@ -1,7 +1,6 @@
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
-import { Platform } from "react-native";
 import { auditLogger } from "./auditLogger";
 import { fetchApi } from "@/lib/api";
 
@@ -103,23 +102,14 @@ class BiometricAuthService {
       // Generate device ID for trusted devices
       let deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
       if (!deviceId) {
-        deviceId = Math.random().toString(36).substring(2, 15);
+        deviceId = Crypto.randomUUID();
         await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId);
       }
 
       // Save to API
-      // Trilha em `security_events` via /api/security/devices. A rota antiga
-      // (/api/settings/security) não existia: o catch engolia um 404 constante.
-      await fetchApi("/api/security/devices", {
+      await fetchApi("/api/trusted-devices", {
         method: "POST",
-        data: {
-          device: {
-            id: deviceId,
-            platform: Platform.OS,
-            addedAt: new Date().toISOString(),
-          },
-          biometricsEnabled: true,
-        },
+        data: { deviceId, capabilities: ["notes.read", "notes.write"], leaseDays: 30 },
       }).catch((err) => console.log("Failed to save biometric settings to server", err));
 
       // Audit log
@@ -150,8 +140,8 @@ class BiometricAuthService {
 
       // Remove from API
       if (deviceId) {
-        await fetchApi(`/api/security/devices/${encodeURIComponent(deviceId)}`, {
-          method: "DELETE",
+        await fetchApi(`/api/trusted-devices/${encodeURIComponent(deviceId)}/revoke`, {
+          method: "POST",
         }).catch((err) => console.log("Failed to remove biometric device from server", err));
       }
 
@@ -185,6 +175,12 @@ class BiometricAuthService {
       });
 
       if (result.success) {
+        const deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+        if (deviceId) {
+          await fetchApi(`/api/trusted-devices/${encodeURIComponent(deviceId)}/touch`, {
+            method: "POST",
+          }).catch((error) => console.log("Failed to refresh trusted device lease", error));
+        }
         // Log access if reason implies PHI
         if (
           reason.toLowerCase().includes("prontuário") ||
