@@ -309,6 +309,13 @@ export default function Notes() {
   const titleDirtyRef = useRef(false);
   const titleNoteIdRef = useRef<string>();
   const [titleSaveAttempt, setTitleSaveAttempt] = useState(0);
+  const [contentDraft, setContentDraft] = useState<string | null>(null);
+  const contentDraftRef = useRef<string | null>(null);
+  const contentNoteIdRef = useRef<string>();
+  const [contentSaveAttempt, setContentSaveAttempt] = useState(0);
+  const [contentSaveStatus, setContentSaveStatus] = useState<
+    'saved' | 'saving' | 'unsaved' | 'error'
+  >('saved');
   const [semanticQuery, setSemanticQuery] = useState('');
   const [homeFilter, setHomeFilter] =
     useState<NonNullable<NotesHomeViewModel['activeFilter']>>('all');
@@ -397,9 +404,19 @@ export default function Notes() {
     setTitle(nextTitle);
   }, []);
 
+  const handleContentHtmlChange = useCallback((nextHtml: string) => {
+    contentDraftRef.current = nextHtml;
+    setContentDraft(nextHtml);
+    setContentSaveStatus('saving');
+  }, []);
+
   useEffect(() => {
     const retryPendingTitle = () => {
       if (titleDirtyRef.current) setTitleSaveAttempt((attempt) => attempt + 1);
+      if (contentDraftRef.current !== null) {
+        setContentSaveStatus('saving');
+        setContentSaveAttempt((attempt) => attempt + 1);
+      }
     };
     window.addEventListener('online', retryPendingTitle);
     return () => window.removeEventListener('online', retryPendingTitle);
@@ -428,6 +445,36 @@ export default function Notes() {
     }, 700);
     return () => window.clearTimeout(timeout);
   }, [detail.data?.id, detail.data?.title, title, titleSaveAttempt, updateNote]);
+
+  useEffect(() => {
+    if (!detail.data || contentDraft === null) return;
+    const noteIdToSave = detail.data.id;
+    const htmlToSave = contentDraft;
+    contentNoteIdRef.current = noteIdToSave;
+
+    const timeout = window.setTimeout(async () => {
+      try {
+        const projection = document.createElement('div');
+        projection.innerHTML = htmlToSave;
+        await notesApi.update(noteIdToSave, {
+          contentHtml: htmlToSave,
+          contentText: projection.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        });
+        if (contentNoteIdRef.current === noteIdToSave && contentDraftRef.current === htmlToSave) {
+          contentDraftRef.current = null;
+          setContentDraft(null);
+          setContentSaveStatus('saved');
+        }
+      } catch {
+        setContentSaveStatus('unsaved');
+        if (navigator.onLine) {
+          window.setTimeout(() => setContentSaveAttempt((attempt) => attempt + 1), 1_000);
+        }
+      }
+    }, 1_200);
+
+    return () => window.clearTimeout(timeout);
+  }, [contentDraft, contentSaveAttempt, detail.data?.id]);
 
   const homeNotes = useMemo(() => {
     if (semanticQuery.trim().length < 3 || !semanticSearch.data?.data) return list.data ?? [];
@@ -740,7 +787,7 @@ export default function Notes() {
                       detail.data.contentHtml ??
                       (detail.data.contentText ? `<p>${detail.data.contentText}</p>` : '')
                     }
-                    onContentHtmlChange={() => undefined}
+                    onContentHtmlChange={handleContentHtmlChange}
                     collaborationId={detail.data.id}
                     collaborationPath={`/api/notes/${detail.data.id}/collaboration`}
                     collaborationTicketPath={`/api/notes/${detail.data.id}/collaboration-ticket`}
@@ -757,11 +804,9 @@ export default function Notes() {
                     collaboratorName="Membro da equipe"
                     collaborationStatus={collaborationStatus}
                     saveStatus={
-                      collaborationStatus === 'connected'
-                        ? 'saved'
-                        : collaborationStatus === 'disconnected'
-                          ? 'unsaved'
-                          : 'saving'
+                      collaborationStatus === 'disconnected' && contentSaveStatus === 'saved'
+                        ? 'unsaved'
+                        : contentSaveStatus
                     }
                     onCollaborationStatusChange={(status) => setCollaborationStatus(status)}
                     mentionItems={mentionItems}
