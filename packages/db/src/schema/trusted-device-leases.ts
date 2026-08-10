@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { index, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { organizations } from "./organizations";
 import { withOrganizationPolicy } from "./rls_helper";
 
@@ -22,6 +22,11 @@ export const trustedDeviceLeases = pgTable(
   (table) => [
     index("idx_trusted_device_leases_org_user").on(table.organizationId, table.userId),
     index("idx_trusted_device_leases_device").on(table.organizationId, table.deviceId),
+    uniqueIndex("uq_trusted_device_leases_org_user_device").on(
+      table.organizationId,
+      table.userId,
+      table.deviceId,
+    ),
     withOrganizationPolicy("trusted_device_leases", table.organizationId),
   ],
 );
