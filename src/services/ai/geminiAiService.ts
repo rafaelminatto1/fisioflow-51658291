@@ -93,6 +93,8 @@ export async function chatWithClinicalAssistant(input: ClinicalChatInput): Promi
 
 export interface ExerciseSuggestionInput extends Record<string, unknown> {
   patientId: string;
+  message?: string;
+  context?: Record<string, unknown>;
   goals: string[];
   availableEquipment?: string[];
   treatmentPhase?: "initial" | "progressive" | "advanced" | "maintenance";
@@ -102,6 +104,7 @@ export interface ExerciseSuggestionInput extends Record<string, unknown> {
 export interface ExerciseSuggestionResponse {
   success: boolean;
   data?: {
+    answer?: string;
     exercises: Array<{
       exerciseId?: string;
       name: string;
@@ -120,6 +123,8 @@ export interface ExerciseSuggestionResponse {
     programRationale: string;
     expectedOutcomes: string[];
     progressionCriteria: string[];
+    redFlags?: string[];
+    sources?: Array<{ id: string; type: string; title: string; score: number }>;
   };
   error?: string;
 }

@@ -35,16 +35,24 @@ export const ExerciseSuggestionSchema = z.object({
   exercises: z
     .array(
       z.object({
+        exerciseId: z.string().uuid().optional().describe("ID do exercício recuperado da biblioteca"),
         name: z.string().describe("Nome do exercício em português"),
         rationale: z.string().describe("Justificativa clínica do exercício"),
         targetArea: z.string().describe("Área/articulação alvo (ex: ombro, lombar)"),
         sets: z.number().int().min(1).max(10).optional(),
         reps: z.number().int().min(1).max(50).optional(),
         loadKg: z.number().min(0).optional(),
+        duration: z.number().int().min(1).max(3600).optional(),
+        frequency: z.string().max(120).optional(),
+        precautions: z.array(z.string().max(240)).max(8).optional(),
       }),
     )
-    .min(1)
     .max(10),
+  answer: z.string().max(4000).optional(),
+  programRationale: z.string().max(2000).optional(),
+  expectedOutcomes: z.array(z.string().max(300)).max(8).optional(),
+  progressionCriteria: z.array(z.string().max(300)).max(8).optional(),
+  redFlags: z.array(z.string().max(300)).max(8).optional(),
 });
 export type ExerciseSuggestion = z.infer<typeof ExerciseSuggestionSchema>;
 
