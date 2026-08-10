@@ -26,6 +26,8 @@ import {
 import { cn } from "@/lib/utils";
 import { boardAutomationsApi } from "@/api/v2";
 import type { BoardAutomation, BoardLabel } from "@/types/boards";
+import { useAuth } from "@/hooks/useAuth";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 interface AutomationCenterProps {
   boardId: string;
@@ -281,21 +283,23 @@ export function AutomationCenter({
   labels = [],
 }: AutomationCenterProps) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const automationsKey = boardQueryKeys.automations(organizationId ?? "pending", boardId);
   const [formOpen, setFormOpen] = useState(false);
   const [editingAutomation, setEditingAutomation] = useState<BoardAutomation | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["boards", boardId, "automations"],
+    queryKey: automationsKey,
     queryFn: () => boardAutomationsApi.list(boardId),
-    enabled: open && !!boardId,
+    enabled: open && Boolean(boardId && organizationId),
   });
 
   const automations: BoardAutomation[] = (data?.data ?? []) as BoardAutomation[];
 
   const invalidate = () =>
     queryClient.invalidateQueries({
-      queryKey: ["boards", boardId, "automations"],
+      queryKey: automationsKey,
     });
 
   const createMutation = useMutation({
