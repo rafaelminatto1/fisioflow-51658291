@@ -100,6 +100,7 @@ import { fcmTokensRoutes } from "./routes/fcmTokens";
 import { webhooksRoutes } from "./routes/webhooks";
 import { patientPortalRoutes } from "./routes/patientPortal";
 import { patientAssistantRoutes } from "./routes/patientAssistant";
+import { trustedDevicesRoutes } from "./routes/trustedDevices";
 import { clinicalDocsRoutes } from "./routes/clinicalDocs";
 import { messagingRoutes } from "./routes/messaging";
 import { boardsRoutes } from "./routes/boards";
@@ -322,6 +323,7 @@ const apiRoutes = [
   ["/api/wiki-curation", wikiCurationRoutes],
   ["/api/wiki", wikiRoutes],
   ["/api/notes", notesRoutes],
+  ["/api/trusted-devices", trustedDevicesRoutes],
   ["/api/knowledge", knowledgeRoutes],
   ["/api/templates", templatesRoutes],
   ["/api/sessions", sessionsRoutes],
