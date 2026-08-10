@@ -48,6 +48,9 @@ const Profile = lazy(() =>
     default: module.Profile,
   })),
 );
+const KnowledgeIndexSettingsPage = lazy(
+  () => import(/* webpackChunkName: "settings-ai-knowledge" */ "@/pages/admin/KnowledgeIndexSettingsPage"),
+);
 const Communications = lazy(
   () => import(/* webpackChunkName: "communications" */ "@/pages/Communications"),
 );
@@ -119,6 +122,9 @@ const exerciseCurationElement = (
   </RouteErrorBoundary>
 );
 
+const semanticExerciseSearchInlineElement = <SemanticExerciseSearch />;
+const exerciseCurationInlineElement = <ExerciseCuration />;
+
 const exerciseEvidenceElement = (
   <RouteErrorBoundary routeName="ExerciseEvidence">
     <ProtectedRoute>
@@ -150,6 +156,16 @@ export const coreRoutes = (
     <Route path="/auth/register" element={<Navigate to="/auth?mode=register" replace />} />
     <Route path="/perfil" element={<Navigate to="/profile" replace />} />
     <Route path="/configuracoes" element={<Navigate to="/profile" replace />} />
+    <Route
+      path="/configuracoes/ia-conhecimento"
+      element={
+        <RouteErrorBoundary routeName="KnowledgeIndexSettings">
+          <ProtectedRoute allowedRoles={["admin", "owner"]}>
+            <KnowledgeIndexSettingsPage />
+          </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
     <Route path="/timetracking/reports" element={<Navigate to="/timetracking" replace />} />
 
     {/* Core protected routes */}
@@ -223,7 +239,9 @@ export const coreRoutes = (
       <Route path="videos" element={<ExerciseVideosPage />} />
       <Route path="templates" element={<ExerciseTemplatesPage />} />
       <Route path="protocols" element={<ExerciseProtocolsPage />} />
+      <Route path="search-ai" element={semanticExerciseSearchInlineElement} />
       <Route path="ai" element={<ExerciseAiPage />} />
+      <Route path="curation" element={exerciseCurationInlineElement} />
       <Route path="analytics" element={<ExerciseAnalyticsPage />} />
     </Route>
     <Route
@@ -295,9 +313,7 @@ export const coreRoutes = (
         </RouteErrorBoundary>
       }
     />
-    <Route path="/exercises/search-ai" element={semanticExerciseSearchElement} />
     <Route path="/exercicios/busca-ia" element={semanticExerciseSearchElement} />
-    <Route path="/exercises/curation" element={exerciseCurationElement} />
     <Route path="/exercicios/curadoria" element={exerciseCurationElement} />
     <Route path="/exercises/:id/evidence" element={exerciseEvidenceElement} />
     <Route path="/exercicios/:id/evidencia" element={exerciseEvidenceElement} />
