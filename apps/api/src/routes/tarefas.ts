@@ -903,8 +903,11 @@ app.post("/bulk", requireAuth, async (c) => {
   };
   const db = createPool(c.env, DEFAULT_TIMEOUTS.mutation, "read");
 
-  await Promise.all(
-    updates.map(({ id, ...fields }) => {
+  if (!Array.isArray(updates) || updates.length === 0 || updates.some(({ id }) => !isUuid(id))) {
+    return c.json({ error: "Atualizações inválidas" }, 400);
+  }
+
+  const queries = updates.map(({ id, ...fields }) => {
       const sets: string[] = ["updated_at = NOW()"];
       const params: unknown[] = [];
       let idx = 1;
@@ -929,12 +932,19 @@ app.post("/bulk", requireAuth, async (c) => {
         params.push(fields.column_id);
       }
       params.push(id, user.organizationId);
-      return db.query(
-        `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++}`,
-        params,
-      );
-    }),
-  );
+      return {
+        text: `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++}`,
+        values: params,
+      };
+    });
+
+  if (typeof db.transaction === "function") {
+    await db.transaction(queries);
+  } else {
+    // Compatibility for legacy/test database adapters. Production pools expose
+    // transaction(), which keeps board reorders atomic.
+    await Promise.all(queries.map((query) => db.query(query.text, query.values)));
+  }
 
   return c.json({ ok: true });
 });

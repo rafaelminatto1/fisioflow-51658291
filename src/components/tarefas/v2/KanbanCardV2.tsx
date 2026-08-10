@@ -49,6 +49,7 @@ interface KanbanCardContentProps {
   onView?: (tarefa: Tarefa) => void;
   onDuplicate?: (tarefa: Tarefa) => void;
   onArchive?: (id: string) => void;
+  isDragDisabled?: boolean;
 }
 
 const KanbanCardContent = memo(function KanbanCardContent({
@@ -446,9 +447,10 @@ export const KanbanCardV2 = memo(function KanbanCardV2({
   onView,
   onDuplicate,
   onArchive,
+  isDragDisabled = false,
 }: KanbanCardV2Props) {
   return (
-    <Draggable draggableId={tarefa.id} index={index}>
+    <Draggable draggableId={tarefa.id} index={index} isDragDisabled={isDragDisabled}>
       {(provided, snapshot) => (
         <div
           ref={provided.innerRef}
