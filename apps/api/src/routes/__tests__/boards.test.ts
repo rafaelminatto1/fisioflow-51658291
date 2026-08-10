@@ -39,6 +39,17 @@ function deleteColumn(targetColumnId?: string) {
   });
 }
 
+function reorderColumns(updates: Array<{ id: string; order_index: number }>) {
+  return new Request("http://localhost/api/boards/columns/reorder", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer fake-token",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ updates }),
+  });
+}
+
 const BASE_ENV = { HYPERDRIVE: {}, ALLOWED_ORIGINS: "*", ENVIRONMENT: "development" };
 
 describe("DELETE /api/boards/columns/:colId", () => {
@@ -146,5 +157,79 @@ describe("DELETE /api/boards/:id", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
     expect(mockQuery.mock.calls[0][0]).toContain("organization_id = $2");
+  });
+});
+
+describe("POST /api/boards/columns/reorder", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTransaction.mockResolvedValue([]);
+  });
+
+  it("rejects malformed or duplicate updates before querying the database", async () => {
+    const response = await (await buildApp()).fetch(
+      reorderColumns([
+        { id: SOURCE_COLUMN, order_index: 0 },
+        { id: SOURCE_COLUMN, order_index: 1 },
+      ]),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects inaccessible columns without applying a partial reorder", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: SOURCE_COLUMN, board_id: BOARD_ID }] });
+    const response = await (await buildApp()).fetch(
+      reorderColumns([
+        { id: SOURCE_COLUMN, order_index: 0 },
+        { id: TARGET_COLUMN, order_index: 1 },
+      ]),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(404);
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects columns from different boards", async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        { id: SOURCE_COLUMN, board_id: BOARD_ID },
+        { id: TARGET_COLUMN, board_id: "55555555-5555-4555-8555-555555555555" },
+      ],
+    });
+    const response = await (await buildApp()).fetch(
+      reorderColumns([
+        { id: SOURCE_COLUMN, order_index: 0 },
+        { id: TARGET_COLUMN, order_index: 1 },
+      ]),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(409);
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("reorders accessible columns from one board atomically", async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        { id: SOURCE_COLUMN, board_id: BOARD_ID },
+        { id: TARGET_COLUMN, board_id: BOARD_ID },
+      ],
+    });
+    const response = await (await buildApp()).fetch(
+      reorderColumns([
+        { id: SOURCE_COLUMN, order_index: 1 },
+        { id: TARGET_COLUMN, order_index: 0 },
+      ]),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockTransaction).toHaveBeenCalledOnce();
+    expect(mockTransaction.mock.calls[0][0]).toHaveLength(2);
   });
 });
