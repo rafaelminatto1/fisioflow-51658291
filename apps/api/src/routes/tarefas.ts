@@ -907,6 +907,57 @@ app.post("/bulk", requireAuth, async (c) => {
     return c.json({ error: "Atualizações inválidas" }, 400);
   }
 
+  const isBoardReorder = updates.some(
+    (update) => "order_index" in update || "column_id" in update,
+  );
+  if (
+    isBoardReorder &&
+    updates.some(
+      ({ order_index }) =>
+        order_index !== undefined && (!Number.isInteger(order_index) || order_index < 0),
+    )
+  ) {
+    return c.json({ error: "Posições inválidas" }, 400);
+  }
+
+  if (isBoardReorder) {
+    const taskIds = updates.map(({ id }) => id);
+    const tasks = await db.query(
+      `SELECT id, board_id
+         FROM tarefas
+        WHERE id = ANY($1::uuid[]) AND organization_id = $2`,
+      [taskIds, user.organizationId],
+    );
+    if (tasks.rows.length !== taskIds.length) {
+      return c.json({ error: "Uma ou mais tarefas não foram encontradas" }, 404);
+    }
+
+    const boardIds = new Set(tasks.rows.map(({ board_id }) => board_id));
+    if (boardIds.size !== 1 || boardIds.has(null)) {
+      return c.json({ error: "As tarefas devem pertencer ao mesmo board" }, 409);
+    }
+    const [boardId] = boardIds;
+    const targetColumnIds = Array.from(
+      new Set(
+        updates
+          .map(({ column_id }) => column_id)
+          .filter((columnId): columnId is string => typeof columnId === "string"),
+      ),
+    );
+    if (targetColumnIds.length > 0) {
+      const columns = await db.query(
+        `SELECT bc.id
+           FROM board_columns bc
+           JOIN boards b ON b.id = bc.board_id
+          WHERE bc.id = ANY($1::uuid[]) AND bc.board_id = $2 AND b.organization_id = $3`,
+        [targetColumnIds, boardId, user.organizationId],
+      );
+      if (columns.rows.length !== targetColumnIds.length) {
+        return c.json({ error: "A coluna de destino não pertence ao board" }, 409);
+      }
+    }
+  }
+
   const queries = updates.map(({ id, ...fields }) => {
       const sets: string[] = ["updated_at = NOW()"];
       const params: unknown[] = [];
