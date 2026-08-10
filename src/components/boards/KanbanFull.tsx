@@ -329,8 +329,8 @@ export function KanbanFull({
     updateColumn.mutate({ id, name });
   };
 
-  const handleDeleteColumn = (id: string) => {
-    deleteColumn.mutate(id);
+  const handleDeleteColumn = (id: string, targetColumnId?: string) => {
+    deleteColumn.mutate({ colId: id, targetColumnId });
   };
 
   const handleUpdateColumnWip = (id: string, wipLimit: number | null) => {
@@ -615,6 +615,8 @@ export function KanbanFull({
                   onDeleteTask={(id) => setDeleteTaskId(id)}
                   onRenameColumn={handleRenameColumn}
                   onDeleteColumn={handleDeleteColumn}
+                  availableColumns={sortedColumns}
+                  isDeletingColumn={deleteColumn.isPending}
                   onUpdateColumnWip={handleUpdateColumnWip}
                   isDragDisabled={hasActiveFilters || reorderTasks.isPending}
                 />
