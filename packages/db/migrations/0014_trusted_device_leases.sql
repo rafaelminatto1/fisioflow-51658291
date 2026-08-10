@@ -16,6 +16,8 @@ CREATE INDEX IF NOT EXISTS "idx_trusted_device_leases_org_user" ON "trusted_devi
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_trusted_device_leases_device" ON "trusted_device_leases" ("organization_id", "device_id");
 --> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_trusted_device_leases_org_user_device" ON "trusted_device_leases" ("organization_id", "user_id", "device_id");
+--> statement-breakpoint
 ALTER TABLE "trusted_device_leases" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "trusted_device_leases" FORCE ROW LEVEL SECURITY;

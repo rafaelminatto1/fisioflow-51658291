@@ -79,6 +79,17 @@ app.post("/", requireAuth, async (c) => {
       expiresAt,
       lastAuthenticatedAt: now,
     })
+    .onConflictDoUpdate({
+      target: [trustedDeviceLeases.organizationId, trustedDeviceLeases.userId, trustedDeviceLeases.deviceId],
+      set: {
+        capabilities,
+        issuedAt: now,
+        expiresAt,
+        revokedAt: null,
+        lastAuthenticatedAt: now,
+        updatedAt: now,
+      },
+    })
     .returning();
 
   return c.json(
