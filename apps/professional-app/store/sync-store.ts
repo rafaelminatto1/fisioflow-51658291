@@ -4,6 +4,17 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const MAX_PENDING_MUTATIONS = 500;
 
+export class ClinicalOfflineUnavailableError extends Error {
+  constructor() {
+    super("Sincronização offline de notas clínicas ainda não está disponível neste dispositivo");
+    this.name = "ClinicalOfflineUnavailableError";
+  }
+}
+
+export function isClinicalMutation(endpoint: string): boolean {
+  return /^\/api\/notes(?:\/|$)/.test(endpoint);
+}
+
 export interface MutationRequest {
   id: string;
   endpoint: string;
@@ -54,6 +65,9 @@ export const useSyncStore = create<SyncState>()(
       conflict: null,
 
       addMutation: (mutation) => {
+        if (isClinicalMutation(mutation.endpoint)) {
+          throw new ClinicalOfflineUnavailableError();
+        }
         const id = mutation.id || generateUUID();
         const newMutation: MutationRequest = {
           ...mutation,
