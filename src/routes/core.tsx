@@ -95,6 +95,9 @@ const BoardsMain = lazy(
 const BoardDetail = lazy(
   () => import(/* webpackChunkName: "boards-detail" */ "@/pages/BoardDetail"),
 );
+const BoardCreatePage = lazy(
+  () => import(/* webpackChunkName: "boards-create" */ "@/pages/BoardCreatePage"),
+);
 
 const semanticExerciseSearchElement = (
   <RouteErrorBoundary routeName="SemanticExerciseSearch">
@@ -165,7 +168,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="BoardsMain">
           <ProtectedRoute>
-            <BoardsMain />
+            <PageLayout fullWidth noPadding>
+              <BoardsMain />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }
@@ -175,7 +180,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="BoardCreate">
           <ProtectedRoute>
-            <BoardDetail />
+            <PageLayout fullWidth noPadding>
+              <BoardCreatePage />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }
@@ -185,7 +192,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="BoardDetail">
           <ProtectedRoute>
-            <BoardDetail />
+            <PageLayout fullWidth noPadding>
+              <BoardDetail />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }

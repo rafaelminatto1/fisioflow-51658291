@@ -39,6 +39,7 @@ interface KanbanColumnFullProps {
   onRenameColumn: (id: string, name: string) => void;
   onDeleteColumn: (id: string) => void;
   onUpdateColumnWip: (id: string, wipLimit: number | null) => void;
+  isDragDisabled?: boolean;
 }
 
 export const KanbanColumnFull = memo(function KanbanColumnFull({
@@ -52,6 +53,7 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
   onRenameColumn,
   onDeleteColumn,
   onUpdateColumnWip,
+  isDragDisabled = false,
 }: KanbanColumnFullProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(column.name);
@@ -88,7 +90,7 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
 
   return (
     <>
-      <Draggable draggableId={`col-${column.id}`} index={index}>
+      <Draggable draggableId={`col-${column.id}`} index={index} isDragDisabled={isDragDisabled}>
         {(colProvided, colSnapshot) => (
           <div
             ref={colProvided.innerRef}
@@ -269,6 +271,7 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
                         onEdit={onEditTask}
                         onView={onViewTask}
                         onDelete={onDeleteTask}
+                        isDragDisabled={isDragDisabled}
                       />
                     ))}
                     {provided.placeholder}
