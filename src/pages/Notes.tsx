@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -303,7 +303,12 @@ export default function Notes() {
   const revokePermission = useRevokeNotePermission();
   const { users } = useUsers();
   const update = useUpdateNote();
+  const updateNote = update.mutate;
   const [title, setTitle] = useState('');
+  const titleRef = useRef('');
+  const titleDirtyRef = useRef(false);
+  const titleNoteIdRef = useRef<string>();
+  const [titleSaveAttempt, setTitleSaveAttempt] = useState(0);
   const [semanticQuery, setSemanticQuery] = useState('');
   const [homeFilter, setHomeFilter] =
     useState<NonNullable<NotesHomeViewModel['activeFilter']>>('all');
@@ -368,18 +373,61 @@ export default function Notes() {
   });
 
   useEffect(() => {
-    if (detail.data) setTitle(detail.data.title);
+    if (!detail.data) return;
+
+    if (titleNoteIdRef.current !== detail.data.id) {
+      titleNoteIdRef.current = detail.data.id;
+      titleDirtyRef.current = false;
+      titleRef.current = detail.data.title;
+      setTitle(detail.data.title);
+      return;
+    }
+
+    // Refetches e respostas de saves anteriores nunca sobrescrevem o que o
+    // usuário ainda está digitando.
+    if (!titleDirtyRef.current && titleRef.current !== detail.data.title) {
+      titleRef.current = detail.data.title;
+      setTitle(detail.data.title);
+    }
   }, [detail.data?.id, detail.data?.title]);
+
+  const handleTitleChange = useCallback((nextTitle: string) => {
+    titleDirtyRef.current = true;
+    titleRef.current = nextTitle;
+    setTitle(nextTitle);
+  }, []);
+
+  useEffect(() => {
+    const retryPendingTitle = () => {
+      if (titleDirtyRef.current) setTitleSaveAttempt((attempt) => attempt + 1);
+    };
+    window.addEventListener('online', retryPendingTitle);
+    return () => window.removeEventListener('online', retryPendingTitle);
+  }, []);
 
   useEffect(() => {
     if (!detail.data || !title.trim() || title === detail.data.title) return;
+    const noteIdToSave = detail.data.id;
+    const titleToSave = title.trim();
     const timeout = window.setTimeout(() => {
       // O Y.Doc pode salvar conteúdo em paralelo e avançar a versão da nota;
       // para título, a API já faz compare-and-swap com a versão recém-lida.
-      update.mutate({ id: detail.data!.id, title: title.trim() });
+      updateNote(
+        { id: noteIdToSave, title: titleToSave },
+        {
+          onSuccess: () => {
+            if (
+              titleNoteIdRef.current === noteIdToSave &&
+              titleRef.current.trim() === titleToSave
+            ) {
+              titleDirtyRef.current = false;
+            }
+          },
+        }
+      );
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [detail.data, title, update]);
+  }, [detail.data?.id, detail.data?.title, title, titleSaveAttempt, updateNote]);
 
   const homeNotes = useMemo(() => {
     if (semanticQuery.trim().length < 3 || !semanticSearch.data?.data) return list.data ?? [];
@@ -685,12 +733,7 @@ export default function Notes() {
                   backlinkData: noteBacklinks.data,
                 }),
                 title,
-                savedLabel:
-                  collaborationStatus === 'connected'
-                    ? 'Colaboração em tempo real ativa'
-                    : collaborationStatus === 'connecting'
-                      ? 'Conectando colaboração…'
-                      : 'Salvamento automático ativo',
+                savedLabel: 'Salvamento automático ativo',
                 editorContent: (
                   <NotesRichTextEditor
                     contentHtml={
@@ -726,7 +769,55 @@ export default function Notes() {
                   />
                 ),
               }}
-              onTitleChange={setTitle}
+              sidebarActions={
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setMentionOpen(true)}>
+                    <AtSign className="mr-2 size-4" />
+                    Mencionar
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setAttachmentsOpen(true)}>
+                    <Paperclip className="mr-2 size-4" />
+                    Anexos{attachments.data?.length ? ` (${attachments.data.length})` : ''}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setCommentsOpen(true)}>
+                    <MessageSquarePlus className="mr-2 size-4" />
+                    Comentar
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => void exportNote()}>
+                    <Download className="mr-2 size-4" />
+                    Exportar
+                  </Button>
+                  {detail.data.patientId ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="col-span-2"
+                      onClick={() => {
+                        setPortalText('');
+                        setPortalOpen(true);
+                      }}
+                    >
+                      <UsersRound className="mr-2 size-4" />
+                      Portal do paciente
+                    </Button>
+                  ) : null}
+                  {!detail.data.patientId &&
+                  detail.data.classification !== 'clinical' &&
+                  detail.data.sensitivity === 'internal' ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="col-span-2"
+                      onClick={() => void summarizeWithAi()}
+                      disabled={aiLoading}
+                    >
+                      <Sparkles className="mr-2 size-4" />
+                      {aiLoading ? 'Resumindo…' : 'Resumo IA'}
+                    </Button>
+                  ) : null}
+                </>
+              }
+              onTitleChange={handleTitleChange}
               onReturnToSystem={handleReturnToSystem}
               onOpenPatient={(patientId) => navigate(`/patients/${patientId}`)}
               onOpenTask={() => navigate('/boards')}
@@ -748,50 +839,6 @@ export default function Notes() {
               }
             />
           </main>
-        </div>
-        <div className="fixed right-4 bottom-20 2xl:bottom-4 left-4 z-20 flex flex-wrap justify-center gap-2 lg:left-[360px]">
-          <Button variant="outline" size="sm" onClick={() => setMentionOpen(true)}>
-            <AtSign className="mr-2 size-4" />
-            Mencionar paciente
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setAttachmentsOpen(true)}>
-            <Paperclip className="mr-2 size-4" />
-            Anexos{attachments.data?.length ? ` (${attachments.data.length})` : ''}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setCommentsOpen(true)}>
-            <MessageSquarePlus className="mr-2 size-4" />
-            Comentar
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void exportNote()}>
-            <Download className="mr-2 size-4" />
-            Exportar
-          </Button>
-          {detail.data.patientId ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setPortalText('');
-                setPortalOpen(true);
-              }}
-            >
-              <UsersRound className="mr-2 size-4" />
-              Portal do paciente
-            </Button>
-          ) : null}
-          {!detail.data.patientId &&
-          detail.data.classification !== 'clinical' &&
-          detail.data.sensitivity === 'internal' ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void summarizeWithAi()}
-              disabled={aiLoading}
-            >
-              <Sparkles className="mr-2 size-4" />
-              {aiLoading ? 'Resumindo…' : 'Resumo IA'}
-            </Button>
-          ) : null}
         </div>
         <Dialog open={attachmentsOpen} onOpenChange={setAttachmentsOpen}>
           <DialogContent className="max-w-lg">
