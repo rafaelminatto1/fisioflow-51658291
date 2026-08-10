@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mockQuery = vi.fn();
+const mockTransaction = vi.fn();
 vi.mock("../../lib/db", () => ({
-  createPool: vi.fn(() => ({ query: mockQuery })),
+  createPool: vi.fn(() => ({ query: mockQuery, transaction: mockTransaction })),
 }));
 
 let mockUserRole = "fisioterapeuta";
@@ -85,28 +86,72 @@ describe("GET /api/tarefas — visibilidade por role", () => {
   });
 });
 
-describe("PATCH /api/tarefas/bulk — atualização de order_index", () => {
+const BOARD_ID = "11111111-1111-4111-8111-111111111111";
+const TASK_A = "22222222-2222-4222-8222-222222222222";
+const TASK_B = "33333333-3333-4333-8333-333333333333";
+const COLUMN_ID = "44444444-4444-4444-8444-444444444444";
+
+describe("POST /api/tarefas/bulk — atualização de order_index", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockTransaction.mockResolvedValue([]);
     mockUserRole = "fisioterapeuta";
     mockUserId = "user-fisio-001";
   });
 
-  it("atualiza order_index de múltiplas tarefas em bulk", async () => {
+  it("atualiza order_index de múltiplas tarefas no mesmo board", async () => {
     const updates = [
-      { id: "t1", order_index: 0 },
-      { id: "t2", order_index: 1 },
-      { id: "t3", order_index: 2 },
+      { id: TASK_A, order_index: 0 },
+      { id: TASK_B, order_index: 1 },
     ];
 
-    mockQuery.mockResolvedValue({ rows: [{ id: "t1" }] });
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        { id: TASK_A, board_id: BOARD_ID },
+        { id: TASK_B, board_id: BOARD_ID },
+      ],
+    });
 
     const app = await buildApp();
     const res = await app.fetch(
-      makeRequest("PATCH", "/api/tarefas/bulk", { updates }),
+      makeRequest("POST", "/api/tarefas/bulk", { updates }),
       BASE_ENV as any,
     );
 
-    expect(res.status).toBeLessThan(500);
+    expect(res.status).toBe(200);
+    expect(mockTransaction).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a reorder when an inaccessible task is included", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: TASK_A, board_id: BOARD_ID }] });
+    const app = await buildApp();
+    const res = await app.fetch(
+      makeRequest("POST", "/api/tarefas/bulk", {
+        updates: [
+          { id: TASK_A, order_index: 0 },
+          { id: TASK_B, order_index: 1 },
+        ],
+      }),
+      BASE_ENV as any,
+    );
+
+    expect(res.status).toBe(404);
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a destination column from another board", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: TASK_A, board_id: BOARD_ID }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const app = await buildApp();
+    const res = await app.fetch(
+      makeRequest("POST", "/api/tarefas/bulk", {
+        updates: [{ id: TASK_A, order_index: 0, column_id: COLUMN_ID }],
+      }),
+      BASE_ENV as any,
+    );
+
+    expect(res.status).toBe(409);
+    expect(mockTransaction).not.toHaveBeenCalled();
   });
 });
