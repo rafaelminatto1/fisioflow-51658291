@@ -340,8 +340,8 @@ export function KanbanFull({
     updateColumn.mutate({ id, wip_limit: wipLimit });
   };
 
-  const handleAddColumn = (name: string) => {
-    createColumn.mutate({ name });
+  const handleAddColumn = async (name: string) => {
+    await createColumn.mutateAsync({ name });
   };
 
   if (isLoading) {
