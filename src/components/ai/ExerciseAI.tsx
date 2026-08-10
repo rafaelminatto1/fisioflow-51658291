@@ -29,6 +29,16 @@ import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PatientCombobox } from "@/components/ui/patient-combobox";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dumbbell,
   AlertCircle,
   CheckCircle2,
@@ -177,6 +187,7 @@ export function ExerciseAI({
   const [progress, setProgress] = useState(0);
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
 
   /**
    * Gera um plano de exercícios completo usando o novo fluxo Genkit (IA Coach)
@@ -356,12 +367,12 @@ export function ExerciseAI({
       return;
     }
 
-    const confirmed = window.confirm(
-      `Deseja adicionar ${selectedExercises.size} exercício(s) selecionado(s) ao plano de ${patientName}?`,
-    );
-    if (!confirmed) return;
+    setIsApplyDialogOpen(true);
+  }, [selectedExercises]);
 
+  const confirmApplyExercises = useCallback(() => {
     onExerciseSelect?.(Array.from(selectedExercises));
+    setIsApplyDialogOpen(false);
 
     toast({
       title: "Exercícios aplicados!",
@@ -609,6 +620,10 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
 
   // Display result (optimistic or final)
   const result = optimisticResult || finalResult;
+  const selectedExerciseDetails = useMemo(
+    () => result?.exercises.filter((exercise) => selectedExercises.has(exercise.exerciseId)) ?? [],
+    [result, selectedExercises],
+  );
 
   useEffect(() => {
     if (!finalResult) return;
@@ -1360,6 +1375,39 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={isApplyDialogOpen} onOpenChange={setIsApplyDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar inclusão no plano</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você está prestes a adicionar {selectedExerciseDetails.length} exercício(s) ao plano de {patientName}.
+              Revise a seleção antes de confirmar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border bg-muted/30 p-3">
+            {selectedExerciseDetails.map((exercise) => (
+              <div key={exercise.exerciseId} className="flex items-start gap-2 text-sm">
+                <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div>
+                  <p className="font-medium">{exercise.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {[exercise.sets && `${exercise.sets} séries`, exercise.reps, exercise.frequency]
+                      .filter(Boolean)
+                      .join(" · ") || "Dosagem a definir"}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmApplyExercises}>
+              Confirmar e adicionar ao plano
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
