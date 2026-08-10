@@ -1,21 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { notesApi } from "@/api/v2/notes";
-import { toast } from "sonner";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { notesApi } from '@/api/v2/notes';
+import { toast } from 'sonner';
 
-const key = (id?: string) => (id ? ["workers", "notes", id] : ["workers", "notes"]);
+const key = (id?: string) => (id ? ['workers', 'notes', id] : ['workers', 'notes']);
 
 const NOTE_RESOURCE_KEYS = {
-  tasks: (noteId?: string) => ["workers", "notes", noteId, "tasks"] as const,
-  comments: (noteId?: string) => ["workers", "notes", noteId, "comments"] as const,
-  revisions: (noteId?: string) => ["workers", "notes", noteId, "revisions"] as const,
-  mentions: (noteId?: string) => ["workers", "notes", noteId, "mentions"] as const,
-  backlinks: (noteId?: string) => ["workers", "notes", noteId, "backlinks"] as const,
-  attachments: (noteId?: string) => ["workers", "notes", noteId, "attachments"] as const,
+  tasks: (noteId?: string) => ['workers', 'notes', noteId, 'tasks'] as const,
+  comments: (noteId?: string) => ['workers', 'notes', noteId, 'comments'] as const,
+  revisions: (noteId?: string) => ['workers', 'notes', noteId, 'revisions'] as const,
+  mentions: (noteId?: string) => ['workers', 'notes', noteId, 'mentions'] as const,
+  backlinks: (noteId?: string) => ['workers', 'notes', noteId, 'backlinks'] as const,
+  attachments: (noteId?: string) => ['workers', 'notes', noteId, 'attachments'] as const,
 };
 
 export function useWorkerNotes(patientId?: string) {
   return useQuery({
-    queryKey: [...key(), patientId ?? "all"],
+    queryKey: [...key(), patientId ?? 'all'],
     queryFn: () => notesApi.list(patientId ? { patientId } : undefined),
     select: (result) => result.data,
   });
@@ -32,7 +32,7 @@ export function useWorkerNote(id?: string) {
 
 export function useNoteFavoriteIds() {
   return useQuery({
-    queryKey: ["workers", "notes", "favorites"],
+    queryKey: ['workers', 'notes', 'favorites'],
     queryFn: notesApi.listFavorites,
     select: (result) => result.data,
   });
@@ -41,12 +41,14 @@ export function useNoteFavoriteIds() {
 export function useToggleNoteFavorite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, favorite }: { noteId: string; favorite: boolean }) => favorite ? notesApi.favorite(noteId) : notesApi.unfavorite(noteId),
+    mutationFn: ({ noteId, favorite }: { noteId: string; favorite: boolean }) =>
+      favorite ? notesApi.favorite(noteId) : notesApi.unfavorite(noteId),
     onSuccess: (_, { favorite }) => {
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes", "favorites"] });
-      toast.success(favorite ? "Adicionada às favoritas" : "Removida das favoritas");
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes', 'favorites'] });
+      toast.success(favorite ? 'Adicionada às favoritas' : 'Removida das favoritas');
     },
-    onError: (error: Error) => toast.error(`Não foi possível atualizar favoritas: ${error.message}`),
+    onError: (error: Error) =>
+      toast.error(`Não foi possível atualizar favoritas: ${error.message}`),
   });
 }
 
@@ -56,7 +58,7 @@ export function useCreateNote() {
     mutationFn: notesApi.create,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: key() });
-      toast.success("Nota criada");
+      toast.success('Nota criada');
     },
     onError: (error: Error) => toast.error(`Não foi possível criar a nota: ${error.message}`),
   });
@@ -65,8 +67,17 @@ export function useCreateNote() {
 export function useUpdateNote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...payload }: { id: string; title?: string; contentText?: string | null; status?: "draft" | "active" | "under_review" | "archived"; version?: number }) =>
-      notesApi.update(id, payload, payload.version),
+    mutationFn: ({
+      id,
+      ...payload
+    }: {
+      id: string;
+      title?: string;
+      contentHtml?: string | null;
+      contentText?: string | null;
+      status?: 'draft' | 'active' | 'under_review' | 'archived';
+      version?: number;
+    }) => notesApi.update(id, payload, payload.version),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: key() });
       void queryClient.setQueryData(key(result.data.id), result);
@@ -78,10 +89,11 @@ export function useUpdateNote() {
 export function useCreateNoteTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, title }: { noteId: string; title: string }) => notesApi.createTask(noteId, { title }),
+    mutationFn: ({ noteId, title }: { noteId: string; title: string }) =>
+      notesApi.createTask(noteId, { title }),
     onSuccess: (_, { noteId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes", noteId] });
-      toast.success("Tarefa vinculada à nota");
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes', noteId] });
+      toast.success('Tarefa vinculada à nota');
     },
     onError: (error: Error) => toast.error(`Não foi possível criar a tarefa: ${error.message}`),
   });
@@ -90,12 +102,20 @@ export function useCreateNoteTask() {
 export function useGrantNotePermission() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, ...payload }: { noteId: string; subjectType: "user" | "role" | "organization"; subjectId?: string; accessRole: "editor" | "commenter" | "viewer"; capabilities: string[] }) =>
-      notesApi.grantPermission(noteId, payload),
+    mutationFn: ({
+      noteId,
+      ...payload
+    }: {
+      noteId: string;
+      subjectType: 'user' | 'role' | 'organization';
+      subjectId?: string;
+      accessRole: 'editor' | 'commenter' | 'viewer';
+      capabilities: string[];
+    }) => notesApi.grantPermission(noteId, payload),
     onSuccess: (_, { noteId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes", noteId] });
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes"] });
-      toast.success("Acesso atualizado");
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes', noteId] });
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes'] });
+      toast.success('Acesso atualizado');
     },
     onError: (error: Error) => toast.error(`Não foi possível compartilhar: ${error.message}`),
   });
@@ -103,7 +123,7 @@ export function useGrantNotePermission() {
 
 export function useNotePermissions(noteId?: string) {
   return useQuery({
-    queryKey: ["workers", "notes", noteId, "permissions"],
+    queryKey: ['workers', 'notes', noteId, 'permissions'],
     queryFn: () => notesApi.listPermissions(noteId!),
     enabled: Boolean(noteId),
     select: (result) => result.data.filter((permission) => !permission.revokedAt),
@@ -136,11 +156,19 @@ export function useNoteComments(noteId?: string) {
 export function useCreateNoteComment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, ...payload }: { noteId: string; body: string; parentCommentId?: string; blockId?: string; selection?: Record<string, unknown> }) =>
-      notesApi.createComment(noteId, payload),
+    mutationFn: ({
+      noteId,
+      ...payload
+    }: {
+      noteId: string;
+      body: string;
+      parentCommentId?: string;
+      blockId?: string;
+      selection?: Record<string, unknown>;
+    }) => notesApi.createComment(noteId, payload),
     onSuccess: (_, { noteId }) => {
       void queryClient.invalidateQueries({ queryKey: NOTE_RESOURCE_KEYS.comments(noteId) });
-      toast.success("Comentário adicionado");
+      toast.success('Comentário adicionado');
     },
     onError: (error: Error) => toast.error(`Não foi possível comentar: ${error.message}`),
   });
@@ -150,13 +178,21 @@ export function useCreateNoteComment() {
 export function useUpdateNoteCommentStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, commentId, status }: { noteId: string; commentId: string; status: "open" | "resolved" }) =>
-      notesApi.updateCommentStatus(noteId, commentId, status),
+    mutationFn: ({
+      noteId,
+      commentId,
+      status,
+    }: {
+      noteId: string;
+      commentId: string;
+      status: 'open' | 'resolved';
+    }) => notesApi.updateCommentStatus(noteId, commentId, status),
     onSuccess: (_, { noteId, status }) => {
       void queryClient.invalidateQueries({ queryKey: NOTE_RESOURCE_KEYS.comments(noteId) });
-      toast.success(status === "resolved" ? "Comentário resolvido" : "Comentário reaberto");
+      toast.success(status === 'resolved' ? 'Comentário resolvido' : 'Comentário reaberto');
     },
-    onError: (error: Error) => toast.error(`Não foi possível atualizar o comentário: ${error.message}`),
+    onError: (error: Error) =>
+      toast.error(`Não foi possível atualizar o comentário: ${error.message}`),
   });
 }
 
@@ -195,11 +231,12 @@ export function useNoteBacklinks(noteId?: string) {
 export function useRevokeNotePermission() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, permissionId }: { noteId: string; permissionId: string }) => notesApi.revokePermission(noteId, permissionId),
+    mutationFn: ({ noteId, permissionId }: { noteId: string; permissionId: string }) =>
+      notesApi.revokePermission(noteId, permissionId),
     onSuccess: (_, { noteId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes", noteId, "permissions"] });
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes"] });
-      toast.success("Acesso revogado");
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes', noteId, 'permissions'] });
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes'] });
+      toast.success('Acesso revogado');
     },
     onError: (error: Error) => toast.error(`Não foi possível revogar o acesso: ${error.message}`),
   });
@@ -208,10 +245,18 @@ export function useRevokeNotePermission() {
 export function useCreateNoteMention() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, ...payload }: { noteId: string; mentionType: import("@/api/v2/notes").NoteMentionRecord["mentionType"]; targetId: string; displayLabel?: string }) => notesApi.createMention(noteId, payload),
+    mutationFn: ({
+      noteId,
+      ...payload
+    }: {
+      noteId: string;
+      mentionType: import('@/api/v2/notes').NoteMentionRecord['mentionType'];
+      targetId: string;
+      displayLabel?: string;
+    }) => notesApi.createMention(noteId, payload),
     onSuccess: (_, { noteId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["workers", "notes", noteId] });
-      toast.success("Menção adicionada");
+      void queryClient.invalidateQueries({ queryKey: ['workers', 'notes', noteId] });
+      toast.success('Menção adicionada');
     },
     onError: (error: Error) => toast.error(`Não foi possível adicionar a menção: ${error.message}`),
   });
@@ -220,8 +265,12 @@ export function useCreateNoteMention() {
 export function useUploadNoteAttachment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, file }: { noteId: string; file: File }) => notesApi.uploadAttachment(noteId, file),
-    onSuccess: (_, { noteId }) => { void queryClient.invalidateQueries({ queryKey: NOTE_RESOURCE_KEYS.attachments(noteId) }); toast.success("Anexo enviado"); },
+    mutationFn: ({ noteId, file }: { noteId: string; file: File }) =>
+      notesApi.uploadAttachment(noteId, file),
+    onSuccess: (_, { noteId }) => {
+      void queryClient.invalidateQueries({ queryKey: NOTE_RESOURCE_KEYS.attachments(noteId) });
+      toast.success('Anexo enviado');
+    },
     onError: (error: Error) => toast.error(`Não foi possível enviar o anexo: ${error.message}`),
   });
 }
@@ -240,10 +289,11 @@ export function useNoteAttachments(noteId?: string) {
 export function useDeleteNoteAttachment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ noteId, attachmentId }: { noteId: string; attachmentId: string }) => notesApi.deleteAttachment(noteId, attachmentId),
+    mutationFn: ({ noteId, attachmentId }: { noteId: string; attachmentId: string }) =>
+      notesApi.deleteAttachment(noteId, attachmentId),
     onSuccess: (_, { noteId }) => {
       void queryClient.invalidateQueries({ queryKey: NOTE_RESOURCE_KEYS.attachments(noteId) });
-      toast.success("Anexo removido");
+      toast.success('Anexo removido');
     },
     onError: (error: Error) => toast.error(`Não foi possível remover o anexo: ${error.message}`),
   });
