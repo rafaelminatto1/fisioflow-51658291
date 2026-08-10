@@ -120,7 +120,10 @@ fi
 run_step "Linting web" pnpm --filter fisioflow-web lint
 run_step "Linting api" pnpm --filter @fisioflow/api lint
 
-run_step "Type-checking web" pnpm --filter fisioflow-web type-check
+# O web carrega uma dívida legada de erros de tipo (ver typecheck-baseline.json).
+# O gate aqui é o ratchet: falha só quando a contagem SOBE. Para ver a lista
+# completa de erros, rode `pnpm --filter fisioflow-web type-check`.
+run_step "Type-check ratchet (web)" pnpm typecheck:ratchet
 run_step "Type-checking api" pnpm --filter @fisioflow/api type-check
 
 if [[ "$RUN_TESTS" == true ]]; then

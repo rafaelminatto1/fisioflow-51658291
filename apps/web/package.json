@@ -42,7 +42,7 @@
     "test:e2e:critical": "pnpm --dir ../.. exec playwright test --config apps/web/playwright.config.ts e2e/critical-flows.spec.ts e2e/deploy-gate.spec.ts e2e/auth.spec.ts e2e/patients.spec.ts e2e/agenda.spec.ts e2e/financial.spec.ts --project=chromium --workers=1",
     "test:e2e:deploy-gate": "pnpm --dir ../.. exec playwright test --config apps/web/playwright.config.ts e2e/deploy-gate.spec.ts --project=chromium",
     "test:e2e:a11y": "pnpm --dir ../.. exec playwright test --config apps/web/playwright.config.ts e2e/accessibility-extended.spec.ts",
-    "type-check": "pnpm --dir ../.. exec tsc -p apps/web/tsconfig.json --noEmit --skipLibCheck",
+    "type-check": "NODE_OPTIONS='--max-old-space-size=8192' pnpm --dir ../.. exec tsc -p apps/web/tsconfig.app.json --noEmit --skipLibCheck",
     "analyze": "ANALYZE=true pnpm --dir ../.. exec vite build apps/web --config apps/web/vite.config.ts",
     "storybook": "pnpm --dir ../.. exec storybook dev -c apps/web/.storybook -p 6006",
     "build-storybook": "pnpm --dir ../.. exec storybook build -c apps/web/.storybook -o apps/web/storybook-static",
