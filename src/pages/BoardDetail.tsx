@@ -1,7 +1,6 @@
 import { Suspense, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Link } from "react-router-dom";
-import { AlertTriangle, Plus, Users, Target, RotateCcw } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import { BoardHeader, type BoardView } from "@/components/boards/BoardHeader";
 import { BoardCalendarView } from "@/components/boards/BoardCalendarView";
 import { BoardListView } from "@/components/boards/BoardListView";
@@ -15,7 +14,6 @@ import type { BoardLabel } from "@/types/boards";
 import { Button } from "@/components/ui/button";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { cn } from "@/lib/utils";
 import {
   Sheet,
   SheetContent,
@@ -34,24 +32,25 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useBoardTarefas } from "@/hooks/useBoardColumns";
-import { useBoard, useDeleteBoard, useUpdateBoard } from "@/hooks/useBoards";
+import {
+  useBoard,
+  useBoards,
+  useCreateBoard,
+  useDeleteBoard,
+  useUpdateBoard,
+} from "@/hooks/useBoards";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useAuth } from "@/hooks/useAuth";
 import type { Tarefa } from "@/types/tarefas";
 import { LazyTaskDetailModal } from "@/components/tarefas/v2/LazyComponents";
-
-const BOARD_TABS = [
-  { id: 'fluxo-pacientes', label: 'Fluxo de pacientes', icon: Users, href: '/boards' },
-  { id: 'tarefas-equipe', label: 'Tarefas da equipe', icon: Target, href: '/boards/tarefas-equipe' },
-  { id: 'reengajamento', label: 'Reengajamento', icon: RotateCcw, href: '/boards/reengajamento' },
-] as const;
-
-const getActiveTabId = (boardId: string | undefined, boardName: string | undefined) => {
-  if (!boardId) return 'fluxo-pacientes';
-  if (boardId === 'tarefas-equipe' || boardName?.toLowerCase().includes('tarefa')) return 'tarefas-equipe';
-  if (boardId === 'reengajamento' || boardName?.toLowerCase().includes('reengaj')) return 'reengajamento';
-  return 'fluxo-pacientes';
-};
+import { CreateBoardModal } from "@/components/boards/CreateBoardModal";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function BoardDetail() {
   const { boardId } = useParams<{ boardId: string }>();
@@ -61,8 +60,10 @@ export default function BoardDetail() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [createBoardOpen, setCreateBoardOpen] = useState(false);
 
   const { user } = useAuth();
+  const { data: boards = [] } = useBoards();
   const { data: board, isLoading, error, refetch } = useBoard(boardId);
   const { data: tarefasRaw, refetch: refetchTarefas } = useBoardTarefas(boardId);
   const { data: labelsData } = useQuery({
@@ -75,6 +76,7 @@ export default function BoardDetail() {
   const { data: teamMembers } = useTeamMembers();
   const updateBoard = useUpdateBoard();
   const deleteBoard = useDeleteBoard();
+  const createBoard = useCreateBoard();
 
   const tarefas = tarefasRaw ?? [];
   const columns = board?.columns ?? [];
@@ -174,32 +176,29 @@ export default function BoardDetail() {
           stats={boardStats}
         />
 
-        {/* Board Tabs Navigation */}
-        <div className="mx-auto max-w-[1600px] px-4 pb-2 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-1 border-b border-border">
-            {BOARD_TABS.map((tab) => (
-              <Link
-                key={tab.id}
-                to={tab.href}
-                className={cn(
-                  'flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors',
-                  getActiveTabId(boardId, board?.name) === tab.id
-                    ? 'text-primary border-primary'
-                    : 'text-muted-foreground hover:text-foreground border-transparent'
-                )}
-              >
-                <tab.icon className="h-4 w-4" />
-                {tab.label}
-              </Link>
-            ))}
-            <Link
-              to="/boards/new"
-              className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-primary border-b-2 -mb-px border-primary hover:bg-primary/5 transition-colors"
-            >
-              <Plus className="h-4 w-4" />
-              Novo board
-            </Link>
-          </div>
+        <div className="mx-auto flex max-w-[1600px] items-center gap-3 border-b border-border bg-background px-4 py-3 sm:px-6 lg:px-8">
+          <span className="text-sm font-medium text-muted-foreground">Board atual</span>
+          <Select value={board.id} onValueChange={(id) => navigate(`/boards/${id}`)}>
+            <SelectTrigger className="h-9 w-full max-w-xs rounded-xl bg-card">
+              <SelectValue aria-label={board.name}>{board.icon} {board.name}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {boards.map((option) => (
+                <SelectItem key={option.id} value={option.id}>
+                  {option.icon} {option.name}{option.is_starred ? " ★" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto h-9 rounded-xl"
+            onClick={() => setCreateBoardOpen(true)}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Novo board
+          </Button>
         </div>
 
         <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6 lg:px-8">
@@ -318,6 +317,20 @@ export default function BoardDetail() {
             teamMembers={teamMembers ?? []}
           />
         </Suspense>
+
+        <CreateBoardModal
+          open={createBoardOpen}
+          onOpenChange={setCreateBoardOpen}
+          isLoading={createBoard.isPending}
+          onSubmit={(data) => {
+            createBoard.mutate(data, {
+              onSuccess: (created) => {
+                setCreateBoardOpen(false);
+                navigate(`/boards/${created.id}`);
+              },
+            });
+          }}
+        />
 
         <AlertDialog open={archiveConfirmOpen} onOpenChange={setArchiveConfirmOpen}>
           <AlertDialogContent>

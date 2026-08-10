@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { boardsApi } from "@/api/v2";
 import type { Board, BoardColumn } from "@/types/boards";
 import type { Tarefa } from "@/types/tarefas";
+import { tarefasApi } from "@/api/v2";
 
 export function useBoardColumns(boardId: string | undefined) {
   return useQuery({
@@ -135,5 +136,44 @@ export function useBoardTarefas(boardId: string | undefined) {
     enabled: !!boardId,
     staleTime: 1000 * 60 * 2,
     refetchOnWindowFocus: false,
+  });
+}
+
+export type BoardTaskOrderUpdate = {
+  id: string;
+  column_id?: string | null;
+  order_index: number;
+};
+
+export function useReorderBoardTarefas(boardId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = ["boards", boardId, "tarefas"] as const;
+
+  return useMutation({
+    mutationFn: async (updates: BoardTaskOrderUpdate[]) => {
+      await tarefasApi.bulk(updates);
+      return updates;
+    },
+    onMutate: async (updates) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<Tarefa[]>(queryKey);
+      const updateMap = new Map(updates.map((update) => [update.id, update]));
+
+      queryClient.setQueryData<Tarefa[]>(queryKey, (current) =>
+        current?.map((task) => {
+          const update = updateMap.get(task.id);
+          return update ? { ...task, ...update } : task;
+        }),
+      );
+
+      return { previous };
+    },
+    onError: (error: Error, _updates, context) => {
+      queryClient.setQueryData(queryKey, context?.previous);
+      toast.error(`Erro ao mover tarefa: ${error.message}`);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
   });
 }

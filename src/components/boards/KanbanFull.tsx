@@ -47,17 +47,19 @@ import {
 } from "@/components/tarefas/v2/LazyComponents";
 import type { BoardColumn } from "@/types/boards";
 import type { Tarefa, TarefaStatus } from "@/types/tarefas";
-import { useDeleteTarefa, useBulkUpdateTarefas } from "@/hooks/useTarefas";
+import { useDeleteTarefa } from "@/hooks/useTarefas";
 import {
   useCreateBoardColumn,
   useUpdateBoardColumn,
   useDeleteBoardColumn,
   useReorderBoardColumns,
+  useReorderBoardTarefas,
 } from "@/hooks/useBoardColumns";
-import { tarefasApi } from "@/api/v2";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBoardLabels } from "@/contexts/BoardLabelsContext";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { buildTaskReorderUpdates } from "@/lib/boards/taskReorder";
 
 interface KanbanFullProps {
   boardId: string;
@@ -81,7 +83,7 @@ export function KanbanFull({
   const queryClient = useQueryClient();
 
   const deleteTarefa = useDeleteTarefa();
-  const bulkUpdate = useBulkUpdateTarefas();
+  const reorderTasks = useReorderBoardTarefas(boardId);
   const createColumn = useCreateBoardColumn(boardId);
   const updateColumn = useUpdateBoardColumn(boardId);
   const deleteColumn = useDeleteBoardColumn(boardId);
@@ -257,13 +259,19 @@ export function KanbanFull({
   ]);
 
   const totalVisibleTasks = Object.values(grouped).reduce((total, list) => total + list.length, 0);
+  const hasActiveFilters = Boolean(search || activeFilterCount > 0);
 
   const handleDragEnd = useCallback(
     async (result: DropResult) => {
-      const { source, destination, draggableId, type } = result;
+      const { source, destination, type } = result;
       if (!destination) return;
       if (source.droppableId === destination.droppableId && source.index === destination.index)
         return;
+
+      if (hasActiveFilters) {
+        toast.info("Limpe os filtros antes de reordenar tarefas ou colunas.");
+        return;
+      }
 
       // Column drag
       if (type === "COLUMN") {
@@ -282,40 +290,18 @@ export function KanbanFull({
       const sourceColId = source.droppableId;
       const destColId = destination.droppableId;
 
-      const sourceTasks = [...(grouped[sourceColId] ?? [])];
-      const destTasks = sourceColId === destColId ? sourceTasks : [...(grouped[destColId] ?? [])];
-      const [movedTask] = sourceTasks.splice(source.index, 1);
-
-      if (sourceColId === destColId) {
-        sourceTasks.splice(destination.index, 0, movedTask);
-      } else {
-        destTasks.splice(destination.index, 0, movedTask);
-      }
-
-      // Update moved task column_id if changed
-      if (sourceColId !== destColId) {
-        await tarefasApi.update(draggableId, {
-          column_id: destColId,
-          order_index: destination.index,
-        });
-      }
-
-      // Update order indices
-      const tasksToUpdate = sourceColId === destColId ? sourceTasks : destTasks;
-      const updates = tasksToUpdate
-        .map((t, i) => ({ id: t.id, order_index: i }))
-        .filter((u) => u.order_index !== tarefas.find((t) => t.id === u.id)?.order_index);
-
-      if (updates.length > 0) {
-        await bulkUpdate.mutateAsync(updates);
-      }
-
-      // Sync the board-specific cache after all updates
-      queryClient.invalidateQueries({
-        queryKey: ["boards", boardId, "tarefas"],
+      const updates = buildTaskReorderUpdates({
+        sourceTasks: grouped[sourceColId] ?? [],
+        destinationTasks: grouped[destColId] ?? [],
+        sourceColumnId: sourceColId,
+        destinationColumnId: destColId,
+        sourceIndex: source.index,
+        destinationIndex: destination.index,
       });
+
+      reorderTasks.mutate(updates);
     },
-    [grouped, sortedColumns, reorderColumns, tarefas, bulkUpdate, queryClient, boardId],
+    [grouped, sortedColumns, reorderColumns, hasActiveFilters, reorderTasks],
   );
 
   const handleAddTask = (columnId: string) => {
@@ -393,6 +379,11 @@ export function KanbanFull({
                   {activeFilterCount + (search ? 1 : 0)} filtro
                   {activeFilterCount + (search ? 1 : 0) !== 1 ? "s" : ""} ativo
                   {activeFilterCount + (search ? 1 : 0) !== 1 ? "s" : ""}
+                </Badge>
+              )}
+              {hasActiveFilters && (
+                <Badge variant="outline" className="rounded-full border-amber-300 text-amber-700">
+                  Reordenação pausada durante filtros
                 </Badge>
               )}
             </div>
@@ -625,6 +616,7 @@ export function KanbanFull({
                   onRenameColumn={handleRenameColumn}
                   onDeleteColumn={handleDeleteColumn}
                   onUpdateColumnWip={handleUpdateColumnWip}
+                  isDragDisabled={hasActiveFilters || reorderTasks.isPending}
                 />
               ))}
               {provided.placeholder}
