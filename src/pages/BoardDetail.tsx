@@ -51,6 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 export default function BoardDetail() {
   const { boardId } = useParams<{ boardId: string }>();
@@ -62,14 +63,14 @@ export default function BoardDetail() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [createBoardOpen, setCreateBoardOpen] = useState(false);
 
-  const { user } = useAuth();
+  const { user, organizationId } = useAuth();
   const { data: boards = [] } = useBoards();
   const { data: board, isLoading, error, refetch } = useBoard(boardId);
   const { data: tarefasRaw, refetch: refetchTarefas } = useBoardTarefas(boardId);
   const { data: labelsData } = useQuery({
-    queryKey: ["boards", boardId, "labels"],
+    queryKey: boardQueryKeys.labels(organizationId ?? "pending", boardId ?? "pending"),
     queryFn: () => boardLabelsApi.list(boardId!),
-    enabled: !!boardId,
+    enabled: Boolean(boardId && organizationId),
   });
   const labels = useMemo(
     () => (labelsData?.data ?? []) as BoardLabel[],

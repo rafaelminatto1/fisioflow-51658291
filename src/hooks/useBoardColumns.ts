@@ -4,15 +4,18 @@ import { boardsApi } from "@/api/v2";
 import type { Board, BoardColumn } from "@/types/boards";
 import type { Tarefa } from "@/types/tarefas";
 import { tarefasApi } from "@/api/v2";
+import { useAuth } from "@/hooks/useAuth";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 export function useBoardColumns(boardId: string | undefined) {
+  const { organizationId } = useAuth();
   return useQuery({
-    queryKey: ["boards", boardId, "columns"],
+    queryKey: boardQueryKeys.columns(organizationId ?? "pending", boardId ?? "pending"),
     queryFn: async () => {
       const result = await boardsApi.listColumns(boardId!);
       return (result.data ?? []) as unknown as BoardColumn[];
     },
-    enabled: !!boardId,
+    enabled: Boolean(boardId && organizationId),
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
   });
@@ -20,6 +23,8 @@ export function useBoardColumns(boardId: string | undefined) {
 
 export function useCreateBoardColumn(boardId: string) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const orgId = organizationId ?? "pending";
 
   return useMutation({
     mutationFn: async (data: { name: string; color?: string; wip_limit?: number }) => {
@@ -28,11 +33,11 @@ export function useCreateBoardColumn(boardId: string) {
     },
     onSuccess: (col) => {
       // Update the board cache with the new column
-      queryClient.setQueryData(["boards", boardId], (old: Board | undefined) => {
+      queryClient.setQueryData(boardQueryKeys.detail(orgId, boardId), (old: Board | undefined) => {
         if (!old) return old;
         return { ...old, columns: [...(old.columns ?? []), col] };
       });
-      queryClient.setQueryData(["boards", boardId, "columns"], (old: BoardColumn[] | undefined) =>
+      queryClient.setQueryData(boardQueryKeys.columns(orgId, boardId), (old: BoardColumn[] | undefined) =>
         old ? [...old, col] : [col],
       );
     },
@@ -44,6 +49,8 @@ export function useCreateBoardColumn(boardId: string) {
 
 export function useUpdateBoardColumn(boardId: string) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const orgId = organizationId ?? "pending";
 
   return useMutation({
     mutationFn: async ({ id, ...data }: { id: string } & Record<string, unknown>) => {
@@ -51,14 +58,14 @@ export function useUpdateBoardColumn(boardId: string) {
       return result.data as unknown as BoardColumn;
     },
     onSuccess: (col) => {
-      queryClient.setQueryData(["boards", boardId], (old: Board | undefined) => {
+      queryClient.setQueryData(boardQueryKeys.detail(orgId, boardId), (old: Board | undefined) => {
         if (!old) return old;
         return {
           ...old,
           columns: (old.columns ?? []).map((c) => (c.id === col.id ? { ...c, ...col } : c)),
         };
       });
-      queryClient.setQueryData(["boards", boardId, "columns"], (old: BoardColumn[] | undefined) =>
+      queryClient.setQueryData(boardQueryKeys.columns(orgId, boardId), (old: BoardColumn[] | undefined) =>
         old ? old.map((c) => (c.id === col.id ? { ...c, ...col } : c)) : old,
       );
     },
@@ -70,6 +77,8 @@ export function useUpdateBoardColumn(boardId: string) {
 
 export function useDeleteBoardColumn(boardId: string) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const orgId = organizationId ?? "pending";
 
   return useMutation({
     mutationFn: async ({ colId, targetColumnId }: { colId: string; targetColumnId?: string }) => {
@@ -77,19 +86,19 @@ export function useDeleteBoardColumn(boardId: string) {
       return { colId, targetColumnId };
     },
     onSuccess: ({ colId, targetColumnId }) => {
-      queryClient.setQueryData(["boards", boardId], (old: Board | undefined) => {
+      queryClient.setQueryData(boardQueryKeys.detail(orgId, boardId), (old: Board | undefined) => {
         if (!old) return old;
         return {
           ...old,
           columns: (old.columns ?? []).filter((c) => c.id !== colId),
         };
       });
-      queryClient.setQueryData(["boards", boardId, "columns"], (old: BoardColumn[] | undefined) =>
+      queryClient.setQueryData(boardQueryKeys.columns(orgId, boardId), (old: BoardColumn[] | undefined) =>
         old ? old.filter((c) => c.id !== colId) : old,
       );
       if (targetColumnId) {
         queryClient.setQueryData(
-          ["boards", boardId, "tarefas"],
+          boardQueryKeys.tasks(orgId, boardId),
           (old: Tarefa[] | undefined) =>
             old?.map((task) =>
               task.column_id === colId ? { ...task, column_id: targetColumnId } : task,
@@ -105,6 +114,8 @@ export function useDeleteBoardColumn(boardId: string) {
 
 export function useReorderBoardColumns(boardId: string) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const detailKey = boardQueryKeys.detail(organizationId ?? "pending", boardId);
 
   return useMutation({
     mutationFn: async (updates: Array<{ id: string; order_index: number }>) => {
@@ -112,8 +123,9 @@ export function useReorderBoardColumns(boardId: string) {
       return updates;
     },
     onMutate: async (updates) => {
-      const previous = queryClient.getQueryData(["boards", boardId]);
-      queryClient.setQueryData(["boards", boardId], (old: Board | undefined) => {
+      await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
+      const previous = queryClient.getQueryData(detailKey);
+      queryClient.setQueryData(detailKey, (old: Board | undefined) => {
         if (!old) return old;
         const orderMap = new Map(updates.map((u) => [u.id, u.order_index]));
         const newCols = [...(old.columns ?? [])]
@@ -128,7 +140,7 @@ export function useReorderBoardColumns(boardId: string) {
     },
     onError: (_err, _updates, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(["boards", boardId], context.previous);
+        queryClient.setQueryData(detailKey, context.previous);
       }
       toast.error("Erro ao reordenar colunas");
     },
@@ -136,13 +148,14 @@ export function useReorderBoardColumns(boardId: string) {
 }
 
 export function useBoardTarefas(boardId: string | undefined) {
+  const { organizationId } = useAuth();
   return useQuery({
-    queryKey: ["boards", boardId, "tarefas"],
+    queryKey: boardQueryKeys.tasks(organizationId ?? "pending", boardId ?? "pending"),
     queryFn: async () => {
       const result = await boardsApi.listTarefas(boardId!);
       return (result.data ?? []) as unknown as Tarefa[];
     },
-    enabled: !!boardId,
+    enabled: Boolean(boardId && organizationId),
     staleTime: 1000 * 60 * 2,
     refetchOnWindowFocus: false,
   });
@@ -156,7 +169,8 @@ export type BoardTaskOrderUpdate = {
 
 export function useReorderBoardTarefas(boardId: string) {
   const queryClient = useQueryClient();
-  const queryKey = ["boards", boardId, "tarefas"] as const;
+  const { organizationId } = useAuth();
+  const queryKey = boardQueryKeys.tasks(organizationId ?? "pending", boardId);
 
   return useMutation({
     mutationFn: async (updates: BoardTaskOrderUpdate[]) => {
