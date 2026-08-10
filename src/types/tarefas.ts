@@ -140,6 +140,7 @@ export interface TarefaTemplate {
 
 export interface Tarefa {
   id: string;
+  task_version?: number;
   titulo: string;
   descricao?: string;
   descricao_html?: string; // Rich text HTML version
