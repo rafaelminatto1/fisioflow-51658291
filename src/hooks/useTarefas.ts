@@ -5,6 +5,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tarefasApi } from "@/api/v2";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 // Re-export types from centralized types file
 export type {
@@ -170,6 +171,17 @@ export function useUpdateTarefa() {
         queryClient.setQueryData(["tarefas"], context.previousTarefas);
       }
       toast.error("Erro ao atualizar tarefa: " + err.message);
+    },
+    onSuccess: (tarefa) => {
+      queryClient.setQueriesData<Tarefa[]>(
+        {
+          predicate: ({ queryKey }) =>
+            queryKey[0] === boardQueryKeys.root[0] &&
+            queryKey[2] === "detail" &&
+            queryKey[4] === "tasks",
+        },
+        (old) => old?.map((item) => (item.id === tarefa.id ? { ...item, ...tarefa } : item)),
+      );
     },
   });
 }
