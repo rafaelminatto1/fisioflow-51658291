@@ -50,6 +50,17 @@ function reorderColumns(updates: Array<{ id: string; order_index: number }>) {
   });
 }
 
+function createColumn(body: Record<string, unknown>) {
+  return new Request(`http://localhost/api/boards/${BOARD_ID}/columns`, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer fake-token",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
 const BASE_ENV = { HYPERDRIVE: {}, ALLOWED_ORIGINS: "*", ENVIRONMENT: "development" };
 
 describe("DELETE /api/boards/columns/:colId", () => {
@@ -231,5 +242,43 @@ describe("POST /api/boards/columns/reorder", () => {
     expect(response.status).toBe(200);
     expect(mockTransaction).toHaveBeenCalledOnce();
     expect(mockTransaction.mock.calls[0][0]).toHaveLength(2);
+  });
+});
+
+describe("POST /api/boards/:id/columns", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rejects an invalid column without checking or mutating the board", async () => {
+    const response = await (await buildApp()).fetch(
+      createColumn({ name: "   ", wip_limit: 0 }),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  it("normalizes a valid column and assigns the server-side next position", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: BOARD_ID }] })
+      .mockResolvedValueOnce({ rows: [{ next_idx: 4 }] })
+      .mockResolvedValueOnce({
+        rows: [{ id: SOURCE_COLUMN, board_id: BOARD_ID, name: "Reavaliação", order_index: 4 }],
+      });
+    const response = await (await buildApp()).fetch(
+      createColumn({ name: "  Reavaliação  ", order_index: 99 }),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(201);
+    expect(mockQuery.mock.calls[2][1]).toEqual([
+      BOARD_ID,
+      "Reavaliação",
+      "#E2E8F0",
+      null,
+      4,
+    ]);
   });
 });

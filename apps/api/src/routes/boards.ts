@@ -10,6 +10,8 @@ const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
 const DEFAULT_BOARD_COLOR = "#0079BF";
 const DEFAULT_BOARD_ICON = "📋";
+const MAX_BOARD_NAME_LENGTH = 120;
+const MAX_COLUMN_NAME_LENGTH = 80;
 
 function cleanString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -53,7 +55,7 @@ app.post("/", requireAuth, async (c) => {
     const db = await createPool(c.env);
     const name = cleanString(body.name) ?? cleanString(body.title) ?? cleanString(body.nome);
 
-    if (!name) {
+    if (!name || name.length > MAX_BOARD_NAME_LENGTH) {
       return c.json({ error: "Nome do board é obrigatório" }, 400);
     }
 
@@ -138,6 +140,20 @@ app.patch("/:id", requireAuth, async (c) => {
     if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
     const body = await c.req.json();
     const db = await createPool(c.env);
+
+    if ("name" in body) {
+      const name = cleanString(body.name);
+      if (!name || name.length > MAX_BOARD_NAME_LENGTH) {
+        return c.json({ error: "Nome do board inválido" }, 400);
+      }
+      body.name = name;
+    }
+    if (
+      "background_color" in body &&
+      !/^#[0-9A-Fa-f]{6}$/.test(body.background_color)
+    ) {
+      return c.json({ error: "Cor do board inválida" }, 400);
+    }
 
     const allowed = [
       "name",
@@ -231,6 +247,19 @@ app.post("/:id/columns", requireAuth, async (c) => {
     if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
     const body = await c.req.json();
     const db = await createPool(c.env);
+    const name = cleanString(body.name);
+    const color = cleanString(body.color) ?? "#E2E8F0";
+    const wipLimit = body.wip_limit ?? null;
+
+    if (!name || name.length > MAX_COLUMN_NAME_LENGTH) {
+      return c.json({ error: "Nome da coluna inválido" }, 400);
+    }
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
+      return c.json({ error: "Cor da coluna inválida" }, 400);
+    }
+    if (wipLimit !== null && (!Number.isInteger(wipLimit) || wipLimit < 1)) {
+      return c.json({ error: "Limite WIP inválido" }, 400);
+    }
 
     // Verify ownership
     const boardCheck = await db.query(
@@ -248,7 +277,7 @@ app.post("/:id/columns", requireAuth, async (c) => {
 
     const result = await db.query(
       `INSERT INTO board_columns (board_id, name, color, wip_limit, order_index) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [id, body.name, body.color ?? "#E2E8F0", body.wip_limit ?? null, body.order_index ?? nextIdx],
+      [id, name, color, wipLimit, nextIdx],
     );
     return c.json({ data: result.rows[0] }, 201);
   } catch (error) {
@@ -271,6 +300,24 @@ app.patch("/columns/:colId", requireAuth, async (c) => {
     if (!isUuid(colId)) return c.json({ error: "ID inválido" }, 400);
     const body = await c.req.json();
     const db = await createPool(c.env);
+
+    if ("name" in body) {
+      const name = cleanString(body.name);
+      if (!name || name.length > MAX_COLUMN_NAME_LENGTH) {
+        return c.json({ error: "Nome da coluna inválido" }, 400);
+      }
+      body.name = name;
+    }
+    if ("color" in body && !/^#[0-9A-Fa-f]{6}$/.test(body.color)) {
+      return c.json({ error: "Cor da coluna inválida" }, 400);
+    }
+    if (
+      "wip_limit" in body &&
+      body.wip_limit !== null &&
+      (!Number.isInteger(body.wip_limit) || body.wip_limit < 1)
+    ) {
+      return c.json({ error: "Limite WIP inválido" }, 400);
+    }
 
     // Verify ownership via join
     const allowed = ["name", "color", "wip_limit", "order_index"];
