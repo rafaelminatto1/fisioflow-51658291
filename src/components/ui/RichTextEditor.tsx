@@ -313,6 +313,19 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     };
     p.on("status", handleStatus);
     p.on("synced", handleSynced);
+    const handleSyncEvent = (message: string) => {
+      try {
+        const event = JSON.parse(message) as { type?: string };
+        if (event.type === "note-sync-operation") {
+          // Ask Yjs for the authoritative state after an HTTP replay event.
+          // The provider refreshes the ticket before reconnecting.
+          void p.connect().catch(() => undefined);
+        }
+      } catch {
+        // Ignore malformed custom messages; Yjs continues syncing normally.
+      }
+    };
+    p.on("custom-message", handleSyncEvent);
 
     let reconnectTimer: ReturnType<typeof window.setTimeout> | null = null;
     const reconnect = () => {
@@ -332,6 +345,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     return () => {
       p.off("status", handleStatus);
       p.off("synced", handleSynced);
+      p.off("custom-message", handleSyncEvent);
       p.off("status", handleOfflineStatus);
       window.removeEventListener("online", handleOnline);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
