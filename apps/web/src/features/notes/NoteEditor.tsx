@@ -150,8 +150,8 @@ export function NoteEditor({
       <div
         className={`grid min-h-[calc(100vh-4rem)] grid-cols-1 lg:h-[calc(100vh-4rem)] lg:min-h-0 ${isContextOpen ? 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}
       >
-        <main className="min-w-0 px-5 py-8 sm:px-10 lg:overflow-y-auto lg:px-[clamp(2.5rem,6vw,7rem)] xl:py-12">
-          <div className="mx-auto max-w-3xl">
+        <main className="min-w-0 px-5 py-8 sm:px-8 lg:overflow-y-auto xl:py-12">
+          <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent-foreground">
                 <Sparkles className="size-3.5" />
