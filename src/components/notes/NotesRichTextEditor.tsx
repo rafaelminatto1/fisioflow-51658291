@@ -48,10 +48,10 @@ const collaborationCopy: Record<NotesCollaborationStatus, string> = {
   error: 'Não foi possível conectar à colaboração',
 };
 
-const saveCopy: Record<NonNullable<NotesRichTextEditorProps['saveStatus']>, string> = {
-  saved: 'Tudo salvo',
+const saveCopy: Record<NonNullable<NotesRichTextEditorProps['saveStatus']>, string | null> = {
+  saved: null,
   saving: 'Salvando alterações',
-  unsaved: 'Salvo neste dispositivo',
+  unsaved: null,
   error: 'Falha ao salvar',
 };
 
@@ -146,9 +146,11 @@ export const NotesRichTextEditor = forwardRef<RichTextEditorHandle, NotesRichTex
           ) : (
             <span aria-hidden="true" />
           )}
-          <span className={cn('shrink-0 text-xs', saveTone)} aria-live="polite">
-            {status.save}
-          </span>
+          {status.save ? (
+            <span className={cn('shrink-0 text-xs', saveTone)} aria-live="polite">
+              {status.save}
+            </span>
+          ) : null}
         </div>
 
         <RichTextEditor

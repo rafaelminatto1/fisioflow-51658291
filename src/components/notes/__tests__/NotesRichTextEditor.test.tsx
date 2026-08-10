@@ -24,6 +24,22 @@ describe('NotesRichTextEditor collaboration feedback', () => {
     expect(screen.queryByText('Conectando colaboração')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['saved', 'Tudo salvo'],
+    ['unsaved', 'Salvo neste dispositivo'],
+  ] as const)('mantém o estado %s silencioso', (saveStatus, copy) => {
+    const { container } = render(
+      <NotesRichTextEditor
+        {...baseProps}
+        collaborationStatus="connected"
+        saveStatus={saveStatus}
+      />
+    );
+
+    expect(screen.queryByText(copy)).not.toBeInTheDocument();
+    expect(container.querySelector('[aria-live]')).not.toBeInTheDocument();
+  });
+
   it('só informa indisponibilidade após dez segundos contínuos', () => {
     vi.useFakeTimers();
     const { rerender } = render(
