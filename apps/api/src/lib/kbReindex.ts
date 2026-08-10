@@ -37,9 +37,9 @@ export function buildReindexMessages(
 }
 
 const ID_QUERIES: Record<KbSource, string> = {
-  protocols: `SELECT id FROM exercise_protocols WHERE is_public = true`,
-  exercises: `SELECT id FROM exercises WHERE is_public = true AND is_active = true`,
-  wiki: `SELECT id FROM wiki_pages WHERE is_public = true`,
+  protocols: `SELECT id FROM exercise_protocols WHERE is_active = true`,
+  exercises: `SELECT id FROM exercises WHERE is_active = true`,
+  wiki: `SELECT id FROM wiki_pages WHERE is_published = true AND deleted_at IS NULL`,
 };
 
 /** Enfileira a reindexação de todos os itens dos tipos pedidos. Retorna quantos por tipo. */
