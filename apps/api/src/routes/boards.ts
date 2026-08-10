@@ -387,7 +387,32 @@ app.post("/columns/reorder", requireAuth, async (c) => {
     const { updates } = (await c.req.json()) as {
       updates: Array<{ id: string; order_index: number }>;
     };
+    if (
+      !Array.isArray(updates) ||
+      updates.length === 0 ||
+      updates.some(
+        ({ id, order_index }) =>
+          !isUuid(id) || !Number.isInteger(order_index) || order_index < 0,
+      ) ||
+      new Set(updates.map(({ id }) => id)).size !== updates.length
+    ) {
+      return c.json({ error: "Atualizações inválidas" }, 400);
+    }
+
     const db = await createPool(c.env);
+    const accessibleColumns = await db.query(
+      `SELECT bc.id, bc.board_id
+         FROM board_columns bc
+         JOIN boards b ON b.id = bc.board_id
+        WHERE bc.id = ANY($1::uuid[]) AND b.organization_id = $2`,
+      [updates.map(({ id }) => id), user.organizationId],
+    );
+    if (accessibleColumns.rows.length !== updates.length) {
+      return c.json({ error: "Uma ou mais colunas não foram encontradas" }, 404);
+    }
+    if (new Set(accessibleColumns.rows.map(({ board_id }) => board_id)).size !== 1) {
+      return c.json({ error: "As colunas devem pertencer ao mesmo board" }, 409);
+    }
 
     await db.transaction(
       updates.map(({ id, order_index }) => ({
