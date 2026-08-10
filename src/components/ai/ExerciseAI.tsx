@@ -118,6 +118,7 @@ interface ExerciseRecommendation {
 }
 
 interface ExerciseProgramResponse {
+  answer?: string;
   exercises: ExerciseRecommendation[];
   programRationale: string;
   expectedOutcomes: string[];
@@ -125,6 +126,7 @@ interface ExerciseProgramResponse {
   redFlags?: string[];
   alternatives?: ExerciseRecommendation[];
   estimatedDuration: number;
+  sources?: Array<{ id: string; type: string; title: string; score: number }>;
 }
 
 interface ChatMessage {
@@ -218,7 +220,7 @@ export function ExerciseAI({
   /**
    * Generate exercise recommendations using AI
    */
-  const generateRecommendations = useCallback(async () => {
+  const generateRecommendations = useCallback(async (requestMessage?: string) => {
     setLoading(true);
     setError(null);
     setProgress(10);
@@ -264,6 +266,17 @@ export function ExerciseAI({
       const { getExerciseSuggestions } = await import("@/services/ai/geminiAiService");
       const result = await getExerciseSuggestions({
         patientId,
+        message: requestMessage,
+        context: {
+          patientName,
+          condition: patient?.mainCondition,
+          painMap,
+          goals,
+          availableEquipment,
+          treatmentPhase,
+          sessionCount,
+          recentEvolution: contextSnapshot.soapSummary,
+        },
         goals: goals ?? [],
         availableEquipment: availableEquipment ?? [],
         treatmentPhase,
@@ -312,6 +325,7 @@ export function ExerciseAI({
     availableEquipment,
     treatmentPhase,
     sessionCount,
+    contextSnapshot.soapSummary,
   ]);
 
   /**
@@ -341,6 +355,11 @@ export function ExerciseAI({
       });
       return;
     }
+
+    const confirmed = window.confirm(
+      `Deseja adicionar ${selectedExercises.size} exercício(s) selecionado(s) ao plano de ${patientName}?`,
+    );
+    if (!confirmed) return;
 
     onExerciseSelect?.(Array.from(selectedExercises));
 
@@ -416,57 +435,13 @@ export function ExerciseAI({
     ]);
     setChatInput("");
 
-    const normalized = text.toLowerCase();
-    if (
-      normalized.includes("contexto") ||
-      normalized.includes("resumo") ||
-      normalized.includes("quadro")
-    ) {
-      pushAssistantMessage(
-        `Resumo clínico atual: dor máxima ${contextSnapshot.maxPain}/10; fase ${contextSnapshot.treatmentPhase}; sessão ${contextSnapshot.sessionCount}; objetivos: ${contextSnapshot.goalsText}; equipamentos: ${contextSnapshot.equipmentText}.${contextSnapshot.soapSummary ? ` SOAP recente: ${contextSnapshot.soapSummary}` : ""}`,
-      );
-      return;
-    }
-
-    if (
-      normalized.includes("recomenda") ||
-      normalized.includes("sugere") ||
-      normalized.includes("estratégia")
-    ) {
-      pushAssistantMessage(
-        `Estratégia sugerida para agora: priorizar exercícios compatíveis com dor ${contextSnapshot.maxPain}/10, foco em ${contextSnapshot.goalsText}, progressão alinhada à fase ${contextSnapshot.treatmentPhase} e uso de ${contextSnapshot.equipmentText}. Se quiser, eu gero a lista estruturada em seguida.`,
-      );
-      return;
-    }
-
-    if (normalized.includes("plano completo") || normalized.includes("coach")) {
-      pushAssistantMessage(
-        `Iniciando AI Coach com contexto: fase ${contextSnapshot.treatmentPhase}, dor ${contextSnapshot.maxPain}/10, objetivos ${contextSnapshot.goalsText}.`,
-      );
-      await generateFullPlanWithGenkit();
-      return;
-    }
-
-    if (
-      normalized.includes("gerar") ||
-      normalized.includes("exerc") ||
-      normalized.includes("dor") ||
-      normalized.includes("fortal")
-    ) {
-      pushAssistantMessage(
-        `Perfeito. Vou gerar recomendações com base no histórico, fase ${contextSnapshot.treatmentPhase}, dor ${contextSnapshot.maxPain}/10, objetivos ${contextSnapshot.goalsText} e equipamentos ${contextSnapshot.equipmentText}.`,
-      );
-      await generateRecommendations();
-      return;
-    }
-
     pushAssistantMessage(
-      `Entendi. Pelo contexto atual (dor ${contextSnapshot.maxPain}/10 e fase ${contextSnapshot.treatmentPhase}), posso seguir em dois caminhos: "gerar exercícios" para lista rápida ou "plano completo" para protocolo estruturado.`,
+      `Consultando exercícios, protocolos e wiki da clínica com o contexto atual (dor ${contextSnapshot.maxPain}/10, fase ${contextSnapshot.treatmentPhase}).`,
     );
+    await generateRecommendations(text);
   }, [
     chatInput,
     hasPatient,
-    generateFullPlanWithGenkit,
     generateRecommendations,
     pushAssistantMessage,
     contextSnapshot,
@@ -638,7 +613,11 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
   useEffect(() => {
     if (!finalResult) return;
     pushAssistantMessage(
-      `Plano pronto com ${finalResult.exercises.length} exercícios. Revise os cards abaixo e aplique os selecionados.`,
+      finalResult.exercises.length > 0
+        ? `Encontrei ${finalResult.exercises.length} exercícios fundamentados na base clínica. Revise os cards e confirme antes de adicionar ao plano.`
+        : finalResult.answer ||
+            finalResult.programRationale ||
+            "Não encontrei exercícios suficientes na base clínica para esta pergunta.",
     );
   }, [finalResult, pushAssistantMessage]);
 
@@ -1023,6 +1002,21 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
                     <h4 className="font-semibold mb-2">Racional do Programa</h4>
                     <p className="text-sm text-muted-foreground">{result.programRationale}</p>
                   </div>
+                  {result.sources && result.sources.length > 0 && (
+                    <div className="rounded-lg border bg-muted/30 p-3">
+                      <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                        <BookOpen className="h-4 w-4" />
+                        Fontes consultadas
+                      </h4>
+                      <div className="space-y-1 text-xs text-muted-foreground">
+                        {result.sources.map((source) => (
+                          <div key={`${source.type}-${source.id}`}>
+                            {source.title} · {source.type}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="flex items-center gap-2">
