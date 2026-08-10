@@ -8,6 +8,8 @@ import { unifiedThinking, unifiedStructured } from "../../lib/ai/unifiedAI";
 import { runAi, summarizeClinicalNote } from "../../lib/ai-native";
 import { logEvent } from "../../lib/logger";
 import { searchAiSearch } from "../../lib/cloudflareAiSearch";
+import { createPool } from "../../lib/db";
+import { isUuid } from "../../lib/validators";
 import {
   ClinicalReportSchema,
   ExerciseSuggestionSchema,
@@ -84,13 +86,77 @@ app.post("/service", async (c) => {
       }
     }
     case "exerciseSuggestion": {
+      const user = c.get("user");
       const goals = Array.isArray(data.goals) ? data.goals.map((goal) => String(goal)) : [];
-      const prompt = `Sugira 3 a 5 exercícios de fisioterapia apropriados para os objetivos: ${goals.join(", ")}. Inclua nome, justificativa clínica objetiva, área/articulação alvo e, quando pertinente, séries/repetições.`;
+      const message = safeText(data.message) || `Sugira exercícios para: ${goals.join(", ") || "melhora funcional geral"}.`;
+      const requestedPatientId = safeText(data.patientId);
+      if (!isUuid(requestedPatientId)) return c.json({ error: "patientId inválido", code: "PATIENT_REQUIRED" }, 400);
+
+      const pool = createPool(c.env);
+      const patientResult = await pool.query<{
+        full_name: string;
+        main_condition: string | null;
+        diagnosis: string | null;
+      }>(
+        `SELECT full_name, main_condition, diagnosis
+           FROM patients
+          WHERE id = $1::uuid AND organization_id = $2::uuid
+          LIMIT 1`,
+        [requestedPatientId, user.organizationId],
+      );
+      const patientRecord = patientResult.rows[0];
+      if (!patientRecord) return c.json({ error: "Paciente não encontrado", code: "PATIENT_NOT_FOUND" }, 404);
+
+      const context = {
+        patientName: patientRecord.full_name,
+        condition: patientRecord.main_condition || patientRecord.diagnosis || "não informado",
+        ...(data.context && typeof data.context === "object" ? data.context : {}),
+      };
 
       const systemInstruction =
-        "Você é um fisioterapeuta especialista em prescrição de exercícios. Retorne exercícios seguros, progressivos e com embasamento clínico em português brasileiro.";
+        "Você é o assistente clínico de prescrição da FisioFlow. Responda em português brasileiro. Use somente os exercícios e documentos recuperados abaixo. Nunca invente exerciseId, nome, dose ou contraindicação. Se não houver base suficiente, retorne exercises vazio e explique em answer. A IA sugere; o fisioterapeuta sempre revisa e confirma.";
 
       try {
+        const retrieval = c.env.AI_SEARCH
+          ? await searchAiSearch(c.env, {
+              query: `${message}\nContexto clínico: ${JSON.stringify(context)}`.slice(0, 6000),
+              maxNumResults: 8,
+              matchThreshold: 0.2,
+              contextExpansion: 1,
+            })
+          : { sources: [] };
+        const sources = retrieval.sources.slice(0, 8).map((source) => ({
+          id: String(source.metadata?.id ?? ""),
+          type: String(source.metadata?.source ?? source.metadata?.type ?? "wiki"),
+          title: String(source.metadata?.title ?? source.filename),
+          score: source.score,
+          content: source.content.slice(0, 1800),
+        }));
+        const candidateIds = sources
+          .filter((source) => /^(exercise|exercises)$/i.test(source.type) && source.id)
+          .map((source) => source.id);
+        const validCandidateIds = candidateIds.filter(isUuid);
+        const validExercises = validCandidateIds.length
+          ? await pool.query<{ id: string }>(
+              `SELECT id
+                 FROM exercises
+                WHERE id = ANY($1::uuid[])
+                  AND is_active = true
+                  AND (organization_id IS NULL OR organization_id = $2::uuid)`,
+              [validCandidateIds, user.organizationId],
+            )
+          : { rows: [] };
+        const allowedExerciseIds = validExercises.rows.map((row) => row.id);
+        const prompt = `Pergunta do profissional: ${message}
+Contexto do paciente (não invente dados ausentes): ${JSON.stringify(context)}
+
+Exercícios/documentos recuperados da base clínica:
+${JSON.stringify(sources)}
+
+IDs de exercícios permitidos: ${JSON.stringify(allowedExerciseIds)}
+
+Retorne um objeto estruturado. Recomende somente IDs desta lista. Inclua answer, programRationale, expectedOutcomes, progressionCriteria e redFlags quando aplicável.`;
+
         const { data: parsed } = await smartStructured(c.env, {
           task: "exercise",
           schema: ExerciseSuggestionSchema,
@@ -99,7 +165,15 @@ app.post("/service", async (c) => {
           systemInstruction,
           temperature: 0.6,
         });
-        return c.json({ data: { success: true, data: parsed } });
+        const allowed = new Set(allowedExerciseIds);
+        const safeParsed = {
+          ...parsed,
+          exercises: parsed.exercises.filter(
+            (exercise) => Boolean(exercise.exerciseId && allowed.has(exercise.exerciseId)),
+          ),
+          sources: sources.map(({ content: _content, ...source }) => source),
+        };
+        return c.json({ data: { success: true, data: safeParsed } });
       } catch (error) {
         c.executionCtx.waitUntil(
           logEvent(c.env, c.executionCtx, {
@@ -112,7 +186,13 @@ app.post("/service", async (c) => {
             },
           }),
         );
-        return c.json({ data: { success: true, data: { exercises: [] } } });
+        return c.json(
+          {
+            error: "Não foi possível gerar recomendações clínicas agora.",
+            code: "EXERCISE_ASSISTANT_UNAVAILABLE",
+          },
+          502,
+        );
       }
     }
     case "eventPlanning": {
