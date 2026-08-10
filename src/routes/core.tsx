@@ -161,7 +161,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="KnowledgeIndexSettings">
           <ProtectedRoute allowedRoles={["admin", "owner"]}>
-            <KnowledgeIndexSettingsPage />
+            <PageLayout noPadding>
+              <KnowledgeIndexSettingsPage />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }

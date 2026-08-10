@@ -131,6 +131,25 @@ function enqueueSemanticIndex(c: NotesContext, noteId: string) {
   );
 }
 
+function notifyNoteSync(c: NotesContext, noteId: string, operationId: string, revision: number) {
+  if (!c.env.NOTES_COLLABORATION || !c.env.FISIOFLOW_CONFIG) return;
+  const token = crypto.randomUUID();
+  const key = `notes:sync-event:${token}`;
+  c.executionCtx.waitUntil((async () => {
+    await c.env.FISIOFLOW_CONFIG!.put(key, JSON.stringify({
+      noteId,
+      organizationId: c.get("user").organizationId,
+      operationId,
+      revision,
+    }), { expirationTtl: 60 });
+    const id = c.env.NOTES_COLLABORATION!.idFromName(noteId);
+    await c.env.NOTES_COLLABORATION!.get(id).fetch(new Request("https://notes.internal/__sync-event", {
+      method: "POST",
+      headers: { "X-FisioFlow-Sync-Token": token },
+    }));
+  })().catch((error) => console.warn("[notes] collaboration notification failed", error)));
+}
+
 function permissionSubjectConditions(user: AuthVariables["user"]) {
   return [
     and(eq(notePermissions.subjectType, "user"), eq(notePermissions.subjectId, user.uid)),
@@ -668,6 +687,7 @@ app.post("/:id/sync/operations", requireAuth, async (c) => {
 
   if (!updated) return c.json({ error: "Conflito de revisão" }, 409);
   await auditNote(c, noteId, "note.update");
+  notifyNoteSync(c, noteId, parsed.data.id, updated.metadataVersion);
   enqueueSemanticIndex(c, noteId);
   setVersionHeader(c, updated);
   return c.json({ data: { operationId: parsed.data.id, status: "applied", revision: updated.metadataVersion } }, 200);

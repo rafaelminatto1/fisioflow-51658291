@@ -282,6 +282,11 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     // diretamente para a rota real, e o room não é reapendado à URL.
     const p = new YProvider(host, collaborationId, ydoc, {
       prefix: collaborationPath ?? `/api/sessions/${collaborationId}/collaboration`,
+      // Reconnect aggressively after short network drops while retaining a
+      // bounded backoff for airplane mode/background transitions. Yjs asks
+      // the server for the missing state on each successful connection.
+      maxBackoffTime: 10_000,
+      resyncInterval: 5_000,
       params: async () => {
         const token = (await getNeonAccessToken()) ?? "";
         if (!collaborationTicketPath) return { token };
@@ -309,9 +314,27 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     p.on("status", handleStatus);
     p.on("synced", handleSynced);
 
+    let reconnectTimer: ReturnType<typeof window.setTimeout> | null = null;
+    const reconnect = () => {
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        void p.connect().catch(() => undefined);
+      }, 250);
+    };
+    const handleOfflineStatus = ({ status }: { status: "connecting" | "connected" | "disconnected" }) => {
+      if (status === "disconnected") reconnect();
+    };
+    const handleOnline = () => reconnect();
+    p.on("status", handleOfflineStatus);
+    window.addEventListener("online", handleOnline);
+
     return () => {
       p.off("status", handleStatus);
       p.off("synced", handleSynced);
+      p.off("status", handleOfflineStatus);
+      window.removeEventListener("online", handleOnline);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       p.destroy();
       idb?.destroy();
       onCollabProviderChangeRef.current?.(null);
