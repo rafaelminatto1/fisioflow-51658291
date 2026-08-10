@@ -1,0 +1,87 @@
+# Tasks — Limpeza e consolidação
+
+Ordem é dependência, não preferência: cada fase usa a rede montada pela anterior.
+
+## F0 — Ligar a rede de proteção ✅ (10/ago, branch `chore/consolidacao-fase1-gate`)
+
+- [x] T001 `apps/web/package.json`: `type-check` apontando para `tsconfig.app.json` real com `--max-old-space-size=8192` (era `tsconfig.json` com `"files": []` → 0 arquivos, exit 0 em 0,5 s)
+- [x] T002 `scripts/predeploy-check.sh`: gate do web passa a ser `pnpm typecheck:ratchet` (falha só em regressão; o `type-check` cru falharia sempre com a dívida legada)
+- [x] T003 Corrigir `../DuplicateAppointmentDialog` → `../../` em `AppointmentModal/hooks/useAppointmentForm.ts:25`
+- [x] T004 Corrigir `../EquipmentSelector` e `../AppointmentReminder` → `../../` em `AppointmentModal/hooks/useAppointmentModalState.ts:3-4`
+- [x] T005 `src/lib/services/vector-search.ts`: `@/types/clinical` não existe em lugar nenhum — declarar `Evolution` localmente e remover o `as unknown as`
+- [x] T006 Baseline atualizado: 3478 → 3475
+- [ ] T007 Rodar `pnpm typecheck:ratchet` também no CI do GitHub Actions (hoje só no predeploy local)
+
+## F1 — Isolamento de dados ⛔ BLOQUEADO: exige decisão do dono
+
+Mexe em produção com dado de paciente. Fazer em branch Neon antes, com verificação de
+paridade de leitura por rota.
+
+- [ ] T010 [BLOCKING] Dono aprova o plano de RLS e a janela de aplicação
+- [ ] T011 Criar branch Neon a partir de `production` para ensaio
+- [ ] T012 Classificar as 52 tabelas sem RLS: quais têm `organization_id` (policy padrão), quais são globais legítimas (`exercise_categories`, `pathologies`, `evidence_articles`, `conduct_library`) e quais são lixo
+- [ ] T013 Migration de RLS para as tabelas com tenant — prioridade nas clínicas: `pain_maps`, `pain_map_points`, `goals`, `patient_goals`, `patient_objectives`, `patient_objective_assignments`, `surgeries`, `messages`, `exercise_prescriptions`, `prescribed_exercises`, `patient_session_metrics`, `standardized_test_results`, `organizations`, `partnerships`
+- [ ] T014 Decidir destino de `backup_appointments_therapist_20260730`, `backup_sessions_therapist_20260730`, `zenfisio_artifact_cleanup_backup_20260730` — cópias de dado de paciente sem RLS no schema público
+- [ ] T015 Rodar a suíte E2E contra a branch Neon antes de aplicar em produção
+- [ ] T016 Aplicar e registrar em `schema_migration_ledger`
+
+## F2 — Deleção pura (~5.400 linhas, nenhum import a tocar)
+
+Um commit por grupo. Depois de cada um: `pnpm typecheck:ratchet` + testes da área.
+
+- [ ] T020 Pastas fatiadas mortas: `src/hooks/{smart-dashboard,chatbot,offline-storage}/`
+- [ ] T021 `src/lib/monitoring/PerformanceMonitor.tsx`, `src/lib/performance/PerformanceMonitor.ts`, `src/lib/monitoring/initPerformanceMonitoring.ts` (o vivo é `src/lib/monitoring/performance.ts`)
+- [ ] T022 `useThrottle` ×2, `useSpeechToText` ×2, `useIntersectionObserver` (monólito), `lib/query/queryConfig.ts`, `performance/useVirtualizedList.ts`
+- [ ] T023 `src/lib/featureFlags/remoteConfig.ts` + `index.ts` (mortos; **não** tocar nos 3 sistemas vivos)
+- [ ] T024 Árvore `src/test/` + `src/tests/utils/testHelpers.ts` (3 cópias byte-idênticas)
+- [ ] T025 `src/stores/usePrescriptionStore.ts` (idêntico ao de `src/store/`); avaliar unificar `store/` e `stores/`
+- [ ] T026 API: `apps/api/src/lib/ai-router/` (4 arquivos, 0 importadores) e `lib/storage/r2StorageService.ts`
+- [ ] T027 API: remover as 3 linhas de rota duplicada em `index.ts` (`/api/groups`, `/api/clinic-metrics`, `/api/ai-clinical-search`)
+- [ ] T028 Órfãos de `apps/web/src`: `components/blocks/`, `components/biomechanics/`, `components/clinical/`, `pages/admin/`, `lib/offlineSync.ts`
+
+## F3 — Migrar poucos imports, apagar o monólito (~3.400 linhas)
+
+Ordem por retorno sobre esforço.
+
+- [ ] T030 `useAnalyticsExport` → `@/hooks/analytics-export` (1 import em `AdminAnalyticsDashboard.tsx:54`, −957 linhas)
+- [ ] T031 `useMedicalChatbot` → `@/hooks/chatbot` (1 import, −811)
+- [ ] T032 `useStandardForms` → `@/hooks/standard-forms` (2 imports, −896)
+- [ ] T033 `usePatientAnalytics` → `@/hooks/patient-analytics` (5 imports, −700)
+- [ ] T034 `routes/postDischargeReactivation.ts` → `lib/whatsapp.ts`; apagar `lib/messaging/` (elimina a colisão de nome `WhatsAppService`)
+- [ ] T035 Órfãos de `src/hooks/evolution/` — conferir o barrel (8 consumidores) antes
+
+## F4 — Fronteiras de workspace
+
+- [ ] T040 Mover `apps/web/src/features/notes/` → `src/features/notes/`; corrigir `src/pages/Notes.tsx:27` para `@/features/notes`
+- [ ] T041 `lib/semanticSearch.ts` (byte-idêntico nos 2 apps Expo) → `packages/core`
+- [ ] T042 `Button`/`Card`/`Input`/`ErrorBoundary` dos apps Expo → `packages/ui` (já tem resolução `.native`)
+- [ ] T043 Declarar `@fisioflow/core` no `package.json` do patient-app (hoje funciona por hoisting)
+- [ ] T044 Decidir destino de `@fisioflow/ui` (1 importador); remover `@fisioflow/config`, `@fisioflow/shared-api`, `@fisioflow/jules`, `packages/shared`
+- [ ] T045 `pnpm-workspace.yaml`: remover `"functions"` (diretório não existe)
+- [ ] T046 Mover o `pgTable()` inline de `apps/api/src/routes/templates.ts` para `packages/db/src/schema/templates.ts`
+
+## F5 — Migrations
+
+- [ ] T050 Arquivar em tag git e deletar `drizzle/` (raiz) e `workers/migrations/` — nenhum runner os lê
+- [ ] T051 Definir dono por tabela para as 20 sobrepostas entre `packages/db/migrations` e `apps/api/migrations`
+- [ ] T052 Estender `scripts/check-migrations.sh` para detectar colisão de tabela entre as duas pastas vivas
+- [ ] T053 Reconciliar `schema_migration_ledger` (2 linhas) com o que está de fato aplicado, e passar a registrar toda aplicação
+- [ ] T054 Avaliar runner de migration em CI
+
+## F6 — Docs e raiz
+
+- [ ] T060 Colapsar os 7 docs de análise competitiva (todos do commit de 03/jul) em `docs/estrategia/` + `docs/roadmap/`
+- [ ] T061 Arquivar a cadeia de roadmaps superados em `docs/historico/`; manter `ROADMAP_TECNICO_GAPS_SEMANA1-4.md` e `BACKLOG.md`
+- [ ] T062 Dissolver `docs2026/` (3 arquivos) dentro de `docs/`
+- [ ] T063 Tirar do índice: `build.ipa` (19,6 MB), screenshots, transcrições de sessão, `.tsbuildinfo`, o arquivo com nome de comando de shell; ajustar `.gitignore`
+- [ ] T064 Mover scripts soltos da raiz para `scripts/`; deletar `migrate-pages.js` ou `.ts` (mesmo script duplicado)
+- [ ] T065 Triar as 4 árvores de design system
+- [ ] T066 Fechar os checkboxes dos planos já executados (`agenda-settings-revamp`, `ai-copilot-router-usp-proxy`, `exercise-catalog-backfill`, `exercise-videos-stream-bindings`, `voice-scribe-v2-agents-sdk`)
+
+## F7 — Stubs e telas vazias (produto, não limpeza)
+
+- [ ] T070 `runGemini()` retorna string literal `"Resposta gerada pelo Gemini (Stub)"` e é fallback do `AIRouter` — implementar ou remover o provider
+- [ ] T071 Budget de IA: `currentDailyUsage = 0` faz `AI_DAILY_BUDGET_BRL` nunca disparar; log de custo só em `console.log`, nunca em `ai_usage_events` (a tabela existe)
+- [ ] T072 `send_email` das automações de CRM não faz nada além de `console.warn`
+- [ ] T073 `MedicationsSection.tsx` está órfão — integrar na Anamnese (Task 7 de `medicaments-feature.md`) ou remover
+- [ ] T074 Decidir sobre as telas "em desenvolvimento": `EmailNotificationManager` (3 abas), Movement Lab, Document Scanner, view grafo, módulo AR, relatórios de time tracking

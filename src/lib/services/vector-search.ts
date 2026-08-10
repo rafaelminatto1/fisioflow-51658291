@@ -13,8 +13,20 @@ import {
 } from "@/lib/ai/embeddings";
 import { withPerformanceTrace } from "@/lib/monitoring/performance";
 import { stripHtml } from "@/lib/utils/stripHtml";
-import type { Evolution } from "@/types/clinical";
 import { sessionsApi } from "@/api/v2";
+
+export interface Evolution {
+  id: string;
+  patientId: string;
+  organizationId: string | undefined;
+  observacao: string;
+  painScale: number | null;
+  procedures: unknown[];
+  exercises: unknown[];
+  measurements: unknown[];
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface VectorSearchResult {
   evolution: Evolution;
@@ -45,7 +57,7 @@ function toEvolution(
     measurements: (session as any).measurements ?? [],
     createdAt: session.created_at,
     updatedAt: session.updated_at,
-  } as unknown as Evolution;
+  };
 }
 
 export async function findSimilarEvolutions(
