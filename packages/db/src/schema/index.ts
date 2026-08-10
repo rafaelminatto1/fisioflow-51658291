@@ -74,6 +74,7 @@ export * from "./ai_studio";
 export * from "./media";
 export * from "./patient-media";
 export * from "./trusted-device-leases";
+export * from "./note-sync-operations";
 
 // Agenda Appearance — per-user/org appearance profile (cloud sync)
 export * from "./userAgendaAppearance";
