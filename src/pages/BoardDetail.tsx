@@ -71,14 +71,17 @@ export default function BoardDetail() {
     queryFn: () => boardLabelsApi.list(boardId!),
     enabled: !!boardId,
   });
-  const labels: BoardLabel[] = (labelsData?.data ?? []) as BoardLabel[];
+  const labels = useMemo(
+    () => (labelsData?.data ?? []) as BoardLabel[],
+    [labelsData?.data],
+  );
   const labelsMap = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const { data: teamMembers } = useTeamMembers();
   const updateBoard = useUpdateBoard();
   const deleteBoard = useDeleteBoard();
   const createBoard = useCreateBoard();
 
-  const tarefas = tarefasRaw ?? [];
+  const tarefas = useMemo(() => tarefasRaw ?? [], [tarefasRaw]);
   const columns = board?.columns ?? [];
 
   const boardStats = useMemo(() => {
@@ -110,13 +113,33 @@ export default function BoardDetail() {
   }
 
   if (error || !board) {
+    const errorStatus = (error as { status?: number } | null)?.status;
+    const isNotFound = errorStatus === 404;
     return (
-      <div className="flex h-64 flex-col items-center justify-center gap-4">
-        <AlertTriangle className="h-12 w-12 text-muted-foreground" />
-        <p className="text-muted-foreground">Board não encontrado.</p>
-        <Button variant="outline" onClick={() => navigate("/boards")}>
-          Voltar aos Boards
-        </Button>
+      <div className="flex min-h-[460px] flex-col items-center justify-center gap-4 px-6 text-center">
+        <div className="rounded-2xl border bg-muted/40 p-4">
+          <AlertTriangle className="h-8 w-8 text-muted-foreground" />
+        </div>
+        <div className="max-w-md space-y-1">
+          <h1 className="text-xl font-semibold">
+            {isNotFound ? "Board não encontrado" : "Não foi possível carregar o board"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {isNotFound
+              ? "Ele pode ter sido arquivado ou você não possui acesso a este board."
+              : "O serviço pode estar temporariamente indisponível. Tente novamente sem perder sua navegação."}
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {!isNotFound && (
+            <Button onClick={() => refetch()}>
+              Tentar novamente
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => navigate("/boards")}>
+            Ir para Boards
+          </Button>
+        </div>
       </div>
     );
   }

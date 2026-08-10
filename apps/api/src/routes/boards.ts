@@ -182,10 +182,14 @@ app.delete("/:id", requireAuth, async (c) => {
     if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
     const db = await createPool(c.env);
 
-    await db.query(
-      `UPDATE boards SET is_archived = true, updated_at = NOW() WHERE id = $1 AND organization_id = $2`,
+    const result = await db.query(
+      `UPDATE boards
+          SET is_archived = true, updated_at = NOW()
+        WHERE id = $1 AND organization_id = $2 AND is_archived = false
+        RETURNING id`,
       [id, user.organizationId],
     );
+    if (!result.rowCount) return c.json({ error: "Board não encontrado" }, 404);
     return c.json({ ok: true });
   } catch (error) {
     console.error("[Boards] DELETE /:id error:", error);
