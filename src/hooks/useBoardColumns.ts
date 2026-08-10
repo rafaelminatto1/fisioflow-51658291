@@ -72,11 +72,11 @@ export function useDeleteBoardColumn(boardId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (colId: string) => {
-      await boardsApi.deleteColumn(colId);
-      return colId;
+    mutationFn: async ({ colId, targetColumnId }: { colId: string; targetColumnId?: string }) => {
+      await boardsApi.deleteColumn(colId, targetColumnId);
+      return { colId, targetColumnId };
     },
-    onSuccess: (colId) => {
+    onSuccess: ({ colId, targetColumnId }) => {
       queryClient.setQueryData(["boards", boardId], (old: Board | undefined) => {
         if (!old) return old;
         return {
@@ -87,6 +87,15 @@ export function useDeleteBoardColumn(boardId: string) {
       queryClient.setQueryData(["boards", boardId, "columns"], (old: BoardColumn[] | undefined) =>
         old ? old.filter((c) => c.id !== colId) : old,
       );
+      if (targetColumnId) {
+        queryClient.setQueryData(
+          ["boards", boardId, "tarefas"],
+          (old: Tarefa[] | undefined) =>
+            old?.map((task) =>
+              task.column_id === colId ? { ...task, column_id: targetColumnId } : task,
+            ),
+        );
+      }
     },
     onError: (error: Error) => {
       toast.error("Erro ao deletar coluna: " + error.message);
