@@ -2,6 +2,7 @@
 
 export type UserRole =
   | "admin"
+  | "owner"
   | "fisioterapeuta"
   | "estagiario"
   | "paciente"
