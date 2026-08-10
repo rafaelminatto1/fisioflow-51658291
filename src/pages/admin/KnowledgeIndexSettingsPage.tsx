@@ -65,11 +65,12 @@ export default function KnowledgeIndexSettingsPage() {
 
     setStarting(true);
     try {
-      const result = await request<{ success: boolean; enqueued: number }>("/api/ai-search/reindex", {
+      const result = await request<{ success: boolean; enqueued: Record<KnowledgeType, number> }>("/api/ai-search/reindex", {
         method: "POST",
         body: JSON.stringify({ types: selected }),
       });
-      toast.success(`${result.enqueued} item(ns) enfileirado(s) para reindexação.`);
+      const total = Object.values(result.enqueued).reduce((sum, count) => sum + count, 0);
+      toast.success(`${total} item(ns) enfileirado(s) para reindexação.`);
       await loadStatus();
     } catch (error) {
       const statusCode = (error as { status?: number }).status;

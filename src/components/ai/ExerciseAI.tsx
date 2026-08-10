@@ -60,6 +60,7 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { request } from "@/api/v2/base";
 import type { Exercise, Patient, SOAPRecord } from "@/types";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import {
@@ -370,15 +371,37 @@ export function ExerciseAI({
     setIsApplyDialogOpen(true);
   }, [selectedExercises]);
 
-  const confirmApplyExercises = useCallback(() => {
-    onExerciseSelect?.(Array.from(selectedExercises));
-    setIsApplyDialogOpen(false);
-
-    toast({
-      title: "Exercícios aplicados!",
-      description: `${selectedExercises.size} exercícios adicionados ao plano de tratamento`,
-    });
-  }, [selectedExercises, onExerciseSelect]);
+  const confirmApplyExercises = useCallback(async () => {
+    const currentResult = optimisticResult || finalResult;
+    const selectedDetails = currentResult?.exercises.filter((exercise) => selectedExercises.has(exercise.exerciseId)) ?? [];
+    if (!patientId || selectedDetails.length === 0) return;
+    try {
+      await request("/api/clinical/prescriptions", {
+        method: "POST",
+        body: JSON.stringify({
+          patient_id: patientId,
+          title: `Plano assistido — ${patientName}`,
+          exercises: selectedDetails.map((exercise) => ({
+            exercise_id: exercise.exerciseId,
+            sets: exercise.sets,
+            reps: exercise.reps,
+            duration: exercise.duration,
+            frequency: exercise.frequency,
+            notes: exercise.precautions?.join("; "),
+          })),
+        }),
+      });
+      onExerciseSelect?.(Array.from(selectedExercises));
+      setIsApplyDialogOpen(false);
+      toast({
+        title: "Exercícios aplicados!",
+        description: `${selectedExercises.size} exercícios adicionados ao plano de tratamento`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Não foi possível salvar a prescrição.";
+      toast({ title: "Prescrição não salva", description: message, variant: "destructive" });
+    }
+  }, [patientId, patientName, optimisticResult, finalResult, selectedExercises, onExerciseSelect]);
 
   const contextSnapshot = useMemo(() => {
     const maxPain = Object.values(painMap).reduce((a, b) => Math.max(a, b), 0);

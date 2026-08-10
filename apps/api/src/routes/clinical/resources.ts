@@ -1,5 +1,8 @@
 import { createDb } from '../../lib/db';
 import { requireAuth } from '../../lib/auth';
+import { writeEvent } from '../../lib/analytics';
+import { filterContraindicatedExercises } from '../../services/ai/ExerciseSafetyValidator';
+import { z } from 'zod';
 import {
   conductLibrary,
   clinicalTestTemplates,
@@ -11,6 +14,8 @@ import {
   prescribedExercises,
   patientObjectives,
   patientObjectiveAssignments,
+  patients,
+  exercises,
 } from '@fisioflow/db';
 import { eq, and, or, sql, asc, desc, inArray } from 'drizzle-orm';
 import {
@@ -20,6 +25,24 @@ import {
   normalizeStandardizedTestRow,
   normalizeTextArray,
 } from './shared';
+
+const PrescriptionExerciseSchema = z.object({
+  exercise_id: z.string().uuid(),
+  sets: z.number().int().min(1).max(20).optional(),
+  reps: z.union([z.string(), z.number()]).optional(),
+  duration: z.number().int().min(1).max(3600).optional(),
+  frequency: z.string().max(120).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+const CreatePrescriptionSchema = z.object({
+  patient_id: z.string().uuid(),
+  title: z.string().trim().min(1).max(200),
+  exercises: z.array(PrescriptionExerciseSchema).min(1).max(100),
+  notes: z.string().max(4000).optional(),
+  validity_days: z.number().int().min(1).max(365).optional(),
+  target_weekly_frequency: z.number().int().min(1).max(14).optional(),
+});
 
 function normalizeClinicalTestTemplateRow(row: Record<string, any>) {
   const organizationId = row.organization_id ?? row.organizationId ?? null;
@@ -810,30 +833,72 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
   app.post('/prescriptions', requireAuth, async (c) => {
     const user = c.get('user');
     const db = createDb(c.env);
-    const body = (await c.req.json()) as any;
+    const startedAt = Date.now();
+    const parsed = CreatePrescriptionSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      writeEvent(c.env, { route: '/api/clinical/prescriptions', method: 'POST', status: 400, orgId: user.organizationId, event: 'prescription_rejected', detail: 'invalid_payload' });
+      return c.json({ error: 'Dados da prescrição inválidos', details: parsed.error.flatten() }, 400);
+    }
 
-    if (!body.title) return c.json({ error: 'title é obrigatório' }, 400);
+    const body = parsed.data;
+    const [patient] = await db
+      .select({ id: patients.id, mainCondition: patients.mainCondition })
+      .from(patients)
+      .where(and(eq(patients.id, body.patient_id), eq(patients.organizationId, user.organizationId)))
+      .limit(1);
+    if (!patient) {
+      writeEvent(c.env, { route: '/api/clinical/prescriptions', method: 'POST', status: 404, orgId: user.organizationId, event: 'prescription_rejected', detail: 'patient_scope' });
+      return c.json({ error: 'Paciente não encontrado na clínica atual' }, 404);
+    }
 
-    const [result] = await db
-      .insert(exercisePrescriptions)
-      .values({
-        organizationId: user.organizationId,
-        patientId: body.patient_id,
-        therapistId: body.therapist_id ?? user.uid,
-        qrCode: body.qr_code ?? null,
-        title: String(body.title),
-        exercises: body.exercises ?? [],
-        notes: body.notes ?? null,
-        validityDays: body.validity_days != null ? Number(body.validity_days) : 30,
-        validUntil: body.valid_until ? new Date(body.valid_until) : null,
-        targetWeeklyFrequency:
-          body.target_weekly_frequency != null ? Number(body.target_weekly_frequency) : 3,
-        hasHomeExercises:
-          body.has_home_exercises !== undefined ? Boolean(body.has_home_exercises) : true,
-        status: body.status ?? 'ativo',
-      })
-      .returning();
+    const exerciseIds = [...new Set(body.exercises.map((item) => item.exercise_id))];
+    const availableExercises = await db
+      .select({ id: exercises.id, pathologiesContraindicated: exercises.pathologiesContraindicated, icd10Codes: exercises.icd10Codes })
+      .from(exercises)
+      .where(
+        and(
+          inArray(exercises.id, exerciseIds),
+          eq(exercises.isActive, true),
+          or(eq(exercises.organizationId, user.organizationId), sql`${exercises.organizationId} IS NULL`),
+          or(eq(exercises.isPublic, true), eq(exercises.organizationId, user.organizationId)),
+        ),
+      );
+    const availableIds = new Set(availableExercises.map((exercise) => exercise.id));
+    const missingIds = exerciseIds.filter((id) => !availableIds.has(id));
+    if (missingIds.length > 0) {
+      writeEvent(c.env, { route: '/api/clinical/prescriptions', method: 'POST', status: 422, orgId: user.organizationId, event: 'prescription_rejected', detail: 'exercise_scope', value: missingIds.length });
+      return c.json({ error: 'Um ou mais exercícios não estão disponíveis para esta clínica', invalidExerciseIds: missingIds }, 422);
+    }
 
+    const patientConditions = [patient.mainCondition ?? ''];
+    const safety = filterContraindicatedExercises(availableExercises, patientConditions);
+    if (safety.blockedIds.length > 0) {
+      writeEvent(c.env, { route: '/api/clinical/prescriptions', method: 'POST', status: 422, orgId: user.organizationId, event: 'prescription_rejected', detail: 'contraindication', value: safety.blockedIds.length });
+      return c.json({ error: 'A seleção contém exercício(s) contraindicado(s) para este paciente', blockedExerciseIds: safety.blockedIds }, 422);
+    }
+
+    const normalizedExercises = body.exercises.map((item) => ({
+      exerciseId: item.exercise_id,
+      sets: item.sets ?? null,
+      reps: item.reps ?? null,
+      duration: item.duration ?? null,
+      frequency: item.frequency ?? null,
+      notes: item.notes ?? null,
+    }));
+    const [result] = await db.insert(exercisePrescriptions).values({
+      organizationId: user.organizationId,
+      patientId: body.patient_id,
+      therapistId: user.uid,
+      title: body.title,
+      exercises: normalizedExercises,
+      notes: body.notes ?? null,
+      validityDays: body.validity_days ?? 30,
+      targetWeeklyFrequency: body.target_weekly_frequency ?? 3,
+      hasHomeExercises: true,
+      status: 'ativo',
+    }).returning();
+
+    writeEvent(c.env, { route: '/api/clinical/prescriptions', method: 'POST', status: 201, orgId: user.organizationId, event: 'prescription_created', latencyMs: Date.now() - startedAt, value: normalizedExercises.length });
     return c.json({ data: result }, 201);
   });
 

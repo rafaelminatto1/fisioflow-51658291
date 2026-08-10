@@ -71,6 +71,36 @@ async function loadEditableNote(
 export class NotesCollaboration extends YServer<Env> {
   static callbackOptions = { debounceWait: 1500, debounceMaxWait: 8000 };
 
+  /** Recebe eventos internos da API e avisa os sockets sem expor conteúdo. */
+  override async onRequest(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method !== "POST" || url.pathname !== "/__sync-event") {
+      return new Response("Not found", { status: 404 });
+    }
+
+    const token = request.headers.get("X-FisioFlow-Sync-Token");
+    if (!token || !this.env.FISIOFLOW_CONFIG) return new Response("Unauthorized", { status: 401 });
+    const key = `notes:sync-event:${token}`;
+    const raw = await this.env.FISIOFLOW_CONFIG.get(key, "text");
+    await this.env.FISIOFLOW_CONFIG.delete(key);
+    if (!raw) return new Response("Expired", { status: 410 });
+
+    try {
+      const event = JSON.parse(raw) as { noteId: string; organizationId: string; operationId: string; revision: number };
+      if (event.noteId !== this.name || !event.organizationId || !event.operationId) {
+        return new Response("Invalid event", { status: 400 });
+      }
+      this.broadcast(JSON.stringify({
+        type: "note-sync-operation",
+        operationId: event.operationId,
+        revision: event.revision,
+      }));
+      return Response.json({ ok: true });
+    } catch {
+      return new Response("Invalid event", { status: 400 });
+    }
+  }
+
   private async loadDocumentState(): Promise<void> {
     const sql = getRawSql(this.env, "read");
     const result = await sql(
