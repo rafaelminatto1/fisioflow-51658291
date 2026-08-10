@@ -10,6 +10,7 @@ import { logEvent } from "../../lib/logger";
 import { searchAiSearch } from "../../lib/cloudflareAiSearch";
 import { createPool } from "../../lib/db";
 import { isUuid } from "../../lib/validators";
+import { filterContraindicatedExercises } from "../../services/ai/ExerciseSafetyValidator";
 import {
   ClinicalReportSchema,
   ExerciseSuggestionSchema,
@@ -108,9 +109,9 @@ app.post("/service", async (c) => {
       if (!patientRecord) return c.json({ error: "Paciente não encontrado", code: "PATIENT_NOT_FOUND" }, 404);
 
       const context = {
+        ...(data.context && typeof data.context === "object" ? data.context : {}),
         patientName: patientRecord.full_name,
         condition: patientRecord.main_condition || patientRecord.diagnosis || "não informado",
-        ...(data.context && typeof data.context === "object" ? data.context : {}),
       };
 
       const systemInstruction =
@@ -125,28 +126,47 @@ app.post("/service", async (c) => {
               contextExpansion: 1,
             })
           : { sources: [] };
-        const sources = retrieval.sources.slice(0, 8).map((source) => ({
-          id: String(source.metadata?.id ?? ""),
-          type: String(source.metadata?.source ?? source.metadata?.type ?? "wiki"),
-          title: String(source.metadata?.title ?? source.filename),
-          score: source.score,
-          content: source.content.slice(0, 1800),
-        }));
+        const sources = retrieval.sources
+          .filter((source) => {
+            const scope = String(source.metadata?.scope ?? "");
+            const organizationId = String(source.metadata?.organizationId ?? "");
+            const visibility = String(source.metadata?.visibility ?? "");
+            return (
+              (scope === "global" && !organizationId) ||
+              (scope === "organization" && organizationId === user.organizationId)
+            ) && ["public", "clinical_internal"].includes(visibility);
+          })
+          .slice(0, 8)
+          .map((source) => ({
+            id: String(source.metadata?.id ?? ""),
+            type: String(source.metadata?.source ?? source.metadata?.type ?? "wiki"),
+            title: String(source.metadata?.title ?? source.filename),
+            score: source.score,
+            content: source.content.slice(0, 1800),
+          }));
         const candidateIds = sources
           .filter((source) => /^(exercise|exercises)$/i.test(source.type) && source.id)
           .map((source) => source.id);
         const validCandidateIds = candidateIds.filter(isUuid);
         const validExercises = validCandidateIds.length
-          ? await pool.query<{ id: string }>(
-              `SELECT id
+          ? await pool.query<{
+              id: string;
+              pathologies_contraindicated: string[] | null;
+              icd10_codes: string[] | null;
+            }>(
+              `SELECT id, pathologies_contraindicated, icd10_codes
                  FROM exercises
                 WHERE id = ANY($1::uuid[])
                   AND is_active = true
                   AND (organization_id IS NULL OR organization_id = $2::uuid)`,
               [validCandidateIds, user.organizationId],
             )
-          : { rows: [] };
-        const allowedExerciseIds = validExercises.rows.map((row) => row.id);
+          : { rows: [] as Array<{ id: string; pathologies_contraindicated: string[] | null; icd10_codes: string[] | null }> };
+        const safety = filterContraindicatedExercises(
+          validExercises.rows,
+          [context.condition ? String(context.condition) : ""],
+        );
+        const allowedExerciseIds = safety.allowed.map((row) => row.id);
         const prompt = `Pergunta do profissional: ${message}
 Contexto do paciente (não invente dados ausentes): ${JSON.stringify(context)}
 
@@ -172,6 +192,12 @@ Retorne um objeto estruturado. Recomende somente IDs desta lista. Inclua answer,
             (exercise) => Boolean(exercise.exerciseId && allowed.has(exercise.exerciseId)),
           ),
           sources: sources.map(({ content: _content, ...source }) => source),
+          redFlags: [
+            ...(parsed.redFlags ?? []),
+            ...(safety.blockedIds.length
+              ? [`${safety.blockedIds.length} exercício(s) foram bloqueados por contraindicação estruturada.`]
+              : []),
+          ],
         };
         return c.json({ data: { success: true, data: safeParsed } });
       } catch (error) {
