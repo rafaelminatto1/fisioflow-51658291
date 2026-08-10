@@ -116,7 +116,15 @@ const mainMenuItems = [
     href: APP_ROUTES.AGENDA,
   },
   { icon: Users, label: 'Pacientes', href: APP_ROUTES.PATIENTS },
-  { icon: MessageSquare, label: 'CRM · WhatsApp', href: '/crm' },
+  {
+    icon: MessageSquare,
+    label: 'CRM · WhatsApp',
+    href: '/crm',
+    children: [
+      { icon: BookOpen, label: 'Wiki Clínica', href: '/wiki' },
+      { icon: FileText, label: 'Notas', href: '/notes' },
+    ],
+  },
   { icon: LayoutGrid, label: 'Boards', href: '/boards' },
 ];
 
@@ -172,8 +180,6 @@ const clinicaGestaoSubmenu = [
   { icon: Video, label: 'Telemedicina', href: '/telemedicine' },
   { icon: MessageSquare, label: 'Comunicação', href: '/communications' },
   { icon: Package, label: 'Estoque', href: '/inventory' },
-  { icon: BookOpen, label: 'Wiki Clínica', href: '/wiki' },
-  { icon: FileText, label: 'Notas', href: '/notes' },
   { icon: FileText, label: 'Cadastros', href: '/cadastros' },
 ];
 
@@ -221,6 +227,7 @@ const configuracoesSubmenu = [
     href: '/configuracoes/calendario',
   },
   { icon: LinkIcon, label: 'Integrações Google', href: '/integrations' },
+  { icon: Brain, label: 'IA e Conhecimento', href: '/configuracoes/ia-conhecimento', adminOnly: true },
 ];
 
 const SidebarSection = ({
@@ -257,8 +264,10 @@ export function Sidebar() {
   const { profile: sidebarProfile, signOut } = useAuth();
   const isAdmin =
     sidebarProfile?.role === 'admin' ||
+    sidebarProfile?.role === 'owner' ||
     (Array.isArray((sidebarProfile as any)?.roles) &&
-      (sidebarProfile as any).roles.includes('admin'));
+      ((sidebarProfile as any).roles.includes('admin') ||
+        (sidebarProfile as any).roles.includes('owner')));
   const isRecepcionista =
     sidebarProfile?.role === 'recepcionista' ||
     (Array.isArray((sidebarProfile as any)?.roles) &&
@@ -288,8 +297,6 @@ export function Sidebar() {
     location.pathname === '/telemedicine' ||
     location.pathname === '/communications' ||
     location.pathname === '/inventory' ||
-    location.pathname === '/wiki' ||
-    location.pathname.startsWith('/notes') ||
     location.pathname === '/cadastros';
 
   const handleLogout = async () => {
@@ -312,6 +319,82 @@ export function Sidebar() {
       (item.href !== '/' && location.pathname.startsWith(`${item.href}/`));
     const unread = item.href === '/crm' ? whatsappUnread : 0;
     const unreadLabel = unread > 99 ? '99+' : String(unread);
+
+    if (item.children) {
+      return (
+        <div>
+          <Link
+            key={item.href}
+            to={item.href}
+            onMouseEnter={() => preloadRoute(item.href)}
+            className={cn(
+              'group relative flex items-center gap-3 overflow-hidden rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5',
+              isActive
+                ? 'bg-primary/10 text-primary font-extrabold'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            )}
+          >
+            <div className="relative flex-shrink-0">
+              <Icon
+                className={cn(
+                  'h-[18px] w-[18px] transition-colors duration-150',
+                  isActive ? 'text-primary' : 'group-hover:text-primary'
+                )}
+              />
+              {collapsed && unread > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center leading-none shadow-sm">
+                  {unreadLabel}
+                </span>
+              )}
+            </div>
+            {!collapsed && (
+              <div className="flex items-center justify-between flex-1">
+                <span className="text-xs font-bold tracking-[0.035em]">{item.label}</span>
+                {unread > 0 ? (
+                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center leading-none shadow-sm">
+                    {unreadLabel}
+                  </span>
+                ) : (
+                  item.badge && (
+                    <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-4 px-1.5 font-black uppercase">
+                      {item.badge}
+                    </Badge>
+                  )
+                )}
+              </div>
+            )}
+            {isActive && (
+              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 bg-primary rounded-r-full" />
+            )}
+          </Link>
+          {item.children?.map((child: any) => {
+            const ChildIcon = child.icon;
+            const isChildActive = location.pathname === child.href;
+            return (
+              <Link
+                key={child.href}
+                to={child.href}
+                state={
+                  child.href === '/notes'
+                    ? { returnTo: `${location.pathname}${location.search}` }
+                    : undefined
+                }
+                className={cn(
+                  'flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors',
+                  isChildActive
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                )}
+              >
+                <ChildIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                {child.label}
+              </Link>
+            );
+          })}
+        </div>
+      );
+    }
 
     return (
       <Link
@@ -614,11 +697,6 @@ export function Sidebar() {
                       <Link
                         key={item.href}
                         to={item.href}
-                        state={
-                          item.href === '/notes'
-                            ? { returnTo: `${location.pathname}${location.search}` }
-                            : undefined
-                        }
                         onMouseEnter={() => preloadRoute(item.href)}
                         className={cn(
                           'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
@@ -724,7 +802,7 @@ export function Sidebar() {
                   </button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {configuracoesSubmenu.map((item) => {
+                  {configuracoesSubmenu.filter((item) => !item.adminOnly || isAdmin).map((item) => {
                     const SubIcon = item.icon;
                     return (
                       <Link

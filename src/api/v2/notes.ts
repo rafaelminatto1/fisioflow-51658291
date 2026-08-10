@@ -156,6 +156,18 @@ export type NotePortalPublicationRecord = {
   createdAt: string;
 };
 
+export type NoteSyncOperationPayload = {
+  id: string;
+  noteId: string;
+  actorId: string;
+  deviceId: string;
+  clientSequence: number;
+  baseRevision: number;
+  kind: 'note.update';
+  payload: Record<string, unknown>;
+  createdAt: string;
+};
+
 export const notesApi = {
   list: (params?: { patientId?: string }) => {
     const query = params?.patientId ? `?patientId=${encodeURIComponent(params.patientId)}` : '';
@@ -241,6 +253,11 @@ export const notesApi = {
       headers: version ? { 'If-Match': `"${version}"` } : undefined,
       body: JSON.stringify(data),
     }),
+  syncOperation: (id: string, operation: NoteSyncOperationPayload) =>
+    request<{ data: { operationId: string; status: string; revision?: number; replayed?: boolean } }>(
+      `/api/notes/${encodeURIComponent(id)}/sync/operations`,
+      { method: 'POST', body: JSON.stringify(operation) }
+    ),
   createTask: (
     id: string,
     data: {

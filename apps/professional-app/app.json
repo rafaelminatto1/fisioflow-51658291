@@ -91,6 +91,13 @@
       "expo-audio",
       "expo-asset",
       "expo-sharing",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true,
+          "enableFTS": true
+        }
+      ],
       "./plugins/withSwiftConcurrency"
     ],
     "experiments": {
