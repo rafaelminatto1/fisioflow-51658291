@@ -37,7 +37,7 @@ O assistente será uma rota stateless do Worker nesta primeira entrega. O histó
 4. A API remove ou limita campos desnecessários e constrói uma consulta clínica sem identificadores pessoais para recuperação.
 5. O AI Search recupera conteúdo de exercícios, protocolos e wiki com busca híbrida, reescrita e reranking. A consulta aplica escopo de organização e inclui conteúdo global permitido.
 6. O modelo recebe contexto clínico, trechos recuperados e regras de segurança, produzindo uma resposta estruturada.
-7. A API valida o schema e cruza cada `exerciseId` com exercícios ativos e visíveis para a organização. Itens inexistentes, inativos ou contraindicados são removidos ou bloqueados.
+7. A API valida o schema e cruza cada `exerciseId` com exercícios ativos e visíveis para a organização. Itens inexistentes ou inativos são removidos. Bloqueios clínicos seguem exclusivamente as regras determinísticas descritas em “Segurança clínica”; inferências do modelo são apenas alertas para revisão.
 8. O frontend exibe a resposta conversacional, cards selecionáveis e fontes.
 9. A gravação ocorre somente após seleção, clique em “Adicionar selecionados ao plano” e confirmação explícita em diálogo.
 
@@ -47,7 +47,7 @@ O assistente será uma rota stateless do Worker nesta primeira entrega. O histó
 
 - `patientId` obrigatório.
 - `message` obrigatório.
-- Histórico recente com papéis `user` e `assistant`, limitado por quantidade e tamanho.
+- Histórico recente com papéis `user` e `assistant`: no máximo 12 mensagens, 2.000 caracteres por mensagem e 12.000 caracteres no total. O servidor recorta excedentes preservando as mensagens mais recentes.
 - Intenção opcional da interface: conversa, sugestões rápidas ou plano estruturado.
 
 O `organizationId`, papel do usuário e dados clínicos são derivados da sessão no servidor. O backend não confiará em dados clínicos ou tenant enviados pelo navegador.
@@ -58,23 +58,26 @@ O `organizationId`, papel do usuário e dados clínicos são derivados da sessã
 - `recommendations`: zero ou mais exercícios contendo `exerciseId`, dosagem sugerida, racional, objetivos atendidos, precauções e confiança.
 - `programRationale`, `expectedOutcomes` e `progressionCriteria` quando houver plano.
 - `redFlags` e `requiresClinicalReview`.
-- `sources`: título, tipo, identificador e trecho curto de wiki, protocolo ou exercício.
+- `sources`: título, tipo, identificador e trecho de até 500 caracteres de wiki, protocolo ou exercício, no máximo 8 fontes.
 - `retrieval`: indicador de cobertura suficiente, sem expor detalhes internos do modelo.
 
 Uma resposta sem exercícios pode ser válida quando houver contraindicação, red flag ou falta de base suficiente, mas deve explicar o motivo. Erro de inferência, parsing ou infraestrutura retorna erro operacional e nunca `success: true` com lista vazia.
 
 ## Recuperação e perfil da clínica
 
-Os documentos indexados devem carregar metadados consistentes:
+Os documentos indexados devem carregar metadados consistentes. Esta é a convenção canônica para novos índices e para a reindexação dos registros existentes:
 
-- `source`: `exercise`, `protocol` ou `wiki`.
-- `organizationId`: clínica proprietária ou marcador global.
-- `visibility`: interna, pública ou visível ao paciente.
+- `source`: exatamente `exercise`, `protocol` ou `wiki`; os valores antigos `exercises` e `protocols` serão substituídos na reindexação.
+- `scope`: `global` ou `organization`.
+- `organizationId`: UUID obrigatório quando `scope=organization` e ausente quando `scope=global`.
+- `visibility`: `clinical_internal`, `public` ou `patient_visible`. Este assistente profissional aceita `clinical_internal` e `public`, nunca usa `patient_visible` como autorização para conteúdo clínico interno.
 - `status`: somente conteúdo vigente participa das respostas clínicas.
 - `specialty`, `condition`, `bodyParts`, `phase` e `evidenceLevel`, quando aplicáveis.
 - título e identificador do registro original para citação e validação.
 
-A recuperação combinará conteúdo global aprovado com conteúdo específico da organização autenticada. Conteúdo de outra organização nunca pode aparecer. A resposta deve preferir protocolos e práticas da clínica quando forem aplicáveis, sem ocultar conflitos de segurança ou ausência de evidência.
+A recuperação combinará apenas `scope=global` com conteúdo cujo `organizationId` seja exatamente o tenant autenticado. Conteúdo de outra organização nunca pode aparecer. Registros com `scope`, `visibility`, `source` ou `organizationId` incompatíveis/ausentes são negados por padrão e ficam fora da recuperação até serem reindexados. Conteúdo global só recebe `scope=global` quando a origem no banco for explicitamente global (`organization_id IS NULL` ou equivalente validado); ausência acidental de metadado não transforma conteúdo em global. A resposta deve preferir protocolos e práticas da clínica quando forem aplicáveis, sem ocultar conflitos de segurança ou ausência de evidência.
+
+Antes de habilitar o novo assistente em produção, exercícios, protocolos e wiki serão reindexados com essa convenção. A validação pós-indexação deve comprovar que não existem documentos clínicos recuperáveis com metadados legados ou incompletos.
 
 ## Segurança clínica e aprovação humana
 
@@ -84,8 +87,11 @@ A recuperação combinará conteúdo global aprovado com conteúdo específico d
 - O diálogo confirma paciente, quantidade e ação: “Deseja adicionar os N exercícios selecionados ao plano de {paciente}?”.
 - Cancelar não produz alteração.
 - Confirmar chama a rota de prescrição existente com os IDs validados e registra usuário e horário.
-- Recomendações com red flags ou contraindicação bloqueante não podem ser confirmadas até revisão/remoção.
+- Uma contraindicação bloqueante só existe quando dados estruturados do paciente correspondem a `pathologiesContraindicated`/códigos clínicos estruturados do exercício, ou quando uma restrição estruturada e vigente de um protocolo aplicável proíbe aquele exercício/fase. Essa validação é feita no banco depois da geração. Texto livre de protocolos, wiki, evoluções ou saída do modelo gera aviso destacado e `requiresClinicalReview=true`, mas não é promovido silenciosamente a regra determinística.
+- Exercícios com contraindicação determinística ficam desabilitados e não entram na confirmação. Red flags e alertas textuais exigem revisão explícita pelo fisioterapeuta antes de habilitar a confirmação dos demais itens.
 - O sistema mostra que a IA é apoio à decisão e não substitui avaliação profissional.
+
+Após a confirmação, o frontend cria o plano pela rota autenticada existente `POST /clinical/prescriptions`. O payload usa `patient_id`, título, validade/frequência do plano e `exercises`, contendo para cada item `exerciseId`, `sets`, `reps`, `duration`, `frequency` e `notes`. O backend deriva `organizationId` e `therapistId` da sessão, valida novamente paciente e exercícios no mesmo tenant e grava a prescrição como uma única operação. A resposta só é apresentada como sucesso depois do `201`; falha mantém a seleção para nova tentativa.
 
 ## Interface
 

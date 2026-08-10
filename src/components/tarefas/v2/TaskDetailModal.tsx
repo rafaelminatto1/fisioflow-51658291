@@ -96,6 +96,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { boardChecklistTemplatesApi } from "@/api/v2";
 import type { BoardChecklistTemplate } from "@/types/boards";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 const attachmentSchema = z.object({
   id: z.string(),
@@ -161,7 +162,7 @@ interface TaskDetailModalProps {
 
 export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: TaskDetailModalProps) {
   const isMobile = useIsMobile();
-  const { user } = useAuth();
+  const { user, organizationId } = useAuth();
   const updateTarefa = useUpdateTarefa();
   const createTarefa = useCreateTarefa();
 
@@ -173,9 +174,12 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
 
   // Checklist templates
   const { data: templatesData } = useQuery({
-    queryKey: ["boards", boardId, "checklist-templates"],
+    queryKey: boardQueryKeys.checklistTemplates(
+      organizationId ?? "pending",
+      boardId ?? "pending",
+    ),
     queryFn: () => boardChecklistTemplatesApi.list(boardId!),
-    enabled: !!boardId,
+    enabled: Boolean(boardId && organizationId),
   });
   const checklistTemplates: BoardChecklistTemplate[] = (templatesData?.data ??
     []) as BoardChecklistTemplate[];

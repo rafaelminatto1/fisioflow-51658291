@@ -60,6 +60,8 @@ import { useBoardLabels } from "@/contexts/BoardLabelsContext";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { buildTaskReorderUpdates } from "@/lib/boards/taskReorder";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
+import { useAuth } from "@/hooks/useAuth";
 
 interface KanbanFullProps {
   boardId: string;
@@ -81,6 +83,7 @@ export function KanbanFull({
   currentUserId,
 }: KanbanFullProps) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
 
   const deleteTarefa = useDeleteTarefa();
   const reorderTasks = useReorderBoardTarefas(boardId);
@@ -319,7 +322,7 @@ export function KanbanFull({
     if (deleteTaskId) {
       await deleteTarefa.mutateAsync(deleteTaskId);
       queryClient.invalidateQueries({
-        queryKey: ["boards", boardId, "tarefas"],
+        queryKey: boardQueryKeys.tasks(organizationId ?? "pending", boardId),
       });
       setDeleteTaskId(null);
     }
