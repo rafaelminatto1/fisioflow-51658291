@@ -10,6 +10,8 @@ import {
   noteRelations,
   noteRevisions,
   noteTasks,
+  noteSyncOperations,
+  trustedDeviceLeases,
   notes,
   appointments,
   patients,
@@ -24,6 +26,7 @@ import { extractRequestContext, writeAuditLog } from "../lib/auditLog";
 import { searchAiSearch } from "../lib/cloudflareAiSearch";
 import { readAiText, runAi } from "../lib/ai-native";
 import type { Env } from "../types/env";
+import { SyncOperationSchema } from "@fisioflow/core";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 type NotesContext = Context<{ Bindings: Env; Variables: AuthVariables }>;
@@ -582,6 +585,92 @@ app.post("/:id/collaboration-ticket", requireAuth, async (c) => {
     { expirationTtl: 60 },
   );
   return c.json({ data: { ticket, expiresIn: 60 } }, 201);
+});
+
+/**
+ * Aplica uma operação offline já autenticada. O endpoint é idempotente por
+ * operation id e usa metadataVersion como barreira otimista contra conflitos.
+ * O Durable Object de colaboração continua sendo a próxima etapa para o
+ * stream em tempo real; esta rota protege o replay/recovery HTTP.
+ */
+app.post("/:id/sync/operations", requireAuth, async (c) => {
+  const noteId = c.req.param("id");
+  if (!isUuid(noteId)) return c.json({ error: "Nota não encontrada" }, 404);
+  const body = await c.req.json().catch(() => null);
+  const parsed = SyncOperationSchema.safeParse(body);
+  if (!parsed.success || parsed.data.noteId !== noteId || parsed.data.kind !== "note.update") {
+    return c.json({ error: "Envelope de sincronização inválido" }, 400);
+  }
+
+  const user = c.get("user");
+  if (parsed.data.actorId !== user.uid) return c.json({ error: "A operação não pertence ao usuário autenticado" }, 403);
+  const db = createDb(c.env);
+  const [lease] = await db
+    .select({ id: trustedDeviceLeases.id })
+    .from(trustedDeviceLeases)
+    .where(
+      and(
+        eq(trustedDeviceLeases.organizationId, user.organizationId),
+        eq(trustedDeviceLeases.userId, user.uid),
+        eq(trustedDeviceLeases.deviceId, parsed.data.deviceId),
+        isNull(trustedDeviceLeases.revokedAt),
+        gt(trustedDeviceLeases.expiresAt, new Date()),
+      ),
+    )
+    .limit(1);
+  if (!lease) return c.json({ error: "Dispositivo não confiável ou lease expirado" }, 403);
+
+  const [existing] = await db
+    .select()
+    .from(noteSyncOperations)
+    .where(withTenant(noteSyncOperations, user.organizationId, eq(noteSyncOperations.id, parsed.data.id)))
+    .limit(1);
+  if (existing) return c.json({ data: { operationId: existing.id, status: existing.status, replayed: true } });
+
+  const note = await loadNoteForCapability(c, noteId, "edit_content");
+  if (!note) return c.json({ error: "Nota não encontrada" }, 404);
+  if (note.metadataVersion !== parsed.data.baseRevision) {
+    return c.json(
+      { error: "Conflito de revisão", conflict: { operationId: parsed.data.id, noteId, serverRevision: note.metadataVersion } },
+      409,
+    );
+  }
+
+  const payload = parsed.data.payload;
+  const allowed = new Set(["contentJson", "contentHtml", "contentText"]);
+  if (Object.keys(payload).some((key) => !allowed.has(key))) return c.json({ error: "Payload de sincronização não permitido" }, 400);
+
+  const [updated] = await db.transaction(async (tx) => {
+    const [operation] = await tx.insert(noteSyncOperations).values({
+      id: parsed.data.id,
+      organizationId: user.organizationId,
+      noteId,
+      actorId: user.uid,
+      deviceId: parsed.data.deviceId,
+      clientSequence: parsed.data.clientSequence,
+      baseRevision: parsed.data.baseRevision,
+      kind: parsed.data.kind,
+      payload,
+      appliedAt: new Date(),
+    }).returning({ id: noteSyncOperations.id });
+    if (!operation) throw new Error("Não foi possível registrar a operação");
+    const [result] = await tx.update(notes).set({
+      contentJson: payload.contentJson as Record<string, unknown> | undefined,
+      contentHtml: payload.contentHtml === undefined ? undefined : sanitizeNoteHtml(payload.contentHtml),
+      contentText: typeof payload.contentText === "string" ? payload.contentText : undefined,
+      updatedBy: user.uid,
+      updatedAt: new Date(),
+      metadataVersion: note.metadataVersion + 1,
+      lastAutoSaveAt: new Date(),
+    }).where(withTenant(notes, user.organizationId, and(eq(notes.id, noteId), eq(notes.metadataVersion, note.metadataVersion)))).returning();
+    return [result] as const;
+  });
+
+  if (!updated) return c.json({ error: "Conflito de revisão" }, 409);
+  await auditNote(c, noteId, "note.update");
+  enqueueSemanticIndex(c, noteId);
+  setVersionHeader(c, updated);
+  return c.json({ data: { operationId: parsed.data.id, status: "applied", revision: updated.metadataVersion } }, 200);
 });
 
 app.post("/:id/ai/summary", requireAuth, async (c) => {
