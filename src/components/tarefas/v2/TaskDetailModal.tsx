@@ -88,7 +88,12 @@ import {
   PRIORIDADE_COLORS,
   STATUS_COLORS,
 } from "@/types/tarefas";
-import { useUpdateTarefa, useCreateTarefa, useTarefas } from "@/hooks/useTarefas";
+import {
+  useUpdateTarefa,
+  useCreateTarefa,
+  useTarefas,
+  type TarefaUpdateInput,
+} from "@/hooks/useTarefas";
 import { useTaskAutosaveQueue } from "@/hooks/boards/useTaskAutosaveQueue";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -166,10 +171,22 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
   const { user, organizationId } = useAuth();
   const updateTarefa = useUpdateTarefa();
   const createTarefa = useCreateTarefa();
+  const taskVersionRef = useRef<number | undefined>(tarefa?.task_version);
+  useEffect(() => {
+    taskVersionRef.current = tarefa?.task_version;
+  }, [tarefa?.id, tarefa?.task_version]);
   const savePatch = useCallback(
     async (patch: Record<string, unknown>) => {
       if (!tarefa) return;
-      await updateTarefa.mutateAsync({ id: tarefa.id, ...patch });
+      const expectedTaskVersion = taskVersionRef.current;
+      const updated = await updateTarefa.mutateAsync({
+        id: tarefa.id,
+        ...patch,
+        ...(Number.isInteger(expectedTaskVersion)
+          ? { expected_task_version: expectedTaskVersion }
+          : {}),
+      } as TarefaUpdateInput);
+      if (Number.isInteger(updated.task_version)) taskVersionRef.current = updated.task_version;
     },
     [tarefa, updateTarefa],
   );

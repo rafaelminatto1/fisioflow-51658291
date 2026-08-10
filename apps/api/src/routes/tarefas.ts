@@ -593,6 +593,13 @@ app.patch("/:id", requireAuth, async (c) => {
     const user = c.get("user");
     const body = await c.req.json();
     const db = createPool(c.env, DEFAULT_TIMEOUTS.mutation, "read");
+    const expectedTaskVersion = body.expected_task_version;
+    if (
+      expectedTaskVersion !== undefined &&
+      (!Number.isInteger(expectedTaskVersion) || expectedTaskVersion < 1)
+    ) {
+      return c.json({ error: "Versão da tarefa inválida" }, 400);
+    }
 
     // Map frontend field 'references' to DB column 'task_references'
     if ("references" in body && !("task_references" in body))
@@ -656,7 +663,7 @@ app.patch("/:id", requireAuth, async (c) => {
 
     // Snapshot before state for automation diffing
     const beforeRes = await db.query(
-      `SELECT status, column_id, board_id, label_ids, checklists, responsavel_id, dependencies
+      `SELECT status, column_id, board_id, label_ids, checklists, responsavel_id, dependencies, task_version
        FROM tarefas WHERE id = $1 AND organization_id = $2`,
       [id, user.organizationId],
     );
@@ -691,13 +698,25 @@ app.patch("/:id", requireAuth, async (c) => {
     }
 
     sets.push(`updated_at = NOW()`);
+    if (expectedTaskVersion !== undefined) sets.push(`task_version = task_version + 1`);
     params.push(id, user.organizationId);
+    const expectedVersionClause =
+      expectedTaskVersion === undefined ? "" : ` AND task_version = $${params.length + 1}`;
+    if (expectedTaskVersion !== undefined) params.push(expectedTaskVersion);
 
     const result = await db.query(
-      `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++} RETURNING *, task_references as references`,
+      `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++}${expectedVersionClause} RETURNING *, task_references as references`,
       params,
     );
-    if (!result.rowCount) return c.json({ error: "Not found" }, 404);
+    if (!result.rowCount) {
+      if (expectedTaskVersion !== undefined && taskBefore) {
+        return c.json(
+          { error: "A tarefa foi alterada em outra sessão", code: "TASK_VERSION_CONFLICT" },
+          409,
+        );
+      }
+      return c.json({ error: "Not found" }, 404);
+    }
     const taskAfter = result.rows[0] as Record<string, unknown>;
 
     // Fire automations asynchronously (non-blocking)
