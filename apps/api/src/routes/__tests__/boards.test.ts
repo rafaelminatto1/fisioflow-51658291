@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockQuery = vi.fn();
+const mockTransaction = vi.fn();
+
+vi.mock("../../lib/db", () => ({
+  createPool: vi.fn(() => ({ query: mockQuery, transaction: mockTransaction })),
+}));
+
+vi.mock("../../lib/auth", () => ({
+  requireAuth: vi.fn(async (c: any, next: any) => {
+    c.set("user", {
+      uid: "user-test",
+      organizationId: "11111111-1111-4111-8111-111111111111",
+      role: "admin",
+      email: "test@example.com",
+    });
+    await next();
+  }),
+}));
+
+const SOURCE_COLUMN = "22222222-2222-4222-8222-222222222222";
+const TARGET_COLUMN = "33333333-3333-4333-8333-333333333333";
+const BOARD_ID = "44444444-4444-4444-8444-444444444444";
+
+async function buildApp() {
+  const { Hono } = await import("hono");
+  const { boardsRoutes } = await import("../boards");
+  const app = new Hono<any>();
+  app.route("/api/boards", boardsRoutes);
+  return app;
+}
+
+function deleteColumn(targetColumnId?: string) {
+  const query = targetColumnId ? `?targetColumnId=${targetColumnId}` : "";
+  return new Request(`http://localhost/api/boards/columns/${SOURCE_COLUMN}${query}`, {
+    method: "DELETE",
+    headers: { Authorization: "Bearer fake-token" },
+  });
+}
+
+const BASE_ENV = { HYPERDRIVE: {}, ALLOWED_ORIGINS: "*", ENVIRONMENT: "development" };
+
+describe("DELETE /api/boards/columns/:colId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTransaction.mockResolvedValue([]);
+  });
+
+  it("returns 404 without mutating when the source column is inaccessible", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    const response = await (await buildApp()).fetch(deleteColumn(), BASE_ENV as any);
+
+    expect(response.status).toBe(404);
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses to orphan tasks when no destination is supplied", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ board_id: BOARD_ID, task_count: 2 }] });
+    const response = await (await buildApp()).fetch(deleteColumn(), BASE_ENV as any);
+    const body = (await response.json()) as any;
+
+    expect(response.status).toBe(409);
+    expect(body.code).toBe("COLUMN_NOT_EMPTY");
+    expect(body.task_count).toBe(2);
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a destination outside the source board or tenant", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ board_id: BOARD_ID, task_count: 2 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const response = await (await buildApp()).fetch(
+      deleteColumn(TARGET_COLUMN),
+      BASE_ENV as any,
+    );
+
+    expect(response.status).toBe(404);
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
+  it("moves tasks and deletes the column in one tenant-scoped transaction", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ board_id: BOARD_ID, task_count: 2 }] })
+      .mockResolvedValueOnce({ rows: [{ id: TARGET_COLUMN }] });
+    const response = await (await buildApp()).fetch(
+      deleteColumn(TARGET_COLUMN),
+      BASE_ENV as any,
+    );
+    const body = (await response.json()) as any;
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ ok: true, moved_tasks: 2 });
+    expect(mockTransaction).toHaveBeenCalledOnce();
+
+    const statements = mockTransaction.mock.calls[0][0] as Array<{
+      text: string;
+      values: unknown[];
+    }>;
+    expect(statements).toHaveLength(2);
+    expect(statements[0].text).toContain("organization_id = $4");
+    expect(statements[0].values).toEqual([
+      TARGET_COLUMN,
+      SOURCE_COLUMN,
+      BOARD_ID,
+      "11111111-1111-4111-8111-111111111111",
+    ]);
+    expect(statements[1].text).toContain("b.organization_id = $2");
+  });
+
+  it("deletes an empty column without issuing an unscoped task update", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ board_id: BOARD_ID, task_count: 0 }] });
+    const response = await (await buildApp()).fetch(deleteColumn(), BASE_ENV as any);
+
+    expect(response.status).toBe(200);
+    const statements = mockTransaction.mock.calls[0][0] as Array<{ text: string }>;
+    expect(statements).toHaveLength(1);
+    expect(statements[0].text).toContain("DELETE FROM board_columns");
+  });
+});

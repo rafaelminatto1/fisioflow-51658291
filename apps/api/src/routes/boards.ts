@@ -303,16 +303,73 @@ app.delete("/columns/:colId", requireAuth, async (c) => {
     const user = c.get("user");
     const colId = c.req.param("colId");
     if (!isUuid(colId)) return c.json({ error: "ID inválido" }, 400);
+    const targetColumnId = cleanString(c.req.query("targetColumnId"));
+    if (targetColumnId && !isUuid(targetColumnId)) {
+      return c.json({ error: "Coluna de destino inválida" }, 400);
+    }
+    if (targetColumnId === colId) {
+      return c.json({ error: "A coluna de destino deve ser diferente da origem" }, 400);
+    }
     const db = await createPool(c.env);
 
-    // Nullify tasks in this column, then delete
-    await db.query(`UPDATE tarefas SET column_id = NULL WHERE column_id = $1`, [colId]);
-    await db.query(
-      `DELETE FROM board_columns bc USING boards b
-       WHERE bc.id = $1 AND bc.board_id = b.id AND b.organization_id = $2`,
+    const sourceResult = await db.query(
+      `SELECT bc.board_id,
+              (SELECT COUNT(*)::int
+                 FROM tarefas t
+                WHERE t.column_id = bc.id
+                  AND t.board_id = bc.board_id
+                  AND t.organization_id = b.organization_id) AS task_count
+         FROM board_columns bc
+         JOIN boards b ON b.id = bc.board_id
+        WHERE bc.id = $1 AND b.organization_id = $2`,
       [colId, user.organizationId],
     );
-    return c.json({ ok: true });
+    if (!sourceResult.rows.length) return c.json({ error: "Coluna não encontrada" }, 404);
+
+    const source = sourceResult.rows[0] as { board_id: string; task_count: number | string };
+    const taskCount = Number(source.task_count ?? 0);
+
+    if (taskCount > 0 && !targetColumnId) {
+      return c.json(
+        {
+          error: "A coluna possui tarefas. Escolha uma coluna de destino.",
+          code: "COLUMN_NOT_EMPTY",
+          task_count: taskCount,
+        },
+        409,
+      );
+    }
+
+    if (targetColumnId) {
+      const targetResult = await db.query(
+        `SELECT bc.id
+           FROM board_columns bc
+           JOIN boards b ON b.id = bc.board_id
+          WHERE bc.id = $1 AND bc.board_id = $2 AND b.organization_id = $3`,
+        [targetColumnId, source.board_id, user.organizationId],
+      );
+      if (!targetResult.rows.length) {
+        return c.json({ error: "Coluna de destino não encontrada" }, 404);
+      }
+    }
+
+    const statements = [];
+    if (taskCount > 0 && targetColumnId) {
+      statements.push({
+        text: `UPDATE tarefas
+                  SET column_id = $1, updated_at = NOW()
+                WHERE column_id = $2 AND board_id = $3 AND organization_id = $4`,
+        values: [targetColumnId, colId, source.board_id, user.organizationId],
+      });
+    }
+    statements.push({
+      text: `DELETE FROM board_columns bc USING boards b
+              WHERE bc.id = $1 AND bc.board_id = b.id AND b.organization_id = $2`,
+      values: [colId, user.organizationId],
+    });
+
+    await db.transaction(statements);
+    return c.json({ ok: true, moved_tasks: taskCount });
   } catch (error) {
     console.error("[BoardColumns] DELETE /columns/:colId error:", error);
     return c.json({ error: "Erro ao deletar coluna" }, 500);
