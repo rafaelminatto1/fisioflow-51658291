@@ -28,7 +28,7 @@ Use more of the desktop workspace for note content while keeping both navigation
 - Silent successful saving must not create empty focusable controls.
 - Successful and local-device saves must produce neither visible copy nor a live-region announcement.
 - Delayed offline and true error messaging continue to use the existing live region.
-- At tablet and mobile widths, retain current padding and stacked layout behavior.
+- At tablet and mobile widths, use the newly specified `px-5`/`sm:px-8` padding while retaining the existing stacked layout behavior.
 
 ## Validation
 
