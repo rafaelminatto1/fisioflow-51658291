@@ -150,11 +150,16 @@ export function useCreateTarefa() {
   });
 }
 
+export type TarefaUpdateInput = Partial<Tarefa> & {
+  id: string;
+  expected_task_version?: number;
+};
+
 export function useUpdateTarefa() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Tarefa> & { id: string }) => {
+    mutationFn: async ({ id, ...updates }: TarefaUpdateInput) => {
       const result = await tarefasApi.update(id, updates as Record<string, unknown>);
       return result.data as unknown as Tarefa;
     },

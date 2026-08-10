@@ -92,6 +92,25 @@ describe("POST /api/tarefas — notificação de atribuição", () => {
 });
 
 describe("PATCH /api/tarefas/:id — reatribuição e recorrência", () => {
+  it("retorna 409 quando a versão esperada não corresponde à tarefa atual", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ status: "A_FAZER", task_version: 3 }] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] });
+
+    const app = await buildApp();
+    const res = await app.fetch(
+      makeRequest("PATCH", `/api/tarefas/${UUID}`, {
+        titulo: "Atualização concorrente",
+        expected_task_version: 2,
+      }),
+      BASE_ENV as any,
+    );
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "TASK_VERSION_CONFLICT" });
+    expect(mockQuery.mock.calls[1][0]).toContain("task_version = $");
+  });
+
   it("notifica quando responsavel_id muda", async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ status: "A_FAZER", responsavel_id: "user-a" }] }) // before
