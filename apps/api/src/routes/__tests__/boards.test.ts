@@ -118,3 +118,33 @@ describe("DELETE /api/boards/columns/:colId", () => {
     expect(statements[0].text).toContain("DELETE FROM board_columns");
   });
 });
+
+describe("DELETE /api/boards/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns 404 when the board is absent, inaccessible, or already archived", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    const request = new Request(`http://localhost/api/boards/${BOARD_ID}`, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer fake-token" },
+    });
+    const response = await (await buildApp()).fetch(request, BASE_ENV as any);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("confirms archive only when a tenant-scoped board changed", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: BOARD_ID }], rowCount: 1 });
+    const request = new Request(`http://localhost/api/boards/${BOARD_ID}`, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer fake-token" },
+    });
+    const response = await (await buildApp()).fetch(request, BASE_ENV as any);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(mockQuery.mock.calls[0][0]).toContain("organization_id = $2");
+  });
+});
