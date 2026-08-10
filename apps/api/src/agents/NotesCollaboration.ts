@@ -90,15 +90,23 @@ export class NotesCollaboration extends YServer<Env> {
       if (event.noteId !== this.name || !event.organizationId || !event.operationId) {
         return new Response("Invalid event", { status: 400 });
       }
-      this.broadcast(JSON.stringify({
+      const message = JSON.stringify({
         type: "note-sync-operation",
         operationId: event.operationId,
         revision: event.revision,
-      }));
+      });
+      for (const connection of this.getConnections()) {
+        this.sendCustomMessage(connection, message);
+      }
       return Response.json({ ok: true });
     } catch {
       return new Response("Invalid event", { status: 400 });
     }
+  }
+
+  override onCustomMessage(_connection: Connection, _message: string): void {
+    // Client custom messages are intentionally ignored for now. All writes
+    // still pass through the authenticated Yjs/HTTP paths.
   }
 
   private async loadDocumentState(): Promise<void> {
