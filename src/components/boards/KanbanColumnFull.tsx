@@ -24,6 +24,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { KanbanCardV2, KanbanCardContent } from "@/components/tarefas/v2/KanbanCardV2";
 import type { BoardColumn } from "@/types/boards";
 import type { Tarefa } from "@/types/tarefas";
@@ -37,8 +44,10 @@ interface KanbanColumnFullProps {
   onViewTask: (tarefa: Tarefa) => void;
   onDeleteTask: (id: string) => void;
   onRenameColumn: (id: string, name: string) => void;
-  onDeleteColumn: (id: string) => void;
+  onDeleteColumn: (id: string, targetColumnId?: string) => void;
   onUpdateColumnWip: (id: string, wipLimit: number | null) => void;
+  availableColumns: BoardColumn[];
+  isDeletingColumn?: boolean;
   isDragDisabled?: boolean;
 }
 
@@ -53,11 +62,14 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
   onRenameColumn,
   onDeleteColumn,
   onUpdateColumnWip,
+  availableColumns,
+  isDeletingColumn = false,
   isDragDisabled = false,
 }: KanbanColumnFullProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(column.name);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteTargetColumnId, setDeleteTargetColumnId] = useState("");
   const [wipInput, setWipInput] = useState(String(column.wip_limit ?? ""));
   const [wipEditOpen, setWipEditOpen] = useState(false);
   const renameRef = useRef<HTMLInputElement>(null);
@@ -68,6 +80,9 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
 
   const isOverWip = !!column.wip_limit && tarefas.length > column.wip_limit;
   const isAtWip = !!column.wip_limit && tarefas.length === column.wip_limit;
+  const deleteTargets = availableColumns.filter((candidate) => candidate.id !== column.id);
+  const requiresDeleteTarget = tarefas.length > 0;
+  const canDeleteColumn = !requiresDeleteTarget || Boolean(deleteTargetColumnId);
 
   const handleRenameSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -173,6 +188,7 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
                   size="icon"
                   className="h-6 w-6"
                   onClick={() => onAddTask(column.id)}
+                  aria-label={`Adicionar tarefa em ${column.name}`}
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </Button>
@@ -180,6 +196,7 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-6 w-6">
                       <MoreHorizontal className="h-3.5 w-3.5" />
+                      <span className="sr-only">Ações da coluna {column.name}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-44">
@@ -199,7 +216,10 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="text-destructive"
-                      onClick={() => setDeleteConfirmOpen(true)}
+                      onClick={() => {
+                        setDeleteTargetColumnId("");
+                        setDeleteConfirmOpen(true);
+                      }}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Deletar Coluna
@@ -313,21 +333,49 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deletar coluna "{column.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>Excluir coluna “{column.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              As tarefas desta coluna não serão apagadas, mas perderão a associação com a coluna.
+              {requiresDeleteTarget
+                ? `${tarefas.length} tarefa${tarefas.length === 1 ? " será movida" : "s serão movidas"} antes da exclusão. Escolha a coluna de destino.`
+                : "A coluna está vazia e pode ser excluída com segurança."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {requiresDeleteTarget && (
+            <div className="space-y-2 py-2">
+              <label className="text-sm font-medium" htmlFor={`delete-target-${column.id}`}>
+                Mover tarefas para
+              </label>
+              {deleteTargets.length > 0 ? (
+                <Select value={deleteTargetColumnId} onValueChange={setDeleteTargetColumnId}>
+                  <SelectTrigger id={`delete-target-${column.id}`} className="w-full">
+                    <SelectValue placeholder="Selecione uma coluna de destino" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {deleteTargets.map((target) => (
+                      <SelectItem key={target.id} value={target.id}>
+                        {target.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  Crie outra coluna antes de excluir esta. As tarefas não podem ficar sem coluna.
+                </p>
+              )}
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground"
+              disabled={!canDeleteColumn || isDeletingColumn}
               onClick={() => {
-                onDeleteColumn(column.id);
+                onDeleteColumn(column.id, deleteTargetColumnId || undefined);
                 setDeleteConfirmOpen(false);
               }}
             >
-              Deletar
+              {isDeletingColumn ? "Excluindo…" : requiresDeleteTarget ? "Mover e excluir" : "Excluir"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
