@@ -1,0 +1,32 @@
+{
+  "postgres_version": "17.10 (29ad1b7)",
+  "extensions": [
+    "btree_gist=1.7",
+    "online_advisor=1.0",
+    "pg_prewarm=1.2",
+    "pg_session_jwt=0.4.0",
+    "pg_stat_statements=1.11",
+    "pg_trgm=1.6",
+    "pgcrypto=1.3",
+    "plpgsql=1.0",
+    "unaccent=1.1",
+    "vector=0.8.0"
+  ],
+  "roles": [
+    "app_migration",
+    "app_runtime",
+    "authenticated"
+  ],
+  "public_table_count": 343,
+  "rls_enabled_count": 291,
+  "rls_forced_count": 221,
+  "policy_count": 371,
+  "function_count": 395,
+  "neon_branch_id": "br-quiet-mouse-ac42hlws",
+  "database_name": "neondb",
+  "generated_at": "2026-08-11T11:52:43Z",
+  "schema_sha256": "2a2304bdf556b57883111b6f48d37746724ca111df3ff8ad0be6b5f7f091cc20",
+  "catalog_sha256": "e3487a7f96d1e2978cda9c70fe5ac2b3ea2cc260c89599667b142b801c6780a3",
+  "policies_sha256": "64a1ad993b576dea67a3b6b94532b7b5d8da38c0905c1d40c7b4d0a7cbadaea6",
+  "functions_sha256": "3b53d928399c78cf406077954ee570827dacafdddb6ce3265b00eaca724afdcb"
+}
