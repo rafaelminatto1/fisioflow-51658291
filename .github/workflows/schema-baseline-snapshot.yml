@@ -49,12 +49,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/schema-baseline
-          export PGDATABASE="$DATABASE_URL"
 
-          pg_dump --schema-only --no-owner --no-privileges \
+          pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges \
             --file artifacts/schema-baseline/schema.sql
 
-          psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
+          psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
             --command "
               SELECT c.relkind, n.nspname, c.relname, c.relrowsecurity,
                 c.relforcerowsecurity, coalesce(array_to_string(c.relacl, ','), '')
@@ -63,7 +62,7 @@ jobs:
               ORDER BY c.relkind, c.relname;
             " > artifacts/schema-baseline/catalog.tsv
 
-          psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
+          psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
             --command "
               SELECT schemaname, tablename, policyname, permissive, roles,
                 cmd, coalesce(qual, ''), coalesce(with_check, '')
@@ -71,7 +70,7 @@ jobs:
               ORDER BY tablename, policyname;
             " > artifacts/schema-baseline/policies.tsv
 
-          psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
+          psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
             --command "
               SELECT p.oid::regprocedure::text, pg_get_functiondef(p.oid)
               FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -84,7 +83,7 @@ jobs:
           policies_sha=$(sha256sum artifacts/schema-baseline/policies.tsv | cut -d ' ' -f 1)
           functions_sha=$(sha256sum artifacts/schema-baseline/functions.tsv | cut -d ' ' -f 1)
 
-          psql --no-psqlrc --tuples-only --no-align --command "
+          psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command "
             SELECT json_build_object(
               'postgres_version', current_setting('server_version'),
               'extensions', (SELECT coalesce(json_agg(extname || '=' || extversion ORDER BY extname), '[]'::json) FROM pg_extension),
