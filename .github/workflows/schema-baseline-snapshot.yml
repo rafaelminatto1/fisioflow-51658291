@@ -50,6 +50,12 @@ jobs:
           branch_name: ${{ steps.branch.outputs.name }}
           api_key: ${{ secrets.NEON_API_KEY }}
 
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client-17
+          pg_dump --version | grep -q '17\.'
+
       - name: Export schema and catalog fingerprint
         env:
           DATABASE_URL: ${{ steps.neon.outputs.db_url }}
