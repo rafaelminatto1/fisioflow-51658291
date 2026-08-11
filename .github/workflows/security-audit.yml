@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 0 * * 1"
+  # O gate tracked-files precisa rodar por PR, nao so semanalmente: um dump commitado
+  # numa segunda so seria visto na segunda seguinte. Ver incidente de 2026-08-11.
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -14,8 +19,25 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  # Gate por tipo e tamanho de arquivo rastreado. Cobre o ponto cego do secret-scan
+  # abaixo: TruffleHog com --only-verified nao detecta dump binario nem chave PEM,
+  # que foi exatamente o que passou despercebido por ~88 dias em 2026-08-11.
+  tracked-files:
+    name: Tracked File Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check tracked files for dumps, keys and oversized blobs
+        run: bash scripts/ci/check-tracked-secrets.sh
+
   secret-scan:
     name: Secret Scanner
+    # Mantido no gatilho original (semanal / manual). Os novos gatilhos pull_request e
+    # push foram adicionados para o job tracked-files acima; nao mudamos o alcance
+    # deste job no mesmo PR.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,6 +55,7 @@ jobs:
 
   dependency-audit:
     name: Dependency Audit Advisory
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
