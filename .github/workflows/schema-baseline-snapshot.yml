@@ -60,7 +60,8 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update
           sudo apt-get install --yes postgresql-client-17
-          pg_dump --version | grep -q '17\.'
+          /usr/lib/postgresql/17/bin/pg_dump --version | grep -q '17\.'
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
 
       - name: Export schema and catalog fingerprint
         env:
