@@ -60,10 +60,17 @@ jobs:
           branch_name: preview/pr-${{ github.event.pull_request.number }}
           api_key: ${{ secrets.NEON_API_KEY }}
 
-      - name: Run Migrations
-        env:
-          DATABASE_URL: ${{ steps.create-branch.outputs.db_url_pooled }}
-        run: pnpm db:migrate
+      # Migrations desabilitadas ate o baseline existir (specs/limpeza-consolidacao, F5).
+      #
+      # A branch de preview e criada a partir de producao, entao ja contem as 343
+      # tabelas. Rodar `drizzle-kit migrate` aqui tenta aplicar as 14 migrations do
+      # journal sobre um schema que ja as tem — inclusive DROP/CREATE POLICY. Este
+      # step falhou em todas as execucoes recentes; nao era flakiness, era o comando
+      # fazendo o que nao devia. Ver scripts/db-guard.mjs.
+      #
+      # Quando o baseline estiver verificado, o preview deve passar a nascer de uma
+      # branch VAZIA e aplicar o baseline — que e o teste continuo de que ele esta
+      # completo — e nao de uma copia de producao.
 
       - name: Deploy Preview Worker
         id: deploy
