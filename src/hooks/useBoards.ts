@@ -2,12 +2,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { boardsApi } from "@/api/v2";
 import type { Board } from "@/types/boards";
-
-export const BOARDS_QUERY_KEY = ["boards"] as const;
+import { useAuth } from "@/hooks/useAuth";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 export function useBoards() {
+  const { organizationId } = useAuth();
   return useQuery({
-    queryKey: BOARDS_QUERY_KEY,
+    queryKey: boardQueryKeys.list(organizationId ?? "pending"),
     queryFn: async () => {
       const result = await boardsApi.list(false);
       return (result.data ?? []) as unknown as Board[];
@@ -15,17 +16,19 @@ export function useBoards() {
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
     refetchOnWindowFocus: false,
+    enabled: Boolean(organizationId),
   });
 }
 
 export function useBoard(id: string | undefined) {
+  const { organizationId } = useAuth();
   return useQuery({
-    queryKey: ["boards", id],
+    queryKey: boardQueryKeys.detail(organizationId ?? "pending", id ?? "pending"),
     queryFn: async () => {
       const result = await boardsApi.get(id!);
       return result.data as unknown as Board;
     },
-    enabled: !!id,
+    enabled: Boolean(id && organizationId),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
     refetchOnWindowFocus: false,
@@ -34,6 +37,8 @@ export function useBoard(id: string | undefined) {
 
 export function useCreateBoard() {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const listKey = boardQueryKeys.list(organizationId ?? "pending");
 
   return useMutation({
     mutationFn: async (data: {
@@ -46,7 +51,7 @@ export function useCreateBoard() {
       return result.data as unknown as Board;
     },
     onSuccess: (board) => {
-      queryClient.setQueryData(BOARDS_QUERY_KEY, (old: Board[] | undefined) =>
+      queryClient.setQueryData(listKey, (old: Board[] | undefined) =>
         old ? [board, ...old] : [board],
       );
       toast.success("Board criado com sucesso!");
@@ -59,6 +64,8 @@ export function useCreateBoard() {
 
 export function useUpdateBoard() {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const orgId = organizationId ?? "pending";
 
   return useMutation({
     mutationFn: async ({ id, ...data }: { id: string } & Record<string, unknown>) => {
@@ -66,10 +73,10 @@ export function useUpdateBoard() {
       return result.data as unknown as Board;
     },
     onSuccess: (board, variables) => {
-      queryClient.setQueryData(BOARDS_QUERY_KEY, (old: Board[] | undefined) =>
+      queryClient.setQueryData(boardQueryKeys.list(orgId), (old: Board[] | undefined) =>
         old ? old.map((b) => (b.id === board.id ? { ...b, ...board } : b)) : old,
       );
-      queryClient.setQueryData(["boards", board.id], (old: Board | undefined) =>
+      queryClient.setQueryData(boardQueryKeys.detail(orgId, board.id), (old: Board | undefined) =>
         old ? { ...old, ...board } : board,
       );
       if ("name" in variables) {
@@ -84,6 +91,8 @@ export function useUpdateBoard() {
 
 export function useDeleteBoard() {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const orgId = organizationId ?? "pending";
 
   return useMutation({
     mutationFn: async (id: string) => {
@@ -91,7 +100,7 @@ export function useDeleteBoard() {
       return id;
     },
     onSuccess: (id) => {
-      queryClient.setQueryData(BOARDS_QUERY_KEY, (old: Board[] | undefined) =>
+      queryClient.setQueryData(boardQueryKeys.list(orgId), (old: Board[] | undefined) =>
         old ? old.filter((b) => b.id !== id) : old,
       );
       toast.success("Board arquivado.");

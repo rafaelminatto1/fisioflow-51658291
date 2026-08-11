@@ -3,7 +3,7 @@
 ## Stack canônica
 
 - Neon Postgres 17 + Hyperdrive + Drizzle ORM (Worker via `pg`)
-- Cloudflare Workers (Hono) — `apps/api/`, `compatibility_date = 2026-05-14`
+- Cloudflare Workers (Hono) — `apps/api/`, `compatibility_date = 2026-06-06`
 - React 19.2 + Vite 8.0.13 + Tailwind v4 + Shadcn/Radix — `src/` (dashboard) + `apps/web/`
 - Auth: Neon Auth (JWT, JWKS); logout via POST `/sign-out` (não `keepalive`)
 - 100% Cloudflare + Neon — Firebase removido completamente

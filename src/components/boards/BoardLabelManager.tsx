@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { boardLabelsApi } from "@/api/v2";
 import type { BoardLabel } from "@/types/boards";
 import { LABEL_PRESET_COLORS } from "@/types/boards";
+import { useAuth } from "@/hooks/useAuth";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 interface BoardLabelManagerProps {
   boardId: string;
@@ -40,15 +42,17 @@ const DEFAULT_FORM: LabelFormState = {
 
 export function BoardLabelManager({ boardId, open, onOpenChange }: BoardLabelManagerProps) {
   const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const labelsKey = boardQueryKeys.labels(organizationId ?? "pending", boardId);
   const [form, setForm] = useState<LabelFormState>(DEFAULT_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [customColor, setCustomColor] = useState("");
 
   const { data, isLoading } = useQuery({
-    queryKey: ["boards", boardId, "labels"],
+    queryKey: labelsKey,
     queryFn: () => boardLabelsApi.list(boardId),
-    enabled: open && !!boardId,
+    enabled: open && Boolean(boardId && organizationId),
   });
 
   const labels: BoardLabel[] = (data?.data ?? []) as BoardLabel[];
@@ -57,7 +61,7 @@ export function BoardLabelManager({ boardId, open, onOpenChange }: BoardLabelMan
     mutationFn: (d: { name: string; color: string; description?: string }) =>
       boardLabelsApi.create(boardId, d),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["boards", boardId, "labels"] });
+      queryClient.invalidateQueries({ queryKey: labelsKey });
       setForm(DEFAULT_FORM);
       setEditingId(null);
     },
@@ -67,7 +71,7 @@ export function BoardLabelManager({ boardId, open, onOpenChange }: BoardLabelMan
     mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
       boardLabelsApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["boards", boardId, "labels"] });
+      queryClient.invalidateQueries({ queryKey: labelsKey });
       setForm(DEFAULT_FORM);
       setEditingId(null);
     },
@@ -76,7 +80,7 @@ export function BoardLabelManager({ boardId, open, onOpenChange }: BoardLabelMan
   const deleteMutation = useMutation({
     mutationFn: (id: string) => boardLabelsApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["boards", boardId, "labels"] });
+      queryClient.invalidateQueries({ queryKey: labelsKey });
       setDeleteId(null);
     },
   });

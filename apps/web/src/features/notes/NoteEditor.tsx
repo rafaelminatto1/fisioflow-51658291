@@ -38,13 +38,6 @@ const permissionText: Record<NotePermission, string> = {
   manage: 'Gerencia o acesso',
 };
 
-const taskStyles: Record<NoteLinkedTask['status'], string> = {
-  todo: 'border-muted-foreground/40 text-muted-foreground',
-  'in-progress': 'border-primary bg-primary/5 text-primary',
-  done: 'border-accent/40 bg-accent/10 text-accent-foreground',
-  archived: 'border-border bg-muted text-muted-foreground',
-};
-
 const kindLabel: Record<NoteBlockViewModel['type'] | NoteEditorProps['viewModel']['kind'], string> =
   {
     paragraph: 'Texto',
@@ -63,6 +56,7 @@ const kindLabel: Record<NoteBlockViewModel['type'] | NoteEditorProps['viewModel'
 
 export function NoteEditor({
   viewModel,
+  sidebarActions,
   onCreateTask,
   onInsert,
   onOpenBacklink,
@@ -114,6 +108,15 @@ export function NoteEditor({
           </span>
           <button
             type="button"
+            onClick={() => setIsContextOpen((open) => !open)}
+            className="rounded-md p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+            aria-label={isContextOpen ? 'Ocultar contexto da nota' : 'Abrir contexto da nota'}
+            aria-expanded={isContextOpen}
+          >
+            <Tags className="size-4" />
+          </button>
+          <button
+            type="button"
             onClick={onOpenHistory}
             className="rounded-md p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
             aria-label="Abrir histórico de versões"
@@ -145,10 +148,10 @@ export function NoteEditor({
       </header>
 
       <div
-        className={`grid min-h-[calc(100vh-4rem)] grid-cols-1 ${isContextOpen ? 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}
+        className={`grid min-h-[calc(100vh-4rem)] grid-cols-1 lg:h-[calc(100vh-4rem)] lg:min-h-0 ${isContextOpen ? 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]' : ''}`}
       >
-        <main className="min-w-0 px-5 py-8 sm:px-10 lg:px-[clamp(2.5rem,8vw,9rem)] xl:py-12">
-          <div className="mx-auto max-w-3xl">
+        <main className="min-w-0 px-5 py-8 sm:px-8 lg:overflow-y-auto xl:py-12">
+          <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent-foreground">
                 <Sparkles className="size-3.5" />
@@ -255,6 +258,7 @@ export function NoteEditor({
         {isContextOpen ? (
           <NoteContextPanel
             {...viewModel}
+            sidebarActions={sidebarActions}
             onCreateTask={onCreateTask}
             onOpenBacklink={onOpenBacklink}
             onOpenPatient={onOpenPatient}
@@ -265,16 +269,6 @@ export function NoteEditor({
           />
         ) : null}
       </div>
-
-      <button
-        type="button"
-        onClick={() => setIsContextOpen((open) => !open)}
-        className="fixed right-4 bottom-4 left-4 z-30 mx-auto inline-flex w-fit max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-sm font-bold shadow-lg backdrop-blur transition hover:bg-muted lg:hidden"
-        aria-expanded={isContextOpen}
-      >
-        <UsersRound className="size-4 text-primary" />
-        Contexto
-      </button>
     </section>
   );
 }
@@ -369,11 +363,13 @@ function NoteContextPanel({
   activeTab,
   onChangeTab,
   patient,
+  sidebarActions,
 }: NoteEditorProps['viewModel'] &
   Pick<
     NoteEditorProps,
     'onCreateTask' | 'onOpenBacklink' | 'onOpenPatient' | 'onOpenTask' | 'onToggleTask'
   > & {
+    sidebarActions?: React.ReactNode;
     activeTab: 'overview' | 'outline' | 'links' | 'tasks' | 'access';
     onChangeTab: (tab: 'overview' | 'outline' | 'links' | 'tasks' | 'access') => void;
   }) {
@@ -386,8 +382,14 @@ function NoteContextPanel({
   ];
 
   return (
-    <aside className="border-t border-border bg-card px-5 py-6 lg:border-t-0 lg:border-l">
+    <aside className="border-t border-border bg-card px-5 py-6 lg:h-full lg:overflow-y-auto lg:border-t-0 lg:border-l">
       <div className="mx-auto max-w-md space-y-5 lg:mx-0">
+        {sidebarActions ? (
+          <section aria-label="Ações da nota">
+            <PanelHeading label="Ações" icon={Sparkles} />
+            <div className="mt-3 grid grid-cols-2 gap-2">{sidebarActions}</div>
+          </section>
+        ) : null}
         <div
           className="-mx-1 flex gap-1 overflow-x-auto border-b border-border pb-2"
           role="tablist"
@@ -566,9 +568,7 @@ function PropertyPill({
   return (
     <span
       className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ${
-        tone === 'patient'
-          ? 'bg-primary/10 text-primary'
-          : 'bg-muted text-muted-foreground'
+        tone === 'patient' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
       }`}
     >
       <Icon className="size-3.5 shrink-0" />
@@ -605,7 +605,11 @@ function LinkedTask({
           className="mt-[3px] rounded-sm text-muted-foreground hover:text-accent"
           aria-label={done ? 'Marcar tarefa como pendente' : 'Concluir tarefa'}
         >
-          {done ? <CheckCircle2 className="size-[18px] text-emerald-500" /> : <Circle className="size-[18px]" />}
+          {done ? (
+            <CheckCircle2 className="size-[18px] text-emerald-500" />
+          ) : (
+            <Circle className="size-[18px]" />
+          )}
         </button>
         <button
           type="button"
@@ -619,7 +623,9 @@ function LinkedTask({
           </span>
           <span className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
             {task.dueLabel ? (
-              <span className={`inline-flex items-center gap-1 ${task.status === 'todo' && task.dueLabel.includes('atrasada') ? 'text-destructive' : ''}`}>
+              <span
+                className={`inline-flex items-center gap-1 ${task.status === 'todo' && task.dueLabel.includes('atrasada') ? 'text-destructive' : ''}`}
+              >
                 {task.dueLabel}
               </span>
             ) : null}

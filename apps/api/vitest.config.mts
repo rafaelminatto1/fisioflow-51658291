@@ -30,10 +30,21 @@ export default defineConfig({
         },
       },
       {
-        plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.test.toml" } })],
+        plugins: [
+          cloudflareTest({ wrangler: { configPath: "./wrangler.test.toml" } }),
+        ],
         test: {
           name: "workers",
           include: workersTest,
+        },
+      },
+      {
+        test: {
+          name: "integration",
+          environment: "node",
+          include: ["src/integration/**/*.integration.test.ts"],
+          testTimeout: CONTENTION_TIMEOUT_MS,
+          hookTimeout: CONTENTION_TIMEOUT_MS,
         },
       },
     ],
