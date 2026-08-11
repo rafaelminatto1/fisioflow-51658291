@@ -90,6 +90,10 @@ export type ExerciseIndexRow = {
   tips: string | null;
   precautions: string | null;
   benefits: string | null;
+  pathologies_contraindicated?: string[] | null;
+  icd10_codes?: string[] | null;
+  is_public?: boolean;
+  organization_id?: string | null;
 };
 
 export function buildExerciseDoc(row: ExerciseIndexRow): string {
@@ -106,6 +110,9 @@ export function buildExerciseDoc(row: ExerciseIndexRow): string {
   if (row.benefits) parts.push(`\n## Benefícios Clínicos\n${row.benefits}`);
   if (row.tips) parts.push(`\n## Dicas Clínicas\n${row.tips}`);
   if (row.precautions) parts.push(`\n## Precauções\n${row.precautions}`);
+  if (row.pathologies_contraindicated?.length)
+    parts.push(`\n## Contraindicações estruturadas\n${row.pathologies_contraindicated.join(", ")}`);
+  if (row.icd10_codes?.length) parts.push(`**CID-10:** ${row.icd10_codes.join(", ")}`);
   return parts.join("\n");
 }
 
@@ -119,6 +126,10 @@ export type ProtocolIndexRow = {
   contraindications: string | null;
   evidence_level: string | null;
   protocol_type: string | null;
+  is_public?: boolean;
+  organization_id?: string | null;
+  phases?: unknown;
+  restrictions?: unknown;
 };
 
 export function buildProtocolDoc(row: ProtocolIndexRow): string {
@@ -130,6 +141,7 @@ export function buildProtocolDoc(row: ProtocolIndexRow): string {
   if (row.description) parts.push(`\n## Descrição do Protocolo\n${row.description}`);
   if (row.objectives) parts.push(`\n## Objetivos\n${row.objectives}`);
   if (row.contraindications) parts.push(`\n## Contraindicações\n${row.contraindications}`);
+  if (row.restrictions) parts.push(`\n## Restrições estruturadas\n${JSON.stringify(row.restrictions)}`);
   return parts.join("\n");
 }
 
@@ -140,7 +152,9 @@ export async function indexExercise(env: Env, exerciseId: string): Promise<void>
     `SELECT e.id, e.name, e.description, e.instructions,
             ec.name AS category, e.difficulty,
             e.muscles_primary, e.muscles_secondary, e.body_parts,
-            e.tips, e.precautions, e.benefits
+            e.tips, e.precautions, e.benefits,
+            e.pathologies_contraindicated, e.icd10_codes,
+            e.is_public, e.organization_id
      FROM exercises e
      LEFT JOIN exercise_categories ec ON ec.id = e.category_id
      WHERE e.id = $1 AND e.is_active = true`,
@@ -156,11 +170,19 @@ export async function indexExercise(env: Env, exerciseId: string): Promise<void>
     base,
     buildExerciseDoc(row),
     { status: "current", sourceType: "exercise", specialty: row.category ?? undefined },
-    { source: "exercises", id: row.id, title: row.name, category: row.category ?? "" },
+    {
+      source: "exercise",
+      id: row.id,
+      title: row.name,
+      category: row.category ?? "",
+      scope: row.organization_id ? "organization" : "global",
+      organizationId: row.organization_id ?? undefined,
+      visibility: row.is_public ? "public" : "clinical_internal",
+    },
   );
   await cleanupOldChunks(env, base, files.length);
   await uploadChunks(env, files);
-  await setChunkCount(env, base, "exercises", files.length);
+  await setChunkCount(env, base, "exercise", files.length);
 }
 
 export async function syncExerciseToIndex(env: Env, exerciseId: string): Promise<void> {
@@ -176,9 +198,10 @@ export async function indexProtocol(env: Env, protocolId: string): Promise<void>
   const pool = createPool(env);
   const res = await pool.query<ProtocolIndexRow>(
     `SELECT id, name, description, condition_name, weeks_total,
-            objectives, contraindications, evidence_level, protocol_type
+            objectives, contraindications, evidence_level, protocol_type,
+            is_public, organization_id, phases, restrictions
      FROM exercise_protocols
-     WHERE id = $1`,
+     WHERE id = $1 AND is_active = true`,
     [protocolId],
   );
   const row = res.rows[0];
@@ -191,11 +214,19 @@ export async function indexProtocol(env: Env, protocolId: string): Promise<void>
     base,
     buildProtocolDoc(row),
     { status: "current", sourceType: "protocol", specialty: row.protocol_type ?? undefined },
-    { source: "protocols", id: row.id, title: row.name, condition: row.condition_name ?? "" },
+    {
+      source: "protocol",
+      id: row.id,
+      title: row.name,
+      condition: row.condition_name ?? "",
+      scope: row.organization_id ? "organization" : "global",
+      organizationId: row.organization_id ?? undefined,
+      visibility: row.is_public ? "public" : "clinical_internal",
+    },
   );
   await cleanupOldChunks(env, base, files.length);
   await uploadChunks(env, files);
-  await setChunkCount(env, base, "protocols", files.length);
+  await setChunkCount(env, base, "protocol", files.length);
 }
 
 export async function syncProtocolToIndex(env: Env, protocolId: string): Promise<void> {
@@ -209,10 +240,19 @@ export async function syncProtocolToIndex(env: Env, protocolId: string): Promise
 export async function indexWiki(env: Env, wikiId: string): Promise<void> {
   if (!env.AI_SEARCH?.items) return;
   const pool = createPool(env);
-  const res = await pool.query<{ id: string; title: string; content: string | null; category: string | null }>(
-    `SELECT id, title, LEFT(content, 3000) AS content, category
+  const res = await pool.query<{
+    id: string;
+    title: string;
+    content: string | null;
+    category: string | null;
+    is_public: boolean;
+    patient_visible: boolean;
+    organization_id: string | null;
+  }>(
+    `SELECT id, title, LEFT(content, 3000) AS content, category,
+            is_public, patient_visible, organization_id
      FROM wiki_pages
-     WHERE id = $1`,
+     WHERE id = $1 AND is_published = true AND deleted_at IS NULL`,
     [wikiId],
   );
   const row = res.rows[0];
@@ -225,7 +265,15 @@ export async function indexWiki(env: Env, wikiId: string): Promise<void> {
     base,
     buildWikiIndexDoc(row),
     { status: "current", sourceType: "wiki", specialty: row.category ?? undefined },
-    { source: "wiki", id: row.id, title: row.title, category: row.category ?? "" },
+    {
+      source: "wiki",
+      id: row.id,
+      title: row.title,
+      category: row.category ?? "",
+      scope: row.organization_id ? "organization" : "global",
+      organizationId: row.organization_id ?? undefined,
+      visibility: row.patient_visible ? "patient_visible" : row.is_public ? "public" : "clinical_internal",
+    },
   );
   await cleanupOldChunks(env, base, files.length);
   await uploadChunks(env, files);

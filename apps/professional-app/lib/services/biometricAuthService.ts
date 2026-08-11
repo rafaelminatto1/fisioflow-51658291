@@ -1,11 +1,12 @@
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
+import * as Crypto from "expo-crypto";
 import { auditLogger } from "./auditLogger";
 import { fetchApi } from "@/lib/api";
 
 const BIOMETRIC_KEY = "fisioflow_biometric_enabled";
 const PIN_KEY = "fisioflow_fallback_pin";
+const PIN_SALT_KEY = "fisioflow_fallback_pin_salt";
 const DEVICE_ID_KEY = "fisioflow_device_id";
 
 export interface BiometricConfig {
@@ -18,6 +19,16 @@ class BiometricAuthService {
   private static instance: BiometricAuthService;
 
   private constructor() {}
+
+  private async hashPin(userId: string, pin: string, salt?: string): Promise<{ hash: string; salt: string }> {
+    const effectiveSalt = salt ?? Crypto.randomUUID();
+    const hash = await Crypto.digestStringAsync(
+      Crypto.CryptoDigestAlgorithm.SHA256,
+      `${userId}:${effectiveSalt}:${pin}`,
+      { encoding: Crypto.CryptoEncoding.HEX },
+    );
+    return { hash, salt: effectiveSalt };
+  }
 
   static getInstance(): BiometricAuthService {
     if (!BiometricAuthService.instance) {
@@ -83,29 +94,22 @@ class BiometricAuthService {
       // Save to secure store
       await SecureStore.setItemAsync(`${BIOMETRIC_KEY}_${userId}`, "true");
       if (pin) {
-        await SecureStore.setItemAsync(`${PIN_KEY}_${userId}`, pin);
+        const { hash, salt } = await this.hashPin(userId, pin);
+        await SecureStore.setItemAsync(`${PIN_KEY}_${userId}`, hash);
+        await SecureStore.setItemAsync(`${PIN_SALT_KEY}_${userId}`, salt);
       }
 
       // Generate device ID for trusted devices
       let deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
       if (!deviceId) {
-        deviceId = Math.random().toString(36).substring(2, 15);
+        deviceId = Crypto.randomUUID();
         await SecureStore.setItemAsync(DEVICE_ID_KEY, deviceId);
       }
 
       // Save to API
-      // Trilha em `security_events` via /api/security/devices. A rota antiga
-      // (/api/settings/security) não existia: o catch engolia um 404 constante.
-      await fetchApi("/api/security/devices", {
+      await fetchApi("/api/trusted-devices", {
         method: "POST",
-        data: {
-          device: {
-            id: deviceId,
-            platform: Platform.OS,
-            addedAt: new Date().toISOString(),
-          },
-          biometricsEnabled: true,
-        },
+        data: { deviceId, capabilities: ["notes.read", "notes.write"], leaseDays: 30 },
       }).catch((err) => console.log("Failed to save biometric settings to server", err));
 
       // Audit log
@@ -130,13 +134,14 @@ class BiometricAuthService {
     try {
       await SecureStore.deleteItemAsync(`${BIOMETRIC_KEY}_${userId}`);
       await SecureStore.deleteItemAsync(`${PIN_KEY}_${userId}`);
+      await SecureStore.deleteItemAsync(`${PIN_SALT_KEY}_${userId}`);
 
       const deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
 
       // Remove from API
       if (deviceId) {
-        await fetchApi(`/api/security/devices/${encodeURIComponent(deviceId)}`, {
-          method: "DELETE",
+        await fetchApi(`/api/trusted-devices/${encodeURIComponent(deviceId)}/revoke`, {
+          method: "POST",
         }).catch((err) => console.log("Failed to remove biometric device from server", err));
       }
 
@@ -170,6 +175,12 @@ class BiometricAuthService {
       });
 
       if (result.success) {
+        const deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+        if (deviceId) {
+          await fetchApi(`/api/trusted-devices/${encodeURIComponent(deviceId)}/touch`, {
+            method: "POST",
+          }).catch((error) => console.log("Failed to refresh trusted device lease", error));
+        }
         // Log access if reason implies PHI
         if (
           reason.toLowerCase().includes("prontuário") ||
@@ -192,7 +203,20 @@ class BiometricAuthService {
   async verifyPin(userId: string, pin: string): Promise<boolean> {
     try {
       const savedPin = await SecureStore.getItemAsync(`${PIN_KEY}_${userId}`);
-      return savedPin === pin;
+      if (!savedPin) return false;
+
+      const salt = await SecureStore.getItemAsync(`${PIN_SALT_KEY}_${userId}`);
+      // Migrate legacy plaintext PINs on the first successful verification.
+      if (!salt && savedPin === pin) {
+        const migrated = await this.hashPin(userId, pin);
+        await SecureStore.setItemAsync(`${PIN_KEY}_${userId}`, migrated.hash);
+        await SecureStore.setItemAsync(`${PIN_SALT_KEY}_${userId}`, migrated.salt);
+        return true;
+      }
+
+      if (!salt) return false;
+      const { hash } = await this.hashPin(userId, pin, salt);
+      return hash === savedPin;
     } catch (error) {
       console.error("Error verifying PIN:", error);
       return false;

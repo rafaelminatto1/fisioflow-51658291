@@ -593,6 +593,13 @@ app.patch("/:id", requireAuth, async (c) => {
     const user = c.get("user");
     const body = await c.req.json();
     const db = createPool(c.env, DEFAULT_TIMEOUTS.mutation, "read");
+    const expectedTaskVersion = body.expected_task_version;
+    if (
+      expectedTaskVersion !== undefined &&
+      (!Number.isInteger(expectedTaskVersion) || expectedTaskVersion < 1)
+    ) {
+      return c.json({ error: "Versão da tarefa inválida" }, 400);
+    }
 
     // Map frontend field 'references' to DB column 'task_references'
     if ("references" in body && !("task_references" in body))
@@ -656,7 +663,7 @@ app.patch("/:id", requireAuth, async (c) => {
 
     // Snapshot before state for automation diffing
     const beforeRes = await db.query(
-      `SELECT status, column_id, board_id, label_ids, checklists, responsavel_id, dependencies
+      `SELECT status, column_id, board_id, label_ids, checklists, responsavel_id, dependencies, task_version
        FROM tarefas WHERE id = $1 AND organization_id = $2`,
       [id, user.organizationId],
     );
@@ -691,13 +698,25 @@ app.patch("/:id", requireAuth, async (c) => {
     }
 
     sets.push(`updated_at = NOW()`);
+    if (expectedTaskVersion !== undefined) sets.push(`task_version = task_version + 1`);
     params.push(id, user.organizationId);
+    const expectedVersionClause =
+      expectedTaskVersion === undefined ? "" : ` AND task_version = $${params.length + 1}`;
+    if (expectedTaskVersion !== undefined) params.push(expectedTaskVersion);
 
     const result = await db.query(
-      `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++} RETURNING *, task_references as references`,
+      `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++}${expectedVersionClause} RETURNING *, task_references as references`,
       params,
     );
-    if (!result.rowCount) return c.json({ error: "Not found" }, 404);
+    if (!result.rowCount) {
+      if (expectedTaskVersion !== undefined && taskBefore) {
+        return c.json(
+          { error: "A tarefa foi alterada em outra sessão", code: "TASK_VERSION_CONFLICT" },
+          409,
+        );
+      }
+      return c.json({ error: "Not found" }, 404);
+    }
     const taskAfter = result.rows[0] as Record<string, unknown>;
 
     // Fire automations asynchronously (non-blocking)
@@ -903,8 +922,62 @@ app.post("/bulk", requireAuth, async (c) => {
   };
   const db = createPool(c.env, DEFAULT_TIMEOUTS.mutation, "read");
 
-  await Promise.all(
-    updates.map(({ id, ...fields }) => {
+  if (!Array.isArray(updates) || updates.length === 0 || updates.some(({ id }) => !isUuid(id))) {
+    return c.json({ error: "Atualizações inválidas" }, 400);
+  }
+
+  const isBoardReorder = updates.some(
+    (update) => "order_index" in update || "column_id" in update,
+  );
+  if (
+    isBoardReorder &&
+    updates.some(
+      ({ order_index }) =>
+        order_index !== undefined && (!Number.isInteger(order_index) || order_index < 0),
+    )
+  ) {
+    return c.json({ error: "Posições inválidas" }, 400);
+  }
+
+  if (isBoardReorder) {
+    const taskIds = updates.map(({ id }) => id);
+    const tasks = await db.query(
+      `SELECT id, board_id
+         FROM tarefas
+        WHERE id = ANY($1::uuid[]) AND organization_id = $2`,
+      [taskIds, user.organizationId],
+    );
+    if (tasks.rows.length !== taskIds.length) {
+      return c.json({ error: "Uma ou mais tarefas não foram encontradas" }, 404);
+    }
+
+    const boardIds = new Set(tasks.rows.map(({ board_id }) => board_id));
+    if (boardIds.size !== 1 || boardIds.has(null)) {
+      return c.json({ error: "As tarefas devem pertencer ao mesmo board" }, 409);
+    }
+    const [boardId] = boardIds;
+    const targetColumnIds = Array.from(
+      new Set(
+        updates
+          .map(({ column_id }) => column_id)
+          .filter((columnId): columnId is string => typeof columnId === "string"),
+      ),
+    );
+    if (targetColumnIds.length > 0) {
+      const columns = await db.query(
+        `SELECT bc.id
+           FROM board_columns bc
+           JOIN boards b ON b.id = bc.board_id
+          WHERE bc.id = ANY($1::uuid[]) AND bc.board_id = $2 AND b.organization_id = $3`,
+        [targetColumnIds, boardId, user.organizationId],
+      );
+      if (columns.rows.length !== targetColumnIds.length) {
+        return c.json({ error: "A coluna de destino não pertence ao board" }, 409);
+      }
+    }
+  }
+
+  const queries = updates.map(({ id, ...fields }) => {
       const sets: string[] = ["updated_at = NOW()"];
       const params: unknown[] = [];
       let idx = 1;
@@ -929,12 +1002,19 @@ app.post("/bulk", requireAuth, async (c) => {
         params.push(fields.column_id);
       }
       params.push(id, user.organizationId);
-      return db.query(
-        `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++}`,
-        params,
-      );
-    }),
-  );
+      return {
+        text: `UPDATE tarefas SET ${sets.join(", ")} WHERE id = $${idx++} AND organization_id = $${idx++}`,
+        values: params,
+      };
+    });
+
+  if (typeof db.transaction === "function") {
+    await db.transaction(queries);
+  } else {
+    // Compatibility for legacy/test database adapters. Production pools expose
+    // transaction(), which keeps board reorders atomic.
+    await Promise.all(queries.map((query) => db.query(query.text, query.values)));
+  }
 
   return c.json({ ok: true });
 });

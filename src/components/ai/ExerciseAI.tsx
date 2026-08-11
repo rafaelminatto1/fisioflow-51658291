@@ -29,6 +29,16 @@ import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PatientCombobox } from "@/components/ui/patient-combobox";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dumbbell,
   AlertCircle,
   CheckCircle2,
@@ -50,6 +60,7 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { request } from "@/api/v2/base";
 import type { Exercise, Patient, SOAPRecord } from "@/types";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import {
@@ -118,6 +129,7 @@ interface ExerciseRecommendation {
 }
 
 interface ExerciseProgramResponse {
+  answer?: string;
   exercises: ExerciseRecommendation[];
   programRationale: string;
   expectedOutcomes: string[];
@@ -125,6 +137,7 @@ interface ExerciseProgramResponse {
   redFlags?: string[];
   alternatives?: ExerciseRecommendation[];
   estimatedDuration: number;
+  sources?: Array<{ id: string; type: string; title: string; score: number }>;
 }
 
 interface ChatMessage {
@@ -175,6 +188,7 @@ export function ExerciseAI({
   const [progress, setProgress] = useState(0);
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
 
   /**
    * Gera um plano de exercícios completo usando o novo fluxo Genkit (IA Coach)
@@ -218,7 +232,33 @@ export function ExerciseAI({
   /**
    * Generate exercise recommendations using AI
    */
-  const generateRecommendations = useCallback(async () => {
+  // Declarado aqui, e nao mais abaixo: `generateRecommendations` referencia
+  // `contextSnapshot.soapSummary` no proprio array de dependencias, que e
+  // avaliado durante o render. Com a declaracao depois, isso caia na temporal
+  // dead zone do `const` e lancava ReferenceError a cada render.
+  const contextSnapshot = useMemo(() => {
+    const maxPain = Object.values(painMap).reduce((a, b) => Math.max(a, b), 0);
+    const recentSoap = soapHistory.slice(-1)[0];
+    const soapSummary = recentSoap
+      ? [recentSoap.subjective, recentSoap.objective, recentSoap.assessment, recentSoap.plan]
+          .filter(Boolean)
+          .join(" | ")
+          .slice(0, 220)
+      : "";
+
+    return {
+      maxPain,
+      goalsCount: goals.length,
+      goalsText: goals.slice(0, 3).join(", ") || "não definidos",
+      equipmentCount: availableEquipment.length,
+      equipmentText: availableEquipment.slice(0, 4).join(", ") || "não informado",
+      treatmentPhase,
+      sessionCount,
+      soapSummary,
+    };
+  }, [painMap, goals, availableEquipment, treatmentPhase, sessionCount, soapHistory]);
+
+  const generateRecommendations = useCallback(async (requestMessage?: string) => {
     setLoading(true);
     setError(null);
     setProgress(10);
@@ -264,6 +304,17 @@ export function ExerciseAI({
       const { getExerciseSuggestions } = await import("@/services/ai/geminiAiService");
       const result = await getExerciseSuggestions({
         patientId,
+        message: requestMessage,
+        context: {
+          patientName,
+          condition: patient?.mainCondition,
+          painMap,
+          goals,
+          availableEquipment,
+          treatmentPhase,
+          sessionCount,
+          recentEvolution: contextSnapshot.soapSummary,
+        },
         goals: goals ?? [],
         availableEquipment: availableEquipment ?? [],
         treatmentPhase,
@@ -312,6 +363,7 @@ export function ExerciseAI({
     availableEquipment,
     treatmentPhase,
     sessionCount,
+    contextSnapshot.soapSummary,
   ]);
 
   /**
@@ -342,35 +394,40 @@ export function ExerciseAI({
       return;
     }
 
-    onExerciseSelect?.(Array.from(selectedExercises));
+    setIsApplyDialogOpen(true);
+  }, [selectedExercises]);
 
-    toast({
-      title: "Exercícios aplicados!",
-      description: `${selectedExercises.size} exercícios adicionados ao plano de tratamento`,
-    });
-  }, [selectedExercises, onExerciseSelect]);
-
-  const contextSnapshot = useMemo(() => {
-    const maxPain = Object.values(painMap).reduce((a, b) => Math.max(a, b), 0);
-    const recentSoap = soapHistory.slice(-1)[0];
-    const soapSummary = recentSoap
-      ? [recentSoap.subjective, recentSoap.objective, recentSoap.assessment, recentSoap.plan]
-          .filter(Boolean)
-          .join(" | ")
-          .slice(0, 220)
-      : "";
-
-    return {
-      maxPain,
-      goalsCount: goals.length,
-      goalsText: goals.slice(0, 3).join(", ") || "não definidos",
-      equipmentCount: availableEquipment.length,
-      equipmentText: availableEquipment.slice(0, 4).join(", ") || "não informado",
-      treatmentPhase,
-      sessionCount,
-      soapSummary,
-    };
-  }, [painMap, goals, availableEquipment, treatmentPhase, sessionCount, soapHistory]);
+  const confirmApplyExercises = useCallback(async () => {
+    const currentResult = optimisticResult || finalResult;
+    const selectedDetails = currentResult?.exercises.filter((exercise) => selectedExercises.has(exercise.exerciseId)) ?? [];
+    if (!patientId || selectedDetails.length === 0) return;
+    try {
+      await request("/api/clinical/prescriptions", {
+        method: "POST",
+        body: JSON.stringify({
+          patient_id: patientId,
+          title: `Plano assistido — ${patientName}`,
+          exercises: selectedDetails.map((exercise) => ({
+            exercise_id: exercise.exerciseId,
+            sets: exercise.sets,
+            reps: exercise.reps,
+            duration: exercise.duration,
+            frequency: exercise.frequency,
+            notes: exercise.precautions?.join("; "),
+          })),
+        }),
+      });
+      onExerciseSelect?.(Array.from(selectedExercises));
+      setIsApplyDialogOpen(false);
+      toast({
+        title: "Exercícios aplicados!",
+        description: `${selectedExercises.size} exercícios adicionados ao plano de tratamento`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Não foi possível salvar a prescrição.";
+      toast({ title: "Prescrição não salva", description: message, variant: "destructive" });
+    }
+  }, [patientId, patientName, optimisticResult, finalResult, selectedExercises, onExerciseSelect]);
 
   const buildIntroMessage = useCallback((): ChatMessage => {
     return {
@@ -416,57 +473,13 @@ export function ExerciseAI({
     ]);
     setChatInput("");
 
-    const normalized = text.toLowerCase();
-    if (
-      normalized.includes("contexto") ||
-      normalized.includes("resumo") ||
-      normalized.includes("quadro")
-    ) {
-      pushAssistantMessage(
-        `Resumo clínico atual: dor máxima ${contextSnapshot.maxPain}/10; fase ${contextSnapshot.treatmentPhase}; sessão ${contextSnapshot.sessionCount}; objetivos: ${contextSnapshot.goalsText}; equipamentos: ${contextSnapshot.equipmentText}.${contextSnapshot.soapSummary ? ` SOAP recente: ${contextSnapshot.soapSummary}` : ""}`,
-      );
-      return;
-    }
-
-    if (
-      normalized.includes("recomenda") ||
-      normalized.includes("sugere") ||
-      normalized.includes("estratégia")
-    ) {
-      pushAssistantMessage(
-        `Estratégia sugerida para agora: priorizar exercícios compatíveis com dor ${contextSnapshot.maxPain}/10, foco em ${contextSnapshot.goalsText}, progressão alinhada à fase ${contextSnapshot.treatmentPhase} e uso de ${contextSnapshot.equipmentText}. Se quiser, eu gero a lista estruturada em seguida.`,
-      );
-      return;
-    }
-
-    if (normalized.includes("plano completo") || normalized.includes("coach")) {
-      pushAssistantMessage(
-        `Iniciando AI Coach com contexto: fase ${contextSnapshot.treatmentPhase}, dor ${contextSnapshot.maxPain}/10, objetivos ${contextSnapshot.goalsText}.`,
-      );
-      await generateFullPlanWithGenkit();
-      return;
-    }
-
-    if (
-      normalized.includes("gerar") ||
-      normalized.includes("exerc") ||
-      normalized.includes("dor") ||
-      normalized.includes("fortal")
-    ) {
-      pushAssistantMessage(
-        `Perfeito. Vou gerar recomendações com base no histórico, fase ${contextSnapshot.treatmentPhase}, dor ${contextSnapshot.maxPain}/10, objetivos ${contextSnapshot.goalsText} e equipamentos ${contextSnapshot.equipmentText}.`,
-      );
-      await generateRecommendations();
-      return;
-    }
-
     pushAssistantMessage(
-      `Entendi. Pelo contexto atual (dor ${contextSnapshot.maxPain}/10 e fase ${contextSnapshot.treatmentPhase}), posso seguir em dois caminhos: "gerar exercícios" para lista rápida ou "plano completo" para protocolo estruturado.`,
+      `Consultando exercícios, protocolos e wiki da clínica com o contexto atual (dor ${contextSnapshot.maxPain}/10, fase ${contextSnapshot.treatmentPhase}).`,
     );
+    await generateRecommendations(text);
   }, [
     chatInput,
     hasPatient,
-    generateFullPlanWithGenkit,
     generateRecommendations,
     pushAssistantMessage,
     contextSnapshot,
@@ -634,11 +647,19 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
 
   // Display result (optimistic or final)
   const result = optimisticResult || finalResult;
+  const selectedExerciseDetails = useMemo(
+    () => result?.exercises.filter((exercise) => selectedExercises.has(exercise.exerciseId)) ?? [],
+    [result, selectedExercises],
+  );
 
   useEffect(() => {
     if (!finalResult) return;
     pushAssistantMessage(
-      `Plano pronto com ${finalResult.exercises.length} exercícios. Revise os cards abaixo e aplique os selecionados.`,
+      finalResult.exercises.length > 0
+        ? `Encontrei ${finalResult.exercises.length} exercícios fundamentados na base clínica. Revise os cards e confirme antes de adicionar ao plano.`
+        : finalResult.answer ||
+            finalResult.programRationale ||
+            "Não encontrei exercícios suficientes na base clínica para esta pergunta.",
     );
   }, [finalResult, pushAssistantMessage]);
 
@@ -1023,6 +1044,21 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
                     <h4 className="font-semibold mb-2">Racional do Programa</h4>
                     <p className="text-sm text-muted-foreground">{result.programRationale}</p>
                   </div>
+                  {result.sources && result.sources.length > 0 && (
+                    <div className="rounded-lg border bg-muted/30 p-3">
+                      <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                        <BookOpen className="h-4 w-4" />
+                        Fontes consultadas
+                      </h4>
+                      <div className="space-y-1 text-xs text-muted-foreground">
+                        {result.sources.map((source) => (
+                          <div key={`${source.type}-${source.id}`}>
+                            {source.title} · {source.type}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="flex items-center gap-2">
@@ -1366,6 +1402,39 @@ ${finalResult.redFlags.map((r) => `- ${r}`).join("\n")}
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={isApplyDialogOpen} onOpenChange={setIsApplyDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar inclusão no plano</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você está prestes a adicionar {selectedExerciseDetails.length} exercício(s) ao plano de {patientName}.
+              Revise a seleção antes de confirmar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border bg-muted/30 p-3">
+            {selectedExerciseDetails.map((exercise) => (
+              <div key={exercise.exerciseId} className="flex items-start gap-2 text-sm">
+                <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div>
+                  <p className="font-medium">{exercise.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {[exercise.sets && `${exercise.sets} séries`, exercise.reps, exercise.frequency]
+                      .filter(Boolean)
+                      .join(" · ") || "Dosagem a definir"}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmApplyExercises}>
+              Confirmar e adicionar ao plano
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

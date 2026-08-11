@@ -8,6 +8,7 @@ import { Route, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RouteErrorBoundary } from "@/components/error";
 import { PageLayout } from "@/components/layout/PageLayout";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/routing/appRoutes";
 
 const GoogleCallback = lazy(
   () => import(/* webpackChunkName: "google-callback" */ "@/pages/auth/GoogleCallback"),
@@ -46,6 +47,9 @@ const Profile = lazy(() =>
   import(/* webpackChunkName: "profile" */ "@/pages/Profile").then((module) => ({
     default: module.Profile,
   })),
+);
+const KnowledgeIndexSettingsPage = lazy(
+  () => import(/* webpackChunkName: "settings-ai-knowledge" */ "@/pages/admin/KnowledgeIndexSettingsPage"),
 );
 const Communications = lazy(
   () => import(/* webpackChunkName: "communications" */ "@/pages/Communications"),
@@ -94,6 +98,9 @@ const BoardsMain = lazy(
 const BoardDetail = lazy(
   () => import(/* webpackChunkName: "boards-detail" */ "@/pages/BoardDetail"),
 );
+const BoardCreatePage = lazy(
+  () => import(/* webpackChunkName: "boards-create" */ "@/pages/BoardCreatePage"),
+);
 
 const semanticExerciseSearchElement = (
   <RouteErrorBoundary routeName="SemanticExerciseSearch">
@@ -115,6 +122,9 @@ const exerciseCurationElement = (
   </RouteErrorBoundary>
 );
 
+const semanticExerciseSearchInlineElement = <SemanticExerciseSearch />;
+const exerciseCurationInlineElement = <ExerciseCuration />;
+
 const exerciseEvidenceElement = (
   <RouteErrorBoundary routeName="ExerciseEvidence">
     <ProtectedRoute>
@@ -131,7 +141,7 @@ export const coreRoutes = (
     <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
     {/* Redirects */}
-    <Route path="/" element={<Navigate to="/boards" replace />} />
+    <Route path="/" element={<Navigate to={DEFAULT_AUTHENTICATED_ROUTE} replace />} />
     <Route path="/calendar" element={<Navigate to="/agenda" replace />} />
     <Route path="/pacientes" element={<Navigate to="/patients" replace />} />
     <Route path="/pacientes/novo" element={<Navigate to="/patients/new" replace />} />
@@ -146,6 +156,18 @@ export const coreRoutes = (
     <Route path="/auth/register" element={<Navigate to="/auth?mode=register" replace />} />
     <Route path="/perfil" element={<Navigate to="/profile" replace />} />
     <Route path="/configuracoes" element={<Navigate to="/profile" replace />} />
+    <Route
+      path="/configuracoes/ia-conhecimento"
+      element={
+        <RouteErrorBoundary routeName="KnowledgeIndexSettings">
+          <ProtectedRoute allowedRoles={["admin", "owner"]}>
+            <PageLayout noPadding>
+              <KnowledgeIndexSettingsPage />
+            </PageLayout>
+          </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
     <Route path="/timetracking/reports" element={<Navigate to="/timetracking" replace />} />
 
     {/* Core protected routes */}
@@ -164,7 +186,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="BoardsMain">
           <ProtectedRoute>
-            <BoardsMain />
+            <PageLayout fullWidth noPadding>
+              <BoardsMain />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }
@@ -174,7 +198,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="BoardCreate">
           <ProtectedRoute>
-            <BoardDetail />
+            <PageLayout fullWidth noPadding>
+              <BoardCreatePage />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }
@@ -184,7 +210,9 @@ export const coreRoutes = (
       element={
         <RouteErrorBoundary routeName="BoardDetail">
           <ProtectedRoute>
-            <BoardDetail />
+            <PageLayout fullWidth noPadding>
+              <BoardDetail />
+            </PageLayout>
           </ProtectedRoute>
         </RouteErrorBoundary>
       }
@@ -213,7 +241,9 @@ export const coreRoutes = (
       <Route path="videos" element={<ExerciseVideosPage />} />
       <Route path="templates" element={<ExerciseTemplatesPage />} />
       <Route path="protocols" element={<ExerciseProtocolsPage />} />
+      <Route path="search-ai" element={semanticExerciseSearchInlineElement} />
       <Route path="ai" element={<ExerciseAiPage />} />
+      <Route path="curation" element={exerciseCurationInlineElement} />
       <Route path="analytics" element={<ExerciseAnalyticsPage />} />
     </Route>
     <Route
@@ -285,9 +315,7 @@ export const coreRoutes = (
         </RouteErrorBoundary>
       }
     />
-    <Route path="/exercises/search-ai" element={semanticExerciseSearchElement} />
     <Route path="/exercicios/busca-ia" element={semanticExerciseSearchElement} />
-    <Route path="/exercises/curation" element={exerciseCurationElement} />
     <Route path="/exercicios/curadoria" element={exerciseCurationElement} />
     <Route path="/exercises/:id/evidence" element={exerciseEvidenceElement} />
     <Route path="/exercicios/:id/evidencia" element={exerciseEvidenceElement} />

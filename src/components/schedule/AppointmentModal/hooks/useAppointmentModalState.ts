@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type AppointmentBase, type RecurringConfig } from "@/types/appointment";
-import { type SelectedEquipment } from "../EquipmentSelector";
-import { type AppointmentReminderData } from "../AppointmentReminder";
+import { type SelectedEquipment } from "../../EquipmentSelector";
+import { type AppointmentReminderData } from "../../AppointmentReminder";
 import { type AppointmentFormData } from "@/types/appointment";
 
 interface AppointmentModalStateOptions {

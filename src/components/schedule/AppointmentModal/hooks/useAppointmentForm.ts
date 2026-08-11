@@ -22,7 +22,7 @@ import { isAppointmentConflictError } from "@/utils/appointmentErrors";
 import { checkAppointmentConflict } from "@/utils/appointmentValidation";
 import { useScheduleCapacity } from "@/hooks/useScheduleCapacity";
 import { upsertAppointmentIntoScheduleCache } from "@/hooks/useSchedulePage";
-import type { DuplicateConfig } from "../DuplicateAppointmentDialog";
+import type { DuplicateConfig } from "../../DuplicateAppointmentDialog";
 
 interface UseAppointmentFormProps {
   appointment?: AppointmentBase | null;

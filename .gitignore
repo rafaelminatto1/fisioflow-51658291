@@ -39,6 +39,9 @@ workers/.dev.vars.local
 # === Wrangler ===
 .wrangler/
 
+# === Inactive React Router framework artifacts ===
+apps/web/.react-router/
+
 # === Drizzle ===
 drizzle/.temp
 

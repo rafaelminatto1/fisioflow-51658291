@@ -88,7 +88,13 @@ import {
   PRIORIDADE_COLORS,
   STATUS_COLORS,
 } from "@/types/tarefas";
-import { useUpdateTarefa, useCreateTarefa, useTarefas } from "@/hooks/useTarefas";
+import {
+  useUpdateTarefa,
+  useCreateTarefa,
+  useTarefas,
+  type TarefaUpdateInput,
+} from "@/hooks/useTarefas";
+import { useTaskAutosaveQueue } from "@/hooks/boards/useTaskAutosaveQueue";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useBoardLabels } from "@/contexts/BoardLabelsContext";
@@ -96,6 +102,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { boardChecklistTemplatesApi } from "@/api/v2";
 import type { BoardChecklistTemplate } from "@/types/boards";
+import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 const attachmentSchema = z.object({
   id: z.string(),
@@ -161,9 +168,29 @@ interface TaskDetailModalProps {
 
 export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: TaskDetailModalProps) {
   const isMobile = useIsMobile();
-  const { user } = useAuth();
+  const { user, organizationId } = useAuth();
   const updateTarefa = useUpdateTarefa();
   const createTarefa = useCreateTarefa();
+  const taskVersionRef = useRef<number | undefined>(tarefa?.task_version);
+  useEffect(() => {
+    taskVersionRef.current = tarefa?.task_version;
+  }, [tarefa?.id, tarefa?.task_version]);
+  const savePatch = useCallback(
+    async (patch: Record<string, unknown>) => {
+      if (!tarefa) return;
+      const expectedTaskVersion = taskVersionRef.current;
+      const updated = await updateTarefa.mutateAsync({
+        id: tarefa.id,
+        ...patch,
+        ...(Number.isInteger(expectedTaskVersion)
+          ? { expected_task_version: expectedTaskVersion }
+          : {}),
+      } as TarefaUpdateInput);
+      if (Number.isInteger(updated.task_version)) taskVersionRef.current = updated.task_version;
+    },
+    [tarefa, updateTarefa],
+  );
+  const autosaveQueue = useTaskAutosaveQueue(tarefa?.id, savePatch);
 
   const { data: allTarefas } = useTarefas();
 
@@ -173,9 +200,12 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
 
   // Checklist templates
   const { data: templatesData } = useQuery({
-    queryKey: ["boards", boardId, "checklist-templates"],
+    queryKey: boardQueryKeys.checklistTemplates(
+      organizationId ?? "pending",
+      boardId ?? "pending",
+    ),
     queryFn: () => boardChecklistTemplatesApi.list(boardId!),
-    enabled: !!boardId,
+    enabled: Boolean(boardId && organizationId),
   });
   const checklistTemplates: BoardChecklistTemplate[] = (templatesData?.data ??
     []) as BoardChecklistTemplate[];
@@ -232,7 +262,6 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
     fields: checklistFields,
     append: appendChecklist,
     remove: removeChecklist,
-    update: updateChecklist,
   } = useFieldArray({
     control: form.control,
     name: "checklists",
@@ -396,9 +425,7 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
     async (data: TarefaDetailFormData) => {
       if (!tarefa) return;
 
-      try {
-        await updateTarefa.mutateAsync({
-          id: tarefa.id,
+      const patch = {
           titulo: data.titulo,
           descricao: data.descricao,
           status: data.status,
@@ -418,13 +445,11 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
           ...(data.status === "CONCLUIDO" && !tarefa.completed_at
             ? { completed_at: new Date().toISOString() }
             : {}),
-        });
-        toast.success("Tarefa atualizada com sucesso!");
-      } catch {
-        // Error handled in hook
-      }
+        };
+      autosaveQueue.enqueue(patch);
+      form.reset(data);
     },
-    [tarefa, updateTarefa, selectedLabelIds],
+    [autosaveQueue, form, tarefa, selectedLabelIds],
   );
 
   // Keep ref always pointing to latest onSubmit (avoids stale closures)
@@ -1468,7 +1493,10 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
                             <div className="flex items-center justify-between">
                               <Select
                                 onValueChange={(v) => {
-                                  form.setValue(`references.${index}.type`, v as any);
+                                  form.setValue(
+                                    `references.${index}.type`,
+                                    v as TarefaDetailFormData["references"][number]["type"],
+                                  );
                                   handleAutoSave();
                                 }}
                                 value={form.watch(`references.${index}.type`)}
@@ -1631,9 +1659,23 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
               <History className="h-3.5 w-3.5" />
-              Auto-save ativo
+              {autosaveQueue.state === "pending"
+                ? "Salvando alterações"
+                : autosaveQueue.state === "error"
+                  ? "Erro ao salvar"
+                  : "Alterações salvas"}
             </div>
             <div className="flex items-center gap-3">
+              {autosaveQueue.state === "error" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={autosaveQueue.retry}
+                  className="rounded-xl h-11 px-4 font-bold"
+                >
+                  Tentar novamente
+                </Button>
+              )}
               {tarefa?.requires_acknowledgment &&
                 !tarefa.acknowledgments?.find(
                   (a) => a.user_id === user?.uid && a.acknowledged_at,
@@ -1683,10 +1725,10 @@ export function TaskDetailModal({ open, onOpenChange, tarefa, teamMembers }: Tas
               <Button
                 type="submit"
                 form="task-detail-form"
-                disabled={updateTarefa.isPending}
+                disabled={autosaveQueue.state === "pending"}
                 className="rounded-xl h-11 px-8 bg-slate-900 text-white shadow-xl shadow-slate-900/10 font-bold uppercase tracking-wider"
               >
-                {updateTarefa.isPending ? (
+                {autosaveQueue.state === "pending" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Save className="h-4 w-4 mr-2" />

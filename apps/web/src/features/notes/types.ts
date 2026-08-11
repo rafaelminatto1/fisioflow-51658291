@@ -128,6 +128,8 @@ export interface NoteEditorViewModel {
 
 export interface NoteEditorProps {
   viewModel: NoteEditorViewModel;
+  /** Ações específicas da aplicação exibidas no painel lateral de contexto. */
+  sidebarActions?: ReactNode;
   onTitleChange?: (title: string) => void;
   onReturnToSystem?: () => void;
   onShare?: () => void;

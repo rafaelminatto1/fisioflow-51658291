@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 interface AddColumnButtonProps {
-  onAdd: (name: string) => void;
+  onAdd: (name: string) => Promise<void>;
   isLoading?: boolean;
 }
 
@@ -18,12 +18,16 @@ export function AddColumnButton({ onAdd, isLoading }: AddColumnButtonProps) {
     if (editing) inputRef.current?.focus();
   }, [editing]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onAdd(name.trim());
-    setName("");
-    setEditing(false);
+    try {
+      await onAdd(name.trim());
+      setName("");
+      setEditing(false);
+    } catch {
+      inputRef.current?.focus();
+    }
   };
 
   const handleCancel = () => {
@@ -75,6 +79,7 @@ export function AddColumnButton({ onAdd, isLoading }: AddColumnButtonProps) {
           size="icon"
           className="h-7 w-7"
           onClick={handleCancel}
+          disabled={isLoading}
         >
           <X className="h-3.5 w-3.5" />
         </Button>

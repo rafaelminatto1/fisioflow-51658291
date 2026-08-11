@@ -2,27 +2,43 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+const MAX_PENDING_MUTATIONS = 500;
+
+export class ClinicalOfflineUnavailableError extends Error {
+  constructor() {
+    super("Sincronização offline de notas clínicas ainda não está disponível neste dispositivo");
+    this.name = "ClinicalOfflineUnavailableError";
+  }
+}
+
+export function isClinicalMutation(endpoint: string): boolean {
+  return /^\/api\/notes(?:\/|$)/.test(endpoint);
+}
+
 export interface MutationRequest {
   id: string;
   endpoint: string;
-  method: string;
-  data?: any;
-  params?: any;
+  method: "POST" | "PUT" | "PATCH" | "DELETE";
+  data?: Record<string, unknown>;
+  params?: Record<string, string | number | boolean>;
   timestamp: number;
+  attempts: number;
 }
 
 export interface SyncConflict {
   id: string;
   mutation: MutationRequest;
-  serverData: any;
-  localData: any;
+  serverData: Record<string, unknown>;
+  localData: Record<string, unknown>;
 }
 
 interface SyncState {
   queue: MutationRequest[];
   isSyncing: boolean;
   conflict: SyncConflict | null;
-  addMutation: (mutation: Omit<MutationRequest, "id" | "timestamp"> & { id?: string }) => string;
+  addMutation: (
+    mutation: Omit<MutationRequest, "id" | "timestamp" | "attempts"> & { id?: string },
+  ) => string;
   removeMutation: (id: string) => void;
   setSyncing: (isSyncing: boolean) => void;
   setConflict: (conflict: SyncConflict | null) => void;
@@ -49,16 +65,24 @@ export const useSyncStore = create<SyncState>()(
       conflict: null,
 
       addMutation: (mutation) => {
+        if (isClinicalMutation(mutation.endpoint)) {
+          throw new ClinicalOfflineUnavailableError();
+        }
         const id = mutation.id || generateUUID();
         const newMutation: MutationRequest = {
           ...mutation,
           id,
           timestamp: Date.now(),
+          attempts: 0,
         };
 
-        set((state) => ({
-          queue: [...state.queue, newMutation],
-        }));
+        set((state) => {
+          // Idempotency is client-side as well: retries must not create a
+          // second pending operation for the same operation id.
+          if (state.queue.some((item) => item.id === id)) return state;
+          const queue = [...state.queue, newMutation];
+          return { queue: queue.slice(-MAX_PENDING_MUTATIONS) };
+        });
 
         return id;
       },

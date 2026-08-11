@@ -10,6 +10,8 @@ const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
 const DEFAULT_BOARD_COLOR = "#0079BF";
 const DEFAULT_BOARD_ICON = "📋";
+const MAX_BOARD_NAME_LENGTH = 120;
+const MAX_COLUMN_NAME_LENGTH = 80;
 
 function cleanString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -53,7 +55,7 @@ app.post("/", requireAuth, async (c) => {
     const db = await createPool(c.env);
     const name = cleanString(body.name) ?? cleanString(body.title) ?? cleanString(body.nome);
 
-    if (!name) {
+    if (!name || name.length > MAX_BOARD_NAME_LENGTH) {
       return c.json({ error: "Nome do board é obrigatório" }, 400);
     }
 
@@ -139,6 +141,20 @@ app.patch("/:id", requireAuth, async (c) => {
     const body = await c.req.json();
     const db = await createPool(c.env);
 
+    if ("name" in body) {
+      const name = cleanString(body.name);
+      if (!name || name.length > MAX_BOARD_NAME_LENGTH) {
+        return c.json({ error: "Nome do board inválido" }, 400);
+      }
+      body.name = name;
+    }
+    if (
+      "background_color" in body &&
+      !/^#[0-9A-Fa-f]{6}$/.test(body.background_color)
+    ) {
+      return c.json({ error: "Cor do board inválida" }, 400);
+    }
+
     const allowed = [
       "name",
       "description",
@@ -182,10 +198,14 @@ app.delete("/:id", requireAuth, async (c) => {
     if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
     const db = await createPool(c.env);
 
-    await db.query(
-      `UPDATE boards SET is_archived = true, updated_at = NOW() WHERE id = $1 AND organization_id = $2`,
+    const result = await db.query(
+      `UPDATE boards
+          SET is_archived = true, updated_at = NOW()
+        WHERE id = $1 AND organization_id = $2 AND is_archived = false
+        RETURNING id`,
       [id, user.organizationId],
     );
+    if (!result.rowCount) return c.json({ error: "Board não encontrado" }, 404);
     return c.json({ ok: true });
   } catch (error) {
     console.error("[Boards] DELETE /:id error:", error);
@@ -227,6 +247,19 @@ app.post("/:id/columns", requireAuth, async (c) => {
     if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
     const body = await c.req.json();
     const db = await createPool(c.env);
+    const name = cleanString(body.name);
+    const color = cleanString(body.color) ?? "#E2E8F0";
+    const wipLimit = body.wip_limit ?? null;
+
+    if (!name || name.length > MAX_COLUMN_NAME_LENGTH) {
+      return c.json({ error: "Nome da coluna inválido" }, 400);
+    }
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
+      return c.json({ error: "Cor da coluna inválida" }, 400);
+    }
+    if (wipLimit !== null && (!Number.isInteger(wipLimit) || wipLimit < 1)) {
+      return c.json({ error: "Limite WIP inválido" }, 400);
+    }
 
     // Verify ownership
     const boardCheck = await db.query(
@@ -244,7 +277,7 @@ app.post("/:id/columns", requireAuth, async (c) => {
 
     const result = await db.query(
       `INSERT INTO board_columns (board_id, name, color, wip_limit, order_index) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [id, body.name, body.color ?? "#E2E8F0", body.wip_limit ?? null, body.order_index ?? nextIdx],
+      [id, name, color, wipLimit, nextIdx],
     );
     return c.json({ data: result.rows[0] }, 201);
   } catch (error) {
@@ -267,6 +300,24 @@ app.patch("/columns/:colId", requireAuth, async (c) => {
     if (!isUuid(colId)) return c.json({ error: "ID inválido" }, 400);
     const body = await c.req.json();
     const db = await createPool(c.env);
+
+    if ("name" in body) {
+      const name = cleanString(body.name);
+      if (!name || name.length > MAX_COLUMN_NAME_LENGTH) {
+        return c.json({ error: "Nome da coluna inválido" }, 400);
+      }
+      body.name = name;
+    }
+    if ("color" in body && !/^#[0-9A-Fa-f]{6}$/.test(body.color)) {
+      return c.json({ error: "Cor da coluna inválida" }, 400);
+    }
+    if (
+      "wip_limit" in body &&
+      body.wip_limit !== null &&
+      (!Number.isInteger(body.wip_limit) || body.wip_limit < 1)
+    ) {
+      return c.json({ error: "Limite WIP inválido" }, 400);
+    }
 
     // Verify ownership via join
     const allowed = ["name", "color", "wip_limit", "order_index"];
@@ -303,16 +354,73 @@ app.delete("/columns/:colId", requireAuth, async (c) => {
     const user = c.get("user");
     const colId = c.req.param("colId");
     if (!isUuid(colId)) return c.json({ error: "ID inválido" }, 400);
+    const targetColumnId = cleanString(c.req.query("targetColumnId"));
+    if (targetColumnId && !isUuid(targetColumnId)) {
+      return c.json({ error: "Coluna de destino inválida" }, 400);
+    }
+    if (targetColumnId === colId) {
+      return c.json({ error: "A coluna de destino deve ser diferente da origem" }, 400);
+    }
     const db = await createPool(c.env);
 
-    // Nullify tasks in this column, then delete
-    await db.query(`UPDATE tarefas SET column_id = NULL WHERE column_id = $1`, [colId]);
-    await db.query(
-      `DELETE FROM board_columns bc USING boards b
-       WHERE bc.id = $1 AND bc.board_id = b.id AND b.organization_id = $2`,
+    const sourceResult = await db.query(
+      `SELECT bc.board_id,
+              (SELECT COUNT(*)::int
+                 FROM tarefas t
+                WHERE t.column_id = bc.id
+                  AND t.board_id = bc.board_id
+                  AND t.organization_id = b.organization_id) AS task_count
+         FROM board_columns bc
+         JOIN boards b ON b.id = bc.board_id
+        WHERE bc.id = $1 AND b.organization_id = $2`,
       [colId, user.organizationId],
     );
-    return c.json({ ok: true });
+    if (!sourceResult.rows.length) return c.json({ error: "Coluna não encontrada" }, 404);
+
+    const source = sourceResult.rows[0] as { board_id: string; task_count: number | string };
+    const taskCount = Number(source.task_count ?? 0);
+
+    if (taskCount > 0 && !targetColumnId) {
+      return c.json(
+        {
+          error: "A coluna possui tarefas. Escolha uma coluna de destino.",
+          code: "COLUMN_NOT_EMPTY",
+          task_count: taskCount,
+        },
+        409,
+      );
+    }
+
+    if (targetColumnId) {
+      const targetResult = await db.query(
+        `SELECT bc.id
+           FROM board_columns bc
+           JOIN boards b ON b.id = bc.board_id
+          WHERE bc.id = $1 AND bc.board_id = $2 AND b.organization_id = $3`,
+        [targetColumnId, source.board_id, user.organizationId],
+      );
+      if (!targetResult.rows.length) {
+        return c.json({ error: "Coluna de destino não encontrada" }, 404);
+      }
+    }
+
+    const statements = [];
+    if (taskCount > 0 && targetColumnId) {
+      statements.push({
+        text: `UPDATE tarefas
+                  SET column_id = $1, updated_at = NOW()
+                WHERE column_id = $2 AND board_id = $3 AND organization_id = $4`,
+        values: [targetColumnId, colId, source.board_id, user.organizationId],
+      });
+    }
+    statements.push({
+      text: `DELETE FROM board_columns bc USING boards b
+              WHERE bc.id = $1 AND bc.board_id = b.id AND b.organization_id = $2`,
+      values: [colId, user.organizationId],
+    });
+
+    await db.transaction(statements);
+    return c.json({ ok: true, moved_tasks: taskCount });
   } catch (error) {
     console.error("[BoardColumns] DELETE /columns/:colId error:", error);
     return c.json({ error: "Erro ao deletar coluna" }, 500);
@@ -326,7 +434,32 @@ app.post("/columns/reorder", requireAuth, async (c) => {
     const { updates } = (await c.req.json()) as {
       updates: Array<{ id: string; order_index: number }>;
     };
+    if (
+      !Array.isArray(updates) ||
+      updates.length === 0 ||
+      updates.some(
+        ({ id, order_index }) =>
+          !isUuid(id) || !Number.isInteger(order_index) || order_index < 0,
+      ) ||
+      new Set(updates.map(({ id }) => id)).size !== updates.length
+    ) {
+      return c.json({ error: "Atualizações inválidas" }, 400);
+    }
+
     const db = await createPool(c.env);
+    const accessibleColumns = await db.query(
+      `SELECT bc.id, bc.board_id
+         FROM board_columns bc
+         JOIN boards b ON b.id = bc.board_id
+        WHERE bc.id = ANY($1::uuid[]) AND b.organization_id = $2`,
+      [updates.map(({ id }) => id), user.organizationId],
+    );
+    if (accessibleColumns.rows.length !== updates.length) {
+      return c.json({ error: "Uma ou mais colunas não foram encontradas" }, 404);
+    }
+    if (new Set(accessibleColumns.rows.map(({ board_id }) => board_id)).size !== 1) {
+      return c.json({ error: "As colunas devem pertencer ao mesmo board" }, 409);
+    }
 
     await db.transaction(
       updates.map(({ id, order_index }) => ({

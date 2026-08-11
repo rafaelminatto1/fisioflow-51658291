@@ -31,8 +31,16 @@ jobs:
       - name: Biome Lint and Format Check
         run: pnpm run lint
 
-      - name: Type Check TypeScript
-        run: pnpm tsc --noEmit
+      # `pnpm tsc --noEmit` na raiz nao checava nada: o tsconfig.json raiz tem
+      # `"files": []` com `references`, e sem `-b` o tsc compila zero arquivos e
+      # sai com 0. Este e o unico check exigido pela branch protection de main,
+      # entao ele era teatro. O ratchet falha so quando a contagem sobe, que e o
+      # comportamento util enquanto a divida legada nao e paga.
+      - name: Type Check (ratchet)
+        run: pnpm typecheck:ratchet
+
+      - name: Type Check API
+        run: pnpm --filter @fisioflow/api type-check
 
       - name: Run API unit tests
         run: pnpm --filter @fisioflow/api test:unit

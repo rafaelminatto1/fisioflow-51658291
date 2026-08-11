@@ -114,10 +114,11 @@ export const boardsApi = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
-  deleteColumn: (colId: string) =>
-    request<{ ok: boolean }>(`/api/boards/columns/${colId}`, {
-      method: "DELETE",
-    }),
+  deleteColumn: (colId: string, targetColumnId?: string) =>
+    request<{ ok: boolean; moved_tasks?: number }>(
+      withQuery(`/api/boards/columns/${colId}`, { targetColumnId }),
+      { method: "DELETE" },
+    ),
   reorderColumns: (updates: Array<{ id: string; order_index: number }>) =>
     request<{ ok: boolean }>("/api/boards/columns/reorder", {
       method: "POST",
