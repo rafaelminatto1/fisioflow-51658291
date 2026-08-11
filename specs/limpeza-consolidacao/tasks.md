@@ -10,7 +10,7 @@ Ordem é dependência, não preferência: cada fase usa a rede montada pela ante
 - [x] T004 Corrigir `../EquipmentSelector` e `../AppointmentReminder` → `../../` em `AppointmentModal/hooks/useAppointmentModalState.ts:3-4`
 - [x] T005 `src/lib/services/vector-search.ts`: `@/types/clinical` não existe em lugar nenhum — declarar `Evolution` localmente e remover o `as unknown as`
 - [x] T006 Baseline atualizado: 3478 → 3475
-- [ ] T007 Rodar `pnpm typecheck:ratchet` também no CI do GitHub Actions (hoje só no predeploy local)
+- [x] T007 Rodar `pnpm typecheck:ratchet` também no CI do GitHub Actions (10/ago)
 
 ## F0.1 — Revisões após consulta à documentação atual (10/ago)
 
@@ -40,6 +40,17 @@ Checagem contra docs Cloudflare e Drizzle. Muda três premissas do plano.
       é `2026-06-06`. Corrigir.
 - [ ] T013 Best practices Workers (fev/2026) que o repo viola: `Env` é escrito à mão em
       `src/types/env.ts` — a recomendação é gerar com `wrangler types`.
+
+## F0.2 — Recuperar previews verificáveis (11/ago, em validação na PR #243)
+
+- [x] T014 Corrigir `db:generate` e `db:migrate`: ambos passam a carregar o
+      `drizzle.config.ts` da raiz, em vez de executar em `packages/db/`, onde o config não existe.
+- [x] T015 Tornar o ciclo de branch Neon de preview idempotente com as ações oficiais
+      `neondatabase/create-branch-action@v6` e `delete-branch-action@v3`.
+- [ ] T016 Confirmar no Actions que o preview reutiliza `preview/pr-243`, aplica migrations
+      e publica o Worker; se falhar, corrigir a causa observada antes do merge.
+- [ ] T017 Substituir a suite E2E dependente de `STAGING_BASE_URL` morto por integração local
+      com `createTestHarness()` do Wrangler, mantendo staging como camada adicional opcional.
 
 ## F1 — Isolamento de dados ⛔ BLOQUEADO: exige decisão do dono
 
