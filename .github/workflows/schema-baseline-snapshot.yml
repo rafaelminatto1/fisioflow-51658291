@@ -3,8 +3,8 @@ name: Schema Baseline Snapshot
 on:
   workflow_dispatch:
     inputs:
-      neon_branch_name:
-        description: "Branch Neon isolada que será fotografada (nunca a branch de produção)"
+      neon_branch_id:
+        description: "ID da branch Neon isolada já existente (nunca a branch de produção)"
         required: true
         type: string
 
@@ -18,20 +18,27 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Reaproveita a branch indicada. A operação jamais toca a branch-pai de
-      # produção; o operador deve informar a branch isolada já aprovada.
-      - name: Resolve isolated Neon branch
+      # O CLI aceita o ID da branch existente e apenas resolve sua URL; não há
+      # chamada de criação. Isso evita fotografar uma cópia nova por erro de
+      # digitação do nome da branch.
+      - name: Resolve approved isolated Neon branch
         id: neon
-        uses: neondatabase/create-branch-action@v6
-        with:
-          project_id: ${{ vars.NEON_PROJECT_ID }}
-          branch_name: ${{ inputs.neon_branch_name }}
-          api_key: ${{ secrets.NEON_API_KEY }}
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH_ID: ${{ inputs.neon_branch_id }}
+        run: |
+          set -euo pipefail
+          connection=$(npx neonctl@3.1.0 connection-string "$NEON_BRANCH_ID" \
+            --project-id "$NEON_PROJECT_ID" --output json | jq -r '.connection_string')
+          test -n "$connection" && test "$connection" != "null"
+          echo "::add-mask::$connection"
+          echo "db_url=$connection" >> "$GITHUB_OUTPUT"
 
       - name: Export schema and catalog fingerprint
         env:
           DATABASE_URL: ${{ steps.neon.outputs.db_url }}
-          NEON_BRANCH_NAME: ${{ inputs.neon_branch_name }}
+          NEON_BRANCH_ID: ${{ inputs.neon_branch_id }}
         run: |
           set -euo pipefail
           mkdir -p artifacts/schema-baseline
@@ -82,13 +89,13 @@ jobs:
               'function_count', (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind = 'f')
             );" > artifacts/schema-baseline/catalog.json
 
-          jq --arg branch "$NEON_BRANCH_NAME" \
+          jq --arg branch_id "$NEON_BRANCH_ID" \
             --arg generated_at "$(date --utc +%FT%TZ)" \
             --arg schema_sha256 "$schema_sha" \
             --arg catalog_sha256 "$catalog_sha" \
             --arg policies_sha256 "$policies_sha" \
             --arg functions_sha256 "$functions_sha" \
-            '. + {neon_branch: $branch, generated_at: $generated_at, schema_sha256: $schema_sha256, catalog_sha256: $catalog_sha256, policies_sha256: $policies_sha256, functions_sha256: $functions_sha256}' \
+            '. + {neon_branch_id: $branch_id, generated_at: $generated_at, schema_sha256: $schema_sha256, catalog_sha256: $catalog_sha256, policies_sha256: $policies_sha256, functions_sha256: $functions_sha256}' \
             artifacts/schema-baseline/catalog.json > artifacts/schema-baseline/manifest.json
 
           printf '%s  schema.sql\n' "$schema_sha" > artifacts/schema-baseline/schema.sha256
