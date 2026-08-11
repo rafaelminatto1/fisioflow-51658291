@@ -260,8 +260,6 @@
     "@fisioflow/db": "workspace:^",
     "@iconify-json/lucide": "^1.2.102",
     "@playwright/test": "^1.58.2",
-    "@react-router/dev": "^7.13.2",
-    "@react-router/node": "^7.13.2",
     "@rolldown/plugin-babel": "^0.2.3",
     "@sentry/vite-plugin": "^5.4.0",
     "@storybook/addon-docs": "^10.2.19",

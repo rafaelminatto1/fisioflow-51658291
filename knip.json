@@ -5,10 +5,7 @@
       "entry": [
         "src/main.tsx",
         "src/App.tsx",
-        "src/routes.ts",
         "src/routes/**/*.{ts,tsx}",
-        "src/entry.client.tsx",
-        "src/entry.server.tsx",
         "vite.config.ts"
       ],
       "project": [

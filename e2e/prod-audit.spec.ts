@@ -17,7 +17,7 @@ const _EMAIL = process.env.E2E_EMAIL || "";
 const _PASSWORD = process.env.E2E_PASSWORD || "";
 const REPORT_PATH = path.resolve(process.cwd(), "scripts/prod-audit-report.json");
 
-// ─── Routes to audit (from src/routes.ts) ───────────────────────────────────
+// ─── Routes to audit (from src/routes/router.tsx) ────────────────────────────
 
 const ROUTES: { path: string; name: string; tabs?: string[] }[] = [
   { path: "/dashboard", name: "Dashboard" },
