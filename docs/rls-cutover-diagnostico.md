@@ -82,6 +82,67 @@ funciona (`CREATE ROLE ... NOBYPASSRLS` foi aceito). Então o cutover não é
 "remover o bypass da role atual", é "criar uma role limpa e apontar o Hyperdrive
 para ela".
 
+## Herança de role: testada, e muda o custo
+
+A pergunta que decide se o cutover é barato ou caro: uma policy escopada
+`TO alguma_role` vale para uma role que é **membro** dela?
+
+Testado na branch isolada, com tabela descartável:
+
+```sql
+CREATE TABLE rls_heranca_teste (id int, org text);
+INSERT INTO rls_heranca_teste VALUES (1,'a'),(2,'b');
+ALTER TABLE rls_heranca_teste ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rls_heranca_teste FORCE ROW LEVEL SECURITY;
+CREATE ROLE papel_pai NOLOGIN;
+CREATE POLICY p_pai ON rls_heranca_teste FOR ALL TO papel_pai USING (true);
+GRANT papel_pai TO rls_probe;
+SET LOCAL ROLE rls_probe;
+SELECT count(*) FROM rls_heranca_teste;   -- 2  ✔ herda
+```
+
+**Sim, herda.** Então, em tese, bastaria dar à role de runtime a membership em
+`authenticated` e as 95 policies passariam a valer, sem reescrever nenhuma.
+
+### Só que não dá para conceder
+
+```
+GRANT authenticated TO rls_probe;
+-- NeonDbError: permission denied to grant role "authenticated"
+```
+
+Olhando o catálogo de membros:
+
+| Membro de `authenticated` | admin_option |
+| --- | --- |
+| `neondb_owner` | **false** |
+| `neon_service` | true |
+| `authenticator` | false |
+
+`neondb_owner` **já é membro** de `authenticated` — mas sem `admin_option`, e
+por isso não repassa. Quem administra é `neon_service` / `cloud_admin`, roles
+internas do Neon.
+
+Detalhe que decorre disso e vale registrar: como `neondb_owner` já herda
+`authenticated`, as 95 policies **já se aplicariam a ele** se não fosse o
+`BYPASSRLS`. O bypass é a única coisa entre o estado atual e o isolamento
+funcionando no caminho do Worker — e é justamente o atributo que não temos
+permissão para alterar.
+
+### Restam dois caminhos
+
+**A — pedir ao Neon.** Remover `BYPASSRLS` de uma role, ou conceder
+`admin_option` em `authenticated`. Fora do nosso controle, depende de suporte.
+
+**B — reescopar as policies.** Migration mecânica trocando `TO authenticated`
+por `TO public` (ou incluindo a role de runtime) nas 95, mais policies novas
+para as 28 sem nenhuma. Inteiramente sob nosso controle, testável na branch
+isolada, e verificável pela mesma sonda que produziu este diagnóstico.
+
+Recomendo **B**, e tentar **A** em paralelo: se o Neon responder, B fica mais
+simples, mas ficar esperando resposta de suporte para destravar isolamento
+multi-tenant é dependência ruim.
+
 ## Sequência viável
 
 Cada passo verificável na branch isolada antes de produção.
