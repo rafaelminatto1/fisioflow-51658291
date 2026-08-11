@@ -36,8 +36,7 @@ jobs:
           set -euo pipefail
           connection=$(npx neonctl@3.1.0 connection-string "$NEON_BRANCH_ID" \
             --project-id "$NEON_PROJECT_ID" --role-name app_migration \
-            --database-name "$DATABASE_NAME" \
-            --output json | jq -r '.connection_string')
+            --database-name "$DATABASE_NAME")
           test -n "$connection" && test "$connection" != "null"
           echo "::add-mask::$connection"
           echo "db_url=$connection" >> "$GITHUB_OUTPUT"
