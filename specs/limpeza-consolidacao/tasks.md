@@ -104,6 +104,10 @@ Ordem por retorno sobre esforço.
 
 ## F5 — Migrations
 
+- [x] T049 Criar branch Neon isolada `maintenance/schema-baseline-2026-08-10`
+      (`br-quiet-mouse-ac42hlws`) como referência de baseline (11/ago).
+- [ ] T049a Executar `Schema Baseline Snapshot` nessa branch e revisar dump + fingerprint
+      antes de gerar a migration squash.
 - [ ] T050 Arquivar em tag git e deletar `drizzle/` (raiz) e `workers/migrations/` — nenhum runner os lê
 - [ ] T051 Definir dono por tabela para as 20 sobrepostas entre `packages/db/migrations` e `apps/api/migrations`
 - [ ] T052 Estender `scripts/check-migrations.sh` para detectar colisão de tabela entre as duas pastas vivas
