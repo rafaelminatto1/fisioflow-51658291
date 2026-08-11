@@ -22,24 +22,33 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # O CLI aceita o ID da branch existente e apenas resolve sua URL; não há
-      # chamada de criação. Isso evita fotografar uma cópia nova por erro de
-      # digitação do nome da branch.
-      - name: Resolve approved isolated Neon branch
-        id: neon
+      # Valida a branch pelo ID antes de pedir uma URL autenticada. A branch
+      # default (produção) é recusada explicitamente.
+      - name: Validate approved isolated Neon branch
+        id: branch
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_BRANCH_ID: ${{ inputs.neon_branch_id }}
-          DATABASE_NAME: ${{ inputs.database_name }}
         run: |
           set -euo pipefail
-          connection=$(npx neonctl@3.1.0 connection-string "$NEON_BRANCH_ID" \
-            --project-id "$NEON_PROJECT_ID" --role-name app_migration \
-            --database-name "$DATABASE_NAME")
-          test -n "$connection" && test "$connection" != "null"
-          echo "::add-mask::$connection"
-          echo "db_url=$connection" >> "$GITHUB_OUTPUT"
+          branch=$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $NEON_API_KEY" \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches/$NEON_BRANCH_ID")
+          test "$(jq -r '.branch.default' <<< "$branch")" = "false"
+          name=$(jq -r '.branch.name' <<< "$branch")
+          test -n "$name" && test "$name" != "null"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # A ação fornece uma URL com credencial efêmera. Como o ID foi validado
+      # acima, o nome passado aqui já corresponde à branch aprovada.
+      - name: Resolve authenticated Neon connection
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: ${{ steps.branch.outputs.name }}
+          api_key: ${{ secrets.NEON_API_KEY }}
 
       - name: Export schema and catalog fingerprint
         env:
@@ -49,6 +58,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/schema-baseline
+
+          test "$(psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align --command 'SELECT current_database()')" = "$DATABASE_NAME"
 
           pg_dump "$DATABASE_URL" --schema-only --no-owner --no-privileges \
             --file artifacts/schema-baseline/schema.sql
