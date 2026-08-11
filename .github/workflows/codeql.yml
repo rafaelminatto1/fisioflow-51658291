@@ -8,9 +8,14 @@ on:
   schedule:
     - cron: "0 3 * * 1" # Segunda-feira às 03:00 UTC
 
+# O repositorio e privado e code scanning exige GitHub Advanced Security nesse
+# modo, entao o upload para a aba Security falha ("Code scanning is not enabled
+# for this repository"). A analise em si continua gratuita: rodamos ela, salvamos
+# o SARIF em disco, publicamos como artefato e aplicamos o gate localmente com
+# scripts/check-sarif.mjs. Se o GHAS for habilitado um dia, basta remover
+# `upload: never` e devolver a permissao `security-events: write`.
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   analyze:
@@ -31,6 +36,29 @@ jobs:
         uses: github/codeql-action/autobuild@v3
 
       - name: Perform CodeQL Analysis
+        id: analyze
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:javascript-typescript"
+          # Default e `../results`, fora do workspace — upload-artifact nao
+          # alcanca. Aponta para dentro do checkout.
+          output: sarif-results
+          # `upload` deixou de ser boolean: hoje aceita always/failure-only/never.
+          # `never` roda a analise inteira e nao chama a API de code scanning.
+          upload: never
+          # Upload de database tambem passa pela API gated por GHAS.
+          upload-database: "false"
+
+      # Antes do gate, de proposito: quando o gate falha e que o SARIF mais
+      # importa para download.
+      - name: Publicar SARIF como artefato
+        if: always() && steps.analyze.outcome != 'skipped'
+        uses: actions/upload-artifact@v5
+        with:
+          name: codeql-sarif
+          path: sarif-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Gate de severidade alta (substitui a aba Security)
+        run: node scripts/check-sarif.mjs sarif-results
