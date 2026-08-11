@@ -30,9 +30,23 @@ export function initSentry() {
     release: import.meta.env.VITE_APP_VERSION || "unknown",
     // Filtros de erros
     beforeSend(event, hint) {
+      const error = hint.originalException;
+
+      // Validação de formulário NÃO é erro de aplicação. O resolver do
+      // react-hook-form lança ZodError toda vez que alguém submete um campo
+      // vazio, e isso chegava ao Sentry como exceção: 29 ocorrências em seis
+      // minutos vindas de um unico login vazio, promovidas a "escalating",
+      // com zero usuarios impactados. Ruido assim treina o time a ignorar o
+      // Sentry, que e pior do que nao ter Sentry.
+      if (error && typeof error === "object") {
+        const nome = (error as { name?: string }).name;
+        if (nome === "ZodError") return null;
+        // O resolver as vezes embrulha o ZodError num objeto com `issues`.
+        if (Array.isArray((error as { issues?: unknown[] }).issues)) return null;
+      }
+
       // Filtrar erros conhecidos que não são críticos
       if (event.exception) {
-        const error = hint.originalException;
         if (error instanceof Error) {
           // Ignorar erros de rede quando offline
           if (error.message.includes("Failed to fetch") && !navigator.onLine) {
