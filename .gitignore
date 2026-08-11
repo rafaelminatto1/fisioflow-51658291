@@ -100,7 +100,11 @@ pids/
 .idea/
 *.swp
 *.swo
-*~*.suo
+# NOTA: as duas linhas abaixo estavam fundidas como `*~*.suo` (artefato de merge em
+# a81e57c73), padrao que nao casava com nada — `*.suo` chegou a funcionar antes e foi
+# perdido nessa fusao.
+*~
+*.suo
 *.ntvs*
 *.njsproj
 *.sln
@@ -162,6 +166,42 @@ storybook-static/
 # ESTES ARQUIVOS NUNCA DEVEM SER COMMITADOS
 # ===========================================================================
 
+# --- Lacunas que causaram o incidente de 2026-08-11 ---------------------------
+# Ver docs/lgpd/incidente-2026-08-11-repo-publico.md. Um dump de producao com dados
+# de ~1.022 pacientes ficou versionado e publico por ~88 dias porque nenhuma das
+# regras abaixo existia. As tres lacunas eram: `backups/`, `*.dump` e `*.key`.
+
+# Dumps e backups de banco — podem conter PHI/PII de producao inteira.
+# Nunca versionar; usar armazenamento cifrado fora do git.
+backups/
+*.dump
+*.pgdump
+*backup*.sql
+*dump*.sql
+
+# Material de chave privada e certificados.
+# `*.pem`, `*.p12`, `*.pfx`, `*.cer` ja estao cobertos em outros blocos deste arquivo;
+# estes faltavam — `ios_distribution.key` (chave privada PEM) foi commitado por isso.
+*.key
+*.crt
+*.der
+*.jks
+*.keystore
+
+# Chaves SSH — cobre par privado e publico, e variantes com sufixo (id_rsa_deploy).
+id_rsa*
+id_ed25519*
+
+# Environments do Postman: os campos `value:` recebem JWT e IDs de paciente reais
+# durante o uso da colecao. Versionar o arquivo faz esses valores vazarem no proximo
+# commit. Estrutura e baseUrl estao documentados em postman/README.md.
+postman/environments/
+
+# Diretorio de segredos locais: ignora todo o conteudo, exceto o proprio .gitignore
+# (que precisa ser versionado para o diretorio existir em clones novos).
+secrets/*
+!secrets/.gitignore
+
 # MCP/IDE config com API keys (Exa, Context7, Stripe, etc.)
 opencode.json
 .mcp.json
@@ -201,8 +241,15 @@ functions/check_clinical_schema.js
 functions/check_token.js
 functions/decode-token.js
 functions/lib/
-functions/.env.fisioflow-migrationwhisper_env/
-functions/.env*claude-skills/repo
+# NOTA: as quatro linhas abaixo estavam fundidas em duas linhas corrompidas
+# (`functions/.env.fisioflow-migrationwhisper_env/` e `functions/.env*claude-skills/repo`),
+# ambas nascidas corrompidas no commit a81e57c73. Nenhuma casava com nada.
+# Consequencia: `functions/.env*` nunca protegeu de fato — e
+# `functions/.env.fisioflow-migration` (GOOGLE_CLIENT_SECRET) acabou versionado.
+functions/.env*
+functions/.env.fisioflow-migration
+whisper_env/
+claude-skills/repo
 
 # Legacy test scripts
 test-crud-production.sh
@@ -328,3 +375,10 @@ apps/api/dist-types/
 
 # Declarações geradas por engano dentro de packages/db/src (ver scripts api:types)
 packages/db/src/**/*.d.ts
+
+# Notas fiscais de pacientes — nome do arquivo ja e dado sensivel (LGPD Art. 11)
+docs/reimbursement-patterns/
+
+# Binario de build iOS — 19,6 MB versionados por engano
+build.ipa
+*.ipa
