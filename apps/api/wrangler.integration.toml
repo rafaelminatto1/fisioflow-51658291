@@ -1,0 +1,8 @@
+name = "fisioflow-api-integration"
+main = "src/index.ts"
+compatibility_date = "2026-06-06"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "test"
+ALLOWED_ORIGINS = "http://localhost:5173"

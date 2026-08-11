@@ -12,6 +12,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
+    "test:integration": "vitest run --project integration",
     "test:watch": "vitest",
     "ai:eval": "npx tsx src/lib/ai/evaluation/evalRunner.ts",
     "types": "tsc --emitDeclarationOnly --declaration --outDir dist-types --rootDir src --noEmit false -p tsconfig.json || true",

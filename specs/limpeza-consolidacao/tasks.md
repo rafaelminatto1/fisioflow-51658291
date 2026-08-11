@@ -49,8 +49,10 @@ Checagem contra docs Cloudflare e Drizzle. Muda três premissas do plano.
       `neondatabase/create-branch-action@v6` e `delete-branch-action@v3`.
 - [ ] T016 Confirmar no Actions que o preview reutiliza `preview/pr-243`, aplica migrations
       e publica o Worker; se falhar, corrigir a causa observada antes do merge.
-- [ ] T017 Substituir a suite E2E dependente de `STAGING_BASE_URL` morto por integração local
-      com `createTestHarness()` do Wrangler, mantendo staging como camada adicional opcional.
+- [x] T017 Substituir a suite E2E dependente de `STAGING_BASE_URL` morto por integração local
+      com `createTestHarness()` do Wrangler (11/ago).
+- [ ] T018 Confirmar no GitHub Actions a suíte local de integração e manter Playwright de staging
+      como workflow manual separado quando houver uma URL viva e fixtures isoladas.
 
 ## F1 — Isolamento de dados ⛔ BLOQUEADO: exige decisão do dono
 
