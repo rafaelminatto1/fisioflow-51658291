@@ -232,6 +232,32 @@ export function ExerciseAI({
   /**
    * Generate exercise recommendations using AI
    */
+  // Declarado aqui, e nao mais abaixo: `generateRecommendations` referencia
+  // `contextSnapshot.soapSummary` no proprio array de dependencias, que e
+  // avaliado durante o render. Com a declaracao depois, isso caia na temporal
+  // dead zone do `const` e lancava ReferenceError a cada render.
+  const contextSnapshot = useMemo(() => {
+    const maxPain = Object.values(painMap).reduce((a, b) => Math.max(a, b), 0);
+    const recentSoap = soapHistory.slice(-1)[0];
+    const soapSummary = recentSoap
+      ? [recentSoap.subjective, recentSoap.objective, recentSoap.assessment, recentSoap.plan]
+          .filter(Boolean)
+          .join(" | ")
+          .slice(0, 220)
+      : "";
+
+    return {
+      maxPain,
+      goalsCount: goals.length,
+      goalsText: goals.slice(0, 3).join(", ") || "não definidos",
+      equipmentCount: availableEquipment.length,
+      equipmentText: availableEquipment.slice(0, 4).join(", ") || "não informado",
+      treatmentPhase,
+      sessionCount,
+      soapSummary,
+    };
+  }, [painMap, goals, availableEquipment, treatmentPhase, sessionCount, soapHistory]);
+
   const generateRecommendations = useCallback(async (requestMessage?: string) => {
     setLoading(true);
     setError(null);
@@ -402,28 +428,6 @@ export function ExerciseAI({
       toast({ title: "Prescrição não salva", description: message, variant: "destructive" });
     }
   }, [patientId, patientName, optimisticResult, finalResult, selectedExercises, onExerciseSelect]);
-
-  const contextSnapshot = useMemo(() => {
-    const maxPain = Object.values(painMap).reduce((a, b) => Math.max(a, b), 0);
-    const recentSoap = soapHistory.slice(-1)[0];
-    const soapSummary = recentSoap
-      ? [recentSoap.subjective, recentSoap.objective, recentSoap.assessment, recentSoap.plan]
-          .filter(Boolean)
-          .join(" | ")
-          .slice(0, 220)
-      : "";
-
-    return {
-      maxPain,
-      goalsCount: goals.length,
-      goalsText: goals.slice(0, 3).join(", ") || "não definidos",
-      equipmentCount: availableEquipment.length,
-      equipmentText: availableEquipment.slice(0, 4).join(", ") || "não informado",
-      treatmentPhase,
-      sessionCount,
-      soapSummary,
-    };
-  }, [painMap, goals, availableEquipment, treatmentPhase, sessionCount, soapHistory]);
 
   const buildIntroMessage = useCallback((): ChatMessage => {
     return {
