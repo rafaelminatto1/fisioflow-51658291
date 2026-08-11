@@ -24,6 +24,29 @@
 2. **Rollback imediato:** `wrangler rollback` (retorna para a última versão estável).
 3. **Check de Saúde:** `curl https://api-pro.moocafisio.com.br/api/health/ready`
 
+### Falha no Frontend (Cloudflare Worker `fisioflow-web`)
+
+O web é um Worker separado da API — `wrangler.toml` da raiz, `main = apps/web/src/asset-worker.ts`,
+servindo os assets de `apps/web/dist` em `www.moocafisio.com.br`. `wrangler rollback` sem
+argumento age sobre o worker do diretório atual, então **rodar da raiz do repo é obrigatório**;
+rodar de `apps/api/` faz rollback da API por engano.
+
+1. **Confirmar o alvo:** `wrangler deployments list --config wrangler.toml --env production`
+2. **Rollback:** `wrangler rollback --config wrangler.toml --env production`
+3. **Verificar:** `curl -fsSIL https://www.moocafisio.com.br` deve dar 2xx, e a meta
+   `app-version` no HTML deve voltar ao build anterior:
+   `curl -s https://www.moocafisio.com.br | grep app-version`
+4. **Cache:** os assets são versionados por hash, mas o HTML tem `max-age=300`. Depois do
+   rollback, até 5 min de clientes ainda recebendo o index antigo. Se for urgente, purgar
+   cache da zona pelo dashboard.
+
+**Atenção à ordem em incidentes de contrato:** o deploy sobe API antes do web, de propósito.
+No rollback vale o inverso — **web primeiro, API depois** — para que o frontend antigo nunca
+fique falando com uma API mais nova do que ele.
+
+**O smoke test não protege contra isso.** `pnpm smoke:production` roda *depois* do deploy
+já estar no ar, e não há rollback automático se ele falhar. Detectou, rollback é manual.
+
 ### Falha no Banco de Dados (Neon)
 
 1. **Status:** Verificar `https://status.neon.tech/`.
