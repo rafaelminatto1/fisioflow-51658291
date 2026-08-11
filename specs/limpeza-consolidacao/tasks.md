@@ -12,6 +12,35 @@ Ordem é dependência, não preferência: cada fase usa a rede montada pela ante
 - [x] T006 Baseline atualizado: 3478 → 3475
 - [ ] T007 Rodar `pnpm typecheck:ratchet` também no CI do GitHub Actions (hoje só no predeploy local)
 
+## F0.1 — Revisões após consulta à documentação atual (10/ago)
+
+Checagem contra docs Cloudflare e Drizzle. Muda três premissas do plano.
+
+- [ ] T008 **Validação sem depender de staging.** `createTestHarness()` (Wrangler, jul/2026)
+      roda **os dois Workers juntos** a partir do build de produção, localmente, com dispatch
+      de rota entre eles e suporte a Playwright. Já disponível no wrangler 4.114.0 instalado
+      (`typeof require("wrangler").createTestHarness === "function"`). Isso é melhor resposta
+      que consertar `STAGING_BASE_URL`: desacopla a validação pré-merge de existir um ambiente
+      de staging vivo. A Cloudflare recomenda `createTestHarness()` no lugar de
+      `unstable_startWorker()` / `unstable_dev()`.
+- [ ] T009 **RLS pode viver no schema Drizzle.** `pgPolicy` e `pgRole` são suportados
+      nativamente, e `.existing()` permite ligar policy/role a tabelas que o Drizzle não
+      modela. Isso reduz o "bloco SQL curado à mão" do baseline (F5). **Porém**: a doc também
+      lista RLS entre os casos de `generate --custom`, e a introspecção de policies tem
+      histórico de bug (drizzle-team/drizzle-orm#3495). Verificar empiricamente no branch de
+      snapshot antes de confiar; manter o diff de `pg_dump` como aceitação de qualquer forma.
+- [ ] T010 **Dependências atrasadas.** `@cloudflare/workers-types` está uma **major** atrás
+      (4.20260609.1 → 5.20260810.1); `wrangler` 4.114.0 → 4.120.1; `hono` 4.12.18 → 4.13.1;
+      `react` 19.2.0 → 19.2.8. `drizzle-orm` 0.45.2, `drizzle-kit` 0.31.10 e `vite` 8.2.1 já
+      estão na última. Subir workers-types vai expor erros de tipo — fazer deliberadamente,
+      em commit próprio, não junto de deleção.
+- [ ] T011 `compatibility_date` está em `2026-06-06` nos dois `wrangler.toml`; a Cloudflare
+      recomenda mantê-lo na data corrente. Avaliar subir junto do bump de workers-types.
+- [ ] T012 **`CLAUDE.md` está errado**: afirma `compatibility_date = 2026-05-14`. O valor real
+      é `2026-06-06`. Corrigir.
+- [ ] T013 Best practices Workers (fev/2026) que o repo viola: `Env` é escrito à mão em
+      `src/types/env.ts` — a recomendação é gerar com `wrangler types`.
+
 ## F1 — Isolamento de dados ⛔ BLOQUEADO: exige decisão do dono
 
 Mexe em produção com dado de paciente. Fazer em branch Neon antes, com verificação de
