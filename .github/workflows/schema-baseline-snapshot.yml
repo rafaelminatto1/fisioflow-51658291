@@ -31,6 +31,7 @@ jobs:
       - name: Export schema and catalog fingerprint
         env:
           DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+          NEON_BRANCH_NAME: ${{ inputs.neon_branch_name }}
         run: |
           set -euo pipefail
           mkdir -p artifacts/schema-baseline
@@ -41,27 +42,56 @@ jobs:
 
           psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
             --command "
-              SELECT 'postgres_version', current_setting('server_version');
-              SELECT 'extension', extname || '=' || extversion
-                FROM pg_extension ORDER BY extname;
-              SELECT 'role', rolname
-                FROM pg_roles
-                WHERE rolname IN ('app_runtime', 'authenticated', 'public')
-                ORDER BY rolname;
-              SELECT 'public_table_count', count(*)
-                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = 'public' AND c.relkind = 'r';
-              SELECT 'rls_enabled_count', count(*)
-                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity;
-              SELECT 'policy_count', count(*) FROM pg_policies WHERE schemaname = 'public';
-              SELECT 'function_count', count(*)
-                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                WHERE n.nspname = 'public';
+              SELECT c.relkind, n.nspname, c.relname, c.relrowsecurity,
+                c.relforcerowsecurity, coalesce(array_to_string(c.relacl, ','), '')
+              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'S')
+              ORDER BY c.relkind, c.relname;
             " > artifacts/schema-baseline/catalog.tsv
 
-          sha256sum artifacts/schema-baseline/schema.sql \
-            > artifacts/schema-baseline/schema.sha256
+          psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
+            --command "
+              SELECT schemaname, tablename, policyname, permissive, roles,
+                cmd, coalesce(qual, ''), coalesce(with_check, '')
+              FROM pg_policies WHERE schemaname = 'public'
+              ORDER BY tablename, policyname;
+            " > artifacts/schema-baseline/policies.tsv
+
+          psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
+            --command "
+              SELECT p.oid::regprocedure::text, pg_get_functiondef(p.oid)
+              FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'public' AND p.prokind = 'f'
+              ORDER BY p.oid::regprocedure::text;
+            " > artifacts/schema-baseline/functions.tsv
+
+          schema_sha=$(sha256sum artifacts/schema-baseline/schema.sql | cut -d ' ' -f 1)
+          catalog_sha=$(sha256sum artifacts/schema-baseline/catalog.tsv | cut -d ' ' -f 1)
+          policies_sha=$(sha256sum artifacts/schema-baseline/policies.tsv | cut -d ' ' -f 1)
+          functions_sha=$(sha256sum artifacts/schema-baseline/functions.tsv | cut -d ' ' -f 1)
+
+          psql --no-psqlrc --tuples-only --no-align --command "
+            SELECT json_build_object(
+              'postgres_version', current_setting('server_version'),
+              'extensions', (SELECT coalesce(json_agg(extname || '=' || extversion ORDER BY extname), '[]'::json) FROM pg_extension),
+              'roles', (SELECT coalesce(json_agg(rolname ORDER BY rolname), '[]'::json) FROM pg_roles WHERE rolname IN ('app_migration', 'app_runtime', 'authenticated')),
+              'public_table_count', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r'),
+              'rls_enabled_count', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity),
+              'rls_forced_count', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relforcerowsecurity),
+              'policy_count', (SELECT count(*) FROM pg_policies WHERE schemaname = 'public'),
+              'function_count', (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind = 'f')
+            );" > artifacts/schema-baseline/catalog.json
+
+          jq --arg branch "$NEON_BRANCH_NAME" \
+            --arg generated_at "$(date --utc +%FT%TZ)" \
+            --arg schema_sha256 "$schema_sha" \
+            --arg catalog_sha256 "$catalog_sha" \
+            --arg policies_sha256 "$policies_sha" \
+            --arg functions_sha256 "$functions_sha" \
+            '. + {neon_branch: $branch, generated_at: $generated_at, schema_sha256: $schema_sha256, catalog_sha256: $catalog_sha256, policies_sha256: $policies_sha256, functions_sha256: $functions_sha256}' \
+            artifacts/schema-baseline/catalog.json > artifacts/schema-baseline/manifest.json
+
+          printf '%s  schema.sql\n' "$schema_sha" > artifacts/schema-baseline/schema.sha256
 
       - uses: actions/upload-artifact@v4
         with:
