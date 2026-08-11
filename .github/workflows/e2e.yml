@@ -20,22 +20,27 @@ jobs:
       - name: Install Playwright Browsers
         run: pnpm exec playwright install --with-deps chromium
 
+      # Antes, host irresolvivel virava `::warning` + step pulado por `if:`, e o
+      # job terminava em SUCESSO. Cinco execucoes seguidas passaram em ~1m30s sem
+      # rodar um unico teste. Um verde mentiroso e pior que um vermelho: da base
+      # para decidir deploy. Agora falha, alto e claro.
       - name: Check staging reachability
-        id: staging_check
         run: |
-          URL="${STAGING_BASE_URL:-http://localhost:5173}"
-          HOST=$(echo "$URL" | sed 's|https\?://||' | cut -d/ -f1 | cut -d: -f1)
-          if nslookup "$HOST" >/dev/null 2>&1; then
-            echo "reachable=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "reachable=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Staging host $HOST not resolvable — skipping E2E tests"
+          if [ -z "${STAGING_BASE_URL}" ]; then
+            echo "::error::Secret STAGING_BASE_URL nao configurado. Sem alvo, a suite E2E nao valida nada."
+            exit 1
           fi
+          HOST=$(echo "$STAGING_BASE_URL" | sed 's|https\?://||' | cut -d/ -f1 | cut -d: -f1)
+          if ! nslookup "$HOST" >/dev/null 2>&1; then
+            echo "::error::Host de staging '$HOST' nao resolve (STAGING_BASE_URL=$STAGING_BASE_URL)."
+            echo "::error::Aponte o secret para o worker de staging real ou remova este workflow."
+            exit 1
+          fi
+          echo "Alvo E2E: $STAGING_BASE_URL"
         env:
           STAGING_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
 
       - name: Run Playwright tests
-        if: steps.staging_check.outputs.reachable == 'true'
         run: pnpm exec playwright test --config e2e/playwright.config.ts
         env:
           STAGING_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
@@ -43,7 +48,7 @@ jobs:
           STAGING_TEST_USER_PASSWORD: ${{ secrets.STAGING_TEST_USER_PASSWORD }}
 
       - uses: actions/upload-artifact@v4
-        if: always() && steps.staging_check.outputs.reachable == 'true'
+        if: always()
         with:
           name: playwright-report
           path: e2e/playwright-report/
