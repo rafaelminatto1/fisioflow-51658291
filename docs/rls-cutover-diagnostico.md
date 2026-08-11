@@ -82,6 +82,63 @@ funciona (`CREATE ROLE ... NOBYPASSRLS` foi aceito). Então o cutover não é
 "remover o bypass da role atual", é "criar uma role limpa e apontar o Hyperdrive
 para ela".
 
+## O que a documentação do Neon confirma
+
+`docs/guides/row-level-security.md` e `docs/data-api/access-control.md`, lidos em
+2026-08-11, tratam RLS **inteiramente como recurso da Data API**:
+
+> "When using the Data API for client-side querying, RLS policies are required
+> to secure your data."
+> "All tables accessed via the Data API must have RLS enabled."
+
+A role `authenticated` é descrita como aquela para a qual a Data API troca ao
+receber um JWT válido. O padrão de policy recomendado é exatamente
+`FOR ALL TO authenticated USING (select auth.user_id() = user_id)`.
+
+E a tabela de estados confirma o default-deny das 28:
+
+| Estado | Comportamento |
+| --- | --- |
+| RLS desligado | todos veem todas as linhas |
+| **RLS ligado, sem policy** | **acesso bloqueado, ninguém vê nada** |
+| RLS ligado + policy | linhas filtradas pela regra |
+
+Em nenhum momento a doc contempla um segundo caminho de acesso — um Worker com
+role própria de Postgres. As 110 policies não estão erradas: estão escopadas
+para o caminho para o qual foram escritas. O caminho do Worker simplesmente
+nunca teve desenho de RLS.
+
+### Incoerência que decorre disso
+
+`policy_appointments_isolation` está escopada `TO authenticated` — a role da
+Data API — mas a expressão usa `current_setting('app.org_id')`, que é o
+mecanismo do **Worker**. A Data API nunca seta esse GUC.
+
+Efeito: a policy não protege o Worker (que bypassa) **e bloqueia a Data API**
+(que não tem o GUC setado). Ela não serve a nenhum dos dois caminhos.
+
+Auditado: **as 110 fazem isso.** Nenhuma usa `auth.user_id()` nem o claim do
+JWT; todas as 110 usam `current_setting('app.org_id')`.
+
+```
+to_auth_mas_usa_guc_do_worker : 110
+to_auth_e_usa_jwt             :   0
+to_auth_e_usa_auth_user_id    :   0
+```
+
+Não é um caso isolado: é o padrão inteiro. As policies foram escritas com o
+mecanismo do Worker e escopadas para a role da Data API.
+
+**Por que ninguém notou:** o módulo `src/lib/api/neon-data-api.ts` existe, mas
+o único arquivo que o referencia é o barrel `src/lib/api/index.ts` — nenhum
+consumidor real. A Data API está provisionada e não é usada. Então as 110
+policies nunca foram exercitadas por nenhum dos dois caminhos: o Worker bypassa,
+e a Data API não é chamada.
+
+Isso explica como uma inconsistência de 100% passou despercebida, e também
+significa que corrigi-las agora é seguro — não há tráfego dependendo do
+comportamento atual.
+
 ## Herança de role: testada, e muda o custo
 
 A pergunta que decide se o cutover é barato ou caro: uma policy escopada
