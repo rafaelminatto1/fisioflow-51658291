@@ -1,0 +1,71 @@
+name: Schema Baseline Snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      neon_branch_name:
+        description: "Branch Neon isolada que será fotografada (nunca a branch de produção)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      # Reaproveita a branch indicada. A operação jamais toca a branch-pai de
+      # produção; o operador deve informar a branch isolada já aprovada.
+      - name: Resolve isolated Neon branch
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: ${{ inputs.neon_branch_name }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      - name: Export schema and catalog fingerprint
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/schema-baseline
+          export PGDATABASE="$DATABASE_URL"
+
+          pg_dump --schema-only --no-owner --no-privileges \
+            --file artifacts/schema-baseline/schema.sql
+
+          psql --no-psqlrc --tuples-only --no-align --field-separator $'\t' \
+            --command "
+              SELECT 'postgres_version', current_setting('server_version');
+              SELECT 'extension', extname || '=' || extversion
+                FROM pg_extension ORDER BY extname;
+              SELECT 'role', rolname
+                FROM pg_roles
+                WHERE rolname IN ('app_runtime', 'authenticated', 'public')
+                ORDER BY rolname;
+              SELECT 'public_table_count', count(*)
+                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind = 'r';
+              SELECT 'rls_enabled_count', count(*)
+                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity;
+              SELECT 'policy_count', count(*) FROM pg_policies WHERE schemaname = 'public';
+              SELECT 'function_count', count(*)
+                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public';
+            " > artifacts/schema-baseline/catalog.tsv
+
+          sha256sum artifacts/schema-baseline/schema.sql \
+            > artifacts/schema-baseline/schema.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schema-baseline-${{ github.run_id }}
+          path: artifacts/schema-baseline/
+          if-no-files-found: error
+          retention-days: 30
