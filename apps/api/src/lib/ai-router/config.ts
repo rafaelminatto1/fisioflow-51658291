@@ -3,7 +3,7 @@ import { AiRouterConfig } from './types'
 export const defaultAiConfig: AiRouterConfig = {
   'voice-scribe': {
     provider: 'workers-ai',
-    model: '@cf/meta/llama-3-8b-instruct',
+    model: '@cf/meta/llama-3.1-8b-instruct-fast',
     fallback: {
       provider: 'gemini',
       model: 'gemini-1.5-flash',
