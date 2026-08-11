@@ -3,6 +3,16 @@ name: Preview Environment
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
+    paths:
+      - "apps/web/**"
+      - "apps/api/**"
+      - "src/**"
+      - "packages/**"
+      - "functions/**"
+      - "wrangler.toml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
