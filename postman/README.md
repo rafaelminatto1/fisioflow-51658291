@@ -9,8 +9,31 @@ Workspace Postman: `My Workspace` (`aeaca0d3-1d38-4f49-8769-53072bb670cf`).
   Patients, Appointments, Sessions, Exercises, Boards & Tarefas, Clinical, Financial, Packages,
   Reports, Commissions, NFS-e, CRM, Marketing, Gamification, AI. Paths derivados de `apps/api/src/routes/*`.
 - `collections/fisioflow-health.postman_collection.json` — coleção enxuta (3 health checks) usada pelo monitor.
-- `environments/FisioFlow — Prod.environment.yaml` — `baseUrl=https://fisioflow-api.rafalegollas.workers.dev`
-- `environments/FisioFlow — Local.environment.yaml` — `baseUrl=http://localhost:8787` (`pnpm workers:dev`)
+- `environments/` — **não versionado** (ver abaixo).
+
+## Environments (não versionados)
+
+Os arquivos de `environments/` saíram do controle de versão em 2026-08-11: durante o uso
+da coleção os campos `value:` recebem um JWT real e IDs de paciente reais, e qualquer
+`git add` posterior vazaria esses valores. O diretório está no `.gitignore`.
+
+Recrie localmente com esta estrutura — só `baseUrl` é preenchido; o resto fica vazio e é
+populado em runtime:
+
+```yaml
+name: FisioFlow — Prod   # ou "FisioFlow — Local"
+values:
+  - key: baseUrl
+    value: https://fisioflow-api.rafalegollas.workers.dev   # Local: http://localhost:8787
+  - key: jwt
+    value: ""
+  - key: patientId
+    value: ""
+  - key: appointmentId
+    value: ""
+```
+
+`pnpm workers:dev` sobe a API local em `http://localhost:8787`.
 
 Cada request tem testes herdados da coleção: `status < 500` e `resposta < 5s`.
 

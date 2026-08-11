@@ -44,6 +44,37 @@ isolado e cifrado.
 
 Consentimento: `lgpd_consents`, `marketing_consents`.
 
+### 158 notas fiscais de pacientes — achado tardio, 11/ago
+
+Não estava no inventário original desta apuração. Encontrado depois, por um gate
+que varre **por tipo e tamanho de arquivo**, não por padrão de nome.
+
+| | |
+| --- | --- |
+| Diretório | `docs/reimbursement-patterns/` |
+| Arquivos | **158 PDFs**, ainda rastreados e presentes em `origin/main` |
+| Volume | 23 MB |
+| Commit de origem | `0cf455d8c`, **2026-05-09** |
+| Exposição pública | 09/mai a 11/ago — ~94 dias, mais que o dump |
+| Coberto pelo `.gitignore` | **Não** |
+
+São notas fiscais de atendimento com **nome completo do paciente no próprio nome
+do arquivo**: `NF FLAVIA BASTOS.pdf`, `NF 19-03 VINICIUS SANTOS NASCIMENTO.pdf`,
+`NF Aline Fernades de Souza.pdf`, `NF BRUNA KAORI.pdf`, entre outras.
+
+Isso agrava o incidente em dois sentidos. Primeiro, o nome do arquivo **já é**
+dado sensível: associa uma pessoa identificada a tratamento fisioterápico, o
+que é dado de saúde sob o Art. 11 da LGPD, sem sequer abrir o PDF. Segundo, o
+conteúdo de uma nota fiscal de serviço tipicamente traz CPF, endereço,
+descrição do procedimento e valor.
+
+**Por que passou despercebido na primeira varredura:** a busca inicial procurou
+por padrões de nome (`nfse`, `nota fiscal`, `invoice`, `recibo`) e estes
+arquivos usam o prefixo `NF `, que não casa com nenhum deles. Foram encontrados
+por varredura de extensão e tamanho. É a justificativa concreta para o gate de
+CI por tipo/tamanho: busca por nome erra silenciosamente, e o silêncio parece
+ausência de problema.
+
 ### Credenciais no histórico (removidas da árvore, ainda no histórico)
 
 | Arquivo | Commit | Data | Tipo |
