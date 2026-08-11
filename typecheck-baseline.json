@@ -1,5 +1,6 @@
 {
-  "total": 3475,
+  "nota": "Medido no CI (node 22, runner de 16GB), que e onde o gate roda. Uma medicao local deu 3475; a diferenca de 1 em src/lib e discrepancia de ambiente, nao regressao: os commits desta branch nao tocam src/, e o escopo medido (tsconfig.app.json da raiz) e ['src','api'], sem apps/api. Maquinas com menos de ~10GB livres nao completam este type-check — o tsc morre por heap e ate 10/ago/2026 o ratchet lia esse crash como zero erros. Regenere sempre no CI: node scripts/typecheck-ratchet.mjs --update",
+  "total": 3476,
   "porArea": {
     "apps/web": 5,
     "src/App.lazy.tsx": 3,
