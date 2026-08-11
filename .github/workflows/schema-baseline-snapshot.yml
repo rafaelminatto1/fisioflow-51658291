@@ -7,6 +7,10 @@ on:
         description: "ID da branch Neon isolada já existente (nunca a branch de produção)"
         required: true
         type: string
+      database_name:
+        description: "Nome do banco existente na branch isolada"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,10 +31,12 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_BRANCH_ID: ${{ inputs.neon_branch_id }}
+          DATABASE_NAME: ${{ inputs.database_name }}
         run: |
           set -euo pipefail
           connection=$(npx neonctl@3.1.0 connection-string "$NEON_BRANCH_ID" \
             --project-id "$NEON_PROJECT_ID" --role-name app_migration \
+            --database-name "$DATABASE_NAME" \
             --output json | jq -r '.connection_string')
           test -n "$connection" && test "$connection" != "null"
           echo "::add-mask::$connection"
@@ -40,6 +46,7 @@ jobs:
         env:
           DATABASE_URL: ${{ steps.neon.outputs.db_url }}
           NEON_BRANCH_ID: ${{ inputs.neon_branch_id }}
+          DATABASE_NAME: ${{ inputs.database_name }}
         run: |
           set -euo pipefail
           mkdir -p artifacts/schema-baseline
@@ -91,12 +98,13 @@ jobs:
             );" > artifacts/schema-baseline/catalog.json
 
           jq --arg branch_id "$NEON_BRANCH_ID" \
+            --arg database_name "$DATABASE_NAME" \
             --arg generated_at "$(date --utc +%FT%TZ)" \
             --arg schema_sha256 "$schema_sha" \
             --arg catalog_sha256 "$catalog_sha" \
             --arg policies_sha256 "$policies_sha" \
             --arg functions_sha256 "$functions_sha" \
-            '. + {neon_branch_id: $branch_id, generated_at: $generated_at, schema_sha256: $schema_sha256, catalog_sha256: $catalog_sha256, policies_sha256: $policies_sha256, functions_sha256: $functions_sha256}' \
+            '. + {neon_branch_id: $branch_id, database_name: $database_name, generated_at: $generated_at, schema_sha256: $schema_sha256, catalog_sha256: $catalog_sha256, policies_sha256: $policies_sha256, functions_sha256: $functions_sha256}' \
             artifacts/schema-baseline/catalog.json > artifacts/schema-baseline/manifest.json
 
           printf '%s  schema.sql\n' "$schema_sha" > artifacts/schema-baseline/schema.sha256
