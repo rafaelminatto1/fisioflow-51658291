@@ -1,0 +1,145 @@
+name: Schema Baseline Verify
+
+# Verifica que o baseline commitado em packages/db/baselines/ ainda descreve o
+# banco. Ver o cabecalho de packages/db/scripts/verify-baseline.mjs para o
+# porque de cada camada e para o problema do token \restrict aleatorio.
+#
+# Dois gatilhos, de proposito diferente:
+#   pull_request      -> modo offline, sem banco e sem segredo. Roda sempre e em
+#                        PR de fork; prova a integridade do artefato commitado e
+#                        que o normalizador continua funcionando.
+#   workflow_dispatch -> modo catalog ou full, contra uma branch Neon ISOLADA.
+#                        Nunca contra a branch default (producao).
+
+on:
+  pull_request:
+    paths:
+      - "packages/db/baselines/**"
+      - "packages/db/scripts/verify-baseline.mjs"
+      - "packages/db/scripts/verify-baseline.test.mjs"
+      - ".github/workflows/schema-baseline-snapshot.yml"
+      - ".github/workflows/schema-baseline-verify.yml"
+  workflow_dispatch:
+    inputs:
+      neon_branch_id:
+        description: "ID da branch Neon isolada já existente (nunca a branch de produção)"
+        required: true
+        type: string
+      database_name:
+        description: "Nome do banco existente na branch isolada"
+        required: true
+        type: string
+      mode:
+        description: "full = mesmo banco físico do baseline | catalog = banco restaurado (independente de OID)"
+        required: true
+        default: full
+        type: choice
+        options: [full, catalog]
+      baseline_dir:
+        description: "Diretório do baseline"
+        required: true
+        default: packages/db/baselines/2026-08-11
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # Sem banco, sem segredo: pode rodar em qualquer PR.
+  offline:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Integridade do baseline commitado
+        run: node packages/db/scripts/verify-baseline.mjs --mode offline
+
+      # O verificador so vale se ele proprio for verificado. Os testes cobrem a
+      # normalizacao do token \restrict, a redacao de segredo e cada modo de
+      # falha que nao pode virar exit 0.
+      - name: Testes do verificador
+        run: pnpm install --frozen-lockfile --ignore-scripts && pnpm --filter @fisioflow/db test:unit
+
+  verify:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Mesma trava do workflow de snapshot: valida a branch pelo ID e recusa a
+      # default antes de pedir qualquer credencial.
+      - name: Validate approved isolated Neon branch
+        id: branch
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH_ID: ${{ inputs.neon_branch_id }}
+        run: |
+          set -euo pipefail
+          branch=$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $NEON_API_KEY" \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches/$NEON_BRANCH_ID")
+          test "$(jq -r '.branch.default' <<< "$branch")" = "false"
+          name=$(jq -r '.branch.name' <<< "$branch")
+          test -n "$name" && test "$name" != "null"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve authenticated Neon connection
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch_name: ${{ steps.branch.outputs.name }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      # O major do cliente tem de bater com o do baseline: dumps de majors
+      # diferentes divergem em formatacao e a camada 1 nao concluiria nada.
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error \
+            --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version | grep -q '17\.'
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+
+      # A URL entra SOMENTE por env. Nunca em argv, nunca ecoada: o script
+      # redige a URL e todas as suas partes de tudo que imprime, mas o passo
+      # tambem nao faz `set -x` nem `echo`.
+      - name: Verify baseline parity
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+          MODO: ${{ inputs.mode }}
+          BASELINE_DIR: ${{ inputs.baseline_dir }}
+        run: |
+          set -euo pipefail
+          node packages/db/scripts/verify-baseline.mjs \
+            --mode "$MODO" \
+            --baseline "$BASELINE_DIR" \
+            --json baseline-verify-report.json
+
+      # `if: always()` no upload, mas nunca no passo de verificacao: o exit code
+      # dele e o resultado do job. 0 paridade, 1 drift, 2 inconclusivo — e
+      # inconclusivo reprova, porque crash nao e aprovacao.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: baseline-verify-${{ github.run_id }}
+          path: baseline-verify-report.json
+          if-no-files-found: warn
+          retention-days: 30
