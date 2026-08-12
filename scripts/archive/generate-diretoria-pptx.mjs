@@ -11,7 +11,8 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "..");
 const outputPath = path.join(
   repoRoot,
-  "docs2026",
+  "docs",
+  "reports",
   "FISIOFLOW_DIRETORIA_CLINICA_APRESENTACAO_COM_VIDEOS.pptx",
 );
 const logoPath = path.join(repoRoot, "logo", "logo.png");

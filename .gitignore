@@ -223,6 +223,15 @@ test-surgery.ts
 # Test artifacts (PDFs de pacientes, screenshots, debug)
 TESTES-APAGAR/
 
+# Lixo de sessao na raiz (screenshots avulsos, transcricoes, dumps de build)
+/*.png
+/*.jpg
+/*.jpeg
+/*.txt
+/*.exp
+/tsc-output.txt
+/whatsapp_phone_number_id
+
 # Scripts com credenciais de producao hardcoded
 scripts/seed-prod-test.mjs
 scripts/validate-*.mjs

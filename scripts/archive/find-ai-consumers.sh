@@ -34,4 +34,4 @@ echo "==> Referências a 'currentSOAP' / 'subjective' neste módulo"
 grep -cE "currentSOAP|subjective|objective|assessment|\\.plan" "$MODULE_PATH" || echo "0"
 
 echo ""
-echo "Sugestão: rodar o template em docs2026/ai-soap-refactor-plan.md para este módulo."
+echo "Sugestão: rodar o template em docs/plans/ai-soap-refactor-plan.md para este módulo."

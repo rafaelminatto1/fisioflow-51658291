@@ -37,7 +37,7 @@
 | `workers/` | **legado** | Sobrou apenas `workers/migrations/0083_backfill_exercise_media.sql`; é o path antigo pré-monorepo por onde as migrations 0041–0048 foram aplicadas (citado em `MIGRATIONS_STATUS.md`) |
 | `packages/db-utils` | **morto** | Só `node_modules` residual, sem `package.json` |
 | `android/` + `capacitor.config.ts` | **legado/protótipo** | Shell Capacitor (webDir `apps/web/dist`, appId `com.moocafisio.fisioflow`); último commit 2026-04-25; os apps mobile vivos são Expo (`patient-app`/`professional-app`) |
-| `migrate-pages.ts`/`.js` | **morto** | Codemod ts-morph one-off (MainLayout → PageLayout), já executado (`migrate-pages.ts:1-14`) |
+| `scripts/migrate-pages.ts` | **morto** | Codemod ts-morph one-off (MainLayout → PageLayout), já executado; a cópia `.js` duplicada foi apagada e o `.ts` saiu da raiz para `scripts/` em ago/2026 |
 | `design-system/` | **legado** | Só `fisioflow-wiki/MASTER.md`; o DS vivo é `src/index.css` + tokens (restyle jun/2026) |
 | `_design-system-export/` | **legado** | Export estático de DS (css/fontes/ui_kits/preview), maio/2026 |
 | `TESTES-APAGAR/` | **morto** | Diretório vazio com nome literal "apagar" |
@@ -118,14 +118,27 @@ Ou seja, há **três** diretórios de migrations no repo (`apps/api/migrations` 
 | `BUSINESS_RULES.md`, `RUNBOOK_INCIDENTS.md`, `SECURITY.md`, `LGPD_RETENTION_POLICY.md`, `TESTS.md`, `BACKLOG.md`, `DESIGN.md` | AS-IS com defasagem leve (revisar datas) |
 | `README.md` | **Marketing/desatualizado** (tom promocional, não técnico) |
 | `DESIGN_SYSTEM.md` | Parcialmente desatualizado (restyle jun/2026 vive em `src/index.css`) |
-| `PLANO_IMPLEMENTACAO_2026.md`, `ROADMAP_FISIOFLOW_2026.md`, `NEXT_PHASE_PLAN.md`, `QUICKSTART_21DIAS_SPRINT_ROADMAP.md`, `TASKS_ROADMAP_2026.md`, `TASKS_NPS.md`, `ROADMAP_TECNICO_GAPS_SEMANA1-4.md`, `fisioflow-phase2.md`, `medicaments-feature.md` | **Visão futura/plano** |
-| `ANALISE_COMPETITIVA_GAPS_2026.md`, `MATRIZ_COMPETITIVA_DETALHADA_11PLAYERS.md`, `EXECUTIVE_BRIEF_GAPS_1PAGE.md`, `RESUMO_EXECUTIVO_2PAGINAS.md`, `SUMARIO_FINAL_ANALISE.md`, `INDICE_ANALISE_COMPLETA.md`, `LEIA-ME_GUIA_NAVEGACAO.md`, `CHECKLIST_APRESENTACAO_60MIN.md` | Análise competitiva/apresentação (jul/2026) — não descreve código |
-| `AUDITORIA_PRODUCAO_2026-06-19.md` | Snapshot AS-IS datado (jun/2026) |
-| `IMPLEMENTATION_SUMMARY.md`, `PLAN.md`, `manual_actions.md`, `agenda-settings-rebranding.md`, `agenda-settings-revamp.md`, `claudehermes.md`, `GEMINI.md` | Notas one-off/desatualizadas (resumos de sessões de agente) |
+| `medicaments-feature.md` | **Visão futura/plano** |
+| `manual_actions.md`, `agenda-settings-revamp.md`, `claudehermes.md`, `GEMINI.md` | Notas one-off/desatualizadas (resumos de sessões de agente) |
+
+> **Atualização (ago/2026 — limpeza da raiz).** Os documentos abaixo saíram da raiz:
+>
+> - Os 7 `.md` de análise competitiva de 03/jul (`ANALISE_COMPETITIVA_GAPS_2026`,
+>   `MATRIZ_COMPETITIVA_DETALHADA_11PLAYERS`, `EXECUTIVE_BRIEF_GAPS_1PAGE`,
+>   `RESUMO_EXECUTIVO_2PAGINAS`, `SUMARIO_FINAL_ANALISE`, `INDICE_ANALISE_COMPLETA`,
+>   `LEIA-ME_GUIA_NAVEGACAO`) foram colapsados em
+>   `docs/estrategia/analise-competitiva-2026-07.md`; os três índices foram descartados.
+> - `QUICKSTART_21DIAS_SPRINT_ROADMAP.md` foi mesclado em
+>   `ROADMAP_TECNICO_GAPS_SEMANA1-4.md`, hoje `docs/roadmap/roadmap-tecnico-gaps.md`.
+> - A cadeia de roadmaps superados (`PLANO_IMPLEMENTACAO_2026`, `ROADMAP_FISIOFLOW_2026`,
+>   `NEXT_PHASE_PLAN`, `TASKS_ROADMAP_2026`, `TASKS_NPS`, `fisioflow-phase2`, `PLAN`,
+>   `AUDITORIA_PRODUCAO_2026-06-19`, `IMPLEMENTATION_SUMMARY`,
+>   `CHECKLIST_APRESENTACAO_60MIN`, `agenda-settings-rebranding`) foi para
+>   `docs/historico/` — ver o `README.md` de lá.
 
 ### Diretórios
 - `docs/` (~36 itens + subdirs `adr/`, `architecture/`, `database/`, `security/`, `operations/`, `whatsapp/`, `ml/`, `plans/`...): mistura — ADRs e `AGENDA.md`/`OBSERVABILITY_DASHBOARD.md` tendem a AS-IS; `AI_ROADMAP_2026.md`, `IMPROVEMENT_PLAN.md`, `PERF_PLAN_2026.md`, `cloudflare-implementation-plan.md`, `FISIOFLOW_TECH_EVOLUTION_2026.md`, `TODO.md`, `TASKS_IA_FISIOBRAIN.md` = plano/visão futura.
-- `docs2026/` (3): `PLATAFORMA_IA_AUTOMACAO_2026.md` = **AS-IS confiável** (doc de entrega dos PRs #136–183); `AUDITORIA_CRM_TRANSVERSAL_2026.md` = snapshot AS-IS; `ai-soap-refactor-plan.md` = plano (SOAP já foi removido — parcialmente obsoleto).
+- `docs2026/` (3) — **dissolvido em ago/2026**: `PLATAFORMA_IA_AUTOMACAO_2026.md` = **AS-IS confiável** (doc de entrega dos PRs #136–183), hoje `docs/reports/plataforma-ia-automacao-2026-06.md`; `AUDITORIA_CRM_TRANSVERSAL_2026.md` = snapshot AS-IS, hoje `docs/plans/auditoria-crm-transversal-2026-06.md`; `ai-soap-refactor-plan.md` = plano (SOAP já foi removido — parcialmente obsoleto), hoje `docs/plans/ai-soap-refactor-plan.md`.
 - `specs/` (28 entradas): specs Spec-Kit por feature. As das features entregues (ex.: `tarefas-integracoes`, `voice-scribe-v2-agents-sdk`, `retorno-medico-envio`, `platform-modernization-may-2026`, `matar-soap`, `omnichannel-crm`) = registro histórico AS-IS do que foi construído; `clinic-live-board` = **parado por decisão de produto**; `cloudflare-platform-roadmap`, `roadmap-pos-s8.md` = visão futura; `ditado-evolucao` = ativo com gate F1 pendente.
 - `clinical_docs/`: só `README.md` (placeholder — o conteúdo real vive no bucket R2 `fisioflow-clinical-docs`).
 

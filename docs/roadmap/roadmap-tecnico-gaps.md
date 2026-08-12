@@ -1,8 +1,14 @@
-# 📋 ROADMAP TÉCNICO: Resolução de Gaps (Semana 1–4)
+# Roadmap técnico: resolução de gaps (semana 1–4)
 
-**Status:** Entrega de P0 → Mercado  
-**Timeline:** 28 dias  
-**Impacto:** +40% faturamento + -47% no-show + transformação em dados-driven
+**Origem:** derivado da [análise competitiva de 03/07/2026](../estrategia/analise-competitiva-2026-07.md)
+**Status:** entrega de P0 → mercado
+**Timeline:** 28 dias (P0 em 14)
+**Impacto:** +40% faturamento + −47% no-show + transformação em dados-driven
+
+> **Nota de consolidação (ago/2026).** Este arquivo absorveu o
+> `QUICKSTART_21DIAS_SPRINT_ROADMAP.md` que vivia solto na raiz: o detalhamento técnico
+> por sprint está nas seções 1–3; o cronograma dia-a-dia, os gates e o checklist de
+> go-live que vinham do quick-start estão na seção "Cronograma de execução" ao final.
 
 ---
 
@@ -589,8 +595,138 @@ Dashboard query:
 - [ ] Apps nas stores (iOS e Android)
 - [ ] Confirmação de WhatsApp e AI Concierge 100% automáticos
 
-**Timeline final:** 14 dias para P0 (e 21 dias acumulados até P2)  
-**Go-live:** Em 14 dias  
+**Timeline final:** 14 dias para P0 (e 21 dias acumulados até P2)
+**Go-live:** em 14 dias
 **Impacto:** +40% aproveitamento de agenda particular + gestão baseada em dados
 
+---
+
+# Cronograma de execução (quick-start de 14 dias)
+
+**Alvo:** go-live em produção no dia 14
+**Escopo:** clínica própria Mooca Fisio (uso interno exclusivo)
+
+## Semana 1 — fundações
+
+### Sprint 1.1 — Apps nas stores (2 dias, paralelo)
+
+```
+DIA 1:
+  ☐ iOS: gerar cert (Apple Developer) · setup Bundle ID · build release (expo build:ios)
+  ☐ Android: gerar key signature · setup Play Console · build release (expo build:android)
+
+DIA 2:
+  ☐ iOS: submit App Store
+  ☐ Android: upload Google Play (beta)
+  ☐ Marketing: screenshots + descrição (80 chars)
+
+Resultado: apps "em revisão" (iOS) + beta (Android)
+```
+
+### Sprint 1.2 — Dashboard CAC/LTV/Payback (4 dias, paralelo)
+
+```
+DIA 1: Backend — queries + endpoints (GET /bi/cac, /bi/ltv, /bi/payback) + Vitest (<500ms)
+DIA 2: Frontend — 4 KPI cards + gráficos (linha CAC 90d, heatmap LTV por cohort, scatter CAC×payback)
+DIA 3: Integração + styling — hook useBI(), tokens semânticos (Tailwind v4), responsivo, dark mode
+DIA 4: Testes + deploy staging — E2E de carga do dashboard, validação com dados reais, <2s load
+
+Resultado: dashboard live em staging
+```
+
+### Sprint 1.3 — WhatsApp confirmação + AI Concierge (5 dias, paralelo)
+
+```
+DIA 1: Cron D-2 (template com buttons via Meta API) + webhook /webhooks/whatsapp-buttons
+DIA 2: Cron D-1 (segunda tentativa) + Confirmation Status Card no dashboard
+DIA 3: Endpoint /ai/concierge/lead-response (IA responde lead, loga latência/tokens/confidence)
+DIA 4: Telemetria — conversão de leads em agendamentos, histórico 30 dias
+DIA 5: E2E em staging — lead entra → responde IA → agenda → confirma D-2
+
+Resultado: WhatsApp automático e IA conversando com leads em staging
+```
+
+## Semana 2 — ajustes e validação
+
+### Sprint 2.1 — Usabilidade particular e checkout digital (3 dias, sequencial)
+
+```
+DIA 1: Certificado Digital A1 (São Paulo) · emissão NFS-e pós-pagamento · recibo PDF
+DIA 2: Polimento do app do paciente (HEP) · histórico de avaliações biomecânicas · login sem fricção
+DIA 3: Deploy staging + correções · uptime e stress em queries de BI
+```
+
+### Sprint 2.2 — E2E e homologação Mooca Fisio (4 dias, sequencial)
+
+```
+DIA 1–2: Playwright — fluxo completo do paciente particular + carga (API <100ms)
+DIA 3:   Homologação com dados reais — gestor no dashboard, mensagens reais, ajuste de textos da IA
+DIA 4:   Preparação de produção — backup, migrations testadas, rollback plan (<5 min)
+```
+
+## Semana 3 — go-live
+
+### Sprint 3.1 — Deploy produção + soft launch (7 dias)
+
+```
+DIA 1 (segunda):
+  PRÉ-DEPLOY (30 min): backup DB · dry-run de rollback · equipe em stand-by
+  DEPLOY (15 min):     API (Workers) · frontend (Pages) · smoke tests em produção
+  PÓS-DEPLOY (30 min): monitorar logs · validar latência Meta API (<2s) · notificar equipe
+
+DIA 2–3: Feature flags a 100% (BI, confirmação WhatsApp, AI Concierge) + acompanhamento da agenda
+DIA 4–7: Reunião diária de 10 min com o gestor · bugs de usabilidade · tuning de prompt da IA
+```
+
+## Métricas críticas (semanais)
+
+| Métrica | Target | Semana 1 | Semana 2 |
+|---|---|---|---|
+| Deploy frequency | Diário | 1× | Prod live |
+| Build pass rate | >95% | — | >98% |
+| E2E test coverage | >80% | — | >85% |
+| Staging uptime | >99% | >99% | >99% |
+| Prod latency (API) | <200 ms | — | <100 ms |
+| Prod errors | <0,1% | — | <0,05% |
+
+## Gates
+
+**Gate 1 — fim da semana 1 (blocker)**
+
+- [ ] Apps submetidos para as stores
+- [ ] BI endpoints ativos
+- [ ] WhatsApp cron + webhook + AI em staging
+- Decisão: continuar para validação?
+
+**Gate 2 — produção live**
+
+- [ ] Testes E2E passando sem erros
+- [ ] Homologação concluída com dados particulares reais
+- [ ] Deploy de produção realizado com sucesso
+- Próximo: oportunidades P1 (reativação pós-alta)
+
+## Riscos e mitigação
+
+- **Apps não aprovados pelas lojas a tempo** → envio imediato no dia 2; manter PWA web responsivo como contingência.
+- **Latência do AI Concierge no WhatsApp** → context caching na API do modelo para respostas <2s.
+
+## Checklist final de go-live
+
+**Pré-deploy**
+
+- [ ] Backup do banco concluído
+- [ ] Migrations validadas em staging
+- [ ] Script de rollback testado
+
+**Pós-deploy**
+
+- [ ] Smoke tests validados em produção (BI, WhatsApp, AI)
+- [ ] Agenda funcionando sem erros de concorrência
+- [ ] Logs limpos
+
+**Go-live operacional**
+
+- [ ] Clínica Mooca Fisio rodando com dados reais
+- [ ] Métricas sendo coletadas (CAC, no-show)
+- [ ] Início do planejamento das oportunidades P1
 
