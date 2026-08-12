@@ -81,9 +81,6 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.0)
-      '@fisioflow/config':
-        specifier: workspace:*
-        version: link:packages/config
       '@fisioflow/core':
         specifier: workspace:*
         version: link:packages/core
@@ -746,6 +743,9 @@ importers:
       '@expo/vector-icons':
         specifier: 15.1.1
         version: 15.1.1(expo-font@55.0.7)(react-native@0.83.6(@babel/core@7.29.0)(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)
+      '@fisioflow/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@neondatabase/neon-js':
         specifier: 0.2.0-beta.1
         version: 0.2.0-beta.1(f0734c54150af70dc2176fc863046d9b)
@@ -1216,9 +1216,6 @@ importers:
       '@event-calendar/time-grid':
         specifier: ^3.12.0
         version: 3.12.0(@typescript-eslint/types@8.59.2)
-      '@fisioflow/config':
-        specifier: workspace:*
-        version: link:../../packages/config
       '@fisioflow/evolution-editor-schema':
         specifier: workspace:*
         version: link:../../packages/evolution-editor-schema
@@ -1977,12 +1974,6 @@ importers:
         specifier: 4.100.0
         version: 4.100.0(@cloudflare/workers-types@4.20260609.1)
 
-  packages/config:
-    dependencies:
-      recharts:
-        specifier: ^2.15.4
-        version: 2.15.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-
   packages/core:
     dependencies:
       date-fns:
@@ -2138,15 +2129,6 @@ importers:
       vitest:
         specifier: ^4.1.10
         version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@25.6.2)(jsdom@26.1.0)(msw@2.14.5(@types/node@25.6.2)(typescript@6.0.3))(vite@8.2.1(@types/node@25.6.2)(esbuild@0.28.0)(jiti@2.7.0)(terser@5.49.0)(tsx@4.21.0)(yaml@2.9.0))
-
-  packages/shared-api:
-    dependencies:
-      '@fisioflow/db':
-        specifier: workspace:*
-        version: link:../db
-      recharts:
-        specifier: ^2.15.4
-        version: 2.15.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
 
   packages/ui:
     dependencies:

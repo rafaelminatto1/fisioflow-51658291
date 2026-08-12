@@ -2,7 +2,6 @@ packages:
   - "apps/*"
   - "!apps/mobile-ios"
   - "packages/*"
-  - "functions"
 
 nodeLinker: hoisted
 

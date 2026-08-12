@@ -130,7 +130,6 @@ export default defineConfig({
       "@": path.resolve(repoRoot, "src"),
       "@fisioflow/ui": path.resolve(repoRoot, "packages/ui/src"),
       "@fisioflow/core": path.resolve(repoRoot, "packages/core/src"),
-      "@fisioflow/config": path.resolve(repoRoot, "packages/config/src"),
       "@fisioflow/evolution-editor-schema": path.resolve(
         repoRoot,
         "packages/evolution-editor-schema/src",

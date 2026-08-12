@@ -3,3 +3,4 @@ export * from "./ai/turboquant";
 export * from "./audioCapturePolicy";
 export * from "./biomechanics";
 export * from "./notes/sync";
+export * from "./semanticSearch";
