@@ -119,6 +119,54 @@ class HyperdrivePoolEmulator {
 
 const connectionPools = new Map<string, any>();
 
+/**
+ * Roda `fn` numa transacao explicita com o org da requisicao setado em escopo
+ * de transacao.
+ *
+ * O BEGIN nao e cerimonia — e a diferenca entre a policy funcionar e a tela
+ * ficar em branco. `set_config(..., true)` FORA de um bloco de transacao vale
+ * so ate o fim do statement corrente, que e o proprio set_config; a query
+ * seguinte ja roda com o GUC vazio e, sob RLS, devolve zero linhas. Medido
+ * contra o endpoint direto do Neon com uma role sem BYPASSRLS: sem BEGIN,
+ * `patients` devolve 0; com BEGIN, 1022.
+ *
+ * O endpoint `-pooler` MASCARA esse defeito (la o valor sobrevive ao
+ * statement), entao teste de RLS feito contra o pooler nao serve como prova.
+ *
+ * Escopo de transacao tambem e o unico que sobrevive ao Hyperdrive, que opera
+ * em transaction mode e da RESET na conexao ao devolve-la ao pool: um SET
+ * solto so vale "for the duration of a transaction or a query".
+ *
+ * Sem organizacao no contexto, o GUC e setado como string vazia em vez de nao
+ * ser setado. Assim uma conexao reaproveitada nunca e lida com o org de quem a
+ * usou antes: a falha cai sempre para o lado de nao ver nada, nunca para o de
+ * ver o do outro.
+ */
+async function comOrgNaTransacao<T>(
+  pool: any,
+  orgId: string | undefined,
+  fn: (client: any) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `SELECT set_config('app.org_id', $1, true),
+              set_config('app.organization_id', $1, true),
+              set_config('app.current_organization_id', $1, true)`,
+      [orgId ?? ""],
+    );
+    const resultado = await fn(client);
+    await client.query("COMMIT");
+    return resultado;
+  } catch (erro) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
 function getPool(env: Env, mode: DbMode = "write"): any {
   const url = getUrl(env, mode);
   if (!connectionPools.has(url)) {
@@ -135,31 +183,37 @@ class RlsPoolWrapper {
   constructor(private pool: Pool) {}
   
   async query(...args: any[]) {
-    const orgId = getOrgContext();
-    if (!orgId) return (this.pool.query as any)(...args);
-    
-    const client = await this.pool.connect();
-    try {
-      await client.query(`SELECT set_config('app.org_id', $1, false)`, [orgId]);
-      return await (client.query as any)(...args);
-    } finally {
-      await client.query(`SELECT set_config('app.org_id', '', false)`).catch(() => {});
-      client.release();
-    }
+    return comOrgNaTransacao(this.pool, getOrgContext(), (client) =>
+      (client.query as any)(...args),
+    );
   }
-  
+
+  /**
+   * Usado pelo Drizzle em `db.transaction(...)`: ele pega um client, manda o
+   * BEGIN por conta propria e so entao roda as queries.
+   *
+   * Setar o org aqui, no checkout, nao funcionaria — seria antes do BEGIN do
+   * Drizzle e valeria por um statement so. Por isso o client e embrulhado para
+   * emendar o `set_config` logo APOS o BEGIN, ja dentro da transacao dele.
+   */
   async connect() {
-    const client = await this.pool.connect();
-    const orgId = getOrgContext();
-    if (orgId) {
-      await client.query(`SELECT set_config('app.org_id', $1, false)`, [orgId]);
-      const originalRelease = client.release.bind(client);
-      client.release = (err?: any) => {
-        client.query(`SELECT set_config('app.org_id', '', false)`).catch(() => {}).finally(() => {
-          originalRelease(err);
-        });
-      };
-    }
+    const client: any = await this.pool.connect();
+    const queryOriginal = client.query.bind(client);
+
+    client.query = async (...args: any[]) => {
+      const resultado = await queryOriginal(...args);
+      const texto = typeof args[0] === "string" ? args[0] : args[0]?.text;
+      if (typeof texto === "string" && /^\s*BEGIN\b/i.test(texto)) {
+        await queryOriginal(
+          `SELECT set_config('app.org_id', $1, true),
+                  set_config('app.organization_id', $1, true),
+                  set_config('app.current_organization_id', $1, true)`,
+          [getOrgContext() ?? ""],
+        );
+      }
+      return resultado;
+    };
+
     return client;
   }
 }
@@ -291,25 +345,37 @@ export async function withRls<T>(
 
   if (isTcpConnection(env, mode)) {
     const pool = getPool(env, mode);
-    const client = await pool.connect();
-    try {
-      await client.query(`SELECT set_config('app.org_id', $1, false)`, [organizationId]);
-      return await fn(client);
-    } finally {
-      await client.query(`SELECT set_config('app.org_id', '', false)`).catch(() => {});
-      client.release();
-    }
+    return comOrgNaTransacao(pool, organizationId, (client) => fn(client));
   }
 
+  // Nao adianta setar o org numa transacao propria e chamar `fn` depois: aquela
+  // transacao fecha e leva o GUC junto, e `fn` roda sem organizacao nenhuma —
+  // sob RLS, sem ver nada. Cada query de `fn` precisa carregar o set_config na
+  // sua propria transacao, que e o que este proxy faz.
   const sql = neon(url);
-  // Neon transaction returns values for each query
-  await (sql as any).transaction([
-    (sql as any).query(`SELECT set_config('app.org_id', $1, true)`, [organizationId]),
-    // This is a bit tricky because fn(sql) expects the sql client itself
-  ]);
-  // Since fn(sql) might execute multiple queries, we should ideally use a proxy here too.
-  // But let's keep it simple for now as withRls is less common.
-  return await fn(sql);
+  const comOrg = async (text: string, params?: unknown[]) => {
+    const resultados = await (sql as any).transaction([
+      (sql as any).query(`SELECT set_config('app.org_id', $1, true)`, [organizationId]),
+      (sql as any).query(text, params),
+    ]);
+    return resultados[1];
+  };
+
+  const proxy = (textOrStrings: any, ...values: any[]) => {
+    if (typeof textOrStrings === "string") return comOrg(textOrStrings, values[0] ?? []);
+    const { text, params } = normalizeQueryArgs(textOrStrings, values);
+    return comOrg(text, params);
+  };
+  (proxy as any).query = comOrg;
+  (proxy as any).transaction = (queries: any[]) =>
+    (sql as any)
+      .transaction([
+        (sql as any).query(`SELECT set_config('app.org_id', $1, true)`, [organizationId]),
+        ...queries,
+      ])
+      .then((r: any[]) => r.slice(1));
+
+  return await fn(proxy);
 }
 
 export function createPool(
@@ -329,40 +395,16 @@ export function createPool(
     ): Promise<DbQueryResult<Row>> => {
       const { text, params } = normalizeQueryArgs(textOrStrings, paramsOrValues);
       const effectiveOrgId = getOrgContext() || orgId;
-      
-      if (!effectiveOrgId) {
-        const res = await pool.query(text, params);
-        return {
-          rows: res.rows as any[],
-          rowCount: res.rowCount,
-          fields: res.fields as any[],
-          command: res.command,
-        } as DbQueryResult<Row>;
-      }
 
-      const client = await pool.connect();
-      try {
-        await client.query(
-          `SELECT set_config('app.org_id', $1, true),
-                  set_config('app.organization_id', $1, true),
-                  set_config('app.current_organization_id', $1, true)`,
-          [effectiveOrgId]
-        );
-        const res = await client.query(text, params);
-        return {
-          rows: res.rows as any[],
-          rowCount: res.rowCount,
-          fields: res.fields as any[],
-          command: res.command,
-        } as DbQueryResult<Row>;
-      } finally {
-        await client.query(
-          `SELECT set_config('app.org_id', '', false),
-                  set_config('app.organization_id', '', false),
-                  set_config('app.current_organization_id', '', false)`
-        ).catch(() => {});
-        client.release();
-      }
+      const res = await comOrgNaTransacao<any>(pool, effectiveOrgId, (client) =>
+        client.query(text, params),
+      );
+      return {
+        rows: res.rows as any[],
+        rowCount: res.rowCount,
+        fields: res.fields as any[],
+        command: res.command,
+      } as DbQueryResult<Row>;
     };
 
     const wrappedQuery = wrapQueryWithTimeout(queryProxy as any, defaultTimeout);
@@ -370,29 +412,14 @@ export function createPool(
     return {
       query: wrappedQuery,
       transaction: async (queries: { text: string; values?: any[] }[]) => {
-        const client = await pool.connect();
-        try {
-          await client.query("BEGIN");
-          const effectiveOrgId = getOrgContext() || orgId;
-          if (effectiveOrgId) {
-            await client.query(`SELECT set_config('app.org_id', $1, true)`, [effectiveOrgId]);
-          }
+        const effectiveOrgId = getOrgContext() || orgId;
+        return comOrgNaTransacao(pool, effectiveOrgId, async (client) => {
           const results = [];
           for (const q of queries) {
-            const res = await client.query(q.text, q.values);
-            results.push(res);
+            results.push(await client.query(q.text, q.values));
           }
-          await client.query("COMMIT");
           return results;
-        } catch (error) {
-          await client.query("ROLLBACK").catch(() => {});
-          throw error;
-        } finally {
-          if (getOrgContext() || orgId) {
-            await client.query(`SELECT set_config('app.org_id', '', false)`).catch(() => {});
-          }
-          client.release();
-        }
+        });
       },
       end: async () => {},
     };
@@ -454,30 +481,15 @@ export function getRawSql(env: Env, mode: DbMode = "read"): DbQuery {
       const { text, params } = normalizeQueryArgs(textOrStrings, paramsOrValues);
       const effectiveOrgId = getOrgContext() ?? orgId;
 
-      if (!effectiveOrgId) {
-        const res = await pool.query(text, params);
-        return {
-          rows: res.rows as any[],
-          rowCount: res.rowCount,
-          fields: res.fields as any[],
-          command: res.command,
-        } as DbQueryResult<Row>;
-      }
-
-      const client = await pool.connect();
-      try {
-        await client.query(`SELECT set_config('app.org_id', $1, true)`, [effectiveOrgId]);
-        const res = await client.query(text, params);
-        return {
-          rows: res.rows as any[],
-          rowCount: res.rowCount,
-          fields: res.fields as any[],
-          command: res.command,
-        } as DbQueryResult<Row>;
-      } finally {
-        await client.query(`SELECT set_config('app.org_id', '', false)`).catch(() => {});
-        client.release();
-      }
+      const res = await comOrgNaTransacao<any>(pool, effectiveOrgId, (client) =>
+        client.query(text, params),
+      );
+      return {
+        rows: res.rows as any[],
+        rowCount: res.rowCount,
+        fields: res.fields as any[],
+        command: res.command,
+      } as DbQueryResult<Row>;
     };
 
     return processQuery as DbQuery;
