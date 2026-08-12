@@ -232,6 +232,35 @@ A migration `0171` já preparou parte do terreno — `FORCE` em 96 tabelas e tr�
 policies que não isolavam nada. Ela é inerte hoje, de propósito: mexe no que
 estaria errado no dia do cutover, sem depender dele.
 
+## Estado das tabelas sem policy (atualizado em 2026-08-12)
+
+As 28 tabelas com RLS ligado e zero policies foram fechadas pelas migrations
+`0173`, `0174` e `0175`. Depois da `0175` o conjunto está **vazio** — nenhuma
+tabela em default-deny.
+
+A `0175` fechou as duas últimas:
+
+- `document_signatures` ganhou `organization_id` própria (com `DEFAULT` vindo
+  do GUC `app.org_id`), em vez de uma policy com `CASE` sobre a FK polimórfica
+  `document_id`/`document_type`. A tabela está vazia e o único produtor no
+  código posta `document_type: "session"`.
+- `asset_annotations` teve o RLS **desligado**: 0 linhas, nenhuma referência em
+  `apps/api/src`, `src` ou `apps/web`, e a tabela `assets` não existe. É resto
+  de um lote de schema de março/2026 que nunca foi ligado.
+
+### Bloqueio novo que o cutover herda
+
+As rotas **públicas** de assinatura em
+`apps/api/src/routes/documentSignatures.ts` (`GET /verify`,
+`GET /sign/:token`, `POST /sign/:token/confirm`) rodam sem `requireAuth` e
+portanto sem `app.org_id`. Com qualquer policy em `document_signatures` — a da
+`0175` ou qualquer alternativa — elas passam a devolver zero linhas depois do
+cutover: o link de assinatura enviado por WhatsApp vira 404.
+
+A correção é de aplicação: resolver a organização pelo próprio `signing_token`
+num contexto privilegiado e só então abrir a transação com `createPoolForOrg`.
+Isso é **pré-requisito do cutover**, não trabalho de migration.
+
 ## Higiene
 
 A role `rls_probe` criada para este diagnóstico existe apenas na branch
