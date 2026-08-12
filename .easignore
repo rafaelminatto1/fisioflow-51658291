@@ -50,7 +50,6 @@ tail.log
 
 # --- Documentacao e assets pesados ---
 /docs
-/docs2026
 /logo
 /homebrew
 /temp-avif-conversion
