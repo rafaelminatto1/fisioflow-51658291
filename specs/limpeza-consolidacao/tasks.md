@@ -116,11 +116,16 @@ Ordem por retorno sobre esforço.
 
 ## F6 — Docs e raiz
 
-- [ ] T060 Colapsar os 7 docs de análise competitiva (todos do commit de 03/jul) em `docs/estrategia/` + `docs/roadmap/`
-- [ ] T061 Arquivar a cadeia de roadmaps superados em `docs/historico/`; manter `ROADMAP_TECNICO_GAPS_SEMANA1-4.md` e `BACKLOG.md`
-- [ ] T062 Dissolver `docs2026/` (3 arquivos) dentro de `docs/`
-- [ ] T063 Tirar do índice: `build.ipa` (19,6 MB), screenshots, transcrições de sessão, `.tsbuildinfo`, o arquivo com nome de comando de shell; ajustar `.gitignore`
-- [ ] T064 Mover scripts soltos da raiz para `scripts/`; deletar `migrate-pages.js` ou `.ts` (mesmo script duplicado)
+- [x] T060 Colapsar os 7 docs de análise competitiva (todos do commit de 03/jul) em
+      `docs/estrategia/analise-competitiva-2026-07.md`; `QUICKSTART_21DIAS_SPRINT_ROADMAP.md`
+      mesclado em `docs/roadmap/roadmap-tecnico-gaps.md`
+- [x] T061 Arquivar a cadeia de roadmaps superados em `docs/historico/` (com `README.md`
+      explicando o sedimento); mantidos `docs/roadmap/roadmap-tecnico-gaps.md` e `BACKLOG.md`
+- [x] T062 Dissolver `docs2026/` (3 arquivos) dentro de `docs/plans/` e `docs/reports/`
+- [x] T063 Tirar do índice: 14 screenshots, 6 transcrições de sessão, `.tsbuildinfo`,
+      `run_generate.exp`, `whatsapp_phone_number_id`, `tsc-output.txt` e o arquivo com nome
+      de comando de shell; `.gitignore` ajustado. (`build.ipa` já não estava no índice.)
+- [x] T064 Mover scripts soltos da raiz para `scripts/`; `migrate-pages.js` deletado (mantido o `.ts`)
 - [ ] T065 Triar as 4 árvores de design system
 - [ ] T066 Fechar os checkboxes dos planos já executados (`agenda-settings-revamp`, `ai-copilot-router-usp-proxy`, `exercise-catalog-backfill`, `exercise-videos-stream-bindings`, `voice-scribe-v2-agents-sdk`)
 

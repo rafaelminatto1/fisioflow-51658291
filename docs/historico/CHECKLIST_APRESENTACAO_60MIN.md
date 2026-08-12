@@ -38,7 +38,7 @@ Conclusão: Se não agirmos AGORA, perdemos a vantagem
 
 ### Segmento 2: Gaps Críticos (15 min) — EXECUTIVO LEIA DOCUMENT 1
 
-**Document:** [EXECUTIVE_BRIEF_GAPS_1PAGE.md](./EXECUTIVE_BRIEF_GAPS_1PAGE.md)
+**Document:** [analise-competitiva-2026-07.md §1 (sumário executivo)](../estrategia/analise-competitiva-2026-07.md)
 
 **Slide 3–5: 4 Gaps Críticos Operacionais**
 
@@ -59,7 +59,7 @@ Gap                              | Impacto  | Timeline | ROI
 
 ### Segmento 3: Análise Competitiva (10 min) — PRODUCT LEIA DOCUMENT 4
 
-**Document:** [MATRIZ_COMPETITIVA_DETALHADA_11PLAYERS.md](./MATRIZ_COMPETITIVA_DETALHADA_11PLAYERS.md)
+**Document:** [analise-competitiva-2026-07.md — Anexo A](../estrategia/analise-competitiva-2026-07.md)
 
 **Slide 6: Scorecard de Concorrentes**
 ```
@@ -85,7 +85,7 @@ Diferencial Operacional da Clínica:
 
 ### Segmento 4: Plano de Ataque (20 min) — TECH LEAD LEIA DOCUMENT 2
 
-**Document:** [QUICKSTART_21DIAS_SPRINT_ROADMAP.md](./QUICKSTART_21DIAS_SPRINT_ROADMAP.md)
+**Document:** [roadmap-tecnico-gaps.md — Cronograma de execução](../roadmap/roadmap-tecnico-gaps.md)
 
 **Slide 8: Timeline 14 Dias (P0)**
 ```
@@ -154,20 +154,13 @@ Recomendação: Começar HOJE, ship em 2 semanas.
 ## 📋 DOCUMENTOS PARA COMPARTILHAR (Por Público)
 
 ### Para EXECUTIVO (5 min leitura)
-1. [EXECUTIVE_BRIEF_GAPS_1PAGE.md](./EXECUTIVE_BRIEF_GAPS_1PAGE.md) ← **Start here**
-2. [RESUMO_EXECUTIVO_2PAGINAS.md](./RESUMO_EXECUTIVO_2PAGINAS.md)
+1. [analise-competitiva-2026-07.md](../estrategia/analise-competitiva-2026-07.md) — §1, sumário executivo ← **Start here**
 
 ### Para PRODUCT (20 min leitura)
-1. [EXECUTIVE_BRIEF_GAPS_1PAGE.md](./EXECUTIVE_BRIEF_GAPS_1PAGE.md)
-2. [ANALISE_COMPETITIVA_GAPS_2026.md](./ANALISE_COMPETITIVA_GAPS_2026.md)
-3. [MATRIZ_COMPETITIVA_DETALHADA_11PLAYERS.md](./MATRIZ_COMPETITIVA_DETALHADA_11PLAYERS.md)
+1. [analise-competitiva-2026-07.md](../estrategia/analise-competitiva-2026-07.md) — §§2–8 (gaps, flaws, oportunidades) + Anexo A (matriz de 11 players)
 
 ### Para TECH LEAD (60 min leitura + implementação)
-1. [QUICKSTART_21DIAS_SPRINT_ROADMAP.md](./QUICKSTART_21DIAS_SPRINT_ROADMAP.md)
-2. [ROADMAP_TECNICO_GAPS_SEMANA1-4.md](./ROADMAP_TECNICO_GAPS_SEMANA1-4.md)
-
-### Para TODOS (10 min leitura)
-1. [INDICE_ANALISE_COMPLETA.md](./INDICE_ANALISE_COMPLETA.md)
+1. [roadmap-tecnico-gaps.md](../roadmap/roadmap-tecnico-gaps.md) — detalhamento por sprint + cronograma de execução
 
 ---
 
@@ -222,12 +215,12 @@ Recomendação: Começar HOJE, ship em 2 semanas.
 ## ✅ PRÉ-REUNIÃO CHECKLIST
 
 ### Antes de apresentar a EXECUTIVO:
-- [ ] Todos leram EXECUTIVE_BRIEF_GAPS_1PAGE.md
+- [ ] Todos leram analise-competitiva-2026-07.md §1 (sumário executivo)
 - [ ] Preparou material de 10 minutos (Figma/Apresentação)
 - [ ] Tem dados de go-live claros (14 dias)
 
 ### Antes de apresentar ao TIME TÉCNICO:
-- [ ] Todos leram QUICKSTART_21DIAS_SPRINT_ROADMAP.md
+- [ ] Todos leram roadmap-tecnico-gaps.md — Cronograma de execução
 - [ ] Jira board criado com 4 sprints
 - [ ] Resource allocation confirmada (4 devs)
 
@@ -287,8 +280,10 @@ Recomendação: Começar HOJE, ship em 2 semanas.
 
 - [ROADMAP_FISIOFLOW_2026.md](./ROADMAP_FISIOFLOW_2026.md) — Roadmap original
 - [NEXT_PHASE_PLAN.md](./NEXT_PHASE_PLAN.md) — Go-live plan
-- [BACKLOG.md](./BACKLOG.md) — Status de features
-- [AUDITORIA_CRM_TRANSVERSAL_2026.md](./docs2026/AUDITORIA_CRM_TRANSVERSAL_2026.md) — Bugs conhecidos
+- [BACKLOG.md](../../BACKLOG.md) — Status de features
+- [auditoria-crm-transversal-2026-06.md](../plans/auditoria-crm-transversal-2026-06.md) — Bugs conhecidos
+- [analise-competitiva-2026-07.md](../estrategia/analise-competitiva-2026-07.md) — Análise que este checklist apresenta
+- [roadmap-tecnico-gaps.md](../roadmap/roadmap-tecnico-gaps.md) — Roadmap técnico derivado
 
 ---
 
