@@ -1,0 +1,21 @@
+{
+  "_leia": [
+    "Tabelas que a sonda de RLS aponta como cegas e que ESTAO CERTAS assim.",
+    "Cada entrada precisa de um motivo que explique por que zero linhas e a",
+    "resposta correta — nao 'ja sabemos disso'. Sem isso, este arquivo vira o",
+    "lugar onde se esconde cegueira real para o gate ficar verde.",
+    "Ver o rodape de apps/api/migrations/0178_rls_doctors_guc_e_backfill_crm.sql."
+  ],
+  "excecoes": [
+    {
+      "tabela": "ai_usage",
+      "motivo": "Linhas com organization_id NULL sao chamadas de AI sem contexto de tenant (tarefas de sistema). callAI.ts grava `usage.orgId ?? null` de proposito e a policy de SELECT exige NOT NULL. Atribui-las a alguma clinica falsearia o relatorio de consumo dela.",
+      "desde": "2026-08-12"
+    },
+    {
+      "tabela": "evolution_versions",
+      "motivo": "9 linhas orfas (2026-05-13 a 2026-06-12) cujos soap_record_id nao existem em sessions nem em appointments. A policy da 0174 esta correta; as sessoes-pai e que foram apagadas. Ja sao inalcancaveis pela API, que exige soapRecordId na query.",
+      "desde": "2026-08-12"
+    }
+  ]
+}

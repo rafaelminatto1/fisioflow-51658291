@@ -38,7 +38,40 @@
  * exit 2 em erro de setup. Um crash NUNCA e reportado como sucesso.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
+
+// Excecoes: tabelas cuja cegueira e a resposta certa. Um arquivo ilegivel ou
+// malformado NAO vira "nenhuma excecao" — isso transformaria um erro de leitura
+// em falha ruidosa nas tabelas explicadas e, pior, um dia poderia mascarar o
+// oposto. Falha na hora, com exit 2.
+const EXCECOES = (() => {
+  const caminho = join(dirname(fileURLToPath(import.meta.url)), "rls-probe-excecoes.json");
+  let bruto;
+  try {
+    bruto = readFileSync(caminho, "utf8");
+  } catch (e) {
+    console.error(`ERRO: nao consegui ler ${caminho}: ${e.message}`);
+    process.exit(2);
+  }
+  try {
+    const { excecoes } = JSON.parse(bruto);
+    if (!Array.isArray(excecoes)) throw new Error("campo `excecoes` ausente ou nao e lista");
+    return new Map(
+      excecoes.map((e) => {
+        if (!e?.tabela || !e?.motivo) {
+          throw new Error(`entrada sem \`tabela\` ou \`motivo\`: ${JSON.stringify(e)}`);
+        }
+        return [e.tabela, e.motivo];
+      }),
+    );
+  } catch (e) {
+    console.error(`ERRO: ${caminho} invalido: ${e.message}`);
+    process.exit(2);
+  }
+})();
 
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) {
@@ -142,29 +175,48 @@ try {
 
   const porTabela = new Map(comoSonda.map((r) => [r.tabela, Number(r.n)]));
   const cegas = [];
+  const esperadas = [];
   const ok = [];
   for (const r of comoDono) {
     const dono = Number(r.n);
     const sonda = porTabela.get(r.tabela) ?? 0;
-    if (dono > 0 && sonda === 0) cegas.push({ tabela: r.tabela, dono, sonda });
-    else if (dono > 0) ok.push({ tabela: r.tabela, dono, sonda });
+    if (dono > 0 && sonda === 0) {
+      const excecao = EXCECOES.get(r.tabela);
+      (excecao ? esperadas : cegas).push({ tabela: r.tabela, dono, sonda, motivo: excecao });
+    } else if (dono > 0) ok.push({ tabela: r.tabela, dono, sonda });
   }
 
   // ------------------------------------------------------------- relatorio
   if (AS_JSON) {
-    dizer(JSON.stringify({ org: ORG, comDados: ok.length, cegas }, null, 2));
-  } else if (cegas.length === 0) {
-    dizer(`OK: nenhuma tabela ficaria cega. ${ok.length} tabelas com dados continuam visiveis.`);
+    dizer(JSON.stringify({ org: ORG, comDados: ok.length, cegas, esperadas }, null, 2));
   } else {
-    dizer(`FALHA: ${cegas.length} tabela(s) retornariam ZERO linhas apos o cutover.`);
-    dizer("");
-    for (const c of cegas) dizer(`  ${c.tabela}: dono ve ${c.dono}, sonda ve 0`);
-    dizer("");
-    dizer("Causas usuais, em ordem de frequencia:");
-    dizer("  - policy escopada `TO authenticated` em vez de `TO public`");
-    dizer("  - RLS ligado sem policy nenhuma (default-deny)");
-    dizer("  - policy por subquery com caminho de FK errado");
-    dizer("  - linhas orfas com organization_id NULL (a policy esta certa, o dado nao)");
+    // As esperadas aparecem SEMPRE, mesmo no caminho verde. Uma excecao que
+    // some da saida vira uma decisao que ninguem revisa; o objetivo do arquivo
+    // de excecoes e tornar a cegueira explicada visivel, nao silencia-la.
+    if (esperadas.length > 0) {
+      dizer(`${esperadas.length} tabela(s) cegas por decisao, nao por bug:`);
+      dizer("");
+      for (const e of esperadas) dizer(`  ${e.tabela} (dono ve ${e.dono}): ${e.motivo}`);
+      dizer("");
+    }
+
+    if (cegas.length === 0) {
+      dizer(`OK: nenhuma tabela ficaria cega por bug. ${ok.length} tabelas com dados continuam visiveis.`);
+    } else {
+      dizer(`FALHA: ${cegas.length} tabela(s) retornariam ZERO linhas apos o cutover.`);
+      dizer("");
+      for (const c of cegas) dizer(`  ${c.tabela}: dono ve ${c.dono}, sonda ve 0`);
+      dizer("");
+      dizer("Causas usuais, em ordem de frequencia:");
+      dizer("  - policy escopada `TO authenticated` em vez de `TO public`");
+      dizer("  - RLS ligado sem policy nenhuma (default-deny)");
+      dizer("  - policy por subquery com caminho de FK errado");
+      dizer("  - policy lendo um GUC que o Worker nao seta (ver 0178 e `doctors`)");
+      dizer("  - linhas orfas com organization_id NULL (a policy esta certa, o dado nao)");
+      dizer("");
+      dizer("Se alguma delas estiver CERTA em ficar cega, registre o motivo em");
+      dizer("scripts/rls-probe-excecoes.json — com a explicacao, nao so o nome.");
+    }
   }
 
   saiuLimpo = true;
