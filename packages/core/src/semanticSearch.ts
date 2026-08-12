@@ -1,4 +1,4 @@
-import { TurboQuant, parseTurboSketch } from "@fisioflow/core";
+import { TurboQuant, parseTurboSketch } from "./ai/turboquant";
 
 /**
  * Encontra itens similares localmente SEM precisar de conexão (Offline AI).
