@@ -237,13 +237,13 @@
       "evidence": "backups/prod-mooca-fisio-before-clean-20260515-*.dump"
     },
     {
-      "name": "migrate-pages.ts/.js",
-      "path": "migrate-pages.ts",
+      "name": "migrate-pages.ts",
+      "path": "scripts/migrate-pages.ts",
       "type": "dead",
       "entrypoint": "script ts-morph one-off (migração MainLayout -> PageLayout em src/pages)",
       "deployTarget": null,
       "status": "morto (codemod já executado)",
-      "evidence": "migrate-pages.ts:1-14"
+      "evidence": "scripts/migrate-pages.ts:1-14"
     },
     {
       "name": "drizzle (raiz)",
