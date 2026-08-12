@@ -10,17 +10,6 @@ export { useLazyLibrary, useMediaPipeVision } from "./useLazyLibrary";
 // Debounce - adia execução até parar de receber eventos
 export { useDebounce, useDebouncedCallback, useDebounceWithPending } from "./useDebounce";
 
-// Throttle - limita frequência de execução
-export {
-  useThrottle,
-  useThrottledCallback,
-  useScrollThrottle,
-  useResizeThrottle,
-} from "./useThrottle";
-
-// Virtualização de listas
-export { useVirtualizedList, useLazyList } from "./useVirtualizedList";
-
 // Otimização de listas e paginação
 export { useOptimizedList, usePagination } from "./useOptimizedList";
 
