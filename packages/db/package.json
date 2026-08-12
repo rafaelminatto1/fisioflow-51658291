@@ -21,7 +21,8 @@
     "build": "echo \"no build\"",
     "lint": "oxlint",
     "type-check": "tsc --noEmit",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run --config vitest.config.mts",
+    "verify:baseline": "node scripts/verify-baseline.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
