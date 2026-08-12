@@ -182,6 +182,94 @@ describe("assinatura publica sob RLS", () => {
     expect(orgsAbertas).toEqual([ORG, ORG]);
   });
 
+  it("grava a imagem da assinatura quando a tela publica passar a envia-la", async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (ehResolucao(sql)) return { rows: [{ org_id: ORG }], rowCount: 1 };
+      if (sql.includes("UPDATE")) return { rows: [], rowCount: 1 };
+      return {
+        rows: [
+          {
+            id: "sig-1",
+            document_id: "doc-1",
+            signer_name: "Ana",
+            signed_at: null,
+          },
+        ],
+        rowCount: 1,
+      };
+    });
+
+    const app = await buildApp();
+    const res = await app.request(
+      `/api/document-signatures/sign/${TOKEN}/confirm`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signature_image: "data:image/png;base64,AAA" }),
+      },
+    );
+
+    expect(res.status).toBe(200);
+    const update = query.mock.calls.find(([sql]) => sql.includes("UPDATE"));
+    expect(update?.[1]).toContain("data:image/png;base64,AAA");
+  });
+
+  it("aceita o confirm sem corpo — a tela de hoje posta {} e o comprovante e o hash", async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (ehResolucao(sql)) return { rows: [{ org_id: ORG }], rowCount: 1 };
+      if (sql.includes("UPDATE")) return { rows: [], rowCount: 1 };
+      return {
+        rows: [
+          {
+            id: "sig-1",
+            document_id: "doc-1",
+            signer_name: "Ana",
+            signed_at: null,
+          },
+        ],
+        rowCount: 1,
+      };
+    });
+
+    const app = await buildApp();
+    const res = await app.request(
+      `/api/document-signatures/sign/${TOKEN}/confirm`,
+      {
+        method: "POST",
+      },
+    );
+
+    expect(res.status).toBe(200);
+    // NULL deixa o COALESCE preservar o que ja estiver gravado.
+    const update = query.mock.calls.find(([sql]) => sql.includes("UPDATE"));
+    expect(update?.[1]).toContain(null);
+  });
+
+  it("a assinatura presencial continua nascendo assinada apos a 0177 tirar o DEFAULT", async () => {
+    query.mockResolvedValue({ rows: [{ id: "sig-1" }], rowCount: 1 });
+
+    const app = await buildApp();
+    const res = await app.request("/api/document-signatures", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        document_id: "doc-1",
+        document_type: "session",
+        document_title: "Termo",
+        signer_name: "Ana",
+        signature_image: "data:image/png;base64,AAA",
+        signature_hash: "c".repeat(64),
+      }),
+    });
+
+    expect(res.status).toBe(201);
+    // Sem o now() explicito no INSERT, a 0177 faria a assinatura presencial ser
+    // gravada como pendente.
+    const insert = query.mock.calls.find(([sql]) => sql.includes("INSERT"));
+    expect(insert?.[0]).toMatch(/signed_at/);
+    expect(insert?.[0]).toMatch(/now\(\)/);
+  });
+
   it("/verify responde invalido sem ler a tabela quando o par documento+hash nao confere", async () => {
     query.mockResolvedValue({ rows: [{ org_id: null }], rowCount: 1 });
 

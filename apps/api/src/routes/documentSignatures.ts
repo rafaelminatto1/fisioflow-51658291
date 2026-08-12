@@ -76,11 +76,15 @@ app.post("/", requireAuth, async (c) => {
   const ipAddress = c.req.header("CF-Connecting-IP") ?? c.req.header("X-Forwarded-For") ?? null;
   const userAgent = c.req.header("User-Agent") ?? null;
 
+  // `signed_at` explicito: esta rota e o caminho presencial, em que o documento
+  // ja chega assinado. A 0177 tirou o DEFAULT now() da coluna para que NULL
+  // possa significar "aguardando o paciente" — sem este `now()` a assinatura
+  // presencial passaria a ser gravada como pendente.
   const result = await db.query(
     `INSERT INTO document_signatures
        (document_id, document_type, document_title, signer_name, signer_id,
-        signature_image, signature_hash, ip_address, user_agent)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        signature_image, signature_hash, ip_address, user_agent, signed_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now()) RETURNING *`,
     [
       body.document_id,
       body.document_type,
@@ -142,22 +146,16 @@ app.post("/:id/send-for-signature", requireAuth, async (c) => {
     .join("");
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
 
-  await db
-    .query(
-      `UPDATE document_signatures SET signing_token = $1, signing_token_expires_at = $2 WHERE id = $3`,
-      [token, expiresAt.toISOString(), id],
-    )
-    .catch(async () => {
-      // Column might not exist yet — try adding it
-      await db.query(
-        `ALTER TABLE document_signatures ADD COLUMN IF NOT EXISTS signing_token TEXT,
-       ADD COLUMN IF NOT EXISTS signing_token_expires_at TIMESTAMPTZ`,
-      );
-      await db.query(
-        `UPDATE document_signatures SET signing_token = $1, signing_token_expires_at = $2 WHERE id = $3`,
-        [token, expiresAt.toISOString(), id],
-      );
-    });
+  // As colunas de token existem no schema desde antes da 0176 (que inclusive
+  // cria o indice unico sobre signing_token). O fallback que rodava
+  // `ALTER TABLE ... ADD COLUMN` dentro do request saiu daqui: DDL em caminho
+  // de request roda com o privilegio do runtime, mascara erro de migration
+  // (qualquer falha do UPDATE virava "coluna faltando") e nao tem lugar num
+  // handler autenticado.
+  await db.query(
+    `UPDATE document_signatures SET signing_token = $1, signing_token_expires_at = $2 WHERE id = $3`,
+    [token, expiresAt.toISOString(), id],
+  );
 
   const baseUrl = c.env.PAGES_URL ?? "https://moocafisio.com.br";
   const signingUrl = `${baseUrl}/assinar/${token}`;
@@ -263,12 +261,22 @@ app.post("/sign/:token/confirm", async (c) => {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
+  // A tela publica de hoje e por caixa de selecao e posta `{}` — o comprovante
+  // e o hash. O campo fica aceito e opcional para quando ela passar a coletar o
+  // desenho; COALESCE preserva o que ja estiver gravado se nada vier.
+  const body = await c.req.json().catch(() => ({}) as Record<string, unknown>);
+  const signatureImage =
+    typeof body.signature_image === "string" && body.signature_image.length > 0
+      ? body.signature_image
+      : null;
+
   const updated = await comOrg(orgId, () =>
     db.query(
       `UPDATE document_signatures
-     SET signed_at = $1, signature_hash = $2, ip_address = $3, user_agent = $4
-     WHERE id = $5`,
-      [now, hash, ip, ua, row.id],
+     SET signed_at = $1, signature_hash = $2, ip_address = $3, user_agent = $4,
+         signature_image = COALESCE($5, signature_image)
+     WHERE id = $6`,
+      [now, hash, ip, ua, signatureImage, row.id],
     ),
   );
 
