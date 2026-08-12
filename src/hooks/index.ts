@@ -49,24 +49,6 @@ export { useAIScheduling } from "./useAIScheduling";
 // Performance Core Hooks (Fase 2)
 // ============================================================================
 
-export {
-  useThrottle,
-  useThrottleFn,
-  useThrottleCallback,
-  requestAnimationFrameThrottle,
-  useRAFThrottle,
-  throttle,
-} from "./useThrottle";
-
-export {
-  useIntersectionObserver,
-  useIntersectionObserverCallback,
-  useMultipleIntersectionObserver,
-  useVisibilityRatio,
-  useInfiniteScroll,
-  useOnScreenExit,
-} from "./useIntersectionObserver";
-
 export { useVirtualList, useVirtualListHorizontal } from "./useVirtualList";
 
 // ============================================================================
