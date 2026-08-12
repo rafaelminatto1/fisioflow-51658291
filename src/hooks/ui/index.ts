@@ -76,19 +76,6 @@ export { useFocusVisibleHandler, useFocusClassName } from "../accessibility/useF
 // Performance Hooks (from root hooks)
 // ============================================================================
 
-// Hook de throttle
-export { useThrottle, useThrottleFn, useThrottleCallback, useRAFThrottle } from "../useThrottle";
-
-// Hook de intersection observer
-export {
-  useIntersectionObserver,
-  useIntersectionObserverCallback,
-  useMultipleIntersectionObserver,
-  useVisibilityRatio,
-  useInfiniteScroll,
-  useOnScreenExit,
-} from "../useIntersectionObserver";
-
 // Hook de interval e timeout
 export { useInterval, useTimeout } from "../useInterval";
 
