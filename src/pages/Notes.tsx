@@ -24,7 +24,7 @@ import {
   type NoteEditorViewModel,
   type NoteKind,
   type NotesHomeViewModel,
-} from '../../apps/web/src/features/notes';
+} from '@/features/notes';
 import type { NoteMentionRecord, NoteRecord, NoteRevisionRecord } from '@/api/v2/notes';
 import {
   useCreateNote,

@@ -9,75 +9,28 @@ import { createDb, createPool } from "../lib/db";
 import { searchFilter } from "../lib/db-utils";
 import type { Env } from "../types/env";
 import { requireAuth, verifyToken, AuthVariables } from "../lib/auth";
-import { pgTable, uuid, varchar, text, boolean, timestamp, integer } from "drizzle-orm/pg-core";
+import {
+  exerciseTemplateCategories,
+  exerciseTemplates,
+  exerciseTemplateItems,
+  exercises,
+} from "@fisioflow/db";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
-
-// Runtime table definitions (schema not in shared package yet)
-
-const exerciseTemplateCategories = pgTable("exercise_template_categories", {
-  id: text("id").primaryKey(),
-  label: text("label").notNull(),
-  icon: text("icon"),
-  orderIndex: integer("order_index").notNull().default(0),
-});
-
-const exerciseTemplates = pgTable("exercise_templates", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: varchar("name", { length: 500 }).notNull(),
-  description: text("description"),
-  category: varchar("category", { length: 200 }),
-  conditionName: varchar("condition_name", { length: 500 }),
-  templateVariant: varchar("template_variant", { length: 200 }),
-  clinicalNotes: text("clinical_notes"),
-  contraindications: text("contraindications"),
-  precautions: text("precautions"),
-  progressionNotes: text("progression_notes"),
-  evidenceLevel: varchar("evidence_level", { length: 1 }),
-  bibliographicReferences: text("bibliographic_references").array().default([]),
-  templateType: text("template_type").notNull().default("custom"),
-  patientProfile: text("patient_profile"),
-  sourceTemplateId: uuid("source_template_id"),
-  isDraft: boolean("is_draft").notNull().default(false),
-  exerciseCount: integer("exercise_count").notNull().default(0),
-  isActive: boolean("is_active").default(true).notNull(),
-  isPublic: boolean("is_public").default(true).notNull(),
-  organizationId: uuid("organization_id"),
-  createdBy: text("created_by"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
-const exerciseTemplateItems = pgTable("exercise_template_items", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  templateId: uuid("template_id").notNull(),
-  exerciseId: text("exercise_id").notNull(),
-  orderIndex: integer("order_index").default(0).notNull(),
-  sets: integer("sets"),
-  repetitions: integer("repetitions"),
-  duration: integer("duration"),
-  notes: text("notes"),
-  weekStart: integer("week_start"),
-  weekEnd: integer("week_end"),
-  clinicalNotes: text("clinical_notes"),
-  focusMuscles: text("focus_muscles").array().default([]),
-  purpose: text("purpose"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
-const exercises = pgTable("exercises", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: varchar("name", { length: 250 }).notNull(),
-  imageUrl: text("image_url"),
-  thumbnailUrl: text("thumbnail_url"),
-});
 
 type ExerciseTemplateInsert = typeof exerciseTemplates.$inferInsert;
 type ExerciseTemplateItemInsert = typeof exerciseTemplateItems.$inferInsert;
 
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+const EVIDENCE_LEVELS = ["A", "B", "C", "D"] as const;
+type EvidenceLevel = (typeof EVIDENCE_LEVELS)[number];
+
+function asEvidenceLevel(value: unknown): EvidenceLevel | null {
+  const parsed = asString(value)?.toUpperCase();
+  return EVIDENCE_LEVELS.includes(parsed as EvidenceLevel) ? (parsed as EvidenceLevel) : null;
 }
 
 function asBoolean(value: unknown, fallback = false): boolean {
@@ -451,7 +404,7 @@ app.post("/", requireAuth, async (c) => {
         contraindications: asString(rawData.contraindications),
         precautions: asString(rawData.precautions),
         progressionNotes: asString(rawData.progressionNotes ?? rawData.progression_notes),
-        evidenceLevel: asString(rawData.evidenceLevel ?? rawData.evidence_level),
+        evidenceLevel: asEvidenceLevel(rawData.evidenceLevel ?? rawData.evidence_level),
       };
 
       // 1. Inserir o template base
