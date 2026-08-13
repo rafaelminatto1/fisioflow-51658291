@@ -133,59 +133,36 @@ async function resolveAuthContext(
 
   try {
     const sql = getRawSql(env, "write");
-    let res = await withTimeout(
-      sql(
-        `
-        SELECT id, user_id, email, role, roles, organization_id
-        FROM profiles
-        WHERE user_id = $1
-          AND organization_id IS NOT NULL
-        ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST
-        LIMIT 1
-      `,
-        [candidate.uid],
-      ),
+
+    // Via `auth_resolve_perfil` (SECURITY DEFINER), e não por SELECT direto em
+    // `profiles`: esta consulta é quem DESCOBRE a organização, então ela roda
+    // necessariamente antes de `runWithOrg` — com `app.org_id` vazia. Como o
+    // Worker conecta com uma role sem BYPASSRLS, um SELECT direto seria
+    // avaliado pelas policies de `profiles` e voltaria vazio, jogando todo
+    // usuário no DEFAULT_ORG_ID. Ver migration 0181.
+    //
+    // A função já embute a busca por user_id e o fallback por e-mail, nesta
+    // ordem, e informa em `casou_por` qual dos dois casou.
+    const res = await withTimeout(
+      sql("SELECT * FROM auth_resolve_perfil($1, $2)", [candidate.uid, candidate.email ?? null]),
       AUTH_PROFILE_LOOKUP_TIMEOUT_MS,
-      "auth resolve profile by user_id",
+      "auth resolve profile",
     );
 
-    let row = res.rows?.[0];
+    const row = res.rows?.[0];
 
-    // Auto-sincronização por e-mail: Se não encontrou pelo UID mas temos e-mail,
-    // tenta recuperar o perfil pelo e-mail e atualizar o UID automaticamente.
-    if (!row && candidate.email) {
-      const syncRes = await withTimeout(
-        sql(
-          `
-        SELECT id, user_id, email, role, roles, organization_id
-        FROM profiles
-        WHERE email = $1
-          AND organization_id IS NOT NULL
-        ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST
-        LIMIT 1
-      `,
-          [candidate.email],
-        ),
-        AUTH_PROFILE_LOOKUP_TIMEOUT_MS,
-        "auth resolve profile by email",
+    // Auto-sincronização por e-mail: o perfil existe, mas foi criado com outro
+    // UID. Atualiza de forma assíncrona para não atrasar a resposta.
+    if (row && row.casou_por === "email" && candidate.email) {
+      console.log(
+        `[Auth] Perfil encontrado por e-mail (${candidate.email}). Sincronizando UID: ${row.user_id} -> ${candidate.uid}`,
       );
 
-      row = syncRes.rows?.[0];
+      sql("SELECT auth_sincroniza_user_id($1, $2)", [candidate.email, candidate.uid]).catch((err) =>
+        console.error("[Auth] Erro ao auto-sincronizar user_id:", err),
+      );
 
-      if (row) {
-        console.log(
-          `[Auth] Perfil encontrado por e-mail (${candidate.email}). Sincronizando UID: ${row.user_id} -> ${candidate.uid}`,
-        );
-
-        // Atualiza o UID de forma assíncrona para não atrasar a resposta
-        sql("UPDATE profiles SET user_id = $1, updated_at = NOW() WHERE email = $2", [
-          candidate.uid,
-          candidate.email,
-        ]).catch((err) => console.error("[Auth] Erro ao auto-sincronizar user_id:", err));
-
-        // Ajusta o row local para prosseguir com a autenticação
-        row.user_id = candidate.uid;
-      }
+      row.user_id = candidate.uid;
     }
 
     if (row?.organization_id) {
