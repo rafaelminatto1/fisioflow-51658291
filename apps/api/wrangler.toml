@@ -189,7 +189,19 @@ class_name = "BiomechanicsPoseContainer"
 #   pnpm --filter @fisioflow/api container:push
 # e depois atualizar o digest em [env.production.containers] abaixo.
 #
-# Se precisar atualizar o container, descomente a seção abaixo e ajuste o digest.
+# Nem em `[[containers]]`, nem em `[[env.production.containers]]`. Declarar em
+# qualquer um dos dois faz o wrangler tentar CRIAR a container application, e o
+# Durable Object já tem uma:
+#
+#   ✘ [ERROR] Error creating application due to a misconfiguration:
+#     DURABLE_OBJECT_ALREADY_HAS_APPLICATION
+#     name fisioflow-biomechanics-pose
+#     id a03bc360-1e62-4778-91eb-80fc31279d1a
+#
+# E isso derruba o deploy INTEIRO do Worker, não só o container.
+#
+# Se precisar atualizar a imagem, descomente e ajuste o digest — sabendo que o
+# deploy vai falhar até a application existente ser reconciliada.
 # [[containers]]
 # class_name = "BiomechanicsPoseContainer"
 # image = "registry.cloudflare.com/32156f9a72a32d1ece28ab74bcd398fb/fisioflow-biomechanics-pose@sha256:83e312b036bd2acaa46008737b1db6b1d1f9c711b294540af021effeab0841f1"
@@ -197,13 +209,6 @@ class_name = "BiomechanicsPoseContainer"
 # max_instances = 5
 # instance_type = "standard-4"
 # rollout_step_percentage = 25
-
-[[env.production.containers]]
-class_name = "BiomechanicsPoseContainer"
-image = "registry.cloudflare.com/32156f9a72a32d1ece28ab74bcd398fb/fisioflow-biomechanics-pose@sha256:83e312b036bd2acaa46008737b1db6b1d1f9c711b294540af021effeab0841f1"
-max_instances = 5
-instance_type = "standard-4"
-rollout_step_percentage = 25
 
 # ===== DURABLE OBJECT CLASS EXPORTS =====
 # Substitui o array [[migrations]] legado (declarativo em vez de imperativo).
