@@ -38,8 +38,10 @@ import {
   Clock,
   XCircle,
   FileCheck,
+  Sparkles,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { NfseTextGeneratorModal } from "./NfseTextGeneratorModal";
 import {
   useNFSeRecords,
   useNFSeConfig,
@@ -351,6 +353,7 @@ export function NFSeContent({
 }: NFSeContentProps = {}) {
   const [emitOpen, setEmitOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
+  const [textGenOpen, setTextGenOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -384,7 +387,16 @@ export function NFSeContent({
             ABRASF
           </Badge>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setTextGenOpen(true)}
+            className="gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50 font-medium"
+          >
+            <Sparkles className="h-4 w-4 text-emerald-600" />
+            Gerar Texto da Nota (Contabilizei)
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setConfigOpen(true)} className="gap-1">
             <Settings className="h-4 w-4" />
             Configurar
@@ -509,6 +521,7 @@ export function NFSeContent({
         appointmentId={appointmentId}
       />
       <ConfigModal open={configOpen} onOpenChange={setConfigOpen} />
+      <NfseTextGeneratorModal isOpen={textGenOpen} onClose={() => setTextGenOpen(false)} />
     </div>
   );
 }

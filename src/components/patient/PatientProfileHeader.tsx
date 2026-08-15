@@ -17,6 +17,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 
 interface PatientProfileHeaderProps {
   patient: Patient;
@@ -173,6 +174,20 @@ export function PatientProfileHeader({
             >
               <Edit className="h-4 w-4" />
               Editar
+            </Button>
+            <Button
+              onClick={() => {
+                const url = `https://fisioflow-api.rafalegollas.workers.dev/api/calendar/feed/${patient.id}.ics`;
+                navigator.clipboard.writeText(url);
+                toast.success("Link de assinatura iCal copiado para a área de transferência!");
+              }}
+              variant="outline"
+              size="sm"
+              className="flex-1 md:flex-none gap-2 border-sky-200 text-sky-700 hover:bg-sky-50 shadow-sm font-medium"
+              title="Copiar link do feed iCal para sincronizar na Apple/Google Agenda"
+            >
+              <CalendarIcon className="h-4 w-4 text-sky-600" />
+              Sincronizar Agenda
             </Button>
             <Button
               onClick={onEvaluate}
