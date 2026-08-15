@@ -611,25 +611,27 @@ class OfflineSyncService {
       // Initialize both databases correctly
       const localDb = await getDB();
 
-      // 1. Cache upcoming appointments (next 7 days — antes era só 24h,
-      // mas atendimentos podem perder rede no meio da semana)
+      // 1. Cache upcoming and past appointments (15 dias anteriores e 15 dias posteriores)
+      // para garantir consulta e atendimento offline de todo o ciclo de sessões
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const horizon = new Date(today);
-      horizon.setDate(horizon.getDate() + 7);
+      const pastHorizon = new Date(today);
+      pastHorizon.setDate(pastHorizon.getDate() - 15);
+      const futureHorizon = new Date(today);
+      futureHorizon.setDate(futureHorizon.getDate() + 15);
 
       // Format as YYYY-MM-DD for date comparison
-      const todayStr = today.toISOString().split("T")[0];
-      const horizonStr = horizon.toISOString().split("T")[0];
+      const pastStr = pastHorizon.toISOString().split("T")[0];
+      const futureStr = futureHorizon.toISOString().split("T")[0];
 
       let appointments: unknown[] = [];
       let apptError: Error | null = null;
 
       try {
         const appointmentsRes = await appointmentsApi.list({
-          dateFrom: todayStr,
-          dateTo: horizonStr,
-          limit: 500,
+          dateFrom: pastStr,
+          dateTo: futureStr,
+          limit: 1000,
         });
         appointments = appointmentsRes.data ?? [];
       } catch (error) {
