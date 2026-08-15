@@ -379,6 +379,22 @@ app.get("/:id", requireAuth, async (c) => {
 // ===== FINALIZAR =====
 app.post("/:id/finalize", requireAuth, async (c) => {
   const user = c.get("user");
+  const userRole = (user.role || "").toLowerCase();
+
+  // Governança clínica: Estagiários não podem finalizar notas sozinhos
+  if (userRole === "intern" || userRole === "estagiario") {
+    return c.json(
+      {
+        type: "https://fisioflow.com/errors/forbidden",
+        title: "Supervisão Obrigatória",
+        status: 403,
+        detail: "Estagiários devem submeter a evolução para revisão de um fisioterapeuta responsável.",
+        traceId: c.get("requestId") || crypto.randomUUID(),
+      },
+      403,
+    );
+  }
+
   const db = createDb(c.env);
   const id = c.req.param("id");
   if (!id) return c.json({ error: "ID é obrigatório" }, 400);

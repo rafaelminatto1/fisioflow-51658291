@@ -18,6 +18,7 @@ import {
 } from "../lib/nfseSPClient";
 import { generateAndSaveDanfse, getDanfsePresignedUrl, getDanfseR2Key } from "../lib/nfseDanfse";
 import { sendNfseCancellationToAccounting } from "../lib/email";
+import { generateNfseServiceText, type GenerateNfseTextOptions } from "../lib/nfseTextGenerator";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -782,6 +783,36 @@ app.delete("/:id", requireAuth, async (c) => {
 
   if (!result.rows.length) return c.json({ error: "NFS-e não encontrada ou já cancelada" }, 404);
   return c.json({ data: result.rows[0] });
+});
+
+/**
+ * POST /api/nfse/service-text
+ * Gera o texto descritivo padronizado para cópia e colagem no sistema da contabilidade (DEC-021).
+ */
+app.post("/service-text", requireAuth, async (c) => {
+  const body = (await c.req.json()) as GenerateNfseTextOptions;
+
+  if (!body.patient?.fullName || !body.patient?.cpf) {
+    return c.json({ error: "Dados do paciente (nome e CPF) são obrigatórios" }, 400);
+  }
+
+  if (!body.company?.legalName || !body.company?.cnpj || !body.company?.councilNumber) {
+    return c.json({ error: "Dados da empresa e conselho do profissional são obrigatórios" }, 400);
+  }
+
+  if (!body.sessions || body.sessions.length === 0) {
+    return c.json({ error: "Pelo menos uma sessão realizada deve ser selecionada" }, 400);
+  }
+
+  const generatedText = generateNfseServiceText(body);
+
+  return c.json({
+    data: {
+      text: generatedText,
+      sessionCount: body.sessions.length,
+      totalPriceCents: body.sessions.reduce((acc, curr) => acc + (curr.priceCents || 0), 0),
+    },
+  });
 });
 
 export { app as nfseRoutes };

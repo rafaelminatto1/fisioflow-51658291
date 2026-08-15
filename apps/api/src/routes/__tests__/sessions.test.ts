@@ -1,9 +1,28 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mockQuery = vi.fn();
-vi.mock("../../lib/db", () => ({
-  createPool: vi.fn(() => ({ query: mockQuery })),
-}));
+vi.mock("../../lib/db", () => {
+  const chain: any = {
+    select: vi.fn(() => chain),
+    from: vi.fn(() => chain),
+    where: vi.fn(() => chain),
+    limit: vi.fn(() => chain),
+    offset: vi.fn(() => chain),
+    orderBy: vi.fn(() => chain),
+    insert: vi.fn(() => chain),
+    values: vi.fn(() => chain),
+    returning: vi.fn().mockResolvedValue([]),
+    update: vi.fn(() => chain),
+    set: vi.fn(() => chain),
+    delete: vi.fn(() => chain),
+    then: (resolve: (val: any) => void) => Promise.resolve([]).then(resolve),
+  };
+  return {
+    createPool: vi.fn(() => ({ query: mockQuery })),
+    createDb: vi.fn(() => chain),
+    getRawSql: vi.fn(() => vi.fn().mockResolvedValue({ rows: [] })),
+  };
+});
 
 let mockUserRole = "fisioterapeuta";
 let mockUserId = "user-001";

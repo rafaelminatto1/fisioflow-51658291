@@ -3,6 +3,7 @@ import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { appointments, patientPackages } from "@fisioflow/db";
 import { createDb, createPool, type DbPool } from "../lib/db";
 import { requireAuth, type AuthVariables } from "../lib/auth";
+import { requireFinancialAccess } from "../middleware/rbac";
 import type { Env } from "../types/env";
 
 type FinancialApp = Hono<{ Bindings: Env; Variables: AuthVariables }>;
@@ -1317,6 +1318,7 @@ export const registerFinancialAnalyticsRoutes = (app: FinancialApp) => {
 };
 
 const financialAnalyticsRoutes = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
+financialAnalyticsRoutes.use("*", requireAuth, requireFinancialAccess);
 registerFinancialAnalyticsRoutes(financialAnalyticsRoutes);
 
 export { financialAnalyticsRoutes };

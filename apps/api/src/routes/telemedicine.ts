@@ -6,7 +6,10 @@ import type { Env } from "../types/env";
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 type Pool = ReturnType<typeof createPool>;
 
-function buildMeetingUrl(roomCode: string) {
+function buildMeetingUrl(roomCode: string, provider: string = "cloudflare-realtime") {
+  if (provider === "cloudflare-realtime") {
+    return `https://telehealth.moocafisio.com.br/room/${String(roomCode).toLowerCase()}`;
+  }
   return `https://meet.jit.si/fisioflow-${String(roomCode).toLowerCase()}`;
 }
 

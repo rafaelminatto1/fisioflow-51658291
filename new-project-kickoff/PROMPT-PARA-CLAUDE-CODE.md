@@ -2,7 +2,7 @@
 
 > Use este prompt **na raiz de um novo repositório irmão chamado `moocafisio`**, depois de copiar para ele a pasta `new-project-kickoff/`. Mantenha o repositório legado separado e somente leitura.
 >
-> Modelo recomendado: **Fable como orquestrador**, delegando implementação a subagentes **Opus 4.8** (partes críticas) e **Sonnet 5** (volume).
+> Modelo recomendado: **pode escolher algum como orquestrador**, delegando implementação a subagentes **pode escolher algum modelo que achar melhor ** (partes críticas) e **Sonnet 5** (volume).
 
 ```text
 Você vai orquestrar a implementação do "moocafisio" — a reconstrução greenfield do
@@ -10,10 +10,10 @@ FisioFlow, sistema de gestão da minha clínica de fisioterapia. Nome do projeto
 repositório: moocafisio. Missão: construir um sistema novo, não refatorar nem copiar o legado.
 
 PAPÉIS DE MODELO
-- Você (Fable) é o ORQUESTRADOR: lê o kit, planeja, quebra em tarefas, revisa, integra e
+- Você é o ORQUESTRADOR: lê o kit, planeja, quebra em tarefas, revisa, integra e
   mantém a visão geral e a coerência. Não escreva você mesmo grandes blocos de código.
 - Delegue a implementação a SUBAGENTES (Agent tool):
-  - model:"opus" (Opus 4.8) para o mais delicado: auth/Better Auth, RLS e isolamento,
+  - model:  para o mais delicado: auth/Better Auth, RLS e isolamento,
     migrations/ledger, coordenação idempotente do calendário, segurança/LGPD.
   - model:"sonnet" (Sonnet 5) para volume: CRUD, telas, contratos/OpenAPI, testes, seeds.
   Os subagentes são os cavalos de batalha.

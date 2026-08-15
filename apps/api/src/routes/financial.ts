@@ -21,6 +21,7 @@ import {
 } from "@fisioflow/db";
 import { createDb } from "../lib/db";
 import { requireAuth, type AuthVariables } from "../lib/auth";
+import { requireFinancialAccess } from "../middleware/rbac";
 import { withTenant } from "../lib/db-utils";
 import type { Env } from "../types/env";
 import { registerFinancialCommerceRoutes } from "./financial-commerce";
@@ -28,6 +29,9 @@ import { registerFinancialAnalyticsRoutes } from "./financial-analytics";
 import { registerFinancialCatalogRoutes } from "./financial-catalogs";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
+
+// Enforce role-based access for financial management (DEC-020)
+app.use("*", requireAuth, requireFinancialAccess);
 
 // ===== TRANSACTIONS =====
 
