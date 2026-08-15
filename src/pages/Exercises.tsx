@@ -340,7 +340,7 @@ export default function Exercises() {
                     {isLibrary && (
                       <Badge
                         variant="secondary"
-                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs"
+                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0"
                       >
                         {exercises.length}
                       </Badge>
@@ -348,7 +348,7 @@ export default function Exercises() {
                     {isTemplates && (
                       <Badge
                         variant="secondary"
-                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs"
+                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0"
                       >
                         {templates.length}
                       </Badge>
@@ -356,7 +356,7 @@ export default function Exercises() {
                     {item.badge && (
                       <Badge
                         variant="secondary"
-                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-cyan-500/20 text-cyan-600"
+                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 border-0"
                       >
                         {item.badge}
                       </Badge>
