@@ -41,23 +41,23 @@ export default function ExerciseCuration() {
   }, []);
 
   return (
-    <div className="w-full px-4 sm:px-6 py-4 space-y-6">
+    <div className="w-full px-1 sm:px-2 py-1.5 space-y-3.5">
       {/* Header Banner */}
-      <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center font-bold">
-            <ClipboardList className="h-6 w-6" />
+      <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center font-bold">
+            <ClipboardList className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-foreground">Fila de Curadoria de Exercícios</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground">
+            <h2 className="text-sm sm:text-base font-bold text-foreground">Fila de Curadoria de Exercícios</h2>
+            <p className="text-xs text-muted-foreground">
               Revise, aprove ou descarte novos exercícios importados de fontes externas antes de liberar na biblioteca.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="bg-brand-blue/10 text-brand-blue border border-brand-blue/20 font-semibold px-3 py-1 text-xs">
+          <Badge variant="secondary" className="bg-brand-blue/10 text-brand-blue border-0 font-semibold px-2.5 py-1 text-xs">
             {loading ? "Carregando…" : `${items.length} pendente(s)`}
           </Badge>
           <Button
@@ -65,7 +65,7 @@ export default function ExerciseCuration() {
             size="sm"
             onClick={load}
             disabled={loading}
-            className="h-9 px-3 rounded-xl border-border/80 text-xs font-semibold gap-1.5"
+            className="h-8 px-3 rounded-xl border-border/80 text-xs font-semibold gap-1.5"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Atualizar</span>

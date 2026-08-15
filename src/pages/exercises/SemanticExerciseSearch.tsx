@@ -59,22 +59,22 @@ export default function SemanticExerciseSearch() {
   }
 
   return (
-    <div className="w-full px-4 sm:px-6 py-4 space-y-6">
+    <div className="w-full px-1 sm:px-2 py-1.5 space-y-3.5">
       {/* Header Banner */}
-      <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center font-bold">
-            <Sparkles className="h-6 w-6" />
+      <div className="bg-card border border-border/80 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center font-bold">
+            <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-foreground">Busca Inteligente por Objetivos Clínicos</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground">
+            <h2 className="text-sm sm:text-base font-bold text-foreground">Busca Inteligente por Objetivos Clínicos</h2>
+            <p className="text-xs text-muted-foreground">
               Utilize linguagem natural para encontrar exercícios pela queixa, patologia ou objetivo do paciente.
             </p>
           </div>
         </div>
 
-        <Badge variant="secondary" className="bg-brand-blue/10 text-brand-blue border border-brand-blue/20 font-semibold px-3 py-1 text-xs">
+        <Badge variant="secondary" className="bg-brand-blue/10 text-brand-blue border-0 font-semibold px-2.5 py-1 text-xs">
           IA Vetorial Ativa
         </Badge>
       </div>
@@ -88,20 +88,20 @@ export default function SemanticExerciseSearch() {
         className="flex gap-2.5 items-center"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Ex.: fortalecer glúteo médio em cadeia cinética fechada sem impacto…"
-            className="h-12 pl-10 pr-4 rounded-xl border-border/80 bg-card text-sm focus-visible:ring-brand-blue"
+            className="h-11 pl-9 pr-4 rounded-xl border-border/80 bg-card text-sm focus-visible:ring-brand-blue"
           />
         </div>
         <Button
           type="submit"
           disabled={loading || q.trim().length < 2}
-          className="h-12 px-6 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold text-sm gap-2"
+          className="h-11 px-5 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold text-xs sm:text-sm gap-2"
         >
-          {loading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          {loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
           <span>{loading ? "Buscando…" : "Buscar"}</span>
         </Button>
       </form>

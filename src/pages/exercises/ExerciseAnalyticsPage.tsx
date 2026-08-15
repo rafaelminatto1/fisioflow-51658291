@@ -10,15 +10,15 @@ const ClinicalAnalyticsDashboard = lazy(() =>
 
 function TabFallback() {
   return (
-    <div className="p-8 flex items-center justify-center">
-      <Skeleton className="w-full h-[400px] rounded-xl" />
+    <div className="p-4 flex items-center justify-center">
+      <Skeleton className="w-full h-[320px] rounded-2xl" />
     </div>
   );
 }
 
 export default function ExerciseAnalyticsPage() {
   return (
-    <div className="p-3 sm:p-4 md:p-6">
+    <div className="w-full px-2 sm:px-4 py-2">
       <ComponentErrorBoundary componentName="ClinicalAnalyticsDashboard">
         <Suspense fallback={<TabFallback />}>
           <ClinicalAnalyticsDashboard />
