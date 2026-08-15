@@ -247,614 +247,641 @@ export const registerFinancialAnalyticsRoutes = (app: FinancialApp) => {
     const range = resolvePeriod(c.req.query("period"));
     const pool = createPool(c.env);
 
-    const transactionSummary = await queryFirst(
-      pool,
-      "transaction-summary",
-      `SELECT
-          COALESCE(SUM(CASE WHEN tipo = 'receita' AND COALESCE(status, 'pendente') IN ('pago', 'concluido') THEN valor ELSE 0 END), 0) AS realized_revenue,
-          COALESCE(SUM(CASE WHEN tipo = 'despesa' AND COALESCE(status, 'pendente') IN ('pago', 'concluido') THEN valor ELSE 0 END), 0) AS realized_expenses,
-          COUNT(*) FILTER (WHERE tipo = 'receita' AND COALESCE(status, 'pendente') IN ('pago', 'concluido'))::int AS realized_revenue_count,
-          COUNT(*) FILTER (WHERE COALESCE(status, 'pendente') IN ('pago', 'concluido'))::int AS settled_count,
-          COUNT(*)::int AS total_count
-        FROM transacoes
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-          AND created_at::date BETWEEN $2::date AND $3::date`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        realized_revenue: 0,
-        realized_expenses: 0,
-        realized_revenue_count: 0,
-        settled_count: 0,
-        total_count: 0,
-      },
-    );
+    const [
+      transactionSummary,
+      previousRevenue,
+      cashflowRows,
+      accountSummary,
+      topAccounts,
+      todayCollections,
+      recentTransactions,
+      appointmentMetrics,
+      packageInventory,
+      scheduleMetrics,
+      noShowRateMetrics,
+      patientSummary,
+      riskPatients,
+      crmSummary,
+      crmTopStage,
+      crmTasks,
+      crmCampaigns,
+      marketingSummary,
+      referralSummary,
+      documentsSummary,
+      receiptsSummary,
+      aiSummary,
+      recentReceipts,
+      recentNfse,
+    ] = await Promise.all([
+      queryFirst(
+        pool,
+        "transaction-summary",
+        `SELECT
+            COALESCE(SUM(CASE WHEN tipo = 'receita' AND COALESCE(status, 'pendente') IN ('pago', 'concluido') THEN valor ELSE 0 END), 0) AS realized_revenue,
+            COALESCE(SUM(CASE WHEN tipo = 'despesa' AND COALESCE(status, 'pendente') IN ('pago', 'concluido') THEN valor ELSE 0 END), 0) AS realized_expenses,
+            COUNT(*) FILTER (WHERE tipo = 'receita' AND COALESCE(status, 'pendente') IN ('pago', 'concluido'))::int AS realized_revenue_count,
+            COUNT(*) FILTER (WHERE COALESCE(status, 'pendente') IN ('pago', 'concluido'))::int AS settled_count,
+            COUNT(*)::int AS total_count
+          FROM transacoes
+          WHERE organization_id = $1
+            AND deleted_at IS NULL
+            AND created_at::date BETWEEN $2::date AND $3::date`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          realized_revenue: 0,
+          realized_expenses: 0,
+          realized_revenue_count: 0,
+          settled_count: 0,
+          total_count: 0,
+        },
+      ),
 
-    const previousRevenue = await queryFirst(
-      pool,
-      "previous-revenue",
-      `SELECT
-          COALESCE(SUM(CASE WHEN tipo = 'receita' AND COALESCE(status, 'pendente') IN ('pago', 'concluido') THEN valor ELSE 0 END), 0) AS realized_revenue
-        FROM transacoes
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-          AND created_at::date BETWEEN $2::date AND $3::date`,
-      [user.organizationId, range.previousStartDate, range.previousEndDate],
-      {
-        realized_revenue: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "previous-revenue",
+        `SELECT
+            COALESCE(SUM(CASE WHEN tipo = 'receita' AND COALESCE(status, 'pendente') IN ('pago', 'concluido') THEN valor ELSE 0 END), 0) AS realized_revenue
+          FROM transacoes
+          WHERE organization_id = $1
+            AND deleted_at IS NULL
+            AND created_at::date BETWEEN $2::date AND $3::date`,
+        [user.organizationId, range.previousStartDate, range.previousEndDate],
+        {
+          realized_revenue: 0,
+        },
+      ),
 
-    const cashflowRows = await queryRows<{
-      bucket: string;
-      label: string;
-      income: string | number;
-      expense: string | number;
-    }>(
-      pool,
-      "cashflow",
-      `SELECT
-          created_at::date::text AS bucket,
-          TO_CHAR(created_at::date, 'DD/MM') AS label,
-          COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END), 0) AS income,
-          COALESCE(SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END), 0) AS expense
-        FROM transacoes
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-          AND created_at::date BETWEEN $2::date AND $3::date
-        GROUP BY created_at::date
-        ORDER BY created_at::date ASC`,
-      [user.organizationId, range.startDate, range.endDate],
-      [],
-    );
+      queryRows<{
+        bucket: string;
+        label: string;
+        income: string | number;
+        expense: string | number;
+      }>(
+        pool,
+        "cashflow",
+        `SELECT
+            created_at::date::text AS bucket,
+            TO_CHAR(created_at::date, 'DD/MM') AS label,
+            COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END), 0) AS income,
+            COALESCE(SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END), 0) AS expense
+          FROM transacoes
+          WHERE organization_id = $1
+            AND deleted_at IS NULL
+            AND created_at::date BETWEEN $2::date AND $3::date
+          GROUP BY created_at::date
+          ORDER BY created_at::date ASC`,
+        [user.organizationId, range.startDate, range.endDate],
+        [],
+      ),
 
-    const accountSummary = await queryFirst(
-      pool,
-      "account-summary",
-      `SELECT
-          COALESCE(SUM(CASE WHEN tipo IN ('receber', 'receita') AND status IN ('pendente', 'atrasado') THEN valor ELSE 0 END), 0) AS pending_receivables,
-          COALESCE(SUM(CASE WHEN tipo IN ('pagar', 'despesa') AND status IN ('pendente', 'atrasado') THEN valor ELSE 0 END), 0) AS pending_payables,
-          COALESCE(SUM(CASE WHEN tipo IN ('receber', 'receita') AND status IN ('pendente', 'atrasado') AND COALESCE(data_vencimento, created_at::date) < CURRENT_DATE THEN valor ELSE 0 END), 0) AS overdue_amount,
-          COUNT(*) FILTER (
-            WHERE tipo IN ('receber', 'receita')
-              AND status IN ('pendente', 'atrasado')
-              AND COALESCE(data_vencimento, created_at::date) < CURRENT_DATE
-          )::int AS overdue_receivables_count,
-          COUNT(*) FILTER (
-            WHERE tipo IN ('receber', 'receita')
-              AND status IN ('pendente', 'atrasado')
-              AND COALESCE(data_vencimento, created_at::date) = CURRENT_DATE
-          )::int AS due_today_count
-        FROM contas_financeiras
-        WHERE organization_id = $1
-          AND deleted_at IS NULL`,
-      [user.organizationId],
-      {
-        pending_receivables: 0,
-        pending_payables: 0,
-        overdue_amount: 0,
-        overdue_receivables_count: 0,
-        due_today_count: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "account-summary",
+        `SELECT
+            COALESCE(SUM(CASE WHEN tipo IN ('receber', 'receita') AND status IN ('pendente', 'atrasado') THEN valor ELSE 0 END), 0) AS pending_receivables,
+            COALESCE(SUM(CASE WHEN tipo IN ('pagar', 'despesa') AND status IN ('pendente', 'atrasado') THEN valor ELSE 0 END), 0) AS pending_payables,
+            COALESCE(SUM(CASE WHEN tipo IN ('receber', 'receita') AND status IN ('pendente', 'atrasado') AND COALESCE(data_vencimento, created_at::date) < CURRENT_DATE THEN valor ELSE 0 END), 0) AS overdue_amount,
+            COUNT(*) FILTER (
+              WHERE tipo IN ('receber', 'receita')
+                AND status IN ('pendente', 'atrasado')
+                AND COALESCE(data_vencimento, created_at::date) < CURRENT_DATE
+            )::int AS overdue_receivables_count,
+            COUNT(*) FILTER (
+              WHERE tipo IN ('receber', 'receita')
+                AND status IN ('pendente', 'atrasado')
+                AND COALESCE(data_vencimento, created_at::date) = CURRENT_DATE
+            )::int AS due_today_count
+          FROM contas_financeiras
+          WHERE organization_id = $1
+            AND deleted_at IS NULL`,
+        [user.organizationId],
+        {
+          pending_receivables: 0,
+          pending_payables: 0,
+          overdue_amount: 0,
+          overdue_receivables_count: 0,
+          due_today_count: 0,
+        },
+      ),
 
-    const topAccounts = await queryRows<{
-      id: string;
-      tipo: string;
-      description: string;
-      status: string;
-      amount: string | number;
-      due_date: string;
-      patient_id: string | null;
-      patient_name: string;
-    }>(
-      pool,
-      "top-accounts",
-      `SELECT
-          cf.id::text AS id,
-          cf.tipo AS tipo,
-          COALESCE(cf.descricao, 'Sem descrição') AS description,
-          cf.status AS status,
-          COALESCE(cf.valor, 0) AS amount,
-          COALESCE(cf.data_vencimento, cf.created_at::date)::text AS due_date,
-          cf.patient_id::text AS patient_id,
-          COALESCE(p.full_name, 'Sem vínculo de paciente') AS patient_name
-        FROM contas_financeiras cf
-        LEFT JOIN patients p ON p.id = cf.patient_id
-        WHERE cf.organization_id = $1
-          AND cf.deleted_at IS NULL
-          AND cf.tipo IN ('receber', 'receita')
-          AND cf.status IN ('pendente', 'atrasado')
-        ORDER BY
-          CASE
-            WHEN COALESCE(cf.data_vencimento, cf.created_at::date) < CURRENT_DATE THEN 0
-            WHEN COALESCE(cf.data_vencimento, cf.created_at::date) = CURRENT_DATE THEN 1
-            ELSE 2
-          END,
-          COALESCE(cf.data_vencimento, cf.created_at::date) ASC,
-          cf.valor DESC
-        LIMIT 6`,
-      [user.organizationId],
-      [],
-    );
-
-    const todayCollections = await queryRows<{
-      id: string;
-      tipo: string;
-      description: string;
-      status: string;
-      amount: string | number;
-      due_date: string;
-      patient_id: string | null;
-      patient_name: string;
-    }>(
-      pool,
-      "today-collections",
-      `SELECT
-          cf.id::text AS id,
-          cf.tipo AS tipo,
-          COALESCE(cf.descricao, 'Sem descrição') AS description,
-          cf.status AS status,
-          COALESCE(cf.valor, 0) AS amount,
-          COALESCE(cf.data_vencimento, cf.created_at::date)::text AS due_date,
-          cf.patient_id::text AS patient_id,
-          COALESCE(p.full_name, 'Sem vínculo de paciente') AS patient_name
-        FROM contas_financeiras cf
-        LEFT JOIN patients p ON p.id = cf.patient_id
-        WHERE cf.organization_id = $1
-          AND cf.deleted_at IS NULL
-          AND cf.tipo IN ('receber', 'receita')
-          AND cf.status IN ('pendente', 'atrasado')
-          AND COALESCE(cf.data_vencimento, cf.created_at::date) <= CURRENT_DATE
-        ORDER BY
-          COALESCE(cf.data_vencimento, cf.created_at::date) ASC,
-          cf.valor DESC
-        LIMIT 5`,
-      [user.organizationId],
-      [],
-    );
-
-    const recentTransactions = await queryRows<{
-      id: string;
-      tipo: string;
-      description: string;
-      status: string;
-      amount: string | number;
-      created_at: string;
-    }>(
-      pool,
-      "recent-transactions",
-      `SELECT
-          id::text AS id,
-          tipo,
-          COALESCE(descricao, 'Sem descrição') AS description,
-          COALESCE(status, 'pendente') AS status,
-          COALESCE(valor, 0) AS amount,
-          created_at::text AS created_at
-        FROM transacoes
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-        ORDER BY created_at DESC
-        LIMIT 8`,
-      [user.organizationId],
-      [],
-    );
-
-    const appointmentMetrics = await queryFirst(
-      pool,
-      "appointment-metrics",
-      `SELECT
-          COUNT(*) FILTER (WHERE status::text = 'atendido')::int AS completed_sessions,
-          COALESCE(SUM(CASE WHEN status::text = 'atendido' THEN payment_amount ELSE 0 END), 0) AS completed_revenue,
-          COALESCE(AVG(CASE WHEN status::text = 'atendido' THEN payment_amount END), 0) AS average_ticket,
-          COUNT(*) FILTER (
-            WHERE status::text IN (
-              'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
-              'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show'
-            )
-          )::int AS no_show_count,
-          COUNT(*)::int AS total_sessions
-        FROM appointments
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-          AND date BETWEEN $2::date AND $3::date`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        completed_sessions: 0,
-        completed_revenue: 0,
-        average_ticket: 0,
-        no_show_count: 0,
-        total_sessions: 0,
-      },
-    );
-
-    const packageInventory = await queryFirst(
-      pool,
-      "package-inventory",
-      `SELECT
-          COALESCE(
-            SUM(
-              COALESCE(remaining_sessions, 0) * (
-                COALESCE(price, 0) / NULLIF(COALESCE(total_sessions, 0), 0)
-              )
-            ),
-            0
-          ) AS inventory_value
-        FROM patient_packages
-        WHERE organization_id = $1
-          AND status = 'active'`,
-      [user.organizationId],
-      {
-        inventory_value: 0,
-      },
-    );
-
-    const scheduleMetrics = await queryFirst(
-      pool,
-      "schedule-metrics",
-      `SELECT
-          COUNT(*) FILTER (
-            WHERE date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '6 days'
-              AND status::text NOT IN (
-                'cancelado', 'cancelled',
-                'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
-                'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show',
-                'remarcar', 'remarcado', 'rescheduled'
-              )
-          )::int AS scheduled_next_7d,
-          COUNT(*) FILTER (
-            WHERE date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '29 days'
-              AND status::text NOT IN (
-                'cancelado', 'cancelled',
-                'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
-                'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show',
-                'remarcar', 'remarcado', 'rescheduled'
-              )
-          )::int AS scheduled_next_30d,
-          COALESCE(SUM(
+      queryRows<{
+        id: string;
+        tipo: string;
+        description: string;
+        status: string;
+        amount: string | number;
+        due_date: string;
+        patient_id: string | null;
+        patient_name: string;
+      }>(
+        pool,
+        "top-accounts",
+        `SELECT
+            cf.id::text AS id,
+            cf.tipo AS tipo,
+            COALESCE(cf.descricao, 'Sem descrição') AS description,
+            cf.status AS status,
+            COALESCE(cf.valor, 0) AS amount,
+            COALESCE(cf.data_vencimento, cf.created_at::date)::text AS due_date,
+            cf.patient_id::text AS patient_id,
+            COALESCE(p.full_name, 'Sem vínculo de paciente') AS patient_name
+          FROM contas_financeiras cf
+          LEFT JOIN patients p ON p.id = cf.patient_id
+          WHERE cf.organization_id = $1
+            AND cf.deleted_at IS NULL
+            AND cf.tipo IN ('receber', 'receita')
+            AND cf.status IN ('pendente', 'atrasado')
+          ORDER BY
             CASE
-              WHEN date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '29 days'
+              WHEN COALESCE(cf.data_vencimento, cf.created_at::date) < CURRENT_DATE THEN 0
+              WHEN COALESCE(cf.data_vencimento, cf.created_at::date) = CURRENT_DATE THEN 1
+              ELSE 2
+            END,
+            COALESCE(cf.data_vencimento, cf.created_at::date) ASC,
+            cf.valor DESC
+          LIMIT 6`,
+        [user.organizationId],
+        [],
+      ),
+
+      queryRows<{
+        id: string;
+        tipo: string;
+        description: string;
+        status: string;
+        amount: string | number;
+        due_date: string;
+        patient_id: string | null;
+        patient_name: string;
+      }>(
+        pool,
+        "today-collections",
+        `SELECT
+            cf.id::text AS id,
+            cf.tipo AS tipo,
+            COALESCE(cf.descricao, 'Sem descrição') AS description,
+            cf.status AS status,
+            COALESCE(cf.valor, 0) AS amount,
+            COALESCE(cf.data_vencimento, cf.created_at::date)::text AS due_date,
+            cf.patient_id::text AS patient_id,
+            COALESCE(p.full_name, 'Sem vínculo de paciente') AS patient_name
+          FROM contas_financeiras cf
+          LEFT JOIN patients p ON p.id = cf.patient_id
+          WHERE cf.organization_id = $1
+            AND cf.deleted_at IS NULL
+            AND cf.tipo IN ('receber', 'receita')
+            AND cf.status IN ('pendente', 'atrasado')
+            AND COALESCE(cf.data_vencimento, cf.created_at::date) <= CURRENT_DATE
+          ORDER BY
+            COALESCE(cf.data_vencimento, cf.created_at::date) ASC,
+            cf.valor DESC
+          LIMIT 5`,
+        [user.organizationId],
+        [],
+      ),
+
+      queryRows<{
+        id: string;
+        tipo: string;
+        description: string;
+        status: string;
+        amount: string | number;
+        created_at: string;
+      }>(
+        pool,
+        "recent-transactions",
+        `SELECT
+            id::text AS id,
+            tipo,
+            COALESCE(descricao, 'Sem descrição') AS description,
+            COALESCE(status, 'pendente') AS status,
+            COALESCE(valor, 0) AS amount,
+            created_at::text AS created_at
+          FROM transacoes
+          WHERE organization_id = $1
+            AND deleted_at IS NULL
+          ORDER BY created_at DESC
+          LIMIT 8`,
+        [user.organizationId],
+        [],
+      ),
+
+      queryFirst(
+        pool,
+        "appointment-metrics",
+        `SELECT
+            COUNT(*) FILTER (WHERE status::text = 'atendido')::int AS completed_sessions,
+            COALESCE(SUM(CASE WHEN status::text = 'atendido' THEN payment_amount ELSE 0 END), 0) AS completed_revenue,
+            COALESCE(AVG(CASE WHEN status::text = 'atendido' THEN payment_amount END), 0) AS average_ticket,
+            COUNT(*) FILTER (
+              WHERE status::text IN (
+                'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
+                'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show'
+              )
+            )::int AS no_show_count,
+            COUNT(*)::int AS total_sessions
+          FROM appointments
+          WHERE organization_id = $1
+            AND deleted_at IS NULL
+            AND date BETWEEN $2::date AND $3::date`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          completed_sessions: 0,
+          completed_revenue: 0,
+          average_ticket: 0,
+          no_show_count: 0,
+          total_sessions: 0,
+        },
+      ),
+
+      queryFirst(
+        pool,
+        "package-inventory",
+        `SELECT
+            COALESCE(
+              SUM(
+                COALESCE(remaining_sessions, 0) * (
+                  COALESCE(price, 0) / NULLIF(COALESCE(total_sessions, 0), 0)
+                )
+              ),
+              0
+            ) AS inventory_value
+          FROM patient_packages
+          WHERE organization_id = $1
+            AND status = 'active'`,
+        [user.organizationId],
+        {
+          inventory_value: 0,
+        },
+      ),
+
+      queryFirst(
+        pool,
+        "schedule-metrics",
+        `SELECT
+            COUNT(*) FILTER (
+              WHERE date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '6 days'
                 AND status::text NOT IN (
                   'cancelado', 'cancelled',
                   'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
                   'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show',
                   'remarcar', 'remarcado', 'rescheduled'
                 )
-              THEN payment_amount
-              ELSE 0
-            END
-          ), 0) AS expected_revenue_next_30d
-        FROM appointments
-        WHERE organization_id = $1
-          AND deleted_at IS NULL`,
-      [user.organizationId],
-      {
-        scheduled_next_7d: 0,
-        scheduled_next_30d: 0,
-        expected_revenue_next_30d: 0,
-      },
-    );
-
-    const noShowRateMetrics = await queryFirst(
-      pool,
-      "no-show-rate",
-      `SELECT
-          (
-            COUNT(
-              CASE
-                WHEN status::text IN (
-                  'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
-                  'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show'
-                ) THEN 1
-              END
-            )::float / NULLIF(COUNT(*), 0)
-          ) AS rate
-        FROM appointments
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-          AND date < CURRENT_DATE
-          AND date >= CURRENT_DATE - INTERVAL '90 days'`,
-      [user.organizationId],
-      {
-        rate: 0,
-      },
-    );
-
-    const patientSummary = await queryFirst(
-      pool,
-      "patient-summary",
-      `SELECT
-          COUNT(*) FILTER (WHERE COALESCE(is_active, true) = true)::int AS active_patients,
-          COUNT(*) FILTER (WHERE created_at::date BETWEEN $2::date AND $3::date)::int AS new_patients,
-          COUNT(*) FILTER (
-            WHERE created_at::date BETWEEN $2::date AND $3::date
-              AND (
-                status = 'ativo'
-                OR LOWER(COALESCE(status, '')) = 'active'
-                OR COALESCE(is_active, false) = true
-              )
-          )::int AS converted_patients
-        FROM patients
-        WHERE organization_id = $1
-          AND deleted_at IS NULL`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        active_patients: 0,
-        new_patients: 0,
-        converted_patients: 0,
-      },
-    );
-
-    const riskPatients = await queryRows<{
-      id: string;
-      full_name: string;
-      phone: string;
-      last_appointment: string | null;
-      open_amount: string | number;
-      missed_count: string | number;
-    }>(
-      pool,
-      "risk-patients",
-      `WITH patient_receivables AS (
-          SELECT
-            patient_id,
-            COALESCE(SUM(valor), 0) AS open_amount
-          FROM contas_financeiras
-          WHERE organization_id = $1
-            AND deleted_at IS NULL
-            AND patient_id IS NOT NULL
-            AND status IN ('pendente', 'atrasado')
-            AND tipo IN ('receber', 'receita')
-          GROUP BY patient_id
-        ),
-        patient_appointments AS (
-          SELECT
-            patient_id,
-            MAX(date)::text AS last_appointment,
+            )::int AS scheduled_next_7d,
             COUNT(*) FILTER (
-              WHERE status::text IN (
-                'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
-                'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show'
-              )
-            )::int AS missed_count
+              WHERE date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '29 days'
+                AND status::text NOT IN (
+                  'cancelado', 'cancelled',
+                  'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
+                  'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show',
+                  'remarcar', 'remarcado', 'rescheduled'
+                )
+            )::int AS scheduled_next_30d,
+            COALESCE(SUM(
+              CASE
+                WHEN date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '29 days'
+                  AND status::text NOT IN (
+                    'cancelado', 'cancelled',
+                    'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
+                    'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show',
+                    'remarcar', 'remarcado', 'rescheduled'
+                  )
+                THEN payment_amount
+                ELSE 0
+              END
+            ), 0) AS expected_revenue_next_30d
+          FROM appointments
+          WHERE organization_id = $1
+            AND deleted_at IS NULL`,
+        [user.organizationId],
+        {
+          scheduled_next_7d: 0,
+          scheduled_next_30d: 0,
+          expected_revenue_next_30d: 0,
+        },
+      ),
+
+      queryFirst(
+        pool,
+        "no-show-rate",
+        `SELECT
+            (
+              COUNT(
+                CASE
+                  WHEN status::text IN (
+                    'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
+                    'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show'
+                  ) THEN 1
+                END
+              )::float / NULLIF(COUNT(*), 0)
+            ) AS rate
           FROM appointments
           WHERE organization_id = $1
             AND deleted_at IS NULL
-            AND patient_id IS NOT NULL
-          GROUP BY patient_id
-        )
-        SELECT
-          p.id::text AS id,
-          p.full_name AS full_name,
-          COALESCE(p.phone, '') AS phone,
-          pa.last_appointment,
-          COALESCE(pr.open_amount, 0) AS open_amount,
-          COALESCE(pa.missed_count, 0) AS missed_count
-        FROM patients p
-        LEFT JOIN patient_receivables pr ON pr.patient_id = p.id
-        LEFT JOIN patient_appointments pa ON pa.patient_id = p.id
-        WHERE p.organization_id = $1
-          AND p.deleted_at IS NULL
-          AND COALESCE(p.is_active, true) = true
-          AND (
-            COALESCE(pr.open_amount, 0) > 0
-            OR COALESCE(pa.missed_count, 0) > 0
+            AND date < CURRENT_DATE
+            AND date >= CURRENT_DATE - INTERVAL '90 days'`,
+        [user.organizationId],
+        {
+          rate: 0,
+        },
+      ),
+
+      queryFirst(
+        pool,
+        "patient-summary",
+        `SELECT
+            COUNT(*) FILTER (WHERE COALESCE(is_active, true) = true)::int AS active_patients,
+            COUNT(*) FILTER (WHERE created_at::date BETWEEN $2::date AND $3::date)::int AS new_patients,
+            COUNT(*) FILTER (
+              WHERE created_at::date BETWEEN $2::date AND $3::date
+                AND (
+                  status = 'ativo'
+                  OR LOWER(COALESCE(status, '')) = 'active'
+                  OR COALESCE(is_active, false) = true
+                )
+            )::int AS converted_patients
+          FROM patients
+          WHERE organization_id = $1
+            AND deleted_at IS NULL`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          active_patients: 0,
+          new_patients: 0,
+          converted_patients: 0,
+        },
+      ),
+
+      queryRows<{
+        id: string;
+        full_name: string;
+        phone: string;
+        last_appointment: string | null;
+        open_amount: string | number;
+        missed_count: string | number;
+      }>(
+        pool,
+        "risk-patients",
+        `WITH patient_receivables AS (
+            SELECT
+              patient_id,
+              COALESCE(SUM(valor), 0) AS open_amount
+            FROM contas_financeiras
+            WHERE organization_id = $1
+              AND deleted_at IS NULL
+              AND patient_id IS NOT NULL
+              AND status IN ('pendente', 'atrasado')
+              AND tipo IN ('receber', 'receita')
+            GROUP BY patient_id
+          ),
+          patient_appointments AS (
+            SELECT
+              patient_id,
+              MAX(date)::text AS last_appointment,
+              COUNT(*) FILTER (
+                WHERE status::text IN (
+                  'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
+                  'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show'
+                )
+              )::int AS missed_count
+            FROM appointments
+            WHERE organization_id = $1
+              AND deleted_at IS NULL
+              AND patient_id IS NOT NULL
+            GROUP BY patient_id
           )
-        ORDER BY
-          COALESCE(pr.open_amount, 0) DESC,
-          COALESCE(pa.missed_count, 0) DESC,
-          pa.last_appointment ASC NULLS FIRST
-        LIMIT 5`,
-      [user.organizationId],
-      [],
-    );
+          SELECT
+            p.id::text AS id,
+            p.full_name AS full_name,
+            COALESCE(p.phone, '') AS phone,
+            pa.last_appointment,
+            COALESCE(pr.open_amount, 0) AS open_amount,
+            COALESCE(pa.missed_count, 0) AS missed_count
+          FROM patients p
+          LEFT JOIN patient_receivables pr ON pr.patient_id = p.id
+          LEFT JOIN patient_appointments pa ON pa.patient_id = p.id
+          WHERE p.organization_id = $1
+            AND p.deleted_at IS NULL
+            AND COALESCE(p.is_active, true) = true
+            AND (
+              COALESCE(pr.open_amount, 0) > 0
+              OR COALESCE(pa.missed_count, 0) > 0
+            )
+          ORDER BY
+            COALESCE(pr.open_amount, 0) DESC,
+            COALESCE(pa.missed_count, 0) DESC,
+            pa.last_appointment ASC NULLS FIRST
+          LIMIT 5`,
+        [user.organizationId],
+        [],
+      ),
 
-    const crmSummary = await queryFirst(
-      pool,
-      "crm-summary",
-      `SELECT
-          COUNT(*)::int AS total_leads,
-          COUNT(*) FILTER (
-            WHERE LOWER(COALESCE(estagio, '')) NOT IN ('convertido', 'ganho', 'perdido', 'cancelado', 'arquivado')
-          )::int AS pipeline_leads,
-          COUNT(*) FILTER (
-            WHERE LOWER(COALESCE(estagio, '')) IN ('negociacao', 'proposta', 'qualificacao', 'quente', 'hot')
-          )::int AS hot_leads
-        FROM leads
-        WHERE organization_id = $1`,
-      [user.organizationId],
-      {
-        total_leads: 0,
-        pipeline_leads: 0,
-        hot_leads: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "crm-summary",
+        `SELECT
+            COUNT(*)::int AS total_leads,
+            COUNT(*) FILTER (
+              WHERE LOWER(COALESCE(estagio, '')) NOT IN ('convertido', 'ganho', 'perdido', 'cancelado', 'arquivado')
+            )::int AS pipeline_leads,
+            COUNT(*) FILTER (
+              WHERE LOWER(COALESCE(estagio, '')) IN ('negociacao', 'proposta', 'qualificacao', 'quente', 'hot')
+            )::int AS hot_leads
+          FROM leads
+          WHERE organization_id = $1`,
+        [user.organizationId],
+        {
+          total_leads: 0,
+          pipeline_leads: 0,
+          hot_leads: 0,
+        },
+      ),
 
-    const crmTopStage = await queryFirst(
-      pool,
-      "crm-top-stage",
-      `SELECT
-          COALESCE(estagio, 'Sem estágio') AS stage,
-          COUNT(*)::int AS total
-        FROM leads
-        WHERE organization_id = $1
-        GROUP BY COALESCE(estagio, 'Sem estágio')
-        ORDER BY total DESC
-        LIMIT 1`,
-      [user.organizationId],
-      {
-        stage: "Sem estágio",
-        total: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "crm-top-stage",
+        `SELECT
+            COALESCE(estagio, 'Sem estágio') AS stage,
+            COUNT(*)::int AS total
+          FROM leads
+          WHERE organization_id = $1
+          GROUP BY COALESCE(estagio, 'Sem estágio')
+          ORDER BY total DESC
+          LIMIT 1`,
+        [user.organizationId],
+        {
+          stage: "Sem estágio",
+          total: 0,
+        },
+      ),
 
-    const crmTasks = await queryFirst(
-      pool,
-      "crm-tasks",
-      `SELECT
-          COUNT(*) FILTER (
-            WHERE LOWER(COALESCE(status, 'pendente')) NOT IN ('concluida', 'concluido', 'done')
-          )::int AS open_tasks,
-          COUNT(*) FILTER (
-            WHERE LOWER(COALESCE(status, 'pendente')) NOT IN ('concluida', 'concluido', 'done')
-              AND due_date < CURRENT_DATE
-          )::int AS overdue_tasks
-        FROM crm_tarefas
-        WHERE organization_id = $1`,
-      [user.organizationId],
-      {
-        open_tasks: 0,
-        overdue_tasks: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "crm-tasks",
+        `SELECT
+            COUNT(*) FILTER (
+              WHERE LOWER(COALESCE(status, 'pendente')) NOT IN ('concluida', 'concluido', 'done')
+            )::int AS open_tasks,
+            COUNT(*) FILTER (
+              WHERE LOWER(COALESCE(status, 'pendente')) NOT IN ('concluida', 'concluido', 'done')
+                AND due_date < CURRENT_DATE
+            )::int AS overdue_tasks
+          FROM crm_tarefas
+          WHERE organization_id = $1`,
+        [user.organizationId],
+        {
+          open_tasks: 0,
+          overdue_tasks: 0,
+        },
+      ),
 
-    const crmCampaigns = await queryFirst(
-      pool,
-      "crm-campaigns",
-      `SELECT
-          COUNT(*) FILTER (WHERE created_at::date BETWEEN $2::date AND $3::date)::int AS campaigns_in_period
-        FROM crm_campanhas
-        WHERE organization_id = $1`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        campaigns_in_period: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "crm-campaigns",
+        `SELECT
+            COUNT(*) FILTER (WHERE created_at::date BETWEEN $2::date AND $3::date)::int AS campaigns_in_period
+          FROM crm_campanhas
+          WHERE organization_id = $1`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          campaigns_in_period: 0,
+        },
+      ),
 
-    const marketingSummary = await queryFirst(
-      pool,
-      "marketing-summary",
-      `SELECT
-          COUNT(*) FILTER (WHERE enabled = true AND COALESCE(deleted, false) = false)::int AS recall_active
-        FROM marketing_recall_campaigns
-        WHERE organization_id = $1`,
-      [user.organizationId],
-      {
-        recall_active: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "marketing-summary",
+        `SELECT
+            COUNT(*) FILTER (WHERE enabled = true AND COALESCE(deleted, false) = false)::int AS recall_active
+          FROM marketing_recall_campaigns
+          WHERE organization_id = $1`,
+        [user.organizationId],
+        {
+          recall_active: 0,
+        },
+      ),
 
-    const referralSummary = await queryFirst(
-      pool,
-      "referral-summary",
-      `SELECT
-          COUNT(*)::int AS redemptions_in_period
-        FROM referral_redemptions
-        WHERE organization_id = $1
-          AND redeemed_at::date BETWEEN $2::date AND $3::date`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        redemptions_in_period: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "referral-summary",
+        `SELECT
+            COUNT(*)::int AS redemptions_in_period
+          FROM referral_redemptions
+          WHERE organization_id = $1
+            AND redeemed_at::date BETWEEN $2::date AND $3::date`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          redemptions_in_period: 0,
+        },
+      ),
 
-    const documentsSummary = await queryFirst(
-      pool,
-      "documents-summary",
-      `SELECT
-          COUNT(*) FILTER (
-            WHERE status IN ('rascunho', 'enviado', 'emitida', 'pendente_revisao')
-          )::int AS pending_nfse,
-          COUNT(*) FILTER (WHERE status = 'autorizado')::int AS authorized_nfse,
-          COUNT(*) FILTER (WHERE status = 'erro')::int AS failed_nfse
-        FROM nfse_records
-        WHERE organization_id = $1
-          AND COALESCE(data_emissao, created_at)::date BETWEEN $2::date AND $3::date`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        pending_nfse: 0,
-        authorized_nfse: 0,
-        failed_nfse: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "documents-summary",
+        `SELECT
+            COUNT(*) FILTER (
+              WHERE status IN ('rascunho', 'enviado', 'emitida', 'pendente_revisao')
+            )::int AS pending_nfse,
+            COUNT(*) FILTER (WHERE status = 'autorizado')::int AS authorized_nfse,
+            COUNT(*) FILTER (WHERE status = 'erro')::int AS failed_nfse
+          FROM nfse_records
+          WHERE organization_id = $1
+            AND COALESCE(data_emissao, created_at)::date BETWEEN $2::date AND $3::date`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          pending_nfse: 0,
+          authorized_nfse: 0,
+          failed_nfse: 0,
+        },
+      ),
 
-    const receiptsSummary = await queryFirst(
-      pool,
-      "receipts-summary",
-      `SELECT
-          COUNT(*) FILTER (WHERE created_at::date BETWEEN $2::date AND $3::date)::int AS receipts_in_period,
-          COALESCE(MAX(numero_recibo), 0)::int AS last_receipt_number
-        FROM recibos
-        WHERE organization_id = $1`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        receipts_in_period: 0,
-        last_receipt_number: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "receipts-summary",
+        `SELECT
+            COUNT(*) FILTER (WHERE created_at::date BETWEEN $2::date AND $3::date)::int AS receipts_in_period,
+            COALESCE(MAX(numero_recibo), 0)::int AS last_receipt_number
+          FROM recibos
+          WHERE organization_id = $1`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          receipts_in_period: 0,
+          last_receipt_number: 0,
+        },
+      ),
 
-    const aiSummary = await queryFirst(
-      pool,
-      "ai-summary",
-      `SELECT
-          COUNT(*)::int as total_requests,
-          COALESCE(SUM(total_tokens), 0)::int as total_tokens,
-          COALESCE(AVG(latency_ms), 0)::float as avg_latency,
-          COALESCE(SUM(CASE WHEN provider = 'gateway' THEN total_tokens ELSE 0 END), 0)::int as gateway_tokens
-        FROM ai_usage
-        WHERE organization_id = $1
-          AND created_at::date BETWEEN $2::date AND $3::date`,
-      [user.organizationId, range.startDate, range.endDate],
-      {
-        total_requests: 0,
-        total_tokens: 0,
-        avg_latency: 0,
-        gateway_tokens: 0,
-      },
-    );
+      queryFirst(
+        pool,
+        "ai-summary",
+        `SELECT
+            COUNT(*)::int as total_requests,
+            COALESCE(SUM(total_tokens), 0)::int as total_tokens,
+            COALESCE(AVG(latency_ms), 0)::float as avg_latency,
+            COALESCE(SUM(CASE WHEN provider = 'gateway' THEN total_tokens ELSE 0 END), 0)::int as gateway_tokens
+          FROM ai_usage
+          WHERE organization_id = $1
+            AND created_at::date BETWEEN $2::date AND $3::date`,
+        [user.organizationId, range.startDate, range.endDate],
+        {
+          total_requests: 0,
+          total_tokens: 0,
+          avg_latency: 0,
+          gateway_tokens: 0,
+        },
+      ),
 
-    const recentReceipts = await queryRows<{
-      id: string;
-      title: string;
-      counterpart: string;
-      amount: string | number;
-      status: string;
-      issued_at: string;
-    }>(
-      pool,
-      "recent-receipts",
-      `SELECT
-          id::text AS id,
-          'Recibo #' || LPAD(numero_recibo::text, 6, '0') AS title,
-          COALESCE(referente, 'Recibo emitido') AS counterpart,
-          COALESCE(valor, 0) AS amount,
-          CASE
-            WHEN assinado = true THEN 'assinado'
-            ELSE 'emitido'
-          END AS status,
-          COALESCE(data_emissao, created_at)::text AS issued_at
-        FROM recibos
-        WHERE organization_id = $1
-        ORDER BY COALESCE(data_emissao, created_at) DESC
-        LIMIT 4`,
-      [user.organizationId],
-      [],
-    );
+      queryRows<{
+        id: string;
+        title: string;
+        counterpart: string;
+        amount: string | number;
+        status: string;
+        issued_at: string;
+      }>(
+        pool,
+        "recent-receipts",
+        `SELECT
+            id::text AS id,
+            'Recibo #' || LPAD(numero_recibo::text, 6, '0') AS title,
+            COALESCE(referente, 'Recibo emitido') AS counterpart,
+            COALESCE(valor, 0) AS amount,
+            CASE
+              WHEN assinado = true THEN 'assinado'
+              ELSE 'emitido'
+            END AS status,
+            COALESCE(data_emissao, created_at)::text AS issued_at
+          FROM recibos
+          WHERE organization_id = $1
+          ORDER BY COALESCE(data_emissao, created_at) DESC
+          LIMIT 4`,
+        [user.organizationId],
+        [],
+      ),
 
-    const recentNfse = await queryRows<{
-      id: string;
-      title: string;
-      counterpart: string;
-      amount: string | number;
-      status: string;
-      issued_at: string;
-    }>(
-      pool,
-      "recent-nfse",
-      `SELECT
-          id::text AS id,
-          COALESCE(numero_nfse::text, numero_rps, 'Sem número') AS title,
-          COALESCE(tomador_nome, 'Tomador não informado') AS counterpart,
-          COALESCE(valor_servico, 0) AS amount,
-          COALESCE(status, 'rascunho') AS status,
-          COALESCE(data_emissao, created_at)::text AS issued_at
-        FROM nfse_records
-        WHERE organization_id = $1
-        ORDER BY COALESCE(data_emissao, created_at) DESC
-        LIMIT 4`,
-      [user.organizationId],
-      [],
-    );
+      queryRows<{
+        id: string;
+        title: string;
+        counterpart: string;
+        amount: string | number;
+        status: string;
+        issued_at: string;
+      }>(
+        pool,
+        "recent-nfse",
+        `SELECT
+            id::text AS id,
+            COALESCE(numero_nfse::text, numero_rps, 'Sem número') AS title,
+            COALESCE(tomador_nome, 'Tomador não informado') AS counterpart,
+            COALESCE(valor_servico, 0) AS amount,
+            COALESCE(status, 'rascunho') AS status,
+            COALESCE(data_emissao, created_at)::text AS issued_at
+          FROM nfse_records
+          WHERE organization_id = $1
+          ORDER BY COALESCE(data_emissao, created_at) DESC
+          LIMIT 4`,
+        [user.organizationId],
+        [],
+      ),
+    ]);
 
     const realizedRevenue = toNumber(transactionSummary.realized_revenue);
     const realizedExpenses = toNumber(transactionSummary.realized_expenses);

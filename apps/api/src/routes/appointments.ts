@@ -141,30 +141,13 @@ app.get("/", requireAuth, async (c) => {
     if (dateFrom) conditions = and(conditions, gte(appointments.date, dateFrom))!;
     if (dateTo) conditions = and(conditions, lte(appointments.date, dateTo))!;
     if (therapistId) {
-      // Suporte tanto para Profile ID quanto Auth ID para garantir compatibilidade
-      // durante a transição e para registros legados.
-      try {
-        const profile = await db.query.profiles.findFirst({
-          where: (p, { or, eq, and }) =>
-            and(
-              eq(p.organizationId, organizationId),
-              or(eq(p.id, therapistId as any), eq(p.userId, therapistId)),
-            ),
-          columns: { id: true, userId: true },
-        });
-
-        if (profile) {
-          conditions = and(
-            conditions,
-            sql`(${appointments.therapistId} = ${profile.id} OR ${appointments.therapistId}::text = ${profile.userId})`,
-          )!;
-        } else {
-          conditions = and(conditions, eq(appointments.therapistId, therapistId))!;
-        }
-      } catch (err) {
-        console.error("[Appointments/List] Profile lookup failed:", err);
-        conditions = and(conditions, eq(appointments.therapistId, therapistId))!;
-      }
+      // Suporte transparente para Profile ID ou Auth ID sem waterfall serial de query extra
+      conditions = and(
+        conditions,
+        sql`(${appointments.therapistId} = ${therapistId} OR ${appointments.therapistId} IN (
+          SELECT p.id FROM profiles p WHERE p.organization_id = ${organizationId} AND p.user_id = ${therapistId}
+        ))`,
+      )!;
     }
     if (patientId) conditions = and(conditions, eq(appointments.patientId, patientId))!;
     if (status) conditions = and(conditions, eq(appointments.status, status as any))!;

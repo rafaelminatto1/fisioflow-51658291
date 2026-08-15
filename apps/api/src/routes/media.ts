@@ -216,7 +216,7 @@ app.get("/image/*", requireAuth, async (c) => {
   if (!isImage || !c.env.IMAGES) {
     const headers = new Headers();
     headers.set("Content-Type", mime);
-    headers.set("Cache-Control", "public, max-age=86400");
+    headers.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
     return new Response(object.body, { headers });
   }
 
@@ -245,13 +245,13 @@ app.get("/image/*", requireAuth, async (c) => {
       .output({ format: outFormat, quality: q });
 
     const res = transformed.response();
-    res.headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800");
+    res.headers.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
     res.headers.set("Vary", "Accept");
     return res;
   } catch {
     const headers = new Headers();
     headers.set("Content-Type", mime);
-    headers.set("Cache-Control", "public, max-age=3600");
+    headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800");
     const obj2 = await bucket.get(r2Key);
     return new Response(obj2?.body ?? null, { headers });
   }

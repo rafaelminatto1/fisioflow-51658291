@@ -90,24 +90,16 @@ export async function computeAvailableSlots(
 app.get("/booking/:slug", bookingRateLimit, async (c) => {
   const pool = createPool(c.env);
   const { slug } = c.req.param();
-  if (!(await hasTable(pool, "profiles")))
-    return c.json({ error: "Perfis públicos indisponíveis" }, 404);
-
-  const hasSpecialty = await hasColumn(pool, "profiles", "specialty");
-  const hasAvatarUrl = await hasColumn(pool, "profiles", "avatar_url");
-  const hasBio = await hasColumn(pool, "profiles", "bio");
-  const hasIsActive = await hasColumn(pool, "profiles", "is_active");
-  const hasPublicServices = await hasColumn(pool, "profiles", "public_services");
 
   const result = await pool.query(
     `SELECT id, user_id, full_name, slug, organization_id,
-            ${hasSpecialty ? "specialty," : "NULL::text AS specialty,"}
-            ${hasAvatarUrl ? "avatar_url," : "NULL::text AS avatar_url,"}
-            ${hasBio ? "bio," : "NULL::text AS bio,"}
-            ${hasPublicServices ? "public_services" : "'[]'::jsonb AS public_services"}
+            COALESCE(specialty, '') AS specialty,
+            avatar_url,
+            bio,
+            COALESCE(public_services, '[]'::jsonb) AS public_services
      FROM profiles
      WHERE slug = $1
-     ${hasIsActive ? "AND is_active = true" : ""}
+       AND COALESCE(is_active, true) = true
      LIMIT 1`,
     [slug],
   );
