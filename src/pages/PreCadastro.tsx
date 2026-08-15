@@ -137,7 +137,7 @@ const PreCadastro = () => {
       <div
         className={cn(
           "min-h-screen flex items-center justify-center p-4 transition-colors duration-1000",
-          isPremium ? "bg-slate-950" : "bg-emerald-50",
+          isPremium ? "bg-slate-950" : "bg-blue-50/50",
         )}
       >
         <div
@@ -145,28 +145,28 @@ const PreCadastro = () => {
             "max-w-md w-full p-10 text-center relative overflow-hidden transition-all duration-700",
             isPremium
               ? "bg-slate-900 rounded-[3rem] shadow-[0_32px_64px_-12px_rgba(0,0,0,0.8)] border border-white/5"
-              : "bg-white rounded-[2.5rem] shadow-premium-xl border border-emerald-100",
+              : "bg-white rounded-[2.5rem] shadow-premium-xl border border-blue-100",
           )}
         >
           {/* Decorative Elements for Premium */}
           {isPremium && (
             <>
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary via-emerald-500 to-primary" />
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary via-blue-500 to-primary" />
               <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl" />
-              <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl" />
+              <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl" />
             </>
           )}
 
           <div
             className={cn(
               "w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-8 animate-in zoom-in duration-700",
-              isPremium ? "bg-primary/20" : "bg-emerald-100",
+              isPremium ? "bg-primary/20" : "bg-blue-100",
             )}
           >
             <div
               className={cn(
                 "w-16 h-16 rounded-full flex items-center justify-center animate-pulse",
-                isPremium ? "bg-primary text-white" : "bg-emerald-600 text-white",
+                isPremium ? "bg-primary text-white" : "bg-blue-600 text-white",
               )}
             >
               <CheckCircle2 className="h-8 w-8" />

@@ -158,8 +158,8 @@ function IntelligenceCommandDeck({
               !isAllowed
                 ? "cursor-not-allowed opacity-50 bg-muted/20 border-muted"
                 : active
-                ? "border-teal-500/40 bg-teal-500/5 shadow-teal-500/10 dark:bg-teal-950/20"
-                : "bg-card border-border/60 hover:-translate-y-0.5 hover:shadow-md hover:border-teal-500/20",
+                ? "border-blue-500/40 bg-blue-500/5 shadow-blue-500/10 dark:bg-blue-950/20"
+                : "bg-card border-border/60 hover:-translate-y-0.5 hover:shadow-md hover:border-blue-500/20",
             )}
           >
             <div className="flex items-start justify-between gap-2">
@@ -167,9 +167,9 @@ function IntelligenceCommandDeck({
                 className={cn(
                   "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
                   active
-                    ? "bg-teal-600 text-white"
+                    ? "bg-blue-600 text-white"
                     : isAllowed
-                    ? "bg-teal-500/10 text-teal-600 dark:text-teal-400"
+                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
                     : "bg-muted text-muted-foreground",
                 )}
               >
@@ -180,7 +180,7 @@ function IntelligenceCommandDeck({
                   <Lock className="w-2.5 h-2.5" /> RESTRITO
                 </Badge>
               ) : item.badge ? (
-                <Badge className="border-0 bg-teal-500/15 text-[9px] font-black uppercase tracking-widest text-teal-700 dark:text-teal-300">
+                <Badge className="border-0 bg-blue-500/15 text-[9px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-300">
                   {item.badge}
                 </Badge>
               ) : null}
@@ -198,8 +198,8 @@ function IntelligenceCommandDeck({
                 className={cn(
                   "absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-opacity",
                   active
-                    ? "bg-teal-600 opacity-100"
-                    : "bg-teal-500/30 opacity-0 group-hover:opacity-100",
+                    ? "bg-blue-600 opacity-100"
+                    : "bg-blue-500/30 opacity-0 group-hover:opacity-100",
                 )}
               />
             )}
@@ -270,7 +270,7 @@ export default function IntelligenceHub() {
         <Button
           variant={tab === "copilot" ? "default" : "outline"}
           size="sm"
-          className="h-9 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
+          className="h-9 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white"
           onClick={() => handleTabChange("copilot")}
         >
           <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
@@ -293,14 +293,14 @@ export default function IntelligenceHub() {
         {/* Badges de Status & Segurança em Tempo Real */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border bg-card/60 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge variant="outline" className="border-teal-500/30 text-teal-700 bg-teal-500/10 dark:text-teal-300 gap-1 font-semibold">
-              <Sparkles className="w-3 h-3 text-teal-500" /> IA Core: Gemini 1.5 Flash
-            </Badge>
             <Badge variant="outline" className="border-blue-500/30 text-blue-700 bg-blue-500/10 dark:text-blue-300 gap-1 font-semibold">
-              <BookOpen className="w-3 h-3 text-blue-500" /> PubMed & Crossref Live API
+              <Sparkles className="w-3 h-3 text-blue-500" /> IA Core: Gemini 1.5 Flash
             </Badge>
-            <Badge variant="outline" className="border-emerald-500/30 text-emerald-700 bg-emerald-500/10 dark:text-emerald-300 gap-1 font-semibold">
-              <Shield className="w-3 h-3 text-emerald-500" /> LGPD Redacted (Strict)
+            <Badge variant="outline" className="border-sky-500/30 text-sky-700 bg-sky-500/10 dark:text-sky-300 gap-1 font-semibold">
+              <BookOpen className="w-3 h-3 text-sky-500" /> PubMed & Crossref Live API
+            </Badge>
+            <Badge variant="outline" className="border-slate-500/30 text-slate-700 bg-slate-500/10 dark:text-slate-300 gap-1 font-semibold">
+              <Shield className="w-3 h-3 text-slate-500" /> LGPD Redacted (Strict)
             </Badge>
             <Badge variant="outline" className="border-slate-500/30 text-slate-700 bg-slate-500/10 dark:text-slate-300 gap-1 font-semibold">
               <Zap className="w-3 h-3 text-amber-500" /> Region: SA-East-1 (São Paulo)
@@ -328,7 +328,7 @@ export default function IntelligenceHub() {
               <button
                 type="button"
                 onClick={() => setSearchSource("clinic")}
-                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", searchSource === "clinic" ? "bg-teal-600 text-white font-bold" : "text-muted-foreground")}
+                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", searchSource === "clinic" ? "bg-blue-600 text-white font-bold" : "text-muted-foreground")}
               >
                 Prontuários
               </button>
@@ -358,11 +358,11 @@ export default function IntelligenceHub() {
           <section className="rounded-[1.75rem] border border-border bg-card p-4 shadow-sm md:p-5">
             <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
                   <Activity className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-teal-600 dark:text-teal-400">
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400">
                     Navegação Inteligente
                   </p>
                   <h2 className="text-lg font-black tracking-tight text-foreground">
@@ -371,7 +371,7 @@ export default function IntelligenceHub() {
                 </div>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs font-semibold text-muted-foreground">
-                <LineChart className="h-4 w-4 text-emerald-500" />
+                <LineChart className="h-4 w-4 text-blue-500" />
                 Conectado com Neon DB (AWS sa-east-1) & Cloudflare Workers Edge.
               </div>
             </div>

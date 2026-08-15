@@ -92,8 +92,8 @@ const CATEGORY_CONFIG: Record<
   "pos-operatorio": {
     label: "Pós-Op",
     icon: History,
-    color: "text-emerald-600",
-    bg: "bg-emerald-50 dark:bg-emerald-950/30",
+    color: "text-sky-600",
+    bg: "bg-sky-500/10 dark:bg-sky-950/30",
   },
   geral: {
     label: "Geral",
@@ -104,8 +104,8 @@ const CATEGORY_CONFIG: Record<
   pilates: {
     label: "Pilates",
     icon: Star,
-    color: "text-emerald-600",
-    bg: "bg-emerald-50 dark:bg-emerald-950/30",
+    color: "text-cyan-600",
+    bg: "bg-cyan-500/10 dark:bg-cyan-950/30",
   },
   "dor-cronica": {
     label: "Dor Crônica",

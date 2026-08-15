@@ -287,7 +287,7 @@ export default function Exercises() {
               </span>
             </div>
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="h-2 w-2 rounded-full bg-sky-500" />
               <span className="text-xs font-medium text-slate-600">
                 <span className="text-slate-900">{exercisesWithVideo.length}</span> Com Vídeo
               </span>

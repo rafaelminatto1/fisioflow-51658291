@@ -179,17 +179,17 @@ const Telemedicine = () => {
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
           {/* Stats Bento Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="rounded-[28px] border-none bg-emerald-500/5 shadow-none dark:bg-emerald-500/10">
+            <Card className="rounded-[28px] border-none bg-blue-500/5 shadow-none dark:bg-blue-500/10">
               <CardContent className="p-6">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-emerald-500/10 rounded-2xl">
-                    <PhoneCall className="h-6 w-6 text-emerald-500" />
+                  <div className="p-3 bg-blue-500/10 rounded-2xl">
+                    <PhoneCall className="h-6 w-6 text-blue-500" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600/70 dark:text-emerald-400/70">
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600/70 dark:text-blue-400/70">
                       Ao Vivo
                     </p>
-                    <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
+                    <p className="text-3xl font-black text-blue-600 dark:text-blue-400">
                       {activeRooms.length}
                     </p>
                   </div>

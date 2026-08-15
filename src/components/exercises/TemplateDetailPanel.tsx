@@ -200,7 +200,7 @@ export function TemplateDetailPanel({
                   className={cn(
                     "text-[9px] h-5 font-black uppercase tracking-widest",
                     !isSystem
-                      ? "text-emerald-700 border-emerald-200 bg-emerald-100/50"
+                      ? "text-sky-700 border-sky-200 bg-sky-100/50"
                       : "bg-blue-100/50 text-blue-700 border-blue-200",
                   )}
                 >
@@ -491,13 +491,13 @@ export function TemplateDetailPanel({
 
           {/* 4. EVOLUÇÃO (PROGRESSÃO) */}
           <TabsContent value="progressao" className="mt-0 focus-visible:ring-0 pb-6">
-            <div className="bg-emerald-50/50 p-6 rounded-3xl border-2 border-emerald-100">
-              <h4 className="text-[10px] font-black uppercase text-emerald-700 tracking-widest mb-4 flex items-center gap-2">
+            <div className="bg-blue-50/50 p-6 rounded-3xl border-2 border-blue-100">
+              <h4 className="text-[10px] font-black uppercase text-blue-700 tracking-widest mb-4 flex items-center gap-2">
                 <TrendingUp className="h-4 w-4" />
                 Critérios de Progressão
               </h4>
               {template.progressionNotes ? (
-                <p className="text-sm text-emerald-900 leading-relaxed font-bold">
+                <p className="text-sm text-blue-900 leading-relaxed font-bold">
                   {template.progressionNotes}
                 </p>
               ) : (

@@ -75,8 +75,8 @@ export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded =
       name: "GaitStudio 2.0",
       description: "Análise de marcha e postura",
       icon: Activity,
-      color: "text-emerald-500",
-      bg: "bg-emerald-500/10",
+      color: "text-blue-600",
+      bg: "bg-blue-500/10",
       action: () => setIsGaitOpen(true),
     },
     {
@@ -84,8 +84,8 @@ export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded =
       name: "Agent Hub Clínico",
       description: "SOAP, simulação e raciocínio clínico",
       icon: Bot,
-      color: "text-emerald-500",
-      bg: "bg-emerald-500/10",
+      color: "text-sky-600",
+      bg: "bg-sky-500/10",
       action: () => setIsAgentHubOpen(true),
     },
     {
@@ -206,7 +206,7 @@ export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded =
                   </div>
                   <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                     <div className="space-y-4">
-                      <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-400">
+                      <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-blue-400">
                         <TrendingUp className="h-3 w-3" />
                         <span className="text-[9px] font-black uppercase tracking-widest">
                           Produtividade clínica

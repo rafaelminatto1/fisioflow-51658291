@@ -89,9 +89,9 @@ interface ExerciseLibraryProps {
 
 const categoryColors: Record<string, string> = {
   Fortalecimento: "bg-blue-500/10 text-blue-600 border-blue-500/30",
-  Alongamento: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30",
+  Alongamento: "bg-blue-500/10 text-blue-600 border-blue-500/30",
   Mobilidade: "bg-cyan-500/10 text-cyan-600 border-cyan-500/30",
-  Equilíbrio: "bg-teal-500/10 text-teal-600 border-teal-500/30",
+  Equilíbrio: "bg-sky-500/10 text-sky-600 border-sky-500/30",
   Cardio: "bg-rose-500/10 text-rose-600 border-rose-500/30",
   Respiratório: "bg-sky-500/10 text-sky-600 border-sky-500/30",
   Propriocepção: "bg-indigo-500/10 text-indigo-600 border-indigo-500/30",
@@ -199,7 +199,7 @@ const ExerciseCard = React.memo(function ExerciseCard({
 
           <div className="flex gap-2">
             {exercise.video_url ? (
-              <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg gap-1">
+              <Badge className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg gap-1">
                 <Video className="h-3 w-3" />
                 Vídeo
               </Badge>
@@ -363,134 +363,151 @@ const ExerciseListItem = React.memo(function ExerciseListItem({
   onView,
   onEdit,
   onDelete,
-}: {
-  exercise: Exercise;
-  isFavorite: boolean;
-  onToggleFavorite: () => void;
-  onView: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const catColor = exercise.category
-    ? categoryColors[exercise.category] || "bg-muted text-muted-foreground"
-    : "";
-  // Usar o melhor URL de imagem disponível (thumbnail > image > youtube thumbnail)
+  onSelect,
+  isSelected = false,
+  isSelectionMode = false,
+  selectionMode = false,
+  isAdded = false,
+  onAdd,
+}: ExerciseCardProps) {
   const thumbSrc = getBestImageUrl(exercise);
   const fallbackCandidates = getImageUrlCandidates(exercise);
+  const catColor = (exercise.category && categoryColors[exercise.category]) || "bg-muted text-muted-foreground";
 
   return (
     <Card
-      className="p-4 hover:shadow-md transition-all hover:border-primary/30 group touch-manipulation cursor-pointer"
-      onClick={onView}
+      className={cn(
+        "group overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-card shadow-sm hover:shadow-md hover:border-primary/40 transition-all duration-300 flex items-center p-3 gap-4 cursor-pointer select-none",
+        isSelectionMode && "relative",
+        isSelected && "ring-2 ring-primary border-primary",
+      )}
+      onClick={() => {
+        if (isSelectionMode) {
+          onSelect?.();
+        } else if (selectionMode) {
+          if (!isAdded && onAdd) onAdd();
+        } else {
+          onView();
+        }
+      }}
     >
-      <div className="flex items-center gap-4">
-        {/* Thumbnail */}
-        <div className="h-16 w-16 flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-muted to-muted/50">
-          {thumbSrc ? (
-            <OptimizedImage
-              src={thumbSrc}
-              alt={exercise.name ?? "Exercício"}
-              className="w-full h-full object-cover"
-              aspectRatio="1:1"
-              fallback="/placeholder.svg"
-              fallbackSrcs={fallbackCandidates}
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/5 to-primary/10">
-              <Dumbbell className="h-6 w-6 text-primary/40" />
-            </div>
-          )}
+      {/* Selection Checkbox */}
+      {isSelectionMode && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <Checkbox
+            checked={isSelected}
+            onCheckedChange={() => onSelect?.()}
+            className="h-5 w-5 border-2 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+          />
         </div>
+      )}
 
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="font-semibold truncate group-hover:text-primary transition-colors">
-              {exercise.name ?? "Sem nome"}
-            </h3>
-            {exercise.video_url && (
-              <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-xs">
-                <Video className="h-3 w-3 mr-1" />
-                Vídeo
-              </Badge>
-            )}
+      {/* Thumbnail */}
+      <div className="relative w-20 h-14 rounded-lg overflow-hidden bg-gradient-to-br from-muted to-muted/50 flex-shrink-0">
+        {thumbSrc ? (
+          <OptimizedImage
+            src={thumbSrc}
+            alt={exercise.name ?? "Exercício"}
+            className="w-full h-full object-cover"
+            aspectRatio="16:9"
+            fallback="/placeholder.svg"
+            fallbackSrcs={fallbackCandidates}
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/5 to-primary/10">
+            <Dumbbell className="h-6 w-6 text-primary/40" />
           </div>
-          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            {exercise.category && (
-              <Badge variant="outline" className={cn("text-xs", catColor)}>
-                {exercise.category}
-              </Badge>
-            )}
-            <ExerciseDifficultyBadge difficulty={exercise.difficulty} size="sm" />
-          </div>
-        </div>
+        )}
+      </div>
 
-        {/* Parameters */}
-        <div className="hidden md:flex items-center gap-3 text-sm text-muted-foreground">
-          {exercise.sets && (
-            <span className="flex items-center gap-1 bg-muted/50 px-2 py-1 rounded">
-              <Repeat className="h-3 w-3" />
-              {exercise.sets}x
-            </span>
-          )}
-          {exercise.repetitions && (
-            <span className="bg-muted/50 px-2 py-1 rounded">{exercise.repetitions} reps</span>
-          )}
-          {exercise.duration && (
-            <span className="flex items-center gap-1 bg-muted/50 px-2 py-1 rounded">
-              <Clock className="h-3 w-3" />
-              {exercise.duration}s
-            </span>
-          )}
-        </div>
-
-        {/* Actions */}
+      {/* Info */}
+      <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-9 w-9 touch-manipulation", isFavorite && "text-rose-500")}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite();
-            }}
-          >
-            <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
-          </Button>
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              onView();
-            }}
-            size="sm"
-            className="gap-2 touch-manipulation"
-          >
-            <Play className="h-4 w-4" />
-            Ver
-          </Button>
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit();
-            }}
-            variant="outline"
-            size="icon"
-            className="h-8 w-8 touch-manipulation"
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-            variant="outline"
-            size="icon"
-            className="h-8 w-8 text-destructive hover:text-destructive touch-manipulation"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <h3 className="font-semibold truncate group-hover:text-primary transition-colors">
+            {exercise.name ?? "Sem nome"}
+          </h3>
+          {exercise.video_url && (
+            <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30 text-xs">
+              <Video className="h-3 w-3 mr-1" />
+              Vídeo
+            </Badge>
+          )}
         </div>
+        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+          {exercise.category && (
+            <Badge variant="outline" className={cn("text-xs", catColor)}>
+              {exercise.category}
+            </Badge>
+          )}
+          <ExerciseDifficultyBadge difficulty={exercise.difficulty} size="sm" />
+        </div>
+      </div>
+
+      {/* Parameters */}
+      <div className="hidden md:flex items-center gap-3 text-sm text-muted-foreground">
+        {exercise.sets && (
+          <span className="flex items-center gap-1 bg-muted/50 px-2 py-1 rounded">
+            <Repeat className="h-3 w-3" />
+            {exercise.sets}x
+          </span>
+        )}
+        {exercise.repetitions && (
+          <span className="bg-muted/50 px-2 py-1 rounded">{exercise.repetitions} reps</span>
+        )}
+        {exercise.duration && (
+          <span className="flex items-center gap-1 bg-muted/50 px-2 py-1 rounded">
+            <Clock className="h-3 w-3" />
+            {exercise.duration}s
+          </span>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn("h-9 w-9 touch-manipulation", isFavorite && "text-rose-500")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite();
+          }}
+        >
+          <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
+        </Button>
+        <Button
+          onClick={(e) => {
+            e.stopPropagation();
+            onView();
+          }}
+          size="sm"
+          className="gap-2 touch-manipulation"
+        >
+          <Play className="h-4 w-4" />
+          Ver
+        </Button>
+        <Button
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit();
+          }}
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 touch-manipulation"
+        >
+          <Edit className="h-4 w-4" />
+        </Button>
+        <Button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 text-destructive hover:text-destructive touch-manipulation"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
       </div>
     </Card>
   );
@@ -523,7 +540,7 @@ const ExerciseCompactCard = React.memo(function ExerciseCompactCard({
       className={cn(
         "flex items-center gap-3 p-2 w-[280px] flex-shrink-0 cursor-pointer transition-all border border-slate-200/60 dark:border-slate-800/80 rounded-2xl shadow-sm hover:shadow-md hover:border-primary/40 select-none",
         isSelected &&
-          "bg-slate-100 dark:bg-slate-900 border-emerald-500/50 dark:border-emerald-500 shadow-md scale-[0.98]",
+          "bg-slate-100 dark:bg-slate-900 border-blue-500/50 dark:border-blue-500 shadow-md scale-[0.98]",
       )}
       onClick={() => {
         if (isSelectionMode) {
@@ -574,7 +591,7 @@ const ExerciseCompactCard = React.memo(function ExerciseCompactCard({
           <Checkbox
             checked={isSelected}
             onCheckedChange={onSelect}
-            className="h-5 w-5 border-2 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500 rounded-md"
+            className="h-5 w-5 border-2 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 rounded-md"
             onClick={(e) => e.stopPropagation()}
           />
         ) : selectionMode ? (
@@ -584,7 +601,7 @@ const ExerciseCompactCard = React.memo(function ExerciseCompactCard({
             className={cn(
               "h-8 w-8 rounded-xl",
               isAdded
-                ? "bg-emerald-500 hover:bg-emerald-600 text-white border-none"
+                ? "bg-blue-600 hover:bg-blue-700 text-white border-none"
                 : "border-slate-200 dark:border-slate-800",
             )}
             onClick={(e) => {
@@ -885,7 +902,7 @@ export function ExerciseLibrary({
             </div>
             <Button
               variant="outline"
-              className="gap-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 whitespace-nowrap"
+              className="gap-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 whitespace-nowrap"
               onClick={() => {
                 // Dispatch custom event to open the modal (handled by parent or top-level layout)
                 window.dispatchEvent(new CustomEvent("open-wger-import"));
