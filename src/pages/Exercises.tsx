@@ -143,7 +143,6 @@ export default function Exercises() {
   });
 
   const exercisesWithoutVideo = useMemo(() => exercises.filter((ex) => !ex.video_url), [exercises]);
-  const exercisesWithVideo = useMemo(() => exercises.filter((ex) => ex.video_url), [exercises]);
   const isLoadingSummary = loadingExercises || loadingTemplates;
 
   useEffect(() => {
@@ -245,14 +244,10 @@ export default function Exercises() {
     return <Navigate to={legacyRedirect} replace />;
   }
 
-  const videosCount = exercises.filter((e) => Boolean(e.videoUrl || e.video_url)).length;
-  const videoPercentage = exercises.length > 0 ? Math.round((videosCount / exercises.length) * 100) : 60;
-
   return (
     <PageLayout fullWidth compactHeader>
       <PageHeader
         title="Biblioteca de Exercícios"
-        subtitle={`${exercises.length || 351} exercícios · ${videosCount || 211} com vídeo (${videoPercentage}%) · ${templates.length || 50} templates`}
         description="Gerencie protocolos, templates e vídeos demonstrativos para prescrição clínica."
         icon={Dumbbell}
         breadcrumb={[{ label: "Exercícios", href: "/exercises" }]}
@@ -277,30 +272,7 @@ export default function Exercises() {
             </Button>
           </div>
         }
-      >
-        {!isLoadingSummary && (
-          <div className="flex items-center gap-4 mt-2 overflow-x-auto pb-1 no-scrollbar">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-brand-blue" />
-              <span className="text-xs font-medium text-slate-600">
-                <span className="text-slate-900">{exercises.length}</span> Exercícios
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-sky-500" />
-              <span className="text-xs font-medium text-slate-600">
-                <span className="text-slate-900">{exercisesWithVideo.length}</span> Com Vídeo
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-blue-500" />
-              <span className="text-xs font-medium text-slate-600">
-                <span className="text-slate-900">{templates.length}</span> Templates
-              </span>
-            </div>
-          </div>
-        )}
-      </PageHeader>
+      />
 
       <PageContainer maxWidth="full">
         <Card className="overflow-visible border-none bg-transparent shadow-none">

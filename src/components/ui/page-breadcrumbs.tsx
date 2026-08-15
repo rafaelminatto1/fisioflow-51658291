@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Home } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -76,7 +77,7 @@ export const PageBreadcrumbs: React.FC<PageBreadcrumbsProps> = ({
   };
 
   return (
-    <Breadcrumb className={`mb-4 ${className}`}>
+    <Breadcrumb className={cn("text-xs font-medium", className)}>
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>

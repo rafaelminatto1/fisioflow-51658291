@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { OnlineUsersIndicator } from "./OnlineUsersIndicator";
 import { ThemeControls } from "@/components/ui/theme";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -216,9 +215,8 @@ export function MobileHeader() {
           />
         </Link>
 
-        {/* Notificações e Presença */}
+        {/* Notificações e Tema */}
         <div className="flex items-center gap-1">
-          <OnlineUsersIndicator />
           <ThemeControls />
           <NotificationBell />
         </div>

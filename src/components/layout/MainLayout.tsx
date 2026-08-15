@@ -3,7 +3,7 @@
  */
 
 import type React from "react";
-import { Bell, ChevronDown, LogOut, User, AlertTriangle, Calendar, Mic, Target } from "lucide-react";
+import { ChevronDown, LogOut, User, AlertTriangle } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { SkipLinks } from "@/components/accessibility/SkipLinks";
@@ -25,13 +25,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { usePatientReengagement } from "@/hooks/usePatientReengagement";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { cn } from "@/lib/utils";
 import { BottomNavigation } from "./BottomNavigation";
 import { MobileHeader } from "./MobileHeader";
-import { OnlineUsersIndicator } from "./OnlineUsersIndicator";
 import { Sidebar } from "./Sidebar";
 import { ThemeControls } from "@/components/ui/theme";
-import { QuickActionsHeader } from "./QuickActionsHeader";
 
 
 interface MainLayoutProps {
@@ -131,31 +130,34 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             ? customHeader
             : !hideDefaultHeader && (
                 <header
-                  className="hidden md:flex h-12 glass-panel !rounded-none !border-x-0 !border-t-0 border-b border-primary/20 items-center justify-between px-6 z-40 transition-all duration-500"
+                  className="hidden md:flex h-16 bg-card border-b border-border/80 items-center justify-between px-6 z-40 transition-colors"
                   data-testid="main-header"
                 >
-                  <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-full glass-panel border border-primary/20 animate-floating">
-                      <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_12px_rgba(16,185,129,0.8)]" />
-                      <span className="text-[10px] text-slate-600 dark:text-slate-300 font-black uppercase tracking-widest">
-                        Real-time Active
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        Online
                       </span>
                     </div>
 
-                    <div className="h-4 w-px bg-border/40" />
+                    <div className="h-4 w-px bg-border/60 shrink-0" />
 
                     {showBreadcrumbs && (
-                      <div className="animate-fade-in flex items-center">
-                        <PageBreadcrumbs customLabels={customBreadcrumbLabels} />
+                      <div className="animate-fade-in flex items-center min-w-0">
+                        <PageBreadcrumbs customLabels={customBreadcrumbLabels} className="mb-0" />
                       </div>
                     )}
 
                     {totalToReengage > 0 && (
-                      <div className="flex items-center">
-                        <div className="h-4 w-px bg-border/40 mr-4" />
+                      <div className="flex items-center shrink-0">
+                        <div className="h-4 w-px bg-border/60 mr-4" />
                         <Link
                           to="/marketing/dashboard"
-                          className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors animate-fade-in"
+                          className="flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors animate-fade-in"
                           title="Ir para dashboard de marketing"
                         >
                           <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
@@ -167,35 +169,21 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    {/* Barra de Ação Rápida Clínicas */}
-                    <QuickActionsHeader className="hidden xl:flex" />
-
-                    <div className="relative group">
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="relative">
                       <GlobalSearch />
                     </div>
 
-                    <div className="h-6 w-px bg-border/40 mx-1" />
+                    <div className="h-5 w-px bg-border/60 mx-1" />
 
-                    <div className="flex items-center gap-3">
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Notificações"
-                        className="rounded-full h-10 w-10 text-slate-500 hover:text-primary transition-all duration-300 relative magnetic-button glow-on-hover"
-                      >
-                        <Bell className="w-5 h-5" />
-                        <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-slate-900" />
-                      </Button>
-
-                      <OnlineUsersIndicator />
+                    <div className="flex items-center gap-1.5">
+                      <NotificationBell />
                       <ThemeControls />
                     </div>
 
                     {/* Offline Badge */}
                     {isOffline && (
-                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 animate-pulse transition-all duration-500">
+                      <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 animate-pulse transition-all">
                         <div className="h-1.5 w-1.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
                         <span className="text-[9px] text-red-600 dark:text-red-400 font-black uppercase tracking-widest">
                           Modo Offline
@@ -207,62 +195,58 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
-                          className="flex items-center gap-3 h-11 pl-1 pr-3 hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-all rounded-full border border-border/40 group"
+                          className="flex items-center gap-2.5 h-10 pl-1.5 pr-3 hover:bg-muted transition-all rounded-full border border-border/60 group cursor-pointer"
                           data-testid="user-menu"
                         >
                           {loading ? (
-                            <Skeleton className="w-8 h-8 rounded-full" />
+                            <Skeleton className="w-7 h-7 rounded-full" />
                           ) : (
                             <div className="relative">
-                              <Avatar className="w-8 h-8 ring-2 ring-white dark:ring-slate-800 shadow-premium-sm magnetic-button">
+                              <Avatar className="w-7 h-7 ring-1 ring-border">
                                 <AvatarImage src={profile?.avatar_url || ""} />
-                                <AvatarFallback className="gradient-brand text-white font-display font-bold text-xs">
+                                <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                                   {initials}
                                 </AvatarFallback>
                               </Avatar>
-                              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full shadow-sm"></span>
+                              <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 border border-card rounded-full"></span>
                             </div>
                           )}
                           <div className="hidden lg:flex flex-col items-start text-left">
-                            <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-tighter leading-none">
+                            <span className="text-xs font-bold text-foreground leading-none">
                               {loading ? "..." : displayName}
                             </span>
-                            <span className="text-[9px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">
+                            <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mt-0.5">
                               {profile?.role || "User"}
                             </span>
                           </div>
-                          <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-primary transition-colors" />
+                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground transition-colors ml-0.5" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align="end"
-                        className="w-64 p-3 bg-card border border-border/40 shadow-premium-lg rounded-3xl animate-scale-in card-premium-hover"
+                        className="w-56 p-1.5 bg-popover border border-border shadow-lg rounded-2xl animate-scale-in"
                       >
-                        <DropdownMenuLabel className="px-3 py-2 text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]">
+                        <DropdownMenuLabel className="px-3 py-1.5 text-[10px] font-black text-muted-foreground uppercase tracking-widest">
                           Sessão Ativa
                         </DropdownMenuLabel>
-                        <DropdownMenuSeparator className="my-2" />
+                        <DropdownMenuSeparator className="my-1" />
                         <DropdownMenuItem
                           asChild
-                          className="rounded-2xl px-4 py-3 hover:bg-primary/5 hover:text-primary cursor-pointer transition-all duration-300 focus:bg-primary/5 focus:text-primary group magnetic-button"
+                          className="rounded-xl px-3 py-2 text-xs font-semibold hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors"
                         >
                           <Link to="/profile" className="flex items-center w-full">
-                            <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl mr-3 group-hover:bg-primary/10 transition-colors">
-                              <User className="w-4 h-4" />
-                            </div>
-                            <span className="font-bold text-sm">Meu Perfil</span>
+                            <User className="w-4 h-4 mr-2.5 text-muted-foreground" />
+                            <span>Meu Perfil</span>
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator className="my-2" />
+                        <DropdownMenuSeparator className="my-1" />
                         <DropdownMenuItem
                           onClick={handleLogout}
                           data-testid="user-menu-logout"
-                          className="rounded-2xl px-4 py-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 cursor-pointer transition-all duration-300 focus:bg-red-50 focus:text-red-500 group magnetic-button glow-on-hover"
+                          className="rounded-xl px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer transition-colors"
                         >
-                          <div className="p-2 bg-red-50 dark:bg-red-950/10 rounded-xl mr-3 group-hover:bg-red-100 transition-colors">
-                            <LogOut className="w-4 h-4" />
-                          </div>
-                          <span className="font-bold text-sm">Encerrar Sessão</span>
+                          <LogOut className="w-4 h-4 mr-2.5" />
+                          <span>Encerrar Sessão</span>
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>

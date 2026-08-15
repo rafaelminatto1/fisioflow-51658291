@@ -8,6 +8,10 @@ import {
   ImageIcon,
   Film,
   Image as ImageIconLucide,
+  Video,
+  Upload,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +25,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +48,7 @@ import {
   ALLOWED_IMAGE_EXTENSIONS,
   VideoCategory,
   VideoDifficulty,
+  ExerciseMedia,
 } from "@/services/exerciseVideos";
 
 export interface ExerciseMediaUploadProps {
@@ -61,6 +65,8 @@ export interface ExerciseMediaUploadProps {
     equipment?: string[];
   };
 }
+
+export type ExerciseVideoUploadProps = ExerciseMediaUploadProps;
 
 export const ExerciseVideoUpload: React.FC<ExerciseMediaUploadProps> = ({
   open = false,
@@ -153,7 +159,7 @@ export const ExerciseVideoUpload: React.FC<ExerciseMediaUploadProps> = ({
           );
         } else if (error?.code === "file-invalid-type") {
           setUploadError(
-            "Formato não suportado. Use vídeos (MP4, WebM, MOV) ou imagens (JPG, PNG, WebP, AVIF).",
+            "Formato não suportado. Use vídeos (MP4, WebM, MOV) ou imagens (JPG, PNG, WebP).",
           );
         } else {
           setUploadError("Erro ao validar arquivo. Tente novamente.");
@@ -201,7 +207,7 @@ export const ExerciseVideoUpload: React.FC<ExerciseMediaUploadProps> = ({
     const file = e.target.files?.[0];
     if (file) {
       if (!file.type.startsWith("image/")) {
-        setUploadError("Thumbnail deve ser uma imagem");
+        setUploadError("Thumbnail deve ser uma imagem (JPG, PNG, WebP)");
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
@@ -234,7 +240,7 @@ export const ExerciseVideoUpload: React.FC<ExerciseMediaUploadProps> = ({
     if (!isFormValid()) {
       toast({
         title: "Campos obrigatórios",
-        description: "Preencha todos os campos obrigatórios",
+        description: "Selecione o arquivo de mídia e preencha título, categoria e dificuldade.",
         variant: "destructive",
       });
       return;
@@ -271,7 +277,7 @@ export const ExerciseVideoUpload: React.FC<ExerciseMediaUploadProps> = ({
             setUploadProgress(100);
             toast({
               title: `${mediaType === "video" ? "Vídeo" : "Imagem"} enviada com sucesso!`,
-              description: `A mídia de exercício foi adicionada à biblioteca.`,
+              description: `A mídia de exercício foi adicionada à biblioteca clínica.`,
             });
             resetForm();
             onSuccess?.(data as ExerciseMedia);
@@ -296,349 +302,437 @@ export const ExerciseVideoUpload: React.FC<ExerciseMediaUploadProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0">
-        <DialogHeader className="p-6 pb-2">
-          <DialogTitle>Adicionar Mídia de Exercício</DialogTitle>
-          <DialogDescription>
-            Faça upload de um vídeo ou imagem demonstrativa para a biblioteca
-          </DialogDescription>
+      <DialogContent className="w-full sm:max-w-4xl lg:max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden border border-border shadow-2xl rounded-2xl">
+        {/* Header */}
+        <DialogHeader className="px-6 py-4 border-b bg-card flex flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue border border-brand-blue/20 flex-shrink-0">
+              <Video className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
+                Adicionar Mídia de Exercício
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Envie vídeos demonstrativos ou ilustrações para a biblioteca clínica
+              </DialogDescription>
+            </div>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-2">
+            <Badge variant="outline" className="text-[11px] font-medium border-border/80 bg-muted/40">
+              MP4, WebM, MOV, JPG, PNG
+            </Badge>
+            <Badge variant="outline" className="text-[11px] font-medium border-border/80 bg-muted/40">
+              Até 100 MB
+            </Badge>
+          </div>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-2">
-          <div className="space-y-5">
-            {/* Media Upload Area */}
-            <div className="space-y-2">
-              <Label>
-                Mídia (Vídeo ou Imagem) <span className="text-destructive">*</span>
-              </Label>
-              {!mediaFile ? (
-                <div
-                  {...getRootProps()}
-                  className={cn(
-                    "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-all",
-                    "hover:border-primary/50 hover:bg-muted/50",
-                    isDragActive && !isDragReject && "border-primary bg-primary/5 scale-[1.02]",
-                    isDragReject && "border-destructive bg-destructive/5",
-                    isUploading && "opacity-50 cursor-not-allowed",
-                  )}
-                >
-                  <input {...getInputProps()} />
+        {/* 2-Column Main Content Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* LEFT COLUMN: Media Dropzone & Preview (5 cols) */}
+            <div className="lg:col-span-5 flex flex-col gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                  <span>Arquivo de Mídia</span>
+                  <span className="text-destructive font-bold text-sm">*</span>
+                </Label>
+
+                {!mediaFile ? (
                   <div
+                    {...getRootProps()}
                     className={cn(
-                      "w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center transition-colors",
-                      isDragActive && !isDragReject ? "bg-primary/20" : "bg-muted",
-                      isDragReject && "bg-destructive/20",
+                      "min-h-[220px] border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-3 bg-muted/20",
+                      "hover:border-brand-blue hover:bg-brand-blue/5 group",
+                      isDragActive && !isDragReject && "border-brand-blue bg-brand-blue/10 scale-[1.01]",
+                      isDragReject && "border-destructive bg-destructive/5",
+                      isUploading && "opacity-50 cursor-not-allowed",
                     )}
                   >
-                    <Film
+                    <input {...getInputProps()} />
+                    <div
                       className={cn(
-                        "h-8 w-8 transition-colors",
-                        isDragActive && !isDragReject ? "text-primary" : "text-muted-foreground",
-                        isDragReject && "text-destructive",
+                        "w-14 h-14 rounded-2xl flex items-center justify-center transition-all shadow-sm",
+                        isDragActive && !isDragReject
+                          ? "bg-brand-blue text-white scale-110"
+                          : "bg-card text-muted-foreground group-hover:text-brand-blue group-hover:bg-brand-blue/10 border border-border/60",
+                        isDragReject && "bg-destructive text-destructive-foreground",
                       )}
-                    />
+                    >
+                      {isDragReject ? (
+                        <AlertCircle className="h-7 w-7" />
+                      ) : (
+                        <Upload className="h-7 w-7 transition-transform group-hover:-translate-y-0.5" />
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-foreground group-hover:text-brand-blue transition-colors">
+                        {isDragActive
+                          ? isDragReject
+                            ? "Formato não suportado"
+                            : "Solte o arquivo para enviar"
+                          : "Arraste o arquivo ou clique para selecionar"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Vídeos (MP4, WebM) ou Imagens (JPG, PNG, WebP)
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium bg-card px-2.5 py-1 rounded-full border border-border/50">
+                      <Film className="h-3 w-3 text-brand-blue" />
+                      <span>Máx. 100 MB</span>
+                    </div>
                   </div>
-                  <p className="text-sm font-medium">
-                    {isDragActive
-                      ? isDragReject
-                        ? "Formato não suportado"
-                        : "Solte o arquivo aqui"
-                      : "Arraste um vídeo/imagem ou clique para selecionar"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Vídeos (MP4, WebM) ou Imagens (JPG, PNG, WebP)
-                  </p>
-                </div>
-              ) : (
-                <Card className="overflow-hidden">
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-2">
-                          {mediaType === "video" ? (
-                            <Film className="h-5 w-5 text-primary flex-shrink-0" />
-                          ) : (
-                            <ImageIconLucide className="h-5 w-5 text-primary flex-shrink-0" />
-                          )}
-                          <p className="font-medium text-sm truncate">{mediaFile.name}</p>
-                        </div>
-                        <p className="text-xs text-muted-foreground mb-3">
-                          {exerciseVideosService.formatFileSize(mediaFile.size)}
-                        </p>
+                ) : (
+                  <div className="rounded-xl border border-border bg-card overflow-hidden shadow-sm">
+                    <div className="relative aspect-video w-full bg-slate-950 flex items-center justify-center">
+                      {mediaType === "video" ? (
+                        <video
+                          src={mediaPreview}
+                          className="w-full h-full object-contain"
+                          controls
+                        />
+                      ) : (
+                        <img
+                          src={mediaPreview}
+                          className="w-full h-full object-contain"
+                          alt="Preview da Mídia"
+                        />
+                      )}
+
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="h-8 px-2.5 bg-black/70 hover:bg-black text-white text-xs gap-1.5 backdrop-blur-none border border-white/20"
+                          onClick={() => {
+                            setMediaFile(null);
+                            setMediaPreview("");
+                            setUploadError(null);
+                          }}
+                          disabled={isUploading}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Trocar
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="p-3 flex items-center justify-between border-t bg-card text-xs">
+                      <div className="flex items-center gap-2 truncate pr-2">
                         {mediaType === "video" ? (
-                          <video
-                            src={mediaPreview}
-                            className="rounded-md w-full max-h-48 object-cover bg-black"
-                            controls
-                          />
+                          <Film className="h-4 w-4 text-brand-blue flex-shrink-0" />
                         ) : (
-                          <img
-                            src={mediaPreview}
-                            className="rounded-md w-full max-h-48 object-contain bg-muted"
-                            alt="Preview"
-                          />
+                          <ImageIconLucide className="h-4 w-4 text-brand-blue flex-shrink-0" />
                         )}
+                        <span className="font-medium text-foreground truncate">{mediaFile.name}</span>
+                      </div>
+                      <Badge variant="outline" className="text-[11px] whitespace-nowrap bg-muted/50">
+                        {exerciseVideosService.formatFileSize(mediaFile.size)}
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Thumbnail Customization (Only for Videos) */}
+              {mediaType === "video" && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Capa do Vídeo (Thumbnail)
+                    </Label>
+                    <Badge variant="secondary" className="text-[10px] bg-muted text-muted-foreground font-normal">
+                      Opcional
+                    </Badge>
+                  </div>
+
+                  {!thumbnailPreview ? (
+                    <div
+                      className={cn(
+                        "border border-dashed rounded-xl p-3 text-center cursor-pointer transition-colors bg-muted/20 hover:bg-brand-blue/5 hover:border-brand-blue/40 flex items-center justify-between gap-3",
+                        isUploading && "opacity-50 cursor-not-allowed",
+                      )}
+                      onClick={() => !isUploading && thumbnailInputRef.current?.click()}
+                    >
+                      <input
+                        ref={thumbnailInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleThumbnailChange}
+                        className="hidden"
+                        disabled={isUploading}
+                      />
+                      <div className="flex items-center gap-2 text-left">
+                        <div className="w-8 h-8 rounded-lg bg-card border flex items-center justify-center text-muted-foreground">
+                          <ImageIcon className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium text-foreground">Personalizar Capa</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Se não enviada, será gerada automaticamente
+                          </p>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm" className="h-7 text-xs px-2.5">
+                        Escolher
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between p-2.5 border rounded-xl bg-card">
+                      <div className="flex items-center gap-3 truncate">
+                        <img
+                          src={thumbnailPreview}
+                          alt="Thumbnail"
+                          className="w-12 h-9 object-cover rounded-lg border flex-shrink-0"
+                        />
+                        <div className="truncate">
+                          <p className="text-xs font-medium text-foreground truncate">
+                            {thumbnailFile?.name || "Capa personalizada"}
+                          </p>
+                          <p className="text-[10px] text-emerald-600 font-medium">Capa pronta</p>
+                        </div>
                       </div>
                       <Button
                         variant="ghost"
                         size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
                         onClick={() => {
-                          setMediaFile(null);
-                          setMediaPreview("");
-                          setUploadError(null);
+                          setThumbnailFile(null);
+                          setThumbnailPreview("");
+                          if (thumbnailInputRef.current) thumbnailInputRef.current.value = "";
                         }}
                         disabled={isUploading}
                       >
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  )}
+                </div>
               )}
-            </div>
 
-            {/* Thumbnail Upload (Optional - Only for Videos) */}
-            {mediaType === "video" && (
-              <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                <div className="flex items-center gap-2">
-                  <Label>Thumbnail (opcional)</Label>
-                  <Badge variant="outline" className="text-xs">
-                    Será gerada automaticamente
-                  </Badge>
-                </div>
-                {!thumbnailPreview ? (
-                  <div
-                    className={cn(
-                      "border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors hover:border-primary/50",
-                      isUploading && "opacity-50 cursor-not-allowed",
-                    )}
-                    onClick={() => !isUploading && thumbnailInputRef.current?.click()}
-                  >
-                    <input
-                      ref={thumbnailInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleThumbnailChange}
-                      className="hidden"
-                      disabled={isUploading}
-                    />
-                    <ImageIcon className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">
-                      Clique para adicionar uma imagem personalizada
-                    </p>
-                  </div>
-                ) : (
-                  <Card>
-                    <CardContent className="p-4">
-                      <div className="flex items-center gap-4">
-                        <img
-                          src={thumbnailPreview}
-                          alt="Thumbnail"
-                          className="w-24 h-16 object-cover rounded"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">Thumbnail personalizada</p>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {thumbnailFile?.name}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setThumbnailFile(null);
-                            setThumbnailPreview("");
-                            if (thumbnailInputRef.current) {
-                              thumbnailInputRef.current.value = "";
-                            }
-                          }}
-                          disabled={isUploading}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
-            )}
-
-            {/* Title */}
-            <div className="space-y-2">
-              <Label>
-                Título do Exercício <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                placeholder="Ex: Rotação de Ombro com Bastão"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                disabled={isUploading}
-                maxLength={100}
-              />
-              <p className="text-xs text-muted-foreground text-right">
-                {title.length}/100 caracteres
-              </p>
-            </div>
-
-            {/* Description */}
-            <div className="space-y-2">
-              <Label>Descrição</Label>
-              <Textarea
-                placeholder="Descreva o exercício, objetivo e cuidados importantes..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                disabled={isUploading}
-                rows={3}
-                maxLength={500}
-              />
-              <p className="text-xs text-muted-foreground text-right">
-                {description.length}/500 caracteres
-              </p>
-            </div>
-
-            {/* Category and Difficulty */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>
-                  Categoria <span className="text-destructive">*</span>
-                </Label>
-                <Select value={category} onValueChange={setCategory} disabled={isUploading}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VIDEO_CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label>
-                  Dificuldade <span className="text-destructive">*</span>
-                </Label>
-                <Select value={difficulty} onValueChange={setDifficulty} disabled={isUploading}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VIDEO_DIFFICULTY.map((diff) => (
-                      <SelectItem key={diff} value={diff}>
-                        {diff.charAt(0).toUpperCase() + diff.slice(1)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {/* Info Tip */}
+              <div className="p-3 bg-brand-blue/5 border border-brand-blue/15 rounded-xl flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                <Info className="h-4 w-4 text-brand-blue flex-shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong className="text-foreground font-semibold">Dica clínica:</strong> Vídeos curtos de 20s a 60s focados na postura correta e ritmo têm a maior taxa de execução pelos pacientes.
+                </p>
               </div>
             </div>
 
-            {/* Body Parts */}
-            <div className="space-y-2">
-              <Label>Partes do Corpo</Label>
-              <div className="flex flex-wrap gap-2">
-                {BODY_PARTS.map((part) => (
-                  <Badge
-                    key={part}
-                    variant={selectedBodyParts.includes(part) ? "default" : "outline"}
-                    className={cn(
-                      "cursor-pointer transition-colors",
-                      !isUploading && "hover:bg-primary/20",
-                      selectedBodyParts.includes(part) &&
-                        "bg-primary text-primary-foreground hover:bg-primary",
-                    )}
-                    onClick={() => !isUploading && toggleBodyPart(part)}
-                  >
-                    {part.charAt(0).toUpperCase() + part.slice(1)}
-                    {selectedBodyParts.includes(part) && <Check className="h-3 w-3 ml-1" />}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-
-            {/* Equipment */}
-            <div className="space-y-2">
-              <Label>Equipamentos Necessários</Label>
-              <div className="flex flex-wrap gap-2">
-                {EQUIPMENT_OPTIONS.map((eq) => (
-                  <Badge
-                    key={eq}
-                    variant={selectedEquipment.includes(eq) ? "default" : "outline"}
-                    className={cn(
-                      "cursor-pointer transition-colors",
-                      !isUploading && "hover:bg-primary/20",
-                      selectedEquipment.includes(eq) &&
-                        "bg-primary text-primary-foreground hover:bg-primary",
-                    )}
-                    onClick={() => !isUploading && toggleEquipment(eq)}
-                  >
-                    {eq.charAt(0).toUpperCase() + eq.slice(1)}
-                    {selectedEquipment.includes(eq) && <Check className="h-3 w-3 ml-1" />}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-
-            {/* Upload Progress */}
-            {isUploading && (
-              <div className="space-y-3 p-4 bg-muted/50 rounded-lg">
+            {/* RIGHT COLUMN: Metadata and Clinical Details (7 cols) */}
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              {/* Title */}
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm">
-                    <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full" />
-                    <span className="font-medium">Enviando mídia...</span>
-                  </div>
-                  <span className="text-sm text-muted-foreground">{uploadProgress}%</span>
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Título do Exercício <span className="text-destructive">*</span>
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">{title.length}/100</span>
                 </div>
-                <Progress value={uploadProgress} className="h-2" />
+                <Input
+                  placeholder="Ex: Rotação Externa de Ombro com Elástico"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  disabled={isUploading}
+                  maxLength={100}
+                  className="h-10 text-sm font-medium"
+                />
               </div>
-            )}
 
-            {/* Error Message */}
-            {uploadError && (
-              <div className="flex items-start gap-3 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
-                <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-destructive">{uploadError}</p>
-              </div>
-            )}
+              {/* Category & Difficulty Grid */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Categoria <span className="text-destructive">*</span>
+                  </Label>
+                  <Select value={category} onValueChange={setCategory} disabled={isUploading}>
+                    <SelectTrigger className="h-10 text-sm">
+                      <SelectValue placeholder="Selecione a categoria" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VIDEO_CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            {/* Info Message */}
-            {!mediaFile && (
-              <div className="flex items-start gap-3 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg">
-                <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-blue-800 dark:text-blue-200">
-                  <p className="font-medium mb-1">Dicas para uma boa mídia:</p>
-                  <ul className="list-disc list-inside space-y-0.5 text-blue-700 dark:text-blue-300">
-                    <li>Use iluminação adequada</li>
-                    <li>Vídeos curtos (30s - 2min) funcionam melhor</li>
-                    <li>Imagens devem estar focadas no movimento</li>
-                    <li>Demonstre o movimento completamente</li>
-                  </ul>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Dificuldade <span className="text-destructive">*</span>
+                  </Label>
+                  <Select value={difficulty} onValueChange={setDifficulty} disabled={isUploading}>
+                    <SelectTrigger className="h-10 text-sm">
+                      <SelectValue placeholder="Selecione o nível" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VIDEO_DIFFICULTY.map((diff) => (
+                        <SelectItem key={diff} value={diff}>
+                          {diff.charAt(0).toUpperCase() + diff.slice(1)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-            )}
+
+              {/* Description */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Orientações de Execução (Opcional)
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">{description.length}/500</span>
+                </div>
+                <Textarea
+                  placeholder="Oriente postura, ritmo respiratório, número de repetições ou cuidados essenciais..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  disabled={isUploading}
+                  rows={2}
+                  maxLength={500}
+                  className="text-sm resize-none"
+                />
+              </div>
+
+              {/* Body Parts Chips */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Partes do Corpo / Região
+                  </Label>
+                  {selectedBodyParts.length > 0 && (
+                    <span className="text-[11px] font-medium text-brand-blue">
+                      {selectedBodyParts.length} selecionada{selectedBodyParts.length > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {BODY_PARTS.map((part) => {
+                    const isSelected = selectedBodyParts.includes(part);
+                    return (
+                      <button
+                        key={part}
+                        type="button"
+                        onClick={() => !isUploading && toggleBodyPart(part)}
+                        disabled={isUploading}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1 border",
+                          isSelected
+                            ? "bg-brand-blue text-white border-brand-blue shadow-xs"
+                            : "bg-muted/40 text-muted-foreground border-border/60 hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        {part.charAt(0).toUpperCase() + part.slice(1)}
+                        {isSelected && <Check className="h-3 w-3 ml-0.5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Equipment Chips */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Equipamentos Necessários
+                  </Label>
+                  {selectedEquipment.length > 0 && (
+                    <span className="text-[11px] font-medium text-brand-blue">
+                      {selectedEquipment.length} selecionado{selectedEquipment.length > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {EQUIPMENT_OPTIONS.map((eq) => {
+                    const isSelected = selectedEquipment.includes(eq);
+                    return (
+                      <button
+                        key={eq}
+                        type="button"
+                        onClick={() => !isUploading && toggleEquipment(eq)}
+                        disabled={isUploading}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1 border",
+                          isSelected
+                            ? "bg-brand-blue text-white border-brand-blue shadow-xs"
+                            : "bg-muted/40 text-muted-foreground border-border/60 hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        {eq.charAt(0).toUpperCase() + eq.slice(1)}
+                        {isSelected && <Check className="h-3 w-3 ml-0.5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <DialogFooter className="p-6 pt-2 border-t mt-auto bg-background">
-          <Button variant="outline" onClick={handleClose} disabled={isUploading}>
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={!isFormValid() || isUploading}
-            className="min-w-[140px]"
-          >
+        {/* Footer */}
+        <DialogFooter className="px-6 py-3.5 border-t bg-card flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="w-full sm:w-auto flex-1">
             {isUploading ? (
-              <span className="flex items-center gap-2">
-                <div className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
-                Enviando...
-              </span>
+              <div className="space-y-1.5 w-full max-w-xs">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-foreground flex items-center gap-1.5">
+                    <div className="animate-spin h-3.5 w-3.5 border-2 border-brand-blue border-t-transparent rounded-full" />
+                    Enviando para a nuvem...
+                  </span>
+                  <span className="text-muted-foreground font-semibold">{uploadProgress}%</span>
+                </div>
+                <Progress value={uploadProgress} className="h-1.5 bg-muted" />
+              </div>
+            ) : uploadError ? (
+              <div className="flex items-center gap-2 text-xs text-destructive">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span className="truncate">{uploadError}</span>
+              </div>
             ) : (
-              "Adicionar Mídia"
+              <p className="text-xs text-muted-foreground hidden sm:block">
+                {!mediaFile
+                  ? "Selecione o vídeo ou imagem para começar"
+                  : !isFormValid()
+                    ? "Preencha o título, categoria e dificuldade"
+                    : "Tudo pronto para cadastrar o exercício"}
+              </p>
             )}
-          </Button>
+          </div>
+
+          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+            <Button
+              variant="outline"
+              onClick={handleClose}
+              disabled={isUploading}
+              className="h-10 px-4 rounded-xl text-sm"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={!isFormValid() || isUploading}
+              className="h-10 px-5 rounded-xl text-sm font-semibold bg-brand-blue hover:bg-brand-blue/90 text-white shadow-sm min-w-[150px]"
+            >
+              {isUploading ? (
+                <span className="flex items-center gap-2">
+                  <div className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+                  Processando...
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <Check className="h-4 w-4" />
+                  Adicionar Mídia
+                </span>
+              )}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

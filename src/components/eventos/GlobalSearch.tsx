@@ -12,6 +12,7 @@ import { Search, Calendar, Users, Briefcase } from "lucide-react";
 import { useDebounce } from "@/hooks/performance/useDebounce";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { eventosApi, participantesApi, contratadosApi } from "@/api/v2";
+import { cn } from "@/lib/utils";
 
 interface EventoRecord {
   id: string;
@@ -38,7 +39,7 @@ interface SearchResult {
   icon: typeof Calendar | typeof Users | typeof Briefcase;
 }
 
-export function GlobalSearch() {
+export function GlobalSearch({ className }: { className?: string } = {}) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -158,13 +159,16 @@ export function GlobalSearch() {
         id="search"
         tabIndex={-1}
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-accent"
+        className={cn(
+          "flex items-center gap-2.5 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-all rounded-lg border border-border/60",
+          className
+        )}
         aria-label="Buscar"
       >
-        <Search className="w-4 h-4" aria-hidden="true" />
-        <span className="hidden md:inline-block">Buscar</span>
-        <kbd aria-hidden="true" className="hidden md:inline-flex pointer-events-none h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100">
-          <span className="text-xs">⌘</span>K
+        <Search className="w-3.5 h-3.5" aria-hidden="true" />
+        <span className="hidden md:inline-block font-medium">Buscar...</span>
+        <kbd aria-hidden="true" className="hidden md:inline-flex pointer-events-none h-4.5 select-none items-center gap-0.5 rounded border border-border/60 bg-card px-1.5 font-mono text-[9px] font-semibold text-muted-foreground">
+          <span className="text-[10px]">⌘</span>K
         </kbd>
       </button>
 
