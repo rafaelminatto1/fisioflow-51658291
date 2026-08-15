@@ -275,9 +275,10 @@ export default function Exercises() {
       />
 
       <PageContainer maxWidth="full">
-        <Card className="overflow-visible border-none bg-transparent shadow-none">
-          <div className="border-b bg-card rounded-t-xl overflow-hidden">
-            <div className="bg-slate-100 p-1 rounded-xl mb-4 flex h-12 sm:h-14 gap-1 overflow-x-auto">
+        <div className="flex flex-col gap-0">
+          {/* Section Navigation Tabs */}
+          <div className="border-b border-border/80 bg-muted/40 rounded-xl p-1 mb-4">
+            <div className="flex h-11 items-center gap-1 overflow-x-auto no-scrollbar">
               {SECTION_NAV.map((item) => {
                 const Icon = item.icon;
                 const isLibrary = item.key === "library";
@@ -296,23 +297,23 @@ export default function Exercises() {
                           : undefined
                     }
                     className={({ isActive }) =>
-                      `flex min-w-max items-center gap-1.5 rounded-lg px-3 text-xs sm:px-4 md:px-6 sm:text-sm font-medium transition-colors ${
+                      `flex min-w-max items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-all ${
                         isActive
-                          ? "bg-white text-brand-blue shadow-sm"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-card text-brand-blue shadow-xs border border-border/80 font-bold"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                       }`
                     }
                   >
                     <Icon
-                      className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                        item.key === "ai" ? "text-cyan-600" : ""
+                      className={`h-4 w-4 ${
+                        item.key === "ai" ? "text-cyan-600 dark:text-cyan-400" : ""
                       }`}
                     />
-                    <span className="hidden xs:inline">{item.label}</span>
+                    <span>{item.label}</span>
                     {isLibrary && (
                       <Badge
                         variant="secondary"
-                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0"
+                        className="ml-1 h-5 px-1.5 text-[11px] font-bold bg-brand-blue/10 text-brand-blue border-0"
                       >
                         {exercises.length}
                       </Badge>
@@ -320,7 +321,7 @@ export default function Exercises() {
                     {isTemplates && (
                       <Badge
                         variant="secondary"
-                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0"
+                        className="ml-1 h-5 px-1.5 text-[11px] font-bold bg-brand-blue/10 text-brand-blue border-0"
                       >
                         {templates.length}
                       </Badge>
@@ -328,7 +329,7 @@ export default function Exercises() {
                     {item.badge && (
                       <Badge
                         variant="secondary"
-                        className="ml-0.5 sm:ml-1 h-4 sm:h-5 text-[10px] sm:text-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 border-0"
+                        className="ml-1 h-5 px-1.5 text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border-0"
                       >
                         {item.badge}
                       </Badge>
@@ -340,7 +341,7 @@ export default function Exercises() {
           </div>
 
           <Outlet context={outletContext} />
-        </Card>
+        </div>
 
         <Suspense fallback={null}>
           <NewExerciseModal

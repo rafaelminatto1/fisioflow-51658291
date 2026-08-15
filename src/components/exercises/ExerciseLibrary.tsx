@@ -885,136 +885,149 @@ export function ExerciseLibrary({
 
   return (
     <div className="flex flex-col w-full relative px-4 sm:px-6 pb-6">
-      {/* Search and Filters - Sticky Header */}
-      <div className="sticky top-0 z-20 bg-card pt-4 pb-4 -mx-4 px-4 sm:-mx-6 sm:px-6 border-b mb-4 transition-all duration-300">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      {/* Search and Filters - Unified 2-Line Toolbar */}
+      <div className="sticky top-0 z-20 bg-background/95 border-b border-border/80 pb-3.5 mb-4 transition-all duration-200">
+        <div className="flex flex-col gap-3">
+          {/* Row 1: Search Bar + Quick Status Pills + View Toggles & Actions */}
+          <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 id="search-exercises-input"
                 name="search-exercises-input"
-                placeholder="Buscar exercícios..."
+                placeholder="Buscar por nome, região, patologia ou objetivo..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
+                className="pl-10 pr-9 h-10 bg-card border-border/80 text-sm rounded-xl focus-visible:ring-brand-blue"
               />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
-            <Button
-              variant="outline"
-              className="gap-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 whitespace-nowrap"
-              onClick={() => {
-                // Dispatch custom event to open the modal (handled by parent or top-level layout)
-                window.dispatchEvent(new CustomEvent("open-wger-import"));
-              }}
-            >
-              <Download className="h-4 w-4 hidden sm:block" />
-              <span className="hidden sm:inline">Importar wger</span>
-              <span className="sm:hidden">wger</span>
-            </Button>
-            <div className="flex items-center border rounded-lg p-1 hidden sm:flex">
-              <Button
-                variant={viewMode === "grid" ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setViewMode("grid")}
-                title="Visualização em Grade"
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </Button>
-              <Button
-                variant={viewMode === "list" ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setViewMode("list")}
-                title="Visualização em Lista"
-              >
-                <List className="h-4 w-4" />
-              </Button>
-              <Button
-                variant={viewMode === "compact" ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setViewMode("compact")}
-                title="Visualização Compacta Horizontal"
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
 
-          {/* Filter Chips & View Toggle & Selection Mode */}
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
+            {/* Quick Status Segmented Tabs */}
+            <div className="flex items-center bg-muted/40 p-1 rounded-xl border border-border/60 gap-1 flex-shrink-0">
               <Button
-                variant={activeFilter === "all" ? "secondary" : "outline"}
+                variant="ghost"
                 size="sm"
                 onClick={() => setActiveFilter("all")}
-                className="h-8"
+                className={cn(
+                  "h-8 px-3 text-xs font-semibold rounded-lg transition-all",
+                  activeFilter === "all"
+                    ? "bg-card text-brand-blue shadow-xs font-bold border border-border/80"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 Todos
               </Button>
               <Button
-                variant={activeFilter === "favorites" ? "secondary" : "outline"}
+                variant="ghost"
                 size="sm"
                 onClick={() => setActiveFilter("favorites")}
-                className="h-8"
+                className={cn(
+                  "h-8 px-3 text-xs font-semibold rounded-lg transition-all gap-1.5",
+                  activeFilter === "favorites"
+                    ? "bg-card text-rose-600 shadow-xs font-bold border border-border/80"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
-                <Heart className="h-3 w-3 mr-2" />
-                Favoritos
+                <Heart className={cn("h-3.5 w-3.5", activeFilter === "favorites" ? "fill-current text-rose-500" : "text-muted-foreground")} />
+                <span>Favoritos</span>
               </Button>
               <Button
-                variant={activeFilter === "no-video" ? "secondary" : "outline"}
+                variant="ghost"
                 size="sm"
                 onClick={() => setActiveFilter("no-video")}
-                className="h-8"
+                className={cn(
+                  "h-8 px-3 text-xs font-semibold rounded-lg transition-all gap-1.5",
+                  activeFilter === "no-video"
+                    ? "bg-card text-sky-600 shadow-xs font-bold border border-border/80"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
-                <VideoOff className="h-3 w-3 mr-2" />
-                Sem Vídeo
+                <VideoOff className="h-3.5 w-3.5" />
+                <span>Sem Vídeo</span>
               </Button>
+            </div>
+
+            {/* View Mode & Extra Actions */}
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {/* Batch Select Toggle */}
               <Button
                 variant={isSelectionMode ? "secondary" : "outline"}
                 size="sm"
                 onClick={() => {
                   setIsSelectionMode(!isSelectionMode);
-                  setSelectedExercises([]);
+                  if (isSelectionMode) setSelectedExercises([]);
                 }}
-                className="h-8 border-dashed"
-              >
-                {isSelectionMode ? "Cancelar Seleção" : "Selecionar Vários"}
-              </Button>
-              <div className="flex items-center gap-2">
-                {isSelectionMode && (
-                  <div className="flex items-center gap-2 mr-4 animate-in fade-in slide-in-from-right-4">
-                    <Checkbox
-                      checked={
-                        selectedExercises.length > 0 &&
-                        selectedExercises.length === filteredExercises.length
-                      }
-                      onCheckedChange={toggleAll}
-                    />
-                    <span className="text-sm text-muted-foreground whitespace-nowrap">
-                      Selecionar Todos
-                    </span>
-                  </div>
+                className={cn(
+                  "h-9 px-3 text-xs font-semibold rounded-xl gap-1.5 border-border/80",
+                  isSelectionMode && "border-brand-blue bg-brand-blue/10 text-brand-blue font-bold",
                 )}
-                <span className="text-sm text-muted-foreground hidden sm:block">
-                  {filteredExercises.length} resultado
-                  {filteredExercises.length !== 1 ? "s" : ""}
-                </span>
-              </div>
-            </div>
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span className="hidden md:inline">{isSelectionMode ? "Cancelar Seleção" : "Selecionar"}</span>
+              </Button>
 
-            {/* Advanced Filters Panel - Always Visible */}
-            <div className="animate-in slide-in-from-top-2 duration-200">
-              <ExerciseFiltersPanel
-                filters={advancedFilters}
-                onFiltersChange={setAdvancedFilters}
-                totalCount={exercises.length}
-                filteredCount={filteredExercises.length}
-              />
+              {/* View Mode Switcher */}
+              <div className="flex items-center border border-border/80 rounded-xl p-0.5 bg-card hidden sm:flex">
+                <Button
+                  variant={viewMode === "grid" ? "secondary" : "ghost"}
+                  size="icon"
+                  className={cn("h-8 w-8 rounded-lg", viewMode === "grid" && "bg-muted font-bold text-brand-blue")}
+                  onClick={() => setViewMode("grid")}
+                  title="Visualização em Grade"
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={viewMode === "list" ? "secondary" : "ghost"}
+                  size="icon"
+                  className={cn("h-8 w-8 rounded-lg", viewMode === "list" && "bg-muted font-bold text-brand-blue")}
+                  onClick={() => setViewMode("list")}
+                  title="Visualização em Lista"
+                >
+                  <List className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={viewMode === "compact" ? "secondary" : "ghost"}
+                  size="icon"
+                  className={cn("h-8 w-8 rounded-lg", viewMode === "compact" && "bg-muted font-bold text-brand-blue")}
+                  onClick={() => setViewMode("compact")}
+                  title="Visualização Compacta"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {/* Wger / Tool Menu */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 px-2.5 rounded-xl border-border/80 text-muted-foreground hover:text-brand-blue gap-1.5 text-xs"
+                onClick={() => window.dispatchEvent(new CustomEvent("open-wger-import"))}
+                title="Importar catálogo wger"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Importar wger</span>
+              </Button>
             </div>
           </div>
+
+          {/* Row 2: Advanced Category Dropdowns & Active Tags */}
+          <ExerciseFiltersPanel
+            filters={advancedFilters}
+            onFiltersChange={setAdvancedFilters}
+            totalCount={exercises.length}
+            filteredCount={filteredExercises.length}
+          />
         </div>
       </div>
 
@@ -1283,6 +1296,54 @@ export function ExerciseLibrary({
           }}
         />
       </Suspense>
+
+      {/* Floating Action Bar for Batch Selection */}
+      {selectedExercises.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-5 duration-300">
+          <div className="bg-card border-2 border-brand-blue/40 shadow-2xl rounded-2xl px-4 py-2.5 flex items-center gap-3 text-foreground">
+            <div className="flex items-center gap-2 pr-3 border-r border-border">
+              <div className="w-6 h-6 rounded-lg bg-brand-blue text-white flex items-center justify-center font-bold text-xs">
+                {selectedExercises.length}
+              </div>
+              <span className="text-xs font-semibold whitespace-nowrap">
+                {selectedExercises.length} selecionado{selectedExercises.length > 1 ? "s" : ""}
+              </span>
+            </div>
+
+            <Button
+              size="sm"
+              className="h-8 px-3 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold text-xs gap-1.5 shadow-xs"
+              onClick={() => setShowCreateTemplateModal(true)}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Criar Template</span>
+            </Button>
+
+            {selectedExercises.length >= 2 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 px-3 rounded-xl border-border/80 text-xs font-semibold gap-1.5"
+                onClick={() => setShowMergeModal(true)}
+              >
+                <span>Mesclar</span>
+              </Button>
+            )}
+
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setSelectedExercises([]);
+                setIsSelectionMode(false);
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
