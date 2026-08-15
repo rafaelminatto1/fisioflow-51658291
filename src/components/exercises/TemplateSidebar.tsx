@@ -268,16 +268,16 @@ export function TemplateSidebar({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
-          <h3 className="font-black text-lg tracking-tighter uppercase text-foreground">
-            Biblioteca
+          <h3 className="font-bold text-base tracking-tight text-foreground">
+            Templates & Protocolos Clínicos
           </h3>
-          <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">
+          <p className="text-xs text-muted-foreground font-semibold">
             {templates.length} Protocolos Disponíveis
           </p>
         </div>
         <Button
           onClick={onCreateClick}
-          className="h-9 px-4 gap-2 font-bold shadow-sm active:scale-95 transition-transform"
+          className="h-9 px-4 gap-2 font-semibold text-xs rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white shadow-xs"
         >
           <Plus className="h-4 w-4" />
           Novo Template

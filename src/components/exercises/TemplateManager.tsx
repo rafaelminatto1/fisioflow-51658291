@@ -152,7 +152,7 @@ export function TemplateManager() {
     : undefined;
 
   return (
-    <div className="h-full flex flex-col space-y-6">
+    <div className="h-full flex flex-col space-y-4">
       {/* Empty state CTA — shown above the list when no custom templates exist */}
       {!hasCustomTemplates && !loading && (
         <EmptyStateCTA onExploreSystem={handleExploreSystem} onCreateFirst={handleCreateFirst} />
