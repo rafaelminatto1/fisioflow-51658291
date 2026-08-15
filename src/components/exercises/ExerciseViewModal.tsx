@@ -484,8 +484,10 @@ export function ExerciseViewModal({
                   </div>
 
                   {/* Clinical Intelligence: Pathologies */}
-                  {(exercise.indicated_pathologies?.length ||
-                    exercise.contraindicated_pathologies?.length) && (
+                  {Boolean(
+                    (exercise.indicated_pathologies && exercise.indicated_pathologies.length > 0) ||
+                    (exercise.contraindicated_pathologies && exercise.contraindicated_pathologies.length > 0)
+                  ) && (
                     <div className="space-y-4 exercise-print-section">
                       <div className="flex items-center gap-2 text-primary font-medium exercise-print-section-title no-print">
                         <div className="p-1.5 rounded-md bg-primary/10">
@@ -549,23 +551,48 @@ export function ExerciseViewModal({
                         </div>
                         Evidência Científica
                       </div>
-                      <div className="bg-muted/20 p-4 rounded-lg border border-border/30 text-xs text-muted-foreground italic leading-relaxed exercise-print-references">
-                        {typeof exercise.scientific_references === "string" ? (
-                          <div className="prose prose-sm prose-invert max-w-none">
-                            {exercise.scientific_references}
-                          </div>
-                        ) : (
-                          <ul className="space-y-1 list-disc pl-4 not-italic">
-                            {(exercise.scientific_references as any[]).map((ref, idx) => (
-                              <li key={idx}>
-                                {ref.authors && `${ref.authors}. `}
-                                <strong>{ref.title}</strong>
-                                {ref.journal && `. ${ref.journal}`}
-                                {ref.year && ` (${ref.year})`}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                      <div className="bg-muted/20 p-3.5 rounded-lg border border-border/30 text-xs text-muted-foreground leading-relaxed exercise-print-references">
+                        {(() => {
+                          let refs = exercise.scientific_references;
+                          if (typeof refs === "string") {
+                            try {
+                              const parsed = JSON.parse(refs);
+                              if (Array.isArray(parsed)) refs = parsed;
+                            } catch {}
+                          }
+
+                          if (Array.isArray(refs)) {
+                            return (
+                              <ul className="space-y-2 list-disc pl-4 not-italic">
+                                {refs.map((ref: any, idx: number) => (
+                                  <li key={idx}>
+                                    {ref.authors && <span className="font-semibold text-foreground">{ref.authors}. </span>}
+                                    <strong>{ref.title}</strong>
+                                    {ref.journal && ` — ${ref.journal}`}
+                                    {ref.source && ` (${ref.source})`}
+                                    {ref.year && ` (${ref.year})`}
+                                    {ref.url && (
+                                      <a
+                                        href={ref.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="ml-1.5 text-brand-blue hover:underline inline-flex items-center"
+                                      >
+                                        [link]
+                                      </a>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            );
+                          }
+
+                          return (
+                            <div className="prose prose-sm max-w-none text-muted-foreground">
+                              {String(refs)}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   )}
