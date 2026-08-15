@@ -199,9 +199,9 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               value={watch("notes") || ""}
               onValueChange={(val) => setValue("notes", val)}
               placeholder="Descreva detalhes importantes, queixas ou condutas..."
-              rows={10}
+              rows={4}
               disabled={isViewMode}
-              className="resize-none text-sm border-slate-100 focus-visible:ring-4 focus-visible:ring-blue-500/5 focus-visible:border-blue-500/50 rounded-2xl bg-slate-50/30 placeholder:text-slate-400 transition-all leading-relaxed"
+              className="resize-none text-sm border-slate-100 focus-visible:ring-4 focus-visible:ring-blue-500/5 focus-visible:border-blue-500/50 rounded-2xl bg-slate-50/30 placeholder:text-slate-400 transition-all leading-relaxed min-h-[96px]"
             />
             <div className="absolute bottom-4 right-4 opacity-0 group-hover/textarea:opacity-100 transition-all duration-300 transform translate-y-1 group-hover/textarea:translate-y-0 pointer-events-none">
               <span className="text-[10px] font-bold text-slate-500 bg-white shadow-sm px-2.5 py-1.5 rounded-lg border border-slate-100">

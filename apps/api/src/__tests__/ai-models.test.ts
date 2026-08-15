@@ -25,13 +25,15 @@ describe("Workers AI model deprecation 2026-05-30", () => {
   it("nenhum modelo deprecado deve ser referenciado em apps/api/src/ (exceto workersAi.ts)", () => {
     // Lista todos os arquivos .ts e procura cada modelo deprecado seguido de
     // boundary não-`-` ou `-` que NÃO inicia `-fast`/`-lora`/`-awq`-only-on-allowed.
-    const cwd = process.cwd().endsWith("/apps/api") ? "../.." : ".";
-    const files = listTsFiles(join(cwd, "apps/api/src")).map((file) => file.replace(`${cwd}/`, ""));
+    const isInsideApi = process.cwd().replace(/\\/g, "/").endsWith("/apps/api");
+    const apiSrcDir = isInsideApi ? join(process.cwd(), "src") : join(process.cwd(), "apps/api/src");
+    const files = listTsFiles(apiSrcDir);
     const offenders: string[] = [];
-    for (const file of files) {
+    for (const rawFile of files) {
+      const file = rawFile.replace(/\\/g, "/");
       if (file.endsWith("lib/workersAi.ts")) continue;
       if (file.endsWith("__tests__/ai-models.test.ts")) continue;
-      const content = readFileSync(join(cwd, file), "utf8");
+      const content = readFileSync(rawFile, "utf8");
       const lines = content.split("\n");
       for (const dep of DEPRECATED_MODELS_2026_05_30) {
         // regex: modelo seguido de aspas/whitespace/fim — não pode ser `-fast`/`-lora`

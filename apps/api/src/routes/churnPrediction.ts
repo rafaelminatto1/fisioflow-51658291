@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { createReplicaPool } from "../lib/db";
+import { sql } from "drizzle-orm";
+import { createDb } from "../lib/db";
 import { requireAuth, DEFAULT_ORG_ID, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
 
@@ -32,6 +33,14 @@ function toNullableNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? Math.round(parsed) : null;
 }
 
+function extractRows(result: unknown): any[] {
+  if (Array.isArray(result)) return result;
+  if (result && typeof result === "object" && "rows" in result && Array.isArray((result as any).rows)) {
+    return (result as any).rows;
+  }
+  return [];
+}
+
 const RISK_PRIORITY: Record<RiskLevel, number> = {
   high: 2,
   medium: 1,
@@ -41,61 +50,48 @@ const RISK_PRIORITY: Record<RiskLevel, number> = {
 app.get("/at-risk-signals", requireAuth, async (c) => {
   const user = c.get("user");
   const organizationId = user?.organizationId || DEFAULT_ORG_ID;
-  const pool = createReplicaPool(c.env);
+  const db = createDb(c.env);
 
   try {
-    const [noshowResult, gapResult] = await Promise.all([
-      // Sinal 1: Frequência de faltas aumentando (3+ no-shows nos últimos 60 dias)
-      pool.query<{
-        id: string;
-        full_name: string;
-        phone: string | null;
-        whatsapp: string | null;
-        noshow_count: string;
-        signal_type: string;
-        risk_level: string;
-      }>(
-        `SELECT p.id, p.full_name, p.phone, p.whatsapp,
-                COUNT(*) AS noshow_count,
+    const [noshowRaw, gapRaw] = await Promise.all([
+      // Sinal 1: Frequência de faltas aumentando (3+ faltas nos últimos 60 dias)
+      db.execute(
+        sql`SELECT p.id, p.full_name, p.phone, p.phone AS whatsapp,
+                COUNT(*)::integer AS noshow_count,
                 'increasing_noshow' AS signal_type,
                 'high' AS risk_level
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
-         WHERE a.organization_id = $1
-           AND a.status = 'no_show'
-           AND a.date >= CURRENT_DATE - INTERVAL '60 days'
-         GROUP BY p.id, p.full_name, p.phone, p.whatsapp
-         HAVING COUNT(*) >= 3`,
-        [organizationId]
+         WHERE a.organization_id = ${organizationId}
+           AND a.status::text IN ('faltou', 'faltou_com_aviso', 'faltou_sem_aviso')
+           AND a.date::date >= CURRENT_DATE - 60
+         GROUP BY p.id, p.full_name, p.phone
+         HAVING COUNT(*) >= 3`
       ),
 
       // Sinal 2: Paciente ativo sem agendamento há 21+ dias (mas com sessão nos últimos 90)
-      pool.query<{
-        id: string;
-        full_name: string;
-        phone: string | null;
-        whatsapp: string | null;
-        days_since_last: string;
-        signal_type: string;
-        risk_level: string;
-      }>(
-        `SELECT p.id, p.full_name, p.phone, p.whatsapp,
-                (CURRENT_DATE - MAX(a.date)) AS days_since_last,
+      db.execute(
+        sql`SELECT p.id, p.full_name, p.phone, p.phone AS whatsapp,
+                (CURRENT_DATE - MAX(a.date::date))::integer AS days_since_last,
                 'scheduling_gap' AS signal_type,
                 'medium' AS risk_level
          FROM patients p
          JOIN appointments a ON a.patient_id = p.id
-         WHERE p.organization_id = $1
-           AND a.date >= CURRENT_DATE - INTERVAL '90 days'
-         GROUP BY p.id, p.full_name, p.phone, p.whatsapp
-         HAVING MAX(a.date) < CURRENT_DATE - INTERVAL '21 days'
-            AND MAX(a.date) >= CURRENT_DATE - INTERVAL '90 days'`,
-        [organizationId]
+         WHERE p.organization_id = ${organizationId}
+           AND a.date::date >= CURRENT_DATE - 90
+         GROUP BY p.id, p.full_name, p.phone
+         HAVING MAX(a.date::date) < CURRENT_DATE - 21
+            AND MAX(a.date::date) >= CURRENT_DATE - 90`
       ),
     ]);
 
+
+
+    const noshowRows = extractRows(noshowRaw);
+    const gapRows = extractRows(gapRaw);
+
     // Mapear resultados para tipo uniforme
-    const noshowSignals: ChurnSignal[] = noshowResult.rows.map((row) => ({
+    const noshowSignals: ChurnSignal[] = noshowRows.map((row) => ({
       patient_id: toText(row.id),
       full_name: toText(row.full_name, "Paciente sem nome"),
       phone: toNullableString(row.phone),
@@ -106,7 +102,7 @@ app.get("/at-risk-signals", requireAuth, async (c) => {
       days_since_last: null,
     }));
 
-    const gapSignals: ChurnSignal[] = gapResult.rows.map((row) => ({
+    const gapSignals: ChurnSignal[] = gapRows.map((row) => ({
       patient_id: toText(row.id),
       full_name: toText(row.full_name, "Paciente sem nome"),
       phone: toNullableString(row.phone),
@@ -152,3 +148,7 @@ app.get("/at-risk-signals", requireAuth, async (c) => {
 });
 
 export { app as churnPredictionRoutes };
+
+
+
+

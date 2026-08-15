@@ -355,7 +355,7 @@ export function TaskQuickCreateModal({
                         type="button"
                         onClick={() => suggestPriority.mutate()}
                         disabled={suggestPriority.isPending || !form.watch("titulo")}
-                        className="flex items-center gap-1 text-[10px] font-bold text-violet-600 hover:underline disabled:opacity-40"
+                        className="flex items-center gap-1 text-[10px] font-bold text-primary hover:underline disabled:opacity-40"
                       >
                         {suggestPriority.isPending ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -393,7 +393,40 @@ export function TaskQuickCreateModal({
                 name="data_vencimento"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Prazo</FormLabel>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Prazo</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => field.onChange(new Date())}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-colors"
+                        >
+                          Hoje
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const d = new Date();
+                            d.setDate(d.getDate() + 1);
+                            field.onChange(d);
+                          }}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-colors"
+                        >
+                          Amanhã
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const d = new Date();
+                            d.setDate(d.getDate() + 7);
+                            field.onChange(d);
+                          }}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-colors"
+                        >
+                          +7d
+                        </button>
+                      </div>
+                    </div>
                     <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>

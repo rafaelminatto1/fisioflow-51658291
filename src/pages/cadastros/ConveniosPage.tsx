@@ -121,6 +121,16 @@ export default function ConveniosPage() {
     }).format(value);
   };
 
+  const handleToggleAtivo = (item: Convenio) => {
+    updateMutation.mutate({
+      id: item.id,
+      data: {
+        ...item,
+        ativo: !item.ativo,
+      },
+    });
+  };
+
   return (
     <PageLayout>
       <PageContainer>
@@ -189,13 +199,85 @@ export default function ConveniosPage() {
                     <TableBody>
                       {filteredData?.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                            Nenhum convênio encontrado
+                          <TableCell colSpan={6} className="text-center py-12">
+                            <div className="flex flex-col items-center justify-center gap-3">
+                              <p className="text-sm font-medium text-muted-foreground">
+                                Nenhum convênio cadastrado ainda.
+                              </p>
+                              <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-xs rounded-xl"
+                                  onClick={() => {
+                                    setEditingItem(null);
+                                    setFormData({
+                                      nome: "Unimed",
+                                      cnpj: "00.000.000/0001-00",
+                                      telefone: "(11) 3000-0000",
+                                      email: "autorizacoes@unimed.com.br",
+                                      contato_responsavel: "Central de Credenciamento",
+                                      valor_repasse: 90,
+                                      prazo_pagamento_dias: 30,
+                                      observacoes: "Guia TISS eletrônica obrigatória",
+                                      ativo: true,
+                                    });
+                                    setIsDialogOpen(true);
+                                  }}
+                                >
+                                  + Modelo Unimed
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-xs rounded-xl"
+                                  onClick={() => {
+                                    setEditingItem(null);
+                                    setFormData({
+                                      nome: "Bradesco Saúde",
+                                      cnpj: "00.000.000/0001-00",
+                                      telefone: "(11) 4004-0000",
+                                      email: "faturamento@bradescosaude.com.br",
+                                      contato_responsavel: "Central de Guias",
+                                      valor_repasse: 110,
+                                      prazo_pagamento_dias: 30,
+                                      observacoes: "Token de autorização por sessão",
+                                      ativo: true,
+                                    });
+                                    setIsDialogOpen(true);
+                                  }}
+                                >
+                                  + Modelo Bradesco Saúde
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-xs rounded-xl"
+                                  onClick={() => {
+                                    setEditingItem(null);
+                                    setFormData({
+                                      nome: "Amil",
+                                      cnpj: "00.000.000/0001-00",
+                                      telefone: "(11) 3003-0000",
+                                      email: "prestadores@amil.com.br",
+                                      contato_responsavel: "Central de Atendimento",
+                                      valor_repasse: 100,
+                                      prazo_pagamento_dias: 30,
+                                      observacoes: "Fechamento quinzenal de faturamento",
+                                      ativo: true,
+                                    });
+                                    setIsDialogOpen(true);
+                                  }}
+                                >
+                                  + Modelo Amil
+                                </Button>
+                              </div>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ) : (
                         filteredData?.map((item) => (
-                          <TableRow key={item.id}>
+                          <TableRow key={item.id} className="hover:bg-muted/40 transition-colors">
                             <TableCell>
                               <div>
                                 <span className="font-medium">{item.nome}</span>
@@ -225,9 +307,19 @@ export default function ConveniosPage() {
                               {item.prazo_pagamento_dias} dias
                             </TableCell>
                             <TableCell>
-                              <Badge variant={item.ativo ? "default" : "secondary"}>
-                                {item.ativo ? "Ativo" : "Inativo"}
-                              </Badge>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleAtivo(item)}
+                                title="Clique para alternar o status do convênio"
+                                className="transition-transform active:scale-95"
+                              >
+                                <Badge
+                                  variant={item.ativo ? "default" : "secondary"}
+                                  className="cursor-pointer hover:opacity-85 transition-opacity"
+                                >
+                                  {item.ativo ? "Ativo" : "Inativo"}
+                                </Badge>
+                              </button>
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="flex justify-end gap-1">
@@ -238,6 +330,7 @@ export default function ConveniosPage() {
                                 >
                                   <Pencil className="h-4 w-4" />
                                 </Button>
+
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
                                     <Button variant="ghost" size="icon">

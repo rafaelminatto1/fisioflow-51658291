@@ -175,21 +175,72 @@ export function ServicosContent() {
                 </TableRow>
               ) : filteredServicos?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
-                    Nenhum serviço encontrado
+                  <TableCell colSpan={6} className="text-center py-12">
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        Nenhum serviço cadastrado ainda.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs rounded-xl"
+                          onClick={() => {
+                            setValue("nome", "Fisioterapia Ortopédica");
+                            setValue("descricao", "Atendimento fisioterapêutico para reabilitação musculoesquelética e articular.");
+                            setValue("valor", 150);
+                            setValue("duracao_minutos", 50);
+                            setValue("tipo_cobranca", "unitario");
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          + Modelo Fisioterapia Ortopédica
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs rounded-xl"
+                          onClick={() => {
+                            setValue("nome", "Pilates Clínico");
+                            setValue("descricao", "Sessão individual de Pilates para fortalecimento do core e postura.");
+                            setValue("valor", 180);
+                            setValue("duracao_minutos", 50);
+                            setValue("tipo_cobranca", "unitario");
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          + Modelo Pilates Clínico
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs rounded-xl"
+                          onClick={() => {
+                            setValue("nome", "Reeducação Postural Global (RPG)");
+                            setValue("descricao", "Tratamento postural global com cadeias musculares.");
+                            setValue("valor", 200);
+                            setValue("duracao_minutos", 60);
+                            setValue("tipo_cobranca", "unitario");
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          + Modelo RPG
+                        </Button>
+                      </div>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredServicos?.map((servico) => (
-                  <TableRow key={servico.id}>
+                  <TableRow key={servico.id} className="hover:bg-muted/40 transition-colors">
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div
-                          className="w-3 h-3 rounded-full"
+                          className="w-3 h-3 rounded-full shrink-0"
                           style={{ backgroundColor: servico.cor || "#3b82f6" }}
                         />
                         <div>
-                          <p className="font-medium">{servico.nome}</p>
+                          <p className="font-medium text-foreground">{servico.nome}</p>
                           <p className="text-xs text-muted-foreground line-clamp-1">
                             {servico.descricao}
                           </p>
@@ -215,9 +266,19 @@ export function ServicosContent() {
                       })}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={servico.ativo ? "default" : "secondary"}>
-                        {servico.ativo ? "Ativo" : "Inativo"}
-                      </Badge>
+                      <button
+                        type="button"
+                        onClick={() => updateServico.mutate({ id: servico.id, ativo: !servico.ativo })}
+                        title="Clique para alternar o status do serviço"
+                        className="transition-transform active:scale-95"
+                      >
+                        <Badge
+                          variant={servico.ativo ? "default" : "secondary"}
+                          className="cursor-pointer hover:opacity-85 transition-opacity"
+                        >
+                          {servico.ativo ? "Ativo" : "Inativo"}
+                        </Badge>
+                      </button>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -227,7 +288,7 @@ export function ServicosContent() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-destructive"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
                           onClick={() => deleteServico.mutate(servico.id)}
                         >
                           <Trash2 className="h-4 w-4" />

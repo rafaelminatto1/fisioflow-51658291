@@ -1039,13 +1039,31 @@ export const NewPatientModal: React.FC<NewPatientModalProps> = ({ open, onOpenCh
             </Button>
 
             {activeTab !== "additional" ? (
-              <Button
-                type="button"
-                onClick={handleNextTab}
-                className="bg-primary hover:bg-primary/90 gap-2"
-              >
-                Próximo
-              </Button>
+              <div className="flex items-center gap-2">
+                {watchedName && watchedMainCondition && (
+                  <Button
+                    type="submit"
+                    form="patient-form"
+                    disabled={isSubmitting}
+                    variant="outline"
+                    className="border-primary/30 text-primary hover:bg-primary/5 gap-1.5"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    )}
+                    Salvar Agora
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={handleNextTab}
+                  className="bg-primary hover:bg-primary/90 gap-2"
+                >
+                  Próximo
+                </Button>
+              </div>
             ) : (
               <Button
                 type="submit"

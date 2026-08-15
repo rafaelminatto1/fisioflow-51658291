@@ -452,7 +452,7 @@ export function Sidebar() {
         id="main-navigation"
         tabIndex={-1}
         className={cn(
-          'sticky top-0 z-50 hidden h-screen flex-col border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
+          'sticky top-0 z-50 hidden h-screen max-h-screen flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
           collapsed ? 'w-[76px]' : 'w-[248px]'
         )}
       >
@@ -521,13 +521,14 @@ export function Sidebar() {
         )}
 
         {/* Navigation */}
-        <ScrollArea className="flex-1 px-3 py-2">
+        <ScrollArea className="flex-1 min-h-0 px-3 py-2">
           <div className="space-y-3">
             <SidebarSection label="Atendimento" collapsed={collapsed}>
               {mainMenuItems
                 .filter((item) => item.href !== '/crm' || canSeeCrm)
                 .map(renderMenuItem)}
             </SidebarSection>
+
 
             <SidebarSection label="Clínica" collapsed={collapsed}>
               {clinicaMenuItems.map(renderMenuItem)}
