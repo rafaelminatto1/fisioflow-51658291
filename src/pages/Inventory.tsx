@@ -213,7 +213,7 @@ export default function Inventory() {
         title="Controle de Estoque"
         description="Gerencie o inventário, suprimentos e equipamentos da clínica."
         icon={Package}
-        breadcrumb={[{ label: "Estoque", href: "/estoque" }]}
+        className="mb-3 pb-3"
         actions={
           <div className="flex items-center gap-2">
             <Button

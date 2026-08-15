@@ -250,8 +250,7 @@ export default function Exercises() {
         title="Biblioteca de Exercícios"
         description="Gerencie protocolos, templates e vídeos demonstrativos para prescrição clínica."
         icon={Dumbbell}
-        breadcrumb={[{ label: "Exercícios", href: "/exercises" }]}
-        className="mb-1 pb-2.5"
+        className="mb-2 pb-0 border-b-0"
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -275,10 +274,10 @@ export default function Exercises() {
         }
       />
 
-      <PageContainer maxWidth="full" className="pt-1 px-4 md:px-6 pb-6">
+      <PageContainer maxWidth="full" className="pt-0 px-2 sm:px-4 md:px-6 pb-6">
         <div className="flex flex-col gap-0">
           {/* Section Navigation Tabs */}
-          <div className="border-b border-border/80 bg-muted/40 rounded-xl p-1 mb-2.5">
+          <div className="border-b border-border/80 bg-muted/40 rounded-xl p-1 mb-2">
             <div className="flex h-11 items-center gap-1 overflow-x-auto no-scrollbar">
               {SECTION_NAV.map((item) => {
                 const Icon = item.icon;

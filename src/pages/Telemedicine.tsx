@@ -107,7 +107,6 @@ const Telemedicine = () => {
         title="Telemedicina"
         description="Realize consultas online com seus pacientes de forma segura e profissional."
         icon={Video}
-        breadcrumb={[{ label: "Telemedicina", href: "/telemedicine" }]}
         actions={
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
