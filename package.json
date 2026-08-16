@@ -208,6 +208,7 @@
     "knip": "^6.24.0",
     "oxfmt": "^0.54.0",
     "oxlint": "^1.69.0",
+    "pptxgenjs": "^4.0.1",
     "tailwindcss": "^4.3.0",
     "turbo": "^2.9.16",
     "typescript": "^6.0.3",

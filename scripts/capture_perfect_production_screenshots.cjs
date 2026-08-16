@@ -36,18 +36,21 @@ async function main() {
   await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30000 }).catch((e) => {
     console.log('URL após login timeout:', e.message);
   });
-  await page.waitForTimeout(6000);
+  await page.waitForTimeout(5000);
 
-  console.log('URL atual:', page.url());
+  // 1. Central de Inteligência
+  console.log('4. Capturando Central de Inteligência (/inteligencia)...');
+  await page.goto('https://www.moocafisio.com.br/inteligencia', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: path.join(screenshotsDir, 'final_ia_central.png'), fullPage: false });
+  console.log('Screenshot final_ia_central.png capturado!');
 
-  // 4. Navegando para Wiki
-  console.log('4. Navegando para /wiki ...');
+  // 2. Wiki / Artigos e Evidências
+  console.log('5. Navegando para /wiki ...');
   await page.goto('https://www.moocafisio.com.br/wiki', { waitUntil: 'networkidle' });
   await page.waitForTimeout(4000);
 
-  // Clica na aba Artigos / Evidências
-  console.log('4.1 Clicando na aba de Artigos/Evidências...');
-  const papersTab = page.locator('button:has-text("Artigos"), button:has-text("Evidências"), button:has-text("Papers")').first();
+  const papersTab = page.locator('button:has-text("Artigos"), button:has-text("Evidências")').first();
   if (await papersTab.isVisible({ timeout: 5000 }).catch(() => false)) {
     await papersTab.click();
     await page.waitForTimeout(4000);
@@ -55,8 +58,8 @@ async function main() {
   await page.screenshot({ path: path.join(screenshotsDir, 'final_wiki_evidence.png'), fullPage: false });
   console.log('Screenshot final_wiki_evidence.png capturado!');
 
-  // 5. Clica no Journal Club
-  console.log('5. Clicando na aba Journal Club...');
+  // 3. Journal Club (com sessões ativas do Neon DB)
+  console.log('6. Clicando na aba Journal Club...');
   const jcButton = page.locator('button:has-text("Journal Club")').first();
   if (await jcButton.isVisible({ timeout: 5000 }).catch(() => false)) {
     await jcButton.click();
@@ -65,31 +68,12 @@ async function main() {
   await page.screenshot({ path: path.join(screenshotsDir, 'final_wiki_journal_club.png'), fullPage: false });
   console.log('Screenshot final_wiki_journal_club.png capturado!');
 
-  // 6. Capturar Biblioteca de Exercícios
-  console.log('6. Navegando para /exercises ...');
+  // 4. Biblioteca de Exercícios & Calculadora de 1RM
+  console.log('7. Navegando para /exercises ...');
   await page.goto('https://www.moocafisio.com.br/exercises', { waitUntil: 'networkidle' });
   await page.waitForTimeout(4000);
-  console.log('Exercises URL:', page.url());
   await page.screenshot({ path: path.join(screenshotsDir, 'final_exercises_library.png'), fullPage: false });
   console.log('Screenshot final_exercises_library.png capturado!');
-
-  // Clica na Calculadora de 1RM
-  console.log('7. Abrindo Calculadora 1RM...');
-  const calcBtn = page.locator('button:has-text("Calculadora 1RM")').first();
-  if (await calcBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-    await calcBtn.click();
-    await page.waitForTimeout(2000);
-    await page.screenshot({ path: path.join(screenshotsDir, 'final_calculator_modal.png'), fullPage: false });
-    const closeBtn = page.locator('button:has-text("Fechar")').first();
-    if (await closeBtn.isVisible()) await closeBtn.click();
-  }
-
-  // 8. Capturar Central de Inteligência
-  console.log('8. Navegando para /inteligencia ...');
-  await page.goto('https://www.moocafisio.com.br/inteligencia', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(4000);
-  await page.screenshot({ path: path.join(screenshotsDir, 'final_ia_central.png'), fullPage: false });
-  console.log('Screenshot final_ia_central.png capturado!');
 
   await browser.close();
   console.log('Todas as capturas foram concluídas!');
