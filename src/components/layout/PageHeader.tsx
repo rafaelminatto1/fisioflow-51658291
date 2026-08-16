@@ -27,8 +27,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   const supportingText = description ?? subtitle;
 
   return (
-    <header className={cn('mb-6 flex flex-col gap-4 border-b border-border pb-5', className)}>
-      {breadcrumb && breadcrumb.length > 0 && (
+    <header className={cn('mb-3 flex flex-col gap-2.5 border-b border-border/40 pb-2.5', className)}>
+      {breadcrumb && breadcrumb.length > 1 && (
         <nav
           aria-label="Navegação estrutural"
           className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground"
@@ -52,32 +52,36 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           ))}
         </nav>
       )}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-3">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-start gap-3">
             {Icon && (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
-                <Icon className="w-6 h-6" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary mt-0.5">
+                <Icon className="w-5 h-5" />
               </div>
             )}
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-foreground md:text-[1.75rem]">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground md:text-[1.75rem] leading-tight">
                 {title}
               </h1>
               {supportingText && (
-                <p className="mt-1 max-w-3xl text-sm font-medium text-muted-foreground">
+                <p className="mt-0.5 max-w-3xl text-xs sm:text-sm font-medium text-muted-foreground">
                   {supportingText}
                 </p>
+              )}
+              {children && (
+                <div className="mt-2.5 flex items-center">
+                  {children}
+                </div>
               )}
             </div>
           </div>
         </div>
 
         {actions && (
-          <div className="flex items-center gap-3 self-end md:self-center">{actions}</div>
+          <div className="flex items-center gap-2.5 self-end md:self-start shrink-0 mt-0.5">{actions}</div>
         )}
       </div>
-      {children}
     </header>
   );
 };

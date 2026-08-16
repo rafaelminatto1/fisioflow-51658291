@@ -24,7 +24,7 @@ export const PageContainer: React.FC<PageContainerProps> = ({
       className={cn(
         'mx-auto w-full',
         !disableAnimation && 'animate-in fade-in duration-200 motion-reduce:animate-none',
-        !noPadding && 'px-4 md:px-8 pt-6 md:pt-8 pb-4 md:pb-8',
+        !noPadding && 'px-3 sm:px-4 md:px-6 pt-1 sm:pt-2 md:pt-3 pb-4 md:pb-6',
         maxWidth === 'sm' && 'max-w-sm',
         maxWidth === 'md' && 'max-w-md',
         maxWidth === 'lg' && 'max-w-lg',

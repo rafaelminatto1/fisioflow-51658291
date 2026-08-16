@@ -250,7 +250,7 @@ export default function Exercises() {
         title="Biblioteca de Exercícios"
         description="Gerencie protocolos, templates e vídeos demonstrativos para prescrição clínica."
         icon={Dumbbell}
-        className="mb-2 pb-0 border-b-0"
+        className="mb-2 pb-1 border-b-0"
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -272,74 +272,72 @@ export default function Exercises() {
             </Button>
           </div>
         }
-      />
+      >
+        {/* Section Navigation Tabs — Directly in Header */}
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-1">
+          {SECTION_NAV.map((item) => {
+            const Icon = item.icon;
+            const isLibrary = item.key === "library";
+            const isTemplates = item.key === "templates";
+
+            return (
+              <NavLink
+                key={item.key}
+                to={item.href}
+                end={item.key === "library"}
+                data-testid={
+                  item.key === "library"
+                    ? "tab-library"
+                    : item.key === "templates"
+                      ? "tab-templates"
+                      : undefined
+                }
+                className={({ isActive }) =>
+                  `flex min-w-max items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all ${
+                    isActive
+                      ? "bg-brand-blue/10 text-brand-blue font-bold shadow-xs border border-brand-blue/20"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                  }`
+                }
+              >
+                <Icon
+                  className={`h-4 w-4 ${
+                    item.key === "ai" ? "text-cyan-600 dark:text-cyan-400" : ""
+                  }`}
+                />
+                <span>{item.label}</span>
+                {isLibrary && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4.5 px-1.5 text-[11px] font-bold bg-brand-blue/15 text-brand-blue border-0"
+                  >
+                    {exercises.length}
+                  </Badge>
+                )}
+                {isTemplates && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4.5 px-1.5 text-[11px] font-bold bg-brand-blue/15 text-brand-blue border-0"
+                  >
+                    {templates.length}
+                  </Badge>
+                )}
+                {item.badge && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4.5 px-1.5 text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border-0"
+                  >
+                    {item.badge}
+                  </Badge>
+                )}
+              </NavLink>
+            );
+          })}
+        </div>
+      </PageHeader>
 
       <PageContainer maxWidth="full" className="pt-0 px-2 sm:px-4 md:px-6 pb-6">
         <div className="flex flex-col gap-0">
-          {/* Section Navigation Tabs */}
-          <div className="border-b border-border/80 bg-muted/40 rounded-xl p-1 mb-2">
-            <div className="flex h-11 items-center gap-1 overflow-x-auto no-scrollbar">
-              {SECTION_NAV.map((item) => {
-                const Icon = item.icon;
-                const isLibrary = item.key === "library";
-                const isTemplates = item.key === "templates";
-
-                return (
-                  <NavLink
-                    key={item.key}
-                    to={item.href}
-                    end={item.key === "library"}
-                    data-testid={
-                      item.key === "library"
-                        ? "tab-library"
-                        : item.key === "templates"
-                          ? "tab-templates"
-                          : undefined
-                    }
-                    className={({ isActive }) =>
-                      `flex min-w-max items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-all ${
-                        isActive
-                          ? "bg-card text-brand-blue shadow-xs border border-border/80 font-bold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                      }`
-                    }
-                  >
-                    <Icon
-                      className={`h-4 w-4 ${
-                        item.key === "ai" ? "text-cyan-600 dark:text-cyan-400" : ""
-                      }`}
-                    />
-                    <span>{item.label}</span>
-                    {isLibrary && (
-                      <Badge
-                        variant="secondary"
-                        className="ml-1 h-5 px-1.5 text-[11px] font-bold bg-brand-blue/10 text-brand-blue border-0"
-                      >
-                        {exercises.length}
-                      </Badge>
-                    )}
-                    {isTemplates && (
-                      <Badge
-                        variant="secondary"
-                        className="ml-1 h-5 px-1.5 text-[11px] font-bold bg-brand-blue/10 text-brand-blue border-0"
-                      >
-                        {templates.length}
-                      </Badge>
-                    )}
-                    {item.badge && (
-                      <Badge
-                        variant="secondary"
-                        className="ml-1 h-5 px-1.5 text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border-0"
-                      >
-                        {item.badge}
-                      </Badge>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </div>
-          </div>
-
           <Outlet context={outletContext} />
         </div>
 

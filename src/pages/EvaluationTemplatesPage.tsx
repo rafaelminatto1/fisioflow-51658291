@@ -138,7 +138,7 @@ export default function EvaluationTemplatesPage() {
             </>
           }
         />
-        <div className="space-y-6 p-6">
+        <div className="space-y-4 pt-1">
           <div className="flex items-center gap-4">
             <div className="flex-1">
               <div className="relative">
