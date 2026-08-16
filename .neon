@@ -1,10 +1,4 @@
 {
   "projectId": "purple-union-72678311",
-  "orgId": "org-wandering-bush-64942963",
-  "_init": {
-    "features": [
-      "database",
-      "auth"
-    ]
-  }
+  "orgId": "org-wandering-bush-64942963"
 }

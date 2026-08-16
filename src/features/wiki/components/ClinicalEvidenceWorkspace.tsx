@@ -38,6 +38,9 @@ import {
   type EvidenceArticle,
   useClinicalEvidenceWorkspace,
 } from "@/hooks/wiki/useClinicalEvidenceWorkspace";
+import { EvidenceToProtocolDialog } from "./dialogs/EvidenceToProtocolDialog";
+import { PatientEducationDialog } from "./dialogs/PatientEducationDialog";
+import { Sparkles, HeartHandshake } from "lucide-react";
 
 const PAGE_SIZE = 12;
 
@@ -70,10 +73,14 @@ function ArticleRow({
   article,
   checked,
   onToggle,
+  onGenerateProtocol,
+  onGeneratePatientHandout,
 }: {
   article: EvidenceArticle;
   checked: boolean;
   onToggle: () => void;
+  onGenerateProtocol?: (article: EvidenceArticle) => void;
+  onGeneratePatientHandout?: (article: EvidenceArticle) => void;
 }) {
   const index = statusBadge(article.indexStatus);
   return (
@@ -92,9 +99,35 @@ function ArticleRow({
           className="mt-1"
         />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm font-semibold leading-snug">
-            {article.title}
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="line-clamp-2 text-sm font-semibold leading-snug">
+              {article.title}
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onGenerateProtocol && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onGenerateProtocol(article)}
+                  className="h-7 gap-1 px-2 text-[11px] text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950"
+                  title="Traduzir evidência em protocolo de exercícios"
+                >
+                  <Sparkles className="h-3 w-3" /> Protocolo
+                </Button>
+              )}
+              {onGeneratePatientHandout && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onGeneratePatientHandout(article)}
+                  className="h-7 gap-1 px-2 text-[11px] text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                  title="Gerar cartilha explicativa em linguagem simples para o paciente"
+                >
+                  <HeartHandshake className="h-3 w-3" /> Cartilha
+                </Button>
+              )}
+            </div>
+          </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">
             {[
               article.authors.join(", "),
@@ -136,6 +169,8 @@ export function ClinicalEvidenceWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [protocolArticle, setProtocolArticle] = useState<EvidenceArticle | null>(null);
+  const [handoutArticle, setHandoutArticle] = useState<EvidenceArticle | null>(null);
   const [identifierType, setIdentifierType] = useState<"doi" | "pmid">("doi");
   const [identifier, setIdentifier] = useState("");
   const [collectionName, setCollectionName] = useState("");
@@ -347,6 +382,8 @@ export function ClinicalEvidenceWorkspace() {
                 article={article}
                 checked={selectedIds.includes(article.id)}
                 onToggle={() => toggleArticle(article.id)}
+                onGenerateProtocol={(art) => setProtocolArticle(art)}
+                onGeneratePatientHandout={(art) => setHandoutArticle(art)}
               />
             ))}
           </ul>
@@ -361,6 +398,19 @@ export function ClinicalEvidenceWorkspace() {
           ) : null}
         </>
       )}
+
+      <EvidenceToProtocolDialog
+        open={Boolean(protocolArticle)}
+        onOpenChange={(open) => !open && setProtocolArticle(null)}
+        article={protocolArticle}
+      />
+
+      <PatientEducationDialog
+        open={Boolean(handoutArticle)}
+        onOpenChange={(open) => !open && setHandoutArticle(null)}
+        conditionName={handoutArticle?.title || ""}
+        scientificTakeaways={handoutArticle ? [handoutArticle.title, handoutArticle.evidenceLevel] : []}
+      />
 
       <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
         <DialogContent className="sm:max-w-md">

@@ -29,6 +29,8 @@ import {
   CheckCircle2,
   Download,
   SlidersHorizontal,
+  Calculator,
+  Scale,
 } from "lucide-react";
 import {
   EQUIPMENT,
@@ -58,6 +60,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { ExerciseFiltersPanel, type ExerciseFiltersState } from "./ExerciseFiltersPanel";
+import { BodyRegionQuickSelector, QUICK_BODY_REGIONS, type BodyRegionOption } from "./BodyRegionQuickSelector";
+import { ClinicalLoadCalculatorModal } from "./ClinicalLoadCalculatorModal";
+import { ExerciseComparisonModal } from "./ExerciseComparisonModal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { getBestImageUrl, getImageUrlCandidates } from "@/lib/imageUtils";
@@ -677,7 +682,29 @@ export function ExerciseLibrary({
   const [showCreateTemplateModal, setShowCreateTemplateModal] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
 
+  // Quick Anatomical Region & Clinical Tools
+  const [selectedQuickRegion, setSelectedQuickRegion] = useState<string>("all");
+  const [showCalculatorModal, setShowCalculatorModal] = useState<boolean>(false);
+  const [showComparisonModal, setShowComparisonModal] = useState<boolean>(false);
+
   const { exercises, loading, deleteExercise, mergeExercises, isDeleting } = useExercises();
+
+  // Contagem dinâmica por região anatômica
+  const regionCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: exercises.length };
+    QUICK_BODY_REGIONS.forEach((r) => {
+      if (r.id === "all") return;
+      counts[r.id] = exercises.filter((ex) => {
+        const parts = (ex.body_parts || []).map((p) => p.toLowerCase());
+        const name = (ex.name || "").toLowerCase();
+        return r.matches.some(
+          (m) => parts.some((p) => p.includes(m.toLowerCase())) || name.includes(m.toLowerCase()),
+        );
+      }).length;
+    });
+    return counts;
+  }, [exercises]);
+
   const [viewMode, setViewMode] = useState<"grid" | "list" | "compact">(() => {
     if (typeof window !== "undefined") {
       return (localStorage.getItem("fisioflow_exercise_view_mode") as "grid" | "list" | "compact") || "grid";
@@ -711,6 +738,19 @@ export function ExerciseLibrary({
       // Quick filters
       if (activeFilter === "favorites") return isFavorite(exercise.id);
       if (activeFilter === "no-video") return !exercise.video_url;
+
+      // Quick Anatomical Region Filter
+      if (selectedQuickRegion !== "all") {
+        const regionDef = QUICK_BODY_REGIONS.find((r) => r.id === selectedQuickRegion);
+        if (regionDef && regionDef.matches.length > 0) {
+          const parts = (exercise.body_parts || []).map((p) => p.toLowerCase());
+          const name = (exercise.name || "").toLowerCase();
+          const matchesRegion = regionDef.matches.some(
+            (m) => parts.some((p) => p.includes(m.toLowerCase())) || name.includes(m.toLowerCase()),
+          );
+          if (!matchesRegion) return false;
+        }
+      }
 
       // Advanced filters - Body Parts
       if (advancedFilters.bodyParts.length > 0) {
@@ -771,7 +811,7 @@ export function ExerciseLibrary({
 
       return true;
     });
-  }, [exercises, debouncedSearchTerm, activeFilter, isFavorite, advancedFilters]);
+  }, [exercises, debouncedSearchTerm, activeFilter, isFavorite, selectedQuickRegion, advancedFilters]);
 
   // Agrupamento de exercícios por categoria para o modo compacto
   const groupedByCategory = useMemo(() => {
@@ -1017,6 +1057,18 @@ export function ExerciseLibrary({
                 </Button>
               </div>
 
+              {/* Calculadora 1RM / Ferramentas */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 px-2.5 rounded-xl border-border/80 text-muted-foreground hover:text-brand-blue gap-1.5 text-xs font-medium"
+                onClick={() => setShowCalculatorModal(true)}
+                title="Calculadora Clínica de Carga e 1RM"
+              >
+                <Calculator className="h-3.5 w-3.5 text-brand-blue" />
+                <span className="hidden lg:inline font-semibold">Calculadora 1RM</span>
+              </Button>
+
               {/* Wger / Tool Menu */}
               <Button
                 variant="outline"
@@ -1031,7 +1083,14 @@ export function ExerciseLibrary({
             </div>
           </div>
 
-          {/* Row 2: Advanced Category Dropdowns & Active Tags */}
+          {/* Row 2: Seletor Anatômico Rápido por Articulação */}
+          <BodyRegionQuickSelector
+            selectedRegionId={selectedQuickRegion}
+            onSelectRegion={(reg) => setSelectedQuickRegion(reg.id)}
+            regionCounts={regionCounts}
+          />
+
+          {/* Row 3: Advanced Category Dropdowns & Active Tags */}
           <ExerciseFiltersPanel
             filters={advancedFilters}
             onFiltersChange={setAdvancedFilters}
@@ -1329,6 +1388,18 @@ export function ExerciseLibrary({
               <span>Criar Template</span>
             </Button>
 
+            {selectedExercises.length >= 2 && selectedExercises.length <= 3 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 px-3 rounded-xl border-brand-blue/60 text-brand-blue bg-brand-blue/5 text-xs font-bold gap-1.5 hover:bg-brand-blue/10"
+                onClick={() => setShowComparisonModal(true)}
+              >
+                <Scale className="h-3.5 w-3.5" />
+                <span>Comparar ({selectedExercises.length})</span>
+              </Button>
+            )}
+
             {selectedExercises.length >= 2 && (
               <Button
                 variant="outline"
@@ -1354,6 +1425,21 @@ export function ExerciseLibrary({
           </div>
         </div>
       )}
+
+      {/* Clinical Load Calculator Modal */}
+      <ClinicalLoadCalculatorModal
+        open={showCalculatorModal}
+        onOpenChange={setShowCalculatorModal}
+      />
+
+      {/* Exercise Comparison Modal */}
+      <ExerciseComparisonModal
+        open={showComparisonModal}
+        onOpenChange={setShowComparisonModal}
+        exercises={exercises.filter((e) => selectedExercises.includes(e.id))}
+        onRemoveExercise={(id) => toggleSelection(id)}
+        onPrescribeExercise={(ex) => onSelectExercise && onSelectExercise(ex)}
+      />
     </div>
   );
 }

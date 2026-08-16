@@ -15,7 +15,7 @@
     "test:integration": "vitest run --project integration",
     "test:watch": "vitest",
     "ai:eval": "npx tsx src/lib/ai/evaluation/evalRunner.ts",
-    "types": "tsc --emitDeclarationOnly --declaration --outDir dist-types -p tsconfig.json",
+    "types": "tsc --noEmit",
     "container:push": "wrangler containers build ./containers/biomechanics-pose/Dockerfile --tag fisioflow-biomechanics-pose --push"
   },
   "dependencies": {

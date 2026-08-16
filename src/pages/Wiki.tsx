@@ -71,6 +71,7 @@ import { KnowledgeArticleDialog } from "@/features/wiki/components/KnowledgeArti
 import { PhysioDictionaryView } from "@/features/wiki/components/PhysioDictionaryView";
 import { AIHubView } from "@/features/wiki/components/AIHubView";
 import { ScientificPapersView } from "@/components/wiki/ScientificPapersView";
+import { JournalClubView } from "@/features/wiki/components/JournalClubView";
 import { WikiCurationQueue } from "@/features/wiki/components/WikiCurationQueue";
 import { useWikiCurationCapabilities } from "@/hooks/wiki/useWikiCuration";
 import { bilingualFilter } from "@/lib/utils/bilingualSearch";
@@ -91,6 +92,7 @@ const WIKI_VIEWS = [
   "dictionary",
   "ai-hub",
   "papers",
+  "journal-club",
   "curation",
 ] as const;
 type WikiView = (typeof WIKI_VIEWS)[number] | "page";
@@ -640,6 +642,7 @@ export default function WikiPage() {
         onDictionarySelect={() => handleViewSelect("dictionary")}
         onAIHubSelect={() => handleViewSelect("ai-hub")}
         onPapersSelect={() => handleViewSelect("papers")}
+        onJournalClubSelect={() => handleViewSelect("journal-club")}
         onCurationSelect={() => handleViewSelect("curation")}
         showCuration={canManageWikiLibrary}
         onTagSelect={handleTagSelect}
@@ -686,6 +689,10 @@ export default function WikiPage() {
         ) : activeView === "papers" ? (
           <div className="animate-in slide-in-from-bottom-4 duration-500">
             <ScientificPapersView />
+          </div>
+        ) : activeView === "journal-club" ? (
+          <div className="animate-in slide-in-from-bottom-4 duration-500">
+            <JournalClubView />
           </div>
         ) : activeView === "curation" ? (
           <div className="min-w-0 animate-in slide-in-from-bottom-4 duration-500">

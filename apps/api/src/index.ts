@@ -145,6 +145,8 @@ import { aiInsightsRoutes } from "./routes/ai-insights";
 import { lgpdRoutes } from "./routes/lgpd";
 import { importRoutes } from "./routes/import";
 import { postDischargeReactivationRoutes } from "./routes/postDischargeReactivation";
+import { journalClubRoutes } from "./routes/journalClub";
+import { clinicalMcpRoutes } from "./mcp/clinicalMcpAgent";
 import { verifyToken } from "./lib/auth";
 import { getRawSql } from "./lib/db";
 import { routeAgentRequest } from "agents";
@@ -455,6 +457,8 @@ const apiRoutes = [
   ["/api/briefing", briefingRoutes],
   ["/api/benchmark", marketBenchmarkRoutes],
   ["/api/churn-prediction", churnPredictionRoutes],
+  ["/api/journal-club", journalClubRoutes],
+  ["/api/mcp", clinicalMcpRoutes],
 ] as const;
 
 apiRoutes.forEach(([path, router]) => {

@@ -18,6 +18,7 @@ import {
   Activity,
   BookOpen,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -91,6 +92,7 @@ interface WikiTopNavProps {
     | "knowledge-hub"
     | "ai-hub"
     | "papers"
+    | "journal-club"
     | "dictionary"
     | "curation"
     | "page";
@@ -104,6 +106,7 @@ interface WikiTopNavProps {
   onDictionarySelect?: () => void;
   onAIHubSelect?: () => void;
   onPapersSelect?: () => void;
+  onJournalClubSelect?: () => void;
   onCurationSelect?: () => void;
   showCuration?: boolean;
   onTagSelect?: (tag: string) => void;
@@ -119,6 +122,7 @@ export function WikiTopNav({
   onDictionarySelect,
   onAIHubSelect,
   onPapersSelect,
+  onJournalClubSelect,
   onCurationSelect,
   showCuration = false,
   onTagSelect,
@@ -302,6 +306,28 @@ export function WikiTopNav({
               )}
             >
               Artigos
+            </span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "gap-2 rounded-xl font-display font-bold transition-colors",
+              activeView === "journal-club"
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+            onClick={onJournalClubSelect}
+            aria-label="Journal Club"
+            aria-current={activeView === "journal-club" ? "page" : undefined}
+          >
+            <Users className="h-4 w-4 text-blue-600" />
+            <span
+              className={cn(
+                activeView === "journal-club" ? "inline" : "hidden sm:inline",
+              )}
+            >
+              Journal Club
             </span>
           </Button>
           <Button
