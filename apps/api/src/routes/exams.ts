@@ -127,4 +127,54 @@ app.delete("/:id/files/:fileId", requireAuth, async (c) => {
   return c.json({ ok: true, file_path: check.rows[0].file_path });
 });
 
+app.post("/:id/files/:fileId/ocr", requireAuth, async (c) => {
+  try {
+    const user = c.get("user");
+    const pool = await createPool(c.env);
+    const { id, fileId } = c.req.param();
+
+    const fileRes = await pool.query(
+      `SELECT f.* FROM patient_exam_files f
+       JOIN patient_exams e ON e.id = f.exam_id
+       WHERE f.id = $1 AND e.id = $2 AND e.organization_id = $3`,
+      [fileId, id, user.organizationId],
+    );
+    if (!fileRes.rows.length) return c.json({ error: "Arquivo não encontrado" }, 404);
+
+    const file = fileRes.rows[0];
+    if (!c.env.EXAMS_BUCKET) {
+      return c.json({ error: "Storage de exames indisponível" }, 500);
+    }
+
+    const obj = await c.env.EXAMS_BUCKET.get(file.file_path);
+    if (!obj) return c.json({ error: "Arquivo não encontrado no storage R2" }, 404);
+
+    const arrayBuffer = await obj.arrayBuffer();
+    const buffer = new Uint8Array(arrayBuffer);
+
+    const { processExamOCR } = await import("../services/ocrService");
+    const ocrResult = await processExamOCR(c.env, buffer);
+
+    if (ocrResult.summary || ocrResult.extractedText) {
+      const summaryText = ocrResult.summary || ocrResult.extractedText.slice(0, 500);
+      await pool.query(
+        `UPDATE patient_exams 
+         SET description = CASE 
+           WHEN description IS NULL OR description = '' THEN $1 
+           ELSE description || E'\n\n[OCR Automático]: ' || $1 
+         END,
+         updated_at = NOW()
+         WHERE id = $2 AND organization_id = $3`,
+        [summaryText, id, user.organizationId],
+      );
+    }
+
+    return c.json({ data: ocrResult });
+  } catch (error: any) {
+    console.error("[Exams OCR] Error processing OCR:", error);
+    return c.json({ error: error?.message || "Erro ao processar OCR do exame" }, 500);
+  }
+});
+
 export { app as examsRoutes };
+

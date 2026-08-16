@@ -66,6 +66,11 @@ import {
   EvolutionConflictModal,
   type EvolutionConflictData,
 } from '@/components/evolution/EvolutionConflictModal';
+import { DefensibleAlertModal } from '@/components/evolution/DefensibleAlertModal';
+import {
+  validateDefensibleDocumentation,
+  type DefensibleValidationResult,
+} from '@/lib/evolution/defensibleValidator';
 
 import type { EvolutionTab } from '@/hooks/evolution/useEvolutionDataOptimized';
 
@@ -155,6 +160,8 @@ const PatientEvolution = () => {
   const [surgeryModalOpen, setSurgeryModalOpen] = useState(false);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [soapSummaryOpen, setSoapSummaryOpen] = useState(false);
+  const [defensibleModalOpen, setDefensibleModalOpen] = useState(false);
+  const [defensibleValidation, setDefensibleValidation] = useState<DefensibleValidationResult | null>(null);
 
   // Persistência local do rascunho (sobrevive a reload/fechar aba)
   const draft = useEvolutionDraft<EvolutionV2Data>({
@@ -782,6 +789,21 @@ const PatientEvolution = () => {
     }
   };
 
+  const handleCompleteWithValidation = () => {
+    const validation = validateDefensibleDocumentation({
+      freeText: stripHtml(state.evolutionData.observacao || ''),
+      painLevel: state.evolutionData.painScale,
+      conducts: state.evolutionData.procedures,
+    });
+
+    if (!validation.isDefensible && validation.warnings.length > 0) {
+      setDefensibleValidation(validation);
+      setDefensibleModalOpen(true);
+    } else {
+      handlers.handleCompleteSession();
+    }
+  };
+
   return (
     <PageLayout compactHeader fullWidth noPadding className="h-screen overflow-hidden">
       <ComponentErrorBoundary componentName="PatientEvolution">
@@ -792,7 +814,7 @@ const PatientEvolution = () => {
             evolutionStats={evolutionStats}
             treatmentDuration={treatmentDuration}
             sessionNumber={sessionNumber}
-            onComplete={handlers.handleCompleteSession}
+            onComplete={handleCompleteWithValidation}
             isSaving={handlers.isSaving}
             isCompleting={handlers.isCompleting}
             autoSaveEnabled={state.autoSaveEnabled}
@@ -1052,6 +1074,17 @@ const PatientEvolution = () => {
               />
             </>
           ) : null}
+          {defensibleValidation && (
+            <DefensibleAlertModal
+              open={defensibleModalOpen}
+              onOpenChange={setDefensibleModalOpen}
+              validation={defensibleValidation}
+              onConfirmSave={() => {
+                setDefensibleModalOpen(false);
+                handlers.handleCompleteSession();
+              }}
+            />
+          )}
         </div>
       </ComponentErrorBoundary>
     </PageLayout>

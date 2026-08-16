@@ -697,30 +697,29 @@ export default function BoardsPage() {
 
     if (!isActiveCard) return;
 
-    // Dropping a card over another card
-    if (isActiveCard && isOverCard) {
-      setCards((prev) => {
-        const activeIndex = prev.findIndex((t) => t.id === activeId);
-        const overIndex = prev.findIndex((t) => t.id === overId);
+    // Dropping a card over another card or column (optimistic update in query data)
+    if (isOverCard || isOverColumn) {
+      const destCol = isOverColumn ? overId.toString() : over.data.current?.card?.columnId;
+      if (destCol) {
+        queryClient.setQueryData(["tarefas", activeTab], (oldData: any) => {
+          if (!oldData?.data) return oldData;
+          const oldList: any[] = oldData.data;
+          const activeIndex = oldList.findIndex((t) => t.id === activeId);
+          if (activeIndex === -1) return oldData;
 
-        if (prev[activeIndex].columnId !== prev[overIndex].columnId) {
-          const updatedCards = [...prev];
-          updatedCards[activeIndex].columnId = prev[overIndex].columnId;
-          return arrayMove(updatedCards, activeIndex, overIndex);
-        }
+          const updatedList = [...oldList];
+          updatedList[activeIndex] = { ...updatedList[activeIndex], column_id: destCol };
 
-        return arrayMove(prev, activeIndex, overIndex);
-      });
-    }
+          if (isOverCard) {
+            const overIndex = oldList.findIndex((t) => t.id === overId);
+            if (overIndex !== -1) {
+              return { ...oldData, data: arrayMove(updatedList, activeIndex, overIndex) };
+            }
+          }
 
-    // Dropping a card over an empty column
-    if (isActiveCard && isOverColumn) {
-      setCards((prev) => {
-        const activeIndex = prev.findIndex((t) => t.id === activeId);
-        const updatedCards = [...prev];
-        updatedCards[activeIndex].columnId = overId;
-        return arrayMove(updatedCards, activeIndex, activeIndex);
-      });
+          return { ...oldData, data: updatedList };
+        });
+      }
     }
   };
 
