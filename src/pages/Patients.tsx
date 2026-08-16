@@ -234,11 +234,12 @@ const Patients = () => {
 
   return (
     <PageLayout>
-      <PageContainer className="pb-20" data-testid="patients-page">
+      <PageContainer className="pt-0 pb-20" data-testid="patients-page">
         <PageHeader
           title="Gestão de Pacientes"
           subtitle="Visualize e gerencie a base clínica e operacional"
           icon={Users}
+          className="mb-3 pb-2.5"
           actions={
             <div className="flex items-center gap-2">
               <Button

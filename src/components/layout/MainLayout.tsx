@@ -265,8 +265,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
               noPadding
                 ? "pt-[60px] md:pt-0 pb-24 md:pb-0"
                 : compactPadding
-                  ? "p-2 xs:p-3 sm:p-3 md:p-4 pt-[60px] md:pt-4 pb-24 md:pb-4"
-                  : "p-3 xs:p-4 sm:p-6 md:p-8 pt-[60px] md:pt-8 pb-24 md:pb-8",
+                  ? "p-2 sm:p-3 md:p-4 pt-[60px] md:pt-2 pb-20 md:pb-4"
+                  : "p-3 sm:p-4 md:p-6 pt-[60px] md:pt-3 pb-20 md:pb-6",
             )}
           >
             <div

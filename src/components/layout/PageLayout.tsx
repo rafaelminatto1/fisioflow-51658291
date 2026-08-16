@@ -20,7 +20,7 @@ export function PageLayout({
   children,
   showBreadcrumbs = true,
   showFooter: _showFooter = true,
-  compactHeader = false,
+  compactHeader = true,
   fullWidth = false,
   noPadding = false,
   hideDefaultHeader = false,

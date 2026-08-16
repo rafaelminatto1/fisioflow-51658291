@@ -245,20 +245,18 @@ export default function ClinicalTestsLibrary() {
   };
 
   return (
-    <PageLayout>
-      <PageContainer>
-        <div className="-mx-2 min-h-screen bg-background text-foreground xs:-mx-4 md:mx-0">
-          <main className="px-3 pb-24 pt-2 sm:px-4">
-            <div className="space-y-4">
-              <header className="flex flex-col gap-3 border-b border-slate-200/80 pb-3 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl flex items-center gap-2">
-                    Biblioteca de Testes
-                    <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                      {catalogStats.total} testes
-                    </span>
-                  </h1>
-                </div>
+    <PageLayout fullWidth compactHeader>
+      <PageContainer maxWidth="full" className="pt-0 px-2 sm:px-4 md:px-6 pb-6">
+        <div className="space-y-4">
+          <header className="flex flex-col gap-2 border-b border-slate-200/80 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl flex items-center gap-2">
+                Biblioteca de Testes
+                <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                  {catalogStats.total} testes
+                </span>
+              </h1>
+            </div>
 
                 <Button
                   onClick={handleCreateNew}
@@ -396,7 +394,6 @@ export default function ClinicalTestsLibrary() {
                 </div>
               )}
             </div>
-          </main>
 
           <ClinicalTestDetailsModal
             test={selectedTest}
@@ -433,7 +430,6 @@ export default function ClinicalTestsLibrary() {
             testName={selectedTest?.name}
             onConfirm={confirmAddToProtocol}
           />
-        </div>
       </PageContainer>
     </PageLayout>
   );

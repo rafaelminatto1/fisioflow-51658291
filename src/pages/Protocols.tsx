@@ -452,11 +452,12 @@ export default function Protocols() {
 
   return (
     <PageLayout fullWidth compactHeader>
-      <PageContainer maxWidth="full">
+      <PageContainer maxWidth="full" className="pt-0 px-2 sm:px-4 md:px-6 pb-6">
         <PageHeader
           title="Protocolos"
           subtitle="Diretrizes clínicas, progressões e marcos funcionais em uma área dedicada."
           icon={Layers}
+          className="mb-3 pb-2.5"
           actions={
             <Button
               className="h-10 rounded-xl bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90"
