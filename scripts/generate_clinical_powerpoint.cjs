@@ -11,10 +11,10 @@ async function generatePowerPoint() {
   pptx.title = 'FisioFlow — Guia Clínico e Operacional para Fisioterapeutas';
 
   const screenshotsDir = path.resolve(__dirname, '../screenshots');
-  const imgIACentral = path.join(screenshotsDir, 'final_ia_central.png');
-  const imgWiki = path.join(screenshotsDir, 'final_wiki_evidence.png');
-  const imgJournalClub = path.join(screenshotsDir, 'final_wiki_journal_club.png');
-  const imgExercises = path.join(screenshotsDir, 'final_exercises_library.png');
+  const imgIACentral = path.join(screenshotsDir, 'rich_screen_1_ia.png');
+  const imgWiki = path.join(screenshotsDir, 'rich_screen_2_protocol_modal.png');
+  const imgJournalClub = path.join(screenshotsDir, 'rich_screen_3_journal_club.png');
+  const imgExercises = path.join(screenshotsDir, 'rich_screen_4_calc_1rm.png');
 
   // Cores
   const C_NAVY = '0F172A';
@@ -33,25 +33,21 @@ async function generatePowerPoint() {
     const slide = pptx.addSlide();
     slide.background = { color: C_NAVY };
 
-    // Badge Top
     slide.addText('FISIOFLOW CLINICAL INTELLIGENCE PLATFORM • EDIÇÃO CLÍNICA 2026', {
       x: 0.8, y: 0.8, w: 11.5, h: 0.4,
       fontSize: 11, fontFace: 'Segoe UI', color: '38BDF8', bold: true
     });
 
-    // Título Principal
     slide.addText('Guia Prático e Operacional para a Equipe de Fisioterapia', {
       x: 0.8, y: 1.3, w: 11.5, h: 1.3,
       fontSize: 28, fontFace: 'Segoe UI', color: C_WHITE, bold: true
     });
 
-    // Subtítulo
-    slide.addText('Como utilizar a busca científica, calculadoras de carga, consensos do Journal Club e a comunicação empática com o paciente no dia a dia do consultório.', {
+    slide.addText('Como utilizar a busca científica, calculadoras de carga 1RM, consensos do Journal Club e a comunicação empática com o paciente no dia a dia do consultório.', {
       x: 0.8, y: 2.7, w: 10.5, h: 0.8,
       fontSize: 14, fontFace: 'Segoe UI', color: '94A3B8'
     });
 
-    // 4 Pilares (Cards)
     const pillars = [
       { num: '01', title: 'Busca Científica', desc: 'Evidências no ponto de atendimento em segundos.' },
       { num: '02', title: 'Dosagem 1RM', desc: 'Cálculo de sobrecarga e intensidade segura.' },
@@ -79,7 +75,6 @@ async function generatePowerPoint() {
       });
     });
 
-    // Rodapé
     slide.addText('Clínica Mooca Fisio • São Paulo - SP | Uso Exclusivo da Equipe', {
       x: 0.8, y: 6.7, w: 11.5, h: 0.3,
       fontSize: 9, fontFace: 'Segoe UI', color: '64748B'
@@ -161,9 +156,9 @@ async function generatePowerPoint() {
     }
 
     const steps = [
-      { num: '1', title: 'Buscar Patologia ou Região', desc: 'Digite o diagnóstico clínico (ex: "Tendinopatia Patelar") para acessar ensaios clínicos.' },
-      { num: '2', title: 'Botão "Traduzir em Protocolo"', desc: 'Cria automaticamente um plano em 3 fases (Aguda, Subaguda, Retorno ao Esporte).' },
-      { num: '3', title: 'Botão "Cartilha do Paciente"', desc: 'Gera texto educativo acolhedor desmistificando a dor para envio no WhatsApp.' }
+      { num: '1', title: 'Buscar Patologia ou Região', desc: 'Digite o diagnóstico clínico (ex: "Lombalgia Crônica") para acessar ensaios clínicos.' },
+      { num: '2', title: 'Botão "Traduzir em Protocolo"', desc: 'Abre o assistente inteligente para definir público-alvo e foco terapêutico.' },
+      { num: '3', title: 'Gerar Protocolo Estruturado', desc: 'Cria o plano de 3 fases (Analgesia, HSR e Funcional) com 1 clique.' }
     ];
 
     steps.forEach((s, idx) => {
@@ -270,58 +265,47 @@ async function generatePowerPoint() {
     if (fs.existsSync(imgExercises)) {
       slide.addImage({
         path: imgExercises,
-        x: 0.8, y: 1.4, w: 5.8, h: 4.5
+        x: 0.8, y: 1.4, w: 7.2, h: 4.5
       });
     }
 
-    const tableData = [
-      [
-        { text: 'Objetivo Clínico', options: { bold: true, fill: { color: '1E293B' }, color: C_WHITE } },
-        { text: '% 1RM', options: { bold: true, fill: { color: '1E293B' }, color: C_WHITE } },
-        { text: 'Séries / Reps', options: { bold: true, fill: { color: '1E293B' }, color: C_WHITE } },
-        { text: 'Indicação', options: { bold: true, fill: { color: '1E293B' }, color: C_WHITE } }
-      ],
-      [
-        { text: 'Isometria Analgésica', options: { bold: true, fill: { color: 'E0F2FE' }, color: C_BLUE_DARK } },
-        { text: '65-70%', options: { bold: true } },
-        { text: '4-5x 45s' },
-        { text: 'Fase aguda / alívio da dor' }
-      ],
-      [
-        { text: 'Heavy Slow Resistance', options: { bold: true, fill: { color: 'DCFCE7' }, color: '15803D' } },
-        { text: '75-85%', options: { bold: true } },
-        { text: '3-4x 6-8r (3s/3s)' },
-        { text: 'Remodelamento de colágeno' }
-      ],
-      [
-        { text: 'Fortalecimento Geral', options: { bold: true, fill: { color: 'FEF3C7' }, color: 'B45309' } },
-        { text: '65-80%', options: { bold: true } },
-        { text: '3x 10-12 reps' },
-        { text: 'Ganho de força muscular' }
-      ],
-      [
-        { text: 'Controle Motor', options: { bold: true, fill: { color: 'F1F5F9' }, color: '334155' } },
-        { text: '40-50%', options: { bold: true } },
-        { text: '2-3x 15-20 reps' },
-        { text: 'Equilíbrio e propriocepção' }
-      ]
+    const calcPoints = [
+      { num: '1', title: 'Estimativa de 1RM', desc: 'Calculada a partir de repetições submáximas (ex: 8 reps com 30kg → 1RM = 37.6kg).' },
+      { num: '2', title: 'Zonas Terapêuticas', desc: 'Isometria (24-28kg), HSR (28-32kg) e Força Geral (24-30kg) calculadas na hora.' },
+      { num: '3', title: 'Copiar Parâmetros', desc: 'Transfere séries, reps e tempos de sustentação diretamente para a evolução.' }
     ];
 
-    slide.addTable(tableData, {
-      x: 6.9, y: 1.4, w: 5.6, h: 3.5,
-      fontSize: 9.5, fontFace: 'Segoe UI',
-      border: { pt: 1, color: C_BORDER }
+    calcPoints.forEach((s, idx) => {
+      const stepY = 1.4 + idx * 1.5;
+      slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
+        x: 8.3, y: stepY, w: 4.2, h: 1.35,
+        fill: { color: C_WHITE }, line: { color: C_BORDER, width: 1 }, rectRadius: 0.08
+      });
+      slide.addShape(pptx.shapes.OVAL, {
+        x: 8.5, y: stepY + 0.15, w: 0.35, h: 0.35,
+        fill: { color: C_BLUE }, line: { color: C_BLUE }
+      });
+      slide.addText(s.num, {
+        x: 8.5, y: stepY + 0.15, w: 0.35, h: 0.35,
+        fontSize: 10, color: C_WHITE, bold: true, align: 'center', valign: 'middle'
+      });
+      slide.addText(s.title, {
+        x: 8.95, y: stepY + 0.15, w: 3.4, h: 0.35,
+        fontSize: 12, color: C_NAVY, bold: true
+      });
+      slide.addText(s.desc, {
+        x: 8.5, y: stepY + 0.55, w: 3.85, h: 0.7,
+        fontSize: 10, color: C_MUTED
+      });
     });
 
     slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
-      x: 6.9, y: 5.1, w: 5.6, h: 1.7,
-      fill: { color: C_WHITE }, line: { color: C_BORDER, width: 1 }, rectRadius: 0.08
+      x: 0.8, y: 6.1, w: 11.7, h: 0.7,
+      fill: { color: 'E0F2FE' }, line: { color: 'BAE6FD', width: 1 }, rectRadius: 0.05
     });
-    slide.addText('🏋️ Calculadora 1RM Integrada', {
-      x: 7.1, y: 5.25, w: 5.2, h: 0.3, fontSize: 11, color: C_NAVY, bold: true
-    });
-    slide.addText('Insira a carga utilizada em repetições submáximas (ex: 8 reps com 15kg). O FisioFlow calcula automaticamente a carga exata para cada objetivo terapêutico.', {
-      x: 7.1, y: 5.6, w: 5.2, h: 1.1, fontSize: 9.5, color: C_MUTED
+    slide.addText('🏋️ Precisão Clínica: Elimina o "achismo" na dosagem de exercícios com base no peso corporal e teste de carga submáxima.', {
+      x: 1.0, y: 6.2, w: 11.3, h: 0.5,
+      fontSize: 10, color: C_BLUE_DARK, bold: true
     });
   }
 
@@ -335,7 +319,6 @@ async function generatePowerPoint() {
     slide.addText('05. ADESÃO E EXPERIÊNCIA DO PACIENTE', { x: 0.8, y: 0.4, w: 5.0, h: 0.3, fontSize: 10, color: C_BLUE, bold: true });
     slide.addText('Comunicação Empática no WhatsApp & Boas Práticas', { x: 0.8, y: 0.7, w: 10.0, h: 0.5, fontSize: 20, color: C_NAVY, bold: true });
 
-    // Card 1 WhatsApp
     slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
       x: 0.8, y: 1.4, w: 5.6, h: 2.5,
       fill: { color: 'F0FDF4' }, line: { color: '22C55E', width: 1.5 }, rectRadius: 0.08
@@ -347,7 +330,6 @@ async function generatePowerPoint() {
       x: 1.0, y: 1.95, w: 5.2, h: 1.8, fontSize: 10, color: '14532D', italic: true
     });
 
-    // Card 2 WhatsApp
     slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
       x: 0.8, y: 4.1, w: 5.6, h: 2.7,
       fill: { color: 'F0FDF4' }, line: { color: '22C55E', width: 1.5 }, rectRadius: 0.08
@@ -359,7 +341,6 @@ async function generatePowerPoint() {
       x: 1.0, y: 4.65, w: 5.2, h: 2.0, fontSize: 10, color: '14532D', italic: true
     });
 
-    // Checklist à Direita
     slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
       x: 6.8, y: 1.4, w: 5.7, h: 5.4,
       fill: { color: C_WHITE }, line: { color: C_BORDER, width: 1 }, rectRadius: 0.08
@@ -385,8 +366,14 @@ async function generatePowerPoint() {
   }
 
   const outputPath = path.resolve(__dirname, '../FisioFlow_Apresentacao_Clinica_Equipe.pptx');
-  await pptx.writeFile({ fileName: outputPath });
-  console.log(`Apresentação PowerPoint gerada com sucesso: ${outputPath}`);
+  try {
+    await pptx.writeFile({ fileName: outputPath });
+    console.log(`Apresentação PowerPoint gerada com sucesso: ${outputPath}`);
+  } catch (err) {
+    const altPath = path.resolve(__dirname, '../FisioFlow_Apresentacao_Clinica_Equipe_Nova.pptx');
+    await pptx.writeFile({ fileName: altPath });
+    console.log(`Apresentação PowerPoint gerada com sucesso (nome alternativo): ${altPath}`);
+  }
 }
 
 generatePowerPoint().catch(err => {

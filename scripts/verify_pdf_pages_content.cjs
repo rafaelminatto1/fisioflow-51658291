@@ -8,7 +8,12 @@ async function verify() {
     fs.mkdirSync(screenshotsDir, { recursive: true });
   }
 
-  // Lê o script do PDF e renderiza o HTML para checar visualmente
+  const screenshotsRoot = path.resolve(__dirname, '../screenshots');
+  function getB64(file) {
+    const p = path.join(screenshotsRoot, file);
+    return fs.existsSync(p) ? `data:image/png;base64,${fs.readFileSync(p).toString('base64')}` : '';
+  }
+
   const scriptContent = fs.readFileSync(path.resolve(__dirname, 'generate_mcp_clinical_pdf.cjs'), 'utf-8');
   const htmlMatch = scriptContent.match(/const htmlContent = `([\s\S]+?)`;/);
   if (!htmlMatch) {
@@ -16,22 +21,16 @@ async function verify() {
     return;
   }
 
-  // Gera interpolação simples
-  const screenshotsRoot = path.resolve(__dirname, '../screenshots');
-  function getB64(file) {
-    const p = path.join(screenshotsRoot, file);
-    return fs.existsSync(p) ? `data:image/png;base64,${fs.readFileSync(p).toString('base64')}` : '';
-  }
-
   let html = htmlMatch[1]
-    .replace('${imgExercises}', getB64('final_exercises_library.png'))
-    .replace('${imgWiki}', getB64('final_wiki_evidence.png'))
-    .replace('${imgJournalClub}', getB64('final_wiki_journal_club.png'))
-    .replace('${imgIACentral}', getB64('final_ia_central.png'));
+    .replace('${imgExercises}', getB64('rich_screen_4_calc_1rm.png'))
+    .replace('${imgWiki}', getB64('rich_screen_2_protocol_modal.png'))
+    .replace('${imgJournalClub}', getB64('rich_screen_3_journal_club.png'))
+    .replace('${imgIACentral}', getB64('rich_screen_1_ia.png'));
 
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1200, height: 1600 } });
   await page.setContent(html, { waitUntil: 'load' });
+  await page.waitForTimeout(1000);
 
   const pages = await page.$$('.page');
   console.log(`Encontradas ${pages.length} páginas para verificação.`);
@@ -44,7 +43,7 @@ async function verify() {
   }
 
   await browser.close();
-  console.log('Verificação visual concluída!');
+  console.log('Verificação visual concluída com sucesso!');
 }
 
 verify().catch(console.error);
