@@ -111,22 +111,39 @@ export function JournalClubView() {
   const [newMeetingLink, setNewMeetingLink] = useState("");
 
   // Fetch Sessions
-  const { data: sessions = [], isLoading: isLoadingSessions } = useQuery<JournalClubSession[]>({
+  const { data: rawSessions = [], isLoading: isLoadingSessions } = useQuery<any>({
     queryKey: ["journal-club-sessions"],
     queryFn: async () => {
-      const res = await request<{ data: JournalClubSession[] }>("/api/journal-club/sessions");
-      return res.data || [];
+      try {
+        const res = await request<any>("/api/journal-club/sessions");
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.data?.rows)) return res.data.rows;
+        return [];
+      } catch {
+        return [];
+      }
     },
   });
 
   // Fetch Guidelines
-  const { data: guidelines = [] } = useQuery<ClinicalGuideline[]>({
+  const { data: rawGuidelines = [] } = useQuery<any>({
     queryKey: ["clinical-consensus-guidelines"],
     queryFn: async () => {
-      const res = await request<{ data: ClinicalGuideline[] }>("/api/journal-club/guidelines");
-      return res.data || [];
+      try {
+        const res = await request<any>("/api/journal-club/guidelines");
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.data?.rows)) return res.data.rows;
+        return [];
+      } catch {
+        return [];
+      }
     },
   });
+
+  const sessions: JournalClubSession[] = Array.isArray(rawSessions) ? rawSessions : [];
+  const guidelines: ClinicalGuideline[] = Array.isArray(rawGuidelines) ? rawGuidelines : [];
 
   // Fetch Metrics
   const { data: metrics } = useQuery({

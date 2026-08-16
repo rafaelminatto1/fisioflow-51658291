@@ -189,7 +189,15 @@ export const enterpriseRoutes = (
       }
     />
     <Route
-      path="/wiki/:slug?"
+      path="/wiki"
+      element={
+        <ProtectedRoute>
+          <WikiWorkspacePage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/wiki/:slug"
       element={
         <ProtectedRoute>
           <WikiWorkspacePage />

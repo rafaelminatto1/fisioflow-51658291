@@ -71,7 +71,8 @@ app.get("/sessions", async (c) => {
     ORDER BY COALESCE(s.scheduled_date, s.created_at) DESC
   `);
 
-  return c.json({ data: rows });
+  const sessionList = (rows as any)?.rows ?? (Array.isArray(rows) ? rows : []);
+  return c.json({ data: sessionList });
 });
 
 // POST /api/journal-club/sessions
@@ -285,7 +286,8 @@ app.get("/guidelines", async (c) => {
     ORDER BY created_at DESC
   `);
 
-  return c.json({ data: rows });
+  const guidelineList = (rows as any)?.rows ?? (Array.isArray(rows) ? rows : []);
+  return c.json({ data: guidelineList });
 });
 
 // POST /api/journal-club/guidelines

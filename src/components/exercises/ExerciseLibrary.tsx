@@ -688,6 +688,7 @@ export function ExerciseLibrary({
   const [showComparisonModal, setShowComparisonModal] = useState<boolean>(false);
 
   const { exercises, loading, deleteExercise, mergeExercises, isDeleting } = useExercises();
+  const { isFavorite, toggleFavorite } = useExerciseFavorites();
 
   // Contagem dinâmica por região anatômica
   const regionCounts = useMemo(() => {
