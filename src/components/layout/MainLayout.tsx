@@ -3,7 +3,7 @@
  */
 
 import type React from "react";
-import { ChevronDown, LogOut, User, AlertTriangle } from "lucide-react";
+import { ChevronDown, LogOut, User, AlertTriangle, CalendarPlus } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { SkipLinks } from "@/components/accessibility/SkipLinks";
@@ -97,6 +97,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     }
   };
 
+  const handleOpenSchedule = () => {
+    if (location.pathname === "/agenda") {
+      window.dispatchEvent(new CustomEvent("open-new-appointment"));
+    } else {
+      navigate("/agenda?new=true");
+    }
+  };
+
   const displayName = getDisplayName();
   const initials = getInitials();
 
@@ -170,6 +178,17 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
+                    <Button
+                      onClick={handleOpenSchedule}
+                      size="sm"
+                      className="h-9 px-3.5 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                      title="Agendar atendimento"
+                      data-testid="header-agendar-btn"
+                    >
+                      <CalendarPlus className="w-4 h-4" />
+                      <span>Agendar</span>
+                    </Button>
+
                     <div className="relative">
                       <GlobalSearch />
                     </div>

@@ -1,0 +1,9 @@
+-- Down migration for 0182_performance_composite_indexes
+DROP INDEX IF EXISTS idx_patients_org_active_created;
+DROP INDEX IF EXISTS idx_patients_org_created;
+DROP INDEX IF EXISTS idx_appointments_org_patient_date_time;
+DROP INDEX IF EXISTS idx_appointments_org_date_time;
+DROP INDEX IF EXISTS idx_contacts_org_created;
+DROP INDEX IF EXISTS idx_contacts_org_nome;
+DROP INDEX IF EXISTS idx_wa_msgs_conv_dir_created;
+DROP INDEX IF EXISTS idx_wa_msgs_org_created;

@@ -172,6 +172,8 @@ export const patients = pgTable(
     index("idx_patients_org_user").on(table.organizationId, table.userId),
     index("idx_patients_cpf").on(table.cpf),
     index("idx_patients_org_full_name").on(table.organizationId, table.fullName),
+    index("idx_patients_org_active_created").on(table.organizationId, table.isActive, table.createdAt),
+    index("idx_patients_org_created").on(table.organizationId, table.createdAt),
     withOrganizationPolicy("patients", table.organizationId),
   ],
 );

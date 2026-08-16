@@ -114,6 +114,12 @@ export const waMessages = pgTable(
     index("idx_wa_msgs_contact_id").on(table.contactId),
     index("idx_wa_msgs_meta_message_id").on(table.metaMessageId),
     index("idx_wa_msgs_conv_created").on(table.conversationId, table.createdAt),
+    index("idx_wa_msgs_conv_dir_created").on(
+      table.conversationId,
+      table.direction,
+      table.createdAt,
+    ),
+    index("idx_wa_msgs_org_created").on(table.organizationId, table.createdAt),
     withOrganizationPolicy("wa_messages", table.organizationId),
   ],
 );

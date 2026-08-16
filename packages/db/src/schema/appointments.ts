@@ -140,6 +140,17 @@ export const appointments = pgTable(
     index("idx_appointments_org_therapist_date").on(table.organizationId, table.therapistId, table.date),
     index("idx_appointments_org_status").on(table.organizationId, table.status),
     index("idx_appointments_org_room").on(table.organizationId, table.roomId),
+    index("idx_appointments_org_patient_date_time").on(
+      table.organizationId,
+      table.patientId,
+      table.date,
+      table.startTime,
+    ),
+    index("idx_appointments_org_date_time").on(
+      table.organizationId,
+      table.date,
+      table.startTime,
+    ),
     withOrganizationPolicy("appointments", table.organizationId),
   ],
 );

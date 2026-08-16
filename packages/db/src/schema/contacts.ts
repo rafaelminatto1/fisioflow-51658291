@@ -93,6 +93,8 @@ export const contacts = pgTable(
     index("idx_contacts_org_owner").on(table.organizationId, table.ownerId),
     index("idx_contacts_org_temp").on(table.organizationId, table.scoreTemperature),
     index("idx_contacts_org_updated").on(table.organizationId, table.updatedAt),
+    index("idx_contacts_org_created").on(table.organizationId, table.createdAt),
+    index("idx_contacts_org_nome").on(table.organizationId, table.nome),
     check("contacts_score_range", sql`${table.score} BETWEEN 0 AND 100`),
     check(
       "contacts_temperature_values",

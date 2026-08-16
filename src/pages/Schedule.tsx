@@ -108,6 +108,23 @@ export default function Schedule() {
     }
   }, [appointments, actions, isLoading]);
 
+  useEffect(() => {
+    const handleOpenEvent = () => {
+      actions.handleCreateAppointment();
+    };
+    window.addEventListener('open-new-appointment', handleOpenEvent);
+    return () => window.removeEventListener('open-new-appointment', handleOpenEvent);
+  }, [actions]);
+
+  useEffect(() => {
+    if (searchParams.get('new') === 'true' || searchParams.get('new') === '1') {
+      actions.handleCreateAppointment();
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete('new');
+      setSearchParams(newParams, { replace: true });
+    }
+  }, [searchParams, actions, setSearchParams]);
+
   const handleDateChange = (date: Date) => {
     const newParams = new URLSearchParams(searchParams);
     newParams.set('date', toLocalYMD(date));
