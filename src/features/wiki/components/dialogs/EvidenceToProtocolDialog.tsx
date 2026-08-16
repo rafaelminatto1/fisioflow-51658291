@@ -23,6 +23,7 @@ import { Sparkles, Dumbbell, ShieldCheck, Copy, Check, Plus } from "lucide-react
 import { toast } from "sonner";
 import { request } from "@/api/v2/base";
 import { protocolsApi } from "@/api/v2";
+import { useExerciseProtocols } from "@/hooks/useExerciseProtocols";
 
 interface EvidenceToProtocolDialogProps {
   open: boolean;
@@ -42,7 +43,7 @@ export function EvidenceToProtocolDialog({
   onOpenChange,
   article,
 }: EvidenceToProtocolDialogProps) {
-  const { createProtocol } = useProtocols();
+  const { createProtocol } = useExerciseProtocols();
   const [targetPopulation, setTargetPopulation] = useState("adulto_geral");
   const [focusArea, setFocusArea] = useState("forca_hipertrofia");
   const [isGenerating, setIsGenerating] = useState(false);

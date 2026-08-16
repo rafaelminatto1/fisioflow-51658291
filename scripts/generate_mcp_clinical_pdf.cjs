@@ -273,7 +273,7 @@ async function generatePDF() {
 
       <h2>2. Central de Inteligência Clínica (Acesso Rápido)</h2>
       <div class="annotated-frame">
-        ${imgIACentral ? `<img class="annotated-img" src="${imgIACentral}" alt="Central de Inteligência" />` : ''}
+        <img class="annotated-img" src="${imgIACentral}" alt="Central de Inteligência" />
       </div>
 
       <div class="card-highlight">
@@ -309,7 +309,7 @@ async function generatePDF() {
       </p>
 
       <div class="annotated-frame">
-        ${imgWiki ? `<img class="annotated-img" src="${imgWiki}" alt="Wiki e Evidências" />` : ''}
+        <img class="annotated-img" src="${imgWiki}" alt="Wiki e Evidências" />
       </div>
 
       <div class="callout-list">
@@ -366,7 +366,7 @@ async function generatePDF() {
       </p>
 
       <div class="annotated-frame">
-        ${imgJournalClub ? `<img class="annotated-img" src="${imgJournalClub}" alt="Journal Club" />` : ''}
+        <img class="annotated-img" src="${imgJournalClub}" alt="Journal Club" />
       </div>
 
       <div class="callout-list">
@@ -423,7 +423,7 @@ async function generatePDF() {
       </p>
 
       <div class="annotated-frame">
-        ${imgExercises ? `<img class="annotated-img" src="${imgExercises}" alt="Biblioteca de Exercícios" />` : ''}
+        <img class="annotated-img" src="${imgExercises}" alt="Biblioteca de Exercícios" />
       </div>
 
       <div class="callout-list">
