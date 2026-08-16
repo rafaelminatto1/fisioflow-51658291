@@ -678,9 +678,19 @@ export function ExerciseLibrary({
   const [showMergeModal, setShowMergeModal] = useState(false);
 
   const { exercises, loading, deleteExercise, mergeExercises, isDeleting } = useExercises();
-  const { isFavorite, toggleFavorite } = useExerciseFavorites();
+  const [viewMode, setViewMode] = useState<"grid" | "list" | "compact">(() => {
+    if (typeof window !== "undefined") {
+      return (localStorage.getItem("fisioflow_exercise_view_mode") as "grid" | "list" | "compact") || "grid";
+    }
+    return "grid";
+  });
 
-  const [viewMode, setViewMode] = useState<"grid" | "list" | "compact">("grid");
+  const handleViewModeChange = (mode: "grid" | "list" | "compact") => {
+    setViewMode(mode);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("fisioflow_exercise_view_mode", mode);
+    }
+  };
 
   const filteredExercises = useMemo(() => {
     const validExercises = exercises.filter(
@@ -982,7 +992,7 @@ export function ExerciseLibrary({
                   variant={viewMode === "grid" ? "secondary" : "ghost"}
                   size="icon"
                   className={cn("h-8 w-8 rounded-lg", viewMode === "grid" && "bg-muted font-bold text-brand-blue")}
-                  onClick={() => setViewMode("grid")}
+                  onClick={() => handleViewModeChange("grid")}
                   title="Visualização em Grade"
                 >
                   <LayoutGrid className="h-4 w-4" />
@@ -991,7 +1001,7 @@ export function ExerciseLibrary({
                   variant={viewMode === "list" ? "secondary" : "ghost"}
                   size="icon"
                   className={cn("h-8 w-8 rounded-lg", viewMode === "list" && "bg-muted font-bold text-brand-blue")}
-                  onClick={() => setViewMode("list")}
+                  onClick={() => handleViewModeChange("list")}
                   title="Visualização em Lista"
                 >
                   <List className="h-4 w-4" />
@@ -1000,7 +1010,7 @@ export function ExerciseLibrary({
                   variant={viewMode === "compact" ? "secondary" : "ghost"}
                   size="icon"
                   className={cn("h-8 w-8 rounded-lg", viewMode === "compact" && "bg-muted font-bold text-brand-blue")}
-                  onClick={() => setViewMode("compact")}
+                  onClick={() => handleViewModeChange("compact")}
                   title="Visualização Compacta"
                 >
                   <SlidersHorizontal className="h-4 w-4" />

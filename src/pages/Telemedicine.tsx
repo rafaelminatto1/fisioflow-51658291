@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { useTelemedicineRooms, useCreateTelemedicineRoom } from "@/hooks/useTelemedicine";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Video, Plus, Clock, Users, Play, Copy, Loader2, Calendar, PhoneCall } from "lucide-react";
+import { Video, Plus, Clock, Users, Play, Copy, Loader2, Calendar, PhoneCall, MessageCircle } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PatientHelpers } from "@/types";
@@ -43,6 +43,23 @@ const Telemedicine = () => {
 
   const { data: rooms, isLoading: roomsLoading } = useTelemedicineRooms();
   const createRoom = useCreateTelemedicineRoom();
+
+  const sendWhatsApp = (room: any) => {
+    const patientName = (room.patients as { name?: string } | null)?.name?.split(" ")[0] || "Paciente";
+    const roomUrl = `${window.location.origin}/telemedicine-room/${room.id}`;
+    const message = `Olá, ${patientName}! Segue o link para nossa teleconsulta na Mooca Fisio:\n\n${roomUrl}\n\nCódigo da sala: ${room.room_code || room.id.slice(0, 8)}\n\nBasta clicar no link no horário agendado. Até já!`;
+    const rawPhone = (room.patients as any)?.phone || (room.patient as any)?.phone || "";
+    const patientPhone = rawPhone.replace(/\D/g, "");
+
+    if (patientPhone && patientPhone.length >= 10) {
+      const formattedPhone = patientPhone.startsWith("55") ? patientPhone : `55${patientPhone}`;
+      window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`, "_blank");
+    } else {
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
+    }
+    toast.success("Abrindo WhatsApp...");
+  };
+
 
   // Fetch patients for selection
   const { data: patients } = useQuery({
@@ -309,7 +326,19 @@ const Telemedicine = () => {
                         <Button
                           size="icon"
                           variant="ghost"
+                          className="h-10 w-10 rounded-xl hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          title="Enviar convite por WhatsApp"
+                          aria-label="Enviar convite por WhatsApp"
+                          onClick={() => sendWhatsApp(room)}
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                        </Button>
+
+                        <Button
+                          size="icon"
+                          variant="ghost"
                           className="h-10 w-10 rounded-xl hover:bg-brand-blue/10 text-brand-blue"
+                          title="Copiar link da sala"
                           aria-label="Copiar link da sala"
                           onClick={() => copyRoomLink(room.id)}
                         >

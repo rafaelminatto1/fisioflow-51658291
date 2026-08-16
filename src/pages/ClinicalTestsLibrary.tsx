@@ -6,8 +6,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle,
-  ArrowRight,
   BookOpenCheck,
   Layers3,
   Plus,
@@ -341,9 +339,10 @@ export default function ClinicalTestsLibrary() {
                         />
                         <span className="relative z-10">{cluster.name}</span>
                         <span
-                          className={`relative z-10 text-[10px] px-2 py-0.5 rounded-full font-bold tracking-wide transition-colors ${active ? 'bg-white/20 text-white backdrop-blur-md' : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'}`}
+                          className={`relative z-10 text-[10px] px-2 py-0.5 rounded-full font-bold tracking-wide transition-colors ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'}`}
+                          title={`Critério diagnóstico: ${rule}`}
                         >
-                          {cluster.tests.length}
+                          {cluster.tests.length} • {rule}
                         </span>
                       </button>
                     );
