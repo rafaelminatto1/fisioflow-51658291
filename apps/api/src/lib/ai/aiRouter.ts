@@ -78,14 +78,20 @@ export class AIRouter {
     redactedLog = redactedEntities;
 
     const startTime = Date.now();
+    const providerOptions = {
+      organizationId,
+      taskType,
+      cacheTtl: taskType.includes("report") ? 7200 : 3600,
+    };
+
     try {
       if (provider === "google") {
-        const res = await runGemini(env, primaryModel, sanitizedPrompt);
+        const res = await runGemini(env, primaryModel, sanitizedPrompt, providerOptions);
         responseText = res.text;
         inputTokens = res.inputTokens;
         outputTokens = res.outputTokens;
       } else {
-        const res = await runWorkersAI(env, primaryModel, sanitizedPrompt);
+        const res = await runWorkersAI(env, primaryModel, sanitizedPrompt, providerOptions);
         responseText = res.text;
         inputTokens = res.inputTokens;
         outputTokens = res.outputTokens;
@@ -102,7 +108,7 @@ export class AIRouter {
           provider: fallbackProvider
         });
         
-        const res = await runWorkersAI(env, fallbackModel, fbSanitize.sanitizedPrompt);
+        const res = await runWorkersAI(env, fallbackModel, fbSanitize.sanitizedPrompt, providerOptions);
         provider = fallbackProvider; // update provider
         responseText = res.text;
         inputTokens = res.inputTokens;
