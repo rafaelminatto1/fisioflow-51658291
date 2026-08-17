@@ -193,6 +193,16 @@ export const useAppointmentForm = ({
     recurringConfig: RecurringConfig,
     ignoreCapacity: boolean = false,
   ) => {
+    // Sessão avulsa marcada como paga exige forma de pagamento registrada.
+    if (appointmentData.payment_status === "paid_single" && !appointmentData.payment_method) {
+      toast({
+        variant: "destructive",
+        title: "Forma de pagamento obrigatória",
+        description: "Selecione como o paciente pagou (PIX, dinheiro, débito ou crédito).",
+      });
+      return;
+    }
+
     const endTime = new Date(
       new Date(
         `${appointmentData.appointment_date}T${appointmentData.appointment_time}`,
@@ -225,6 +235,8 @@ export const useAppointmentForm = ({
       status: appointmentData.status as any,
       type: appointmentData.type,
       payment_status: dbPaymentStatus,
+      payment_amount:
+        dbPaymentStatus === "pending" ? null : (Number(appointmentData.payment_amount) || null),
       notes: String(appointmentData.notes || ""),
       session_type: (appointmentData.type === "Fisioterapia" ? "individual" : "group") as
         | "individual"
@@ -234,6 +246,10 @@ export const useAppointmentForm = ({
         appointmentData.payment_status === "paid_package"
           ? "package"
           : appointmentData.payment_method || null,
+      installments:
+        appointmentData.payment_method === "credito"
+          ? Math.min(Math.max(Number(appointmentData.installments) || 1, 1), 6)
+          : 1,
     };
 
     // Clean up keys with empty string values to avoid DB constraint issues

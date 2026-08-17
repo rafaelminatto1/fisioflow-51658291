@@ -73,11 +73,18 @@ fisioflow-next/
 apps/api/src/modules/
 ├── identity/
 ├── organizations/
+├── scheduling/
 └── patients/
 
 apps/web/src/features/
 ├── auth/
+├── schedule/
 └── patients/
 ```
+
+Por DEC-022 e DEC-031, a agenda da clínica inteira faz parte do primeiro slice:
+é a tela que abre logo após o login, sem passo de seleção de clínica. Por isso
+`scheduling/` e `schedule/` nascem junto de `patients/`, com tabela, policy RLS,
+endpoint e testes reais — não como casca vazia.
 
 No scaffold inicial, criar somente os módulos do primeiro slice. Biomecânica, wearables, Digital Twin, NFS-e e demais capacidades aprovadas ganham pastas quando suas ondas começarem. Grupos/turmas e DICOM/PACS nunca ganham pasta, placeholder ou abstração.

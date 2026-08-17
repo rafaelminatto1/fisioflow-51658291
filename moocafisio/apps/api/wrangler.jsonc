@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "moocafisio-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  // Hyperdrive aponta para os logins de RUNTIME (NOBYPASSRLS). Nunca para o
+  // owner nem para o migrator. Os IDs reais são preenchidos no provisionamento,
+  // que exige autorização explícita do proprietário.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE_STAFF",
+      "id": "<preencher-no-provisionamento>"
+    },
+    {
+      "binding": "HYPERDRIVE_AUTH",
+      "id": "<preencher-no-provisionamento>"
+    }
+  ]
+}

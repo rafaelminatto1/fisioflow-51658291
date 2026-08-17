@@ -1,0 +1,27 @@
+{
+  "name": "@moocafisio/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./openapi": "./openapi/openapi.yaml"
+  },
+  "scripts": {
+    "generate": "openapi-typescript openapi/openapi.yaml -o src/generated/schema.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.7.5",
+    "openapi-typescript": "^7.4.1",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.3"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@moocafisio/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./runtime": "./src/runtime/index.ts",
+    "./modules/identity": "./src/modules/identity/index.ts",
+    "./modules/organizations": "./src/modules/organizations/index.ts",
+    "./modules/patients": "./src/modules/patients/index.ts",
+    "./modules/scheduling": "./src/modules/scheduling/index.ts",
+    "./migrations": "./src/migrations.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.3"
+  }
+}

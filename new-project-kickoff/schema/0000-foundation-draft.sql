@@ -1,7 +1,12 @@
 -- FISIOFLOW NEXT — FOUNDATION DRAFT
 -- STATUS: DISCUSSION ONLY. DO NOT EXECUTE IN ANY DATABASE.
 -- Minimal F1 schema: identity context, memberships, patients, idempotency,
--- outbox/receipts and protected audit. It intentionally excludes agenda/episode.
+-- outbox/receipts and protected audit. It intentionally excludes episode.
+-- SUPERSEDED IN PART BY DEC-031 (2026-08-17): the agenda IS part of the first
+-- slice. The executable migration derived from this draft must also create
+-- app.appointments with its own RLS policies and grants, mirroring the
+-- app.patients tenant-read pattern. This draft is kept as the reviewed baseline
+-- for everything else and is still not executable as-is.
 
 BEGIN;
 

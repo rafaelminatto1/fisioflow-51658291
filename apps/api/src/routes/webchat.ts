@@ -529,52 +529,214 @@ app.get("/poll", pollRateLimit, async (c) => {
 // Widget embarcável (vanilla JS, sem dependências).
 app.get("/widget.js", (_c) => {
 	const js = `(function(){
-  var s=document.currentScript||document.querySelector('script[data-org]');
-  var ORG=(s&&s.getAttribute('data-org'))||window.FISIOFLOW_WEBCHAT_ORG;
-  var API=(s&&s.getAttribute('data-api'))||'https://api-pro.moocafisio.com.br';
-  var TITLE=(s&&s.getAttribute('data-title'))||'Fale com a Activity Fisioterapia';
-  if(!ORG){console.warn('[FisioFlow webchat] data-org ausente');return;}
-  var POS=(s&&s.getAttribute('data-position'))==='left'?'left:20px':'right:20px';
-  var BOT=(s&&s.getAttribute('data-bottom'))||'20';
-  var VID=localStorage.getItem('ff_webchat_vid')||(crypto.randomUUID?crypto.randomUUID():String(Date.now()));
-  localStorage.setItem('ff_webchat_vid',VID);
-  var last='1970-01-01T00:00:00Z',open=false,started=false,timer=null,seenIds=new Set();
-  var NAME=localStorage.getItem('ff_webchat_name')||'';
-  function greet(){var h;try{h=parseInt(new Intl.DateTimeFormat('pt-BR',{hour:'numeric',hour12:false,timeZone:'America/Sao_Paulo'}).format(new Date()),10);}catch(e){h=(new Date().getUTCHours()-3+24)%24;}var s=h>=5&&h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';return s+', tudo bem?\\nSou o Rafael da Activity Fisioterapia.\\nComo posso ajudar?';}
-  var side=(s&&s.getAttribute('data-position'))==='left'?'left:0':'right:0';
-  var c=document.createElement('div');c.id='fisioflow-webchat';c.style.cssText='position:fixed;'+POS+';bottom:'+BOT+'px;z-index:99999;font-family:system-ui,sans-serif'; // eslint-disable-line
-  c.innerHTML='<button id=ffb style="width:56px;height:56px;border:none;border-radius:50%;background:#1f7aec;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25)">💬</button>'+
-  '<div id=ffp style="position:absolute;bottom:68px;'+side+';display:none;flex-direction:column;width:330px;height:440px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)">'+
-  '<div style="background:#1f7aec;color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center"><span>'+TITLE+'</span><span id=ffc style="cursor:pointer;font-size:16px;opacity:0.85">✕</span></div>'+
-  '<div id=ffm style="flex:1;overflow-y:auto;padding:12px;background:#f6f7f9;font-size:14px"></div>'+
-  '<div style="display:flex;gap:6px;padding:10px;border-top:1px solid #eee;background:#fff">'+
-  '<input id=ffi placeholder="Escreva sua mensagem..." style="flex:1;border:1px solid #ddd;border-radius:8px;padding:9px;font-size:14px;outline:none">'+
-  '<button id=ffs style="border:none;background:#1f7aec;color:#fff;border-radius:8px;padding:0 14px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center">➤</button></div></div>';
+  var s = document.currentScript || document.querySelector('script[data-org]');
+  var ORG = (s && s.getAttribute('data-org')) || window.FISIOFLOW_WEBCHAT_ORG;
+  var API = (s && s.getAttribute('data-api')) || 'https://api-pro.moocafisio.com.br';
+  var TITLE = (s && s.getAttribute('data-title')) || 'Activity Fisioterapia';
+  if (!ORG) { console.warn('[FisioFlow webchat] data-org ausente'); return; }
+  var isLeft = (s && s.getAttribute('data-position')) === 'left';
+  var POS = isLeft ? 'left:20px' : 'right:20px';
+  var BOT = (s && s.getAttribute('data-bottom')) || '24';
+  var VID = localStorage.getItem('ff_webchat_vid') || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+  localStorage.setItem('ff_webchat_vid', VID);
+  var last = '1970-01-01T00:00:00Z', open = false, timer = null, seenIds = new Set();
+
+  function greet() {
+    var h;
+    try {
+      h = parseInt(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' }).format(new Date()), 10);
+    } catch(e) {
+      h = (new Date().getUTCHours() - 3 + 24) % 24;
+    }
+    var saudacao = h >= 5 && h < 12 ? 'bom dia' : h < 18 ? 'boa tarde' : 'boa noite';
+    return 'Olá, ' + saudacao + ', tudo bem?\\nSou o Rafael da Activity Fisioterapia\\nComo posso ajudar?';
+  }
+
+  var side = isLeft ? 'left:0' : 'right:0';
+  var c = document.createElement('div');
+  c.id = 'fisioflow-webchat';
+  c.style.cssText = 'position:fixed;' + POS + ';bottom:' + BOT + 'px;z-index:99999;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;';
+
+  c.innerHTML = 
+    '<button id="ffb" aria-label="Abrir chat" style="width:60px;height:60px;border:none;border-radius:50%;background:linear-gradient(135deg,#0077c8,#00a8ff);color:#fff;font-size:26px;cursor:pointer;box-shadow:0 8px 24px rgba(0,119,200,0.38);display:flex;align-items:center;justify-content:center;transition:transform .2s ease,box-shadow .2s ease;outline:none;">' +
+      '<svg id="ffb_icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>' +
+      '</svg>' +
+    '</button>' +
+    '<div id="ffp" style="position:absolute;bottom:74px;' + side + ';display:none;flex-direction:column;width:360px;height:510px;max-width:calc(100vw - 32px);max-height:calc(100vh - 100px);background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 20px 48px rgba(0,0,0,0.22);border:1px solid rgba(0,0,0,0.06);">' +
+      '<div style="background:linear-gradient(135deg,#0077c8 0%,#0095ff 100%);color:#fff;padding:14px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(0,119,200,0.2);">' +
+        '<div style="display:flex;align-items:center;gap:10px;">' +
+          '<div style="position:relative;width:38px;height:38px;border-radius:50%;background:#ffffff;display:flex;align-items:center;justify-content:center;color:#0077c8;font-weight:700;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.12);">' +
+            'RF' +
+            '<span style="position:absolute;bottom:0;right:0;width:10px;height:10px;background:#22c55e;border:2px solid #fff;border-radius:50%;"></span>' +
+          '</div>' +
+          '<div>' +
+            '<div style="font-size:15px;font-weight:700;line-height:1.2;">Rafael • ' + TITLE + '</div>' +
+            '<div style="font-size:11.5px;opacity:0.92;font-weight:400;display:flex;align-items:center;gap:4px;margin-top:2px;">' +
+              '<span>Online agora • Atendimento imediato</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<button id="ffc" aria-label="Fechar chat" style="background:rgba(255,255,255,0.18);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:background .2s;">✕</button>' +
+      '</div>' +
+      '<div id="ffm" style="flex:1;overflow-y:auto;padding:14px;background:#f8fafc;font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:10px;"></div>' +
+      '<div style="display:flex;flex-direction:column;padding:10px 12px;border-top:1px solid #e2e8f0;background:#fff;">' +
+        '<div style="display:flex;gap:8px;align-items:flex-end;">' +
+          '<textarea id="ffi" rows="1" placeholder="Escreva sua mensagem..." style="flex:1;border:1px solid #cbd5e1;border-radius:12px;padding:9px 12px;font-size:13.5px;font-family:inherit;outline:none;resize:none;max-height:100px;line-height:1.4;box-sizing:border-box;background:#fff;transition:border-color .15s;"></textarea>' +
+          '<button id="ffs" aria-label="Enviar" style="width:38px;height:38px;border:none;background:linear-gradient(135deg,#0077c8,#0095ff);color:#fff;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 3px 10px rgba(0,119,200,0.3);transition:transform .15s;">' +
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<line x1="22" y1="2" x2="11" y2="13"></line>' +
+              '<polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>' +
+            '</svg>' +
+          '</button>' +
+        '</div>' +
+        '<div style="font-size:10px;color:#94a3b8;margin-top:5px;text-align:center;user-select:none;">Pressione Enter para enviar • Shift + Enter para quebra de linha</div>' +
+      '</div>' +
+    '</div>';
+
   document.body.appendChild(c);
-  var p=c.querySelector('#ffp'),m=c.querySelector('#ffm'),i=c.querySelector('#ffi'),ffc=c.querySelector('#ffc');
-  function fmt(t){
-    if(!t)return'';
-    var reLink=new RegExp('\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)','g');
-    var res=t.replace(reLink,function(_,lbl,url){
-      return '___WA_BTN_START___'+url+'___WA_BTN_MID___'+lbl+'___WA_BTN_END___';
+
+  var p = c.querySelector('#ffp');
+  var m = c.querySelector('#ffm');
+  var i = c.querySelector('#ffi');
+  var ffc = c.querySelector('#ffc');
+  var ffb = c.querySelector('#ffb');
+  var typingElem = null;
+
+  ffb.onmouseover = function() { ffb.style.transform = 'scale(1.06)'; };
+  ffb.onmouseout = function() { ffb.style.transform = 'scale(1)'; };
+
+  function fmt(t) {
+    if (!t) return '';
+    var reLink = new RegExp('\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)', 'g');
+    var res = t.replace(reLink, function(_, lbl, url) {
+      return '___WA_BTN_START___' + url + '___WA_BTN_MID___' + lbl + '___WA_BTN_END___';
     });
-    var esc=res.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    esc=esc.replace(/___WA_BTN_START___(.*?)___WA_BTN_MID___(.*?)___WA_BTN_END___/g, function(_,url,lbl){
+    var esc = res.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    esc = esc.replace(/___WA_BTN_START___(.*?)___WA_BTN_MID___(.*?)___WA_BTN_END___/g, function(_, url, lbl) {
       var displayLbl = lbl.trim().indexOf('💬') === 0 ? lbl : '💬 ' + lbl;
-      return '<a href="'+url+'" target="_blank" rel="noopener" style="display:block;margin:8px 0 4px;padding:10px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:20px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.35);font-size:13px">'+displayLbl+'</a>';
+      return '<a href="' + url + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 4px;padding:10px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:20px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.35);font-size:13px;transition:opacity .2s;">' + displayLbl + '</a>';
     });
-    var reWa=new RegExp('(^|[\\s\\n])((https?:\\/\\/wa\\.me\\/[^\\s<]+))','g');
-    esc=esc.replace(reWa,function(_,prefix,url){
-      return prefix+'<a href="'+url+'" target="_blank" rel="noopener" style="display:block;margin:8px 0 4px;padding:10px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:20px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.35);font-size:13px">💬 Falar no WhatsApp Oficial</a>';
+    var reWa = new RegExp('(^|[\\s\\n])((https?:\\/\\/wa\\.me\\/[^\\s<]+))', 'g');
+    esc = esc.replace(reWa, function(_, prefix, url) {
+      return prefix + '<a href="' + url + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 4px;padding:10px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:20px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.35);font-size:13px;">💬 Falar no WhatsApp Oficial</a>';
     });
     return esc;
   }
-  function add(t,mine){var d=document.createElement('div');d.style.cssText='margin:6px 0;display:flex;'+(mine?'justify-content:flex-end':'');var b=document.createElement('div');if(mine){b.textContent=t;}else{b.innerHTML=fmt(t);}b.style.cssText='max-width:85%;padding:8px 11px;border-radius:12px;white-space:pre-line;'+(mine?'background:#d8ebff':'background:#fff;border:1px solid #eee');d.appendChild(b);m.appendChild(d);m.scrollTop=m.scrollHeight;}
-  function poll(){fetch(API+'/api/webchat/poll?org='+encodeURIComponent(ORG)+'&visitorId='+encodeURIComponent(VID)+'&after='+encodeURIComponent(last)).then(function(r){return r.json()}).then(function(d){(d.messages||[]).forEach(function(x){if(!seenIds.has(x.id)){seenIds.add(x.id);add(x.text,false);last=x.at;}});}).catch(function(){});}
-  function send(){var t=i.value.trim();if(!t)return;i.value='';add(t,true);var firstName=!NAME;var payload={org:ORG,visitorId:VID,text:t};if(firstName){NAME=t.slice(0,80);localStorage.setItem('ff_webchat_name',NAME);payload.name=NAME;}fetch(API+'/api/webchat/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(function(r){return r.json()}).then(function(d){started=true;if(firstName){setTimeout(function(){add(greet(),false);if(d&&d.reply){setTimeout(function(){add(d.reply,false);},500);}},400);}else if(d&&d.reply){add(d.reply,false);}}).catch(function(){});}
-  c.querySelector('#ffb').onclick=function(){open=!open;p.style.display=open?'flex':'none';if(open){if(!m.childNodes.length)add(NAME?('Olá de novo! Como posso ajudar?'):'Olá! 😊 Para começarmos, qual é o seu nome?',false);poll();if(!timer)timer=setInterval(poll,4000);}};
-  if(ffc)ffc.onclick=function(){open=false;p.style.display='none';};
-  c.querySelector('#ffs').onclick=send;i.addEventListener('keydown',function(e){if(e.key==='Enter')send();});
+
+  function add(t, mine) {
+    var d = document.createElement('div');
+    d.style.cssText = 'display:flex;flex-direction:column;' + (mine ? 'align-items:flex-end;' : 'align-items:flex-start;');
+    var b = document.createElement('div');
+    if (mine) {
+      b.textContent = t;
+      b.style.cssText = 'max-width:82%;padding:9px 13px;border-radius:14px 14px 2px 14px;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;background:linear-gradient(135deg,#0077c8,#0095ff);color:#fff;font-size:13.5px;box-shadow:0 2px 8px rgba(0,119,200,0.22);';
+    } else {
+      b.innerHTML = fmt(t);
+      b.style.cssText = 'max-width:85%;padding:10px 14px;border-radius:14px 14px 14px 2px;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;background:#fff;color:#1e293b;border:1px solid #e2e8f0;font-size:13.5px;box-shadow:0 2px 6px rgba(0,0,0,0.04);';
+    }
+    d.appendChild(b);
+    m.appendChild(d);
+    m.scrollTop = m.scrollHeight;
+  }
+
+  function setTyping(loading) {
+    if (loading && !typingElem) {
+      typingElem = document.createElement('div');
+      typingElem.style.cssText = 'display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px 12px 12px 2px;width:fit-content;box-shadow:0 2px 6px rgba(0,0,0,0.04);font-size:12px;color:#64748b;';
+      typingElem.innerHTML = '<span>Rafael digitando</span><span style="display:inline-flex;gap:3px;"><span style="width:4px;height:4px;background:#0077c8;border-radius:50%;"></span><span style="width:4px;height:4px;background:#0077c8;border-radius:50%;"></span><span style="width:4px;height:4px;background:#0077c8;border-radius:50%;"></span></span>';
+      m.appendChild(typingElem);
+      m.scrollTop = m.scrollHeight;
+    } else if (!loading && typingElem) {
+      if (typingElem.parentNode) typingElem.parentNode.removeChild(typingElem);
+      typingElem = null;
+    }
+  }
+
+  function poll() {
+    fetch(API + '/api/webchat/poll?org=' + encodeURIComponent(ORG) + '&visitorId=' + encodeURIComponent(VID) + '&after=' + encodeURIComponent(last))
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        (d.messages || []).forEach(function(x) {
+          if (!seenIds.has(x.id)) {
+            seenIds.add(x.id);
+            add(x.text, false);
+            last = x.at;
+          }
+        });
+      })
+      .catch(function() {});
+  }
+
+  function send() {
+    var t = i.value.trim();
+    if (!t) return;
+    i.value = '';
+    i.style.height = 'auto';
+    add(t, true);
+    setTyping(true);
+    var payload = { org: ORG, visitorId: VID, text: t };
+    fetch(API + '/api/webchat/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      setTyping(false);
+      if (d && d.reply) {
+        add(d.reply, false);
+      }
+    })
+    .catch(function() {
+      setTyping(false);
+    });
+  }
+
+  ffb.onclick = function() {
+    open = !open;
+    p.style.display = open ? 'flex' : 'none';
+    if (open) {
+      if (!m.childNodes.length) {
+        add(greet(), false);
+      }
+      setTimeout(function() { i.focus(); }, 100);
+      poll();
+      if (!timer) timer = setInterval(poll, 4000);
+    }
+  };
+
+  if (ffc) {
+    ffc.onclick = function() {
+      open = false;
+      p.style.display = 'none';
+    };
+  }
+
+  c.querySelector('#ffs').onclick = send;
+
+  i.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      if (e.shiftKey) {
+        // Shift + Enter: allow newline
+        return;
+      }
+      e.preventDefault();
+      send();
+    }
+  });
+
+  i.addEventListener('input', function() {
+    i.style.height = 'auto';
+    i.style.height = Math.min(i.scrollHeight, 100) + 'px';
+  });
+
+  i.addEventListener('focus', function() {
+    i.style.borderColor = '#0077c8';
+  });
+  i.addEventListener('blur', function() {
+    i.style.borderColor = '#cbd5e1';
+  });
 })();`;
 	return new Response(js, {
 		headers: {

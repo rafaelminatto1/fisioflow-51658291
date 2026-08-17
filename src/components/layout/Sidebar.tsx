@@ -456,18 +456,18 @@ export function Sidebar() {
           collapsed ? 'w-[76px]' : 'w-[248px]'
         )}
       >
-        <div className="relative border-b border-border px-4 py-4">
-          <div className="flex items-center justify-between">
-            <Link to="/agenda" className="flex items-center gap-3 group">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-primary/15 bg-primary/10">
-                <img src="/brand/activity-logo.svg" alt="" className="h-8 w-8 object-contain" />
+        <div className="relative border-b border-border px-3.5 h-12 flex items-center shrink-0">
+          <div className="flex items-center justify-between w-full">
+            <Link to="/agenda" className="flex items-center gap-2.5 group">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-primary/15 bg-primary/10">
+                <img src="/brand/activity-logo.svg" alt="" className="h-5 w-5 object-contain" />
               </div>
               {!collapsed && (
                 <div className="flex flex-col animate-in fade-in slide-in-from-left-2">
-                  <span className="text-lg font-black tracking-tight text-foreground">
+                  <span className="text-base font-black tracking-tight text-foreground leading-none">
                     FisioFlow
                   </span>
-                  <span className="text-[9px] font-extrabold uppercase leading-none tracking-[0.16em] text-primary">
+                  <span className="text-[8px] font-extrabold uppercase leading-none tracking-[0.16em] text-primary mt-0.5">
                     Mooca Fisio
                   </span>
                 </div>
@@ -478,11 +478,11 @@ export function Sidebar() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setCollapsed(true)}
-                className="h-8 w-8 shrink-0 rounded-xl transition-opacity"
+                className="h-7 w-7 shrink-0 rounded-lg transition-opacity"
                 aria-label="Minimizar sidebar"
                 title="Minimizar sidebar"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </Button>
             )}
           </div>
@@ -491,11 +491,11 @@ export function Sidebar() {
               variant="ghost"
               size="icon"
               onClick={() => setCollapsed(false)}
-              className="absolute -right-4 top-1/2 z-50 h-8 w-8 -translate-y-1/2 rounded-full border border-border bg-card shadow-sm"
+              className="absolute -right-3.5 top-1/2 z-50 h-7 w-7 -translate-y-1/2 rounded-full border border-border bg-card shadow-sm"
               aria-label="Expandir sidebar"
               title="Expandir sidebar"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3.5 h-3.5" />
             </Button>
           )}
         </div>

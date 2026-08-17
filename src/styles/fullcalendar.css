@@ -31,7 +31,7 @@
     --fc-button-active-bg-color: hsl(var(--primary));
     --fc-button-active-border-color: hsl(var(--primary));
 
-    --fc-highlight-color: hsl(var(--primary) / 0.1);
+    --fc-highlight-color: transparent;
     --fc-non-business-color: hsl(var(--muted) / 0.4);
     --fc-bg-event-color: hsl(var(--destructive));
     --fc-bg-event-opacity: 0.12;

@@ -91,6 +91,25 @@ const NO_SHOW_STATUSES = new Set([
   "nao_atendido_sem_cobranca",
 ]);
 
+const PAYMENT_METHODS = new Set(["pix", "dinheiro", "debito", "credito", "package"]);
+const MAX_INSTALLMENTS = 6;
+
+/** Aceita só as formas conhecidas; qualquer outra vira null. */
+function normalizePaymentMethod(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  return PAYMENT_METHODS.has(normalized) ? normalized : null;
+}
+
+/** Parcelamento só existe no crédito e vai no máximo até 6x. */
+function normalizeInstallments(value: unknown, method: string | null): number {
+  if (method !== "credito") return 1;
+  const parsed = Number.parseInt(String(value ?? 1), 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(parsed, MAX_INSTALLMENTS);
+}
+
 function normalizeAppointmentRow(row: any) {
   return {
     ...row,
@@ -103,6 +122,8 @@ function normalizeAppointmentRow(row: any) {
     duration_minutes: row.durationMinutes,
     payment_status: row.paymentStatus,
     payment_amount: row.paymentAmount,
+    payment_method: row.paymentMethod ?? null,
+    installments: row.installments ?? 1,
     type: presentAppointmentType(row.type),
     patient_name: row.patient?.fullName ?? row.patient_name ?? null,
     patient_phone: row.patient?.phone ?? row.patient_phone ?? null,
@@ -167,6 +188,8 @@ app.get("/", requireAuth, async (c) => {
         notes: appointments.notes,
         paymentStatus: appointments.paymentStatus,
         paymentAmount: appointments.paymentAmount,
+        paymentMethod: appointments.paymentMethod,
+        installments: appointments.installments,
         createdAt: appointments.createdAt,
         updatedAt: appointments.updatedAt,
         isGroup: appointments.isGroup,
@@ -270,6 +293,13 @@ app.post(
             ? rawAdditionalNames.map((item) => String(item)).join("\n")
             : String(rawAdditionalNames);
       const rawGroupId = body.groupId ?? body.group_id;
+      const paymentStatus = body.payment_status ?? body.paymentStatus;
+      const paymentAmount = body.payment_amount ?? body.paymentAmount;
+      const paymentMethod = normalizePaymentMethod(body.payment_method ?? body.paymentMethod);
+      const installments = normalizeInstallments(
+        body.installments ?? body.installments_count,
+        paymentMethod,
+      );
 
       const organizationId = user.organizationId;
 
@@ -321,6 +351,12 @@ app.post(
           groupId: isUuid(rawGroupId) ? rawGroupId : null,
           isUnlimited,
           additionalNames,
+          paymentStatus: paymentStatus ?? "pending",
+          paymentAmount:
+            paymentAmount === undefined || paymentAmount === null ? null : String(paymentAmount),
+          paymentMethod,
+          installments,
+          paidAt: paymentStatus === "paid" ? new Date() : null,
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: therapistId,
@@ -507,6 +543,8 @@ app.get("/:id", requireAuth, async (c) => {
         notes: appointments.notes,
         paymentStatus: appointments.paymentStatus,
         paymentAmount: appointments.paymentAmount,
+        paymentMethod: appointments.paymentMethod,
+        installments: appointments.installments,
         createdAt: appointments.createdAt,
         updatedAt: appointments.updatedAt,
         isGroup: appointments.isGroup,
@@ -581,6 +619,9 @@ const updateAppointmentHandler: MiddlewareHandler<{
       const room = body.room ?? body.room_id;
       const paymentStatus = body.payment_status ?? body.paymentStatus;
       const paymentAmount = body.payment_amount ?? body.paymentAmount;
+      const rawPaymentMethod = body.payment_method ?? body.paymentMethod;
+      const paymentMethod =
+        rawPaymentMethod === undefined ? undefined : normalizePaymentMethod(rawPaymentMethod);
       const ignoreCapacity = body.ignoreCapacity === true;
 
       const parsedDuration =
@@ -646,8 +687,19 @@ const updateAppointmentHandler: MiddlewareHandler<{
       if (parsedDuration !== undefined) updatePayload.durationMinutes = parsedDuration;
       if (type !== undefined) updatePayload.type = type;
       if (room !== undefined) updatePayload.roomId = isUuid(room) ? room : null;
-      if (paymentStatus !== undefined) updatePayload.paymentStatus = paymentStatus;
-      if (paymentAmount !== undefined) updatePayload.paymentAmount = paymentAmount;
+      if (paymentStatus !== undefined) {
+        updatePayload.paymentStatus = paymentStatus;
+        updatePayload.paidAt = paymentStatus === "paid" ? new Date() : null;
+      }
+      if (paymentAmount !== undefined)
+        updatePayload.paymentAmount = paymentAmount === null ? null : String(paymentAmount);
+      if (paymentMethod !== undefined) {
+        updatePayload.paymentMethod = paymentMethod;
+        // Parcelas só fazem sentido no crédito; trocar a forma zera o parcelamento.
+        updatePayload.installments = normalizeInstallments(body.installments, paymentMethod);
+      } else if (body.installments !== undefined) {
+        updatePayload.installments = normalizeInstallments(body.installments, "credito");
+      }
       if (body.isGroup !== undefined || body.is_group !== undefined)
         updatePayload.isGroup = body.isGroup ?? body.is_group;
       if (body.isUnlimited !== undefined || body.is_unlimited !== undefined)

@@ -30,7 +30,7 @@
 5. Quais papéis finais e regra de supervisão de estagiário?
 6. Quais contas Cloudflare/Neon/Expo/Apple e domínios serão usados pelo produto novo?
 7. Qual observabilidade e quais dados podem sair da infraestrutura principal?
-8. O primeiro slice `auth → seleção de membership → patients list/detail` está aprovado?
+8. ✅ Resolvido (DEC-022/DEC-031): o primeiro slice é `login → agenda da clínica inteira → patients list → patient detail read-only → testes de isolamento`. Não há seleção de membership pelo cliente; o contexto é resolvido no servidor.
 9. Qual ordem de entrega dos módulos completos e qual equipe/capacidade sustentará cada incremento?
 
 ## Antes do núcleo clínico
@@ -112,4 +112,4 @@
 - registros atuais: descartar, sem backup ou migração;
 - dados reais futuros: somente após PITR/backup e restore testados;
 - não copiar a E-Fisio; qualquer uso exige licença ou conteúdo próprio/revisado;
-- não criar o novo sistema dentro deste repositório legado sem autorização explícita.
+- ✅ autorização explícita concedida pelo proprietário em 2026-08-17 (DEC-032): o novo sistema nasce em `moocafisio/`, subpasta deste repositório, com workspace próprio e sem alterar o código legado. Fora dessa subpasta, o legado permanece read-only.

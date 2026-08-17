@@ -12,6 +12,7 @@ servers:
 tags:
   - name: System
   - name: Identity
+  - name: Schedule
   - name: Patients
 security:
   - staffBearer: []
@@ -51,7 +52,11 @@ paths:
       operationId: listStaffContextCandidates
       security:
         - staffBootstrapBearer: []
-      summary: Lista somente os contextos ligados ao subject externo autenticado
+      summary: Diagnóstico — lista os contextos ligados ao subject autenticado, sem selecionar nenhum
+      description: >-
+        Fora do caminho de login (DEC-022/DEC-031). Serve para diagnosticar
+        membership ausente, pendente, suspensa ou revogada. Nenhuma resposta
+        deste endpoint estabelece contexto ou sessão.
       x-permissions: [auth.context.list]
       responses:
         '200':
@@ -65,36 +70,10 @@ paths:
                 $ref: '#/components/schemas/StaffContextCandidateList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-  /api/v1/auth/context:
-    post:
-      tags: [Identity]
-      operationId: selectStaffContext
-      security:
-        - staffBootstrapBearer: []
-      summary: Seleciona uma membership própria ativa e estabelece a sessão web
-      x-permissions: [auth.context.select]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SelectStaffContextRequest'
-      responses:
-        '204':
-          description: Contexto ativo revalidado e sessão estabelecida
-          headers:
-            Cache-Control:
-              $ref: '#/components/headers/CacheControlNoStore'
-            Set-Cookie:
-              $ref: '#/components/headers/StaffSessionCookie'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+  # DEC-022/DEC-031: não existe seleção de clínica. A membership ativa é
+  # resolvida no servidor durante o bootstrap da sessão; o cliente nunca envia
+  # membershipId nem organizationId como autoridade. Sem membership ativa, a
+  # resposta é 403 — nunca organização default nem role viewer.
   /api/v1/me:
     get:
       tags: [Identity]
@@ -111,6 +90,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CurrentActor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/appointments:
+    get:
+      tags: [Schedule]
+      operationId: listAppointments
+      summary: Lista a agenda da organização atual dentro de uma janela obrigatória
+      description: >-
+        Agenda da clínica inteira (DEC-022). A organização vem do contexto
+        resolvido no servidor. Não expõe valor, preço nem status de pagamento —
+        financeiro é contrato separado sujeito a DEC-020.
+      x-permissions: [schedule.read]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Início da janela, inclusivo, em UTC
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          description: Fim da janela, exclusivo, em UTC; janela máxima de 62 dias
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/AppointmentStatus'
+      responses:
+        '200':
+          description: Página de agendamentos da organização atual
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -332,14 +358,6 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/StaffContextCandidate'
-    SelectStaffContextRequest:
-      type: object
-      additionalProperties: false
-      required: [membershipId]
-      properties:
-        membershipId:
-          type: string
-          format: uuid
     CurrentActor:
       type: object
       additionalProperties: false
@@ -391,6 +409,70 @@ components:
         authorizationVersion:
           type: integer
           minimum: 1
+    AppointmentStatus:
+      type: string
+      enum: [scheduled, confirmed, attended, no_show, cancelled]
+    AppointmentSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - startsAt
+        - endsAt
+        - status
+        - patient
+        - professional
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/AppointmentStatus'
+        patient:
+          $ref: '#/components/schemas/AppointmentPatientRef'
+        professional:
+          $ref: '#/components/schemas/AppointmentProfessionalRef'
+        version:
+          type: integer
+          minimum: 1
+    AppointmentPatientRef:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+    AppointmentProfessionalRef:
+      type: object
+      additionalProperties: false
+      required: [membershipId, displayName]
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+    AppointmentPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppointmentSummary'
+        page:
+          $ref: '#/components/schemas/CursorPage'
     PatientStatus:
       type: string
       enum: [active, inactive, deceased]

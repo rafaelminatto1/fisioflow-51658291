@@ -1,6 +1,5 @@
 import React from "react";
 import { UseFormReturn } from "react-hook-form";
-import { motion } from "framer-motion";
 import {
   Select,
   SelectContent,
@@ -21,7 +20,6 @@ import { type AppointmentFormData } from "@/types/appointment";
 import { AppointmentDateTimeSection } from "../AppointmentDateTimeSection";
 import { AppointmentPatientSelectionSection } from "../AppointmentPatientSelectionSection";
 import { AppointmentPaymentTab } from "../AppointmentPaymentTab";
-import { Briefcase, MessageSquare, Info, User } from "lucide-react";
 
 interface AppointmentInfoTabProps {
   methods: UseFormReturn<AppointmentFormData>;
@@ -45,52 +43,29 @@ interface AppointmentInfoTabProps {
   setIsNotesExpanded: (expanded: boolean) => void;
 }
 
-/**
- * Reusable Section Header for consistent look
- */
-const SectionHeader = ({
-  icon: Icon,
+/** Bloco de conteúdo com título discreto — superfície sólida, sem transparências. */
+const Section = ({
   title,
-  subtitle,
-  colorClass = "blue",
+  action,
+  children,
+  className,
 }: {
-  icon: any;
   title: string;
-  subtitle: string;
-  colorClass?: "blue" | "slate" | "emerald" | "amber";
-}) => {
-  const colors = {
-    blue: { bg: "bg-blue-50", icon: "text-blue-600", hover: "group-hover:bg-blue-100" },
-    slate: { bg: "bg-slate-50", icon: "text-slate-600", hover: "group-hover:bg-slate-100" },
-    emerald: { bg: "bg-emerald-50", icon: "text-emerald-600", hover: "group-hover:bg-emerald-100" },
-    amber: { bg: "bg-amber-50", icon: "text-amber-600", hover: "group-hover:bg-amber-100" },
-  };
-
-  const style = colors[colorClass] || colors.blue;
-
-  return (
-    <div className="flex items-center gap-3 mb-1">
-      <div className={cn("p-2 rounded-xl transition-colors duration-300", style.bg, style.hover)}>
-        <Icon className={cn("h-4 w-4", style.icon)} />
-      </div>
-      <div className="flex flex-col">
-        <h3 className="text-[13px] font-bold text-slate-800 leading-none">{title}</h3>
-        <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-wider font-bold opacity-80">
-          {subtitle}
-        </p>
-      </div>
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) => (
+  <section className={cn("rounded-xl border border-slate-200 bg-white p-4", className)}>
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</h3>
+      {action}
     </div>
-  );
-};
-
-/**
- * Label padrão de campo com ícone opcional.
- */
-const FieldLabel = ({ children, icon: Icon }: { children: React.ReactNode; icon?: any }) => (
-  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.1em] flex items-center gap-1.5 mb-2.5">
-    {Icon && <Icon className="h-3.5 w-3.5 text-slate-400/80" />}
     {children}
-  </span>
+  </section>
+);
+
+const FieldLabel = ({ children }: { children: React.ReactNode }) => (
+  <span className="mb-1.5 block text-xs font-medium text-slate-500">{children}</span>
 );
 
 export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
@@ -127,42 +102,11 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
 
   const isViewMode = currentMode === "view";
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
-  };
-
   return (
-    <motion.div
-      className="grid grid-cols-1 lg:grid-cols-12 gap-8"
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-    >
-      {/* ── Coluna Esquerda (Identidade e Observações) ── */}
-      <div className="lg:col-span-7 space-y-6">
-        {/* Seção de Paciente */}
-        <motion.section
-          variants={itemVariants}
-          className="bg-white rounded-[24px] border border-slate-100 p-6 shadow-sm space-y-5 transition-all duration-300 hover:shadow-xl hover:shadow-blue-500/5 hover:border-blue-100 group"
-        >
-          <SectionHeader
-            icon={User}
-            title="Paciente"
-            subtitle="Identificação do Atendimento"
-            colorClass="blue"
-          />
-
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* ── Coluna esquerda: quem e quando ── */}
+      <div className="space-y-4">
+        <Section title="Paciente">
           <AppointmentPatientSelectionSection
             patients={patients}
             isLoading={patientsLoading}
@@ -180,45 +124,9 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               lastCreatedPatient?.id === watchedPatientId ? "Recém-cadastrado" : undefined
             }
           />
-        </motion.section>
+        </Section>
 
-        {/* Observações */}
-        <motion.div
-          variants={itemVariants}
-          className="bg-white rounded-[24px] border border-slate-100 p-6 shadow-sm space-y-5 transition-all duration-300 hover:shadow-xl hover:shadow-slate-500/5 hover:border-slate-200 group"
-        >
-          <SectionHeader
-            icon={MessageSquare}
-            title="Observações"
-            subtitle="Notas e Evolução"
-            colorClass="slate"
-          />
-
-          <div className="relative group/textarea">
-            <MagicTextarea
-              value={watch("notes") || ""}
-              onValueChange={(val) => setValue("notes", val)}
-              placeholder="Descreva detalhes importantes, queixas ou condutas..."
-              rows={4}
-              disabled={isViewMode}
-              className="resize-none text-sm border-slate-100 focus-visible:ring-4 focus-visible:ring-blue-500/5 focus-visible:border-blue-500/50 rounded-2xl bg-slate-50/30 placeholder:text-slate-400 transition-all leading-relaxed min-h-[96px]"
-            />
-            <div className="absolute bottom-4 right-4 opacity-0 group-hover/textarea:opacity-100 transition-all duration-300 transform translate-y-1 group-hover/textarea:translate-y-0 pointer-events-none">
-              <span className="text-[10px] font-bold text-slate-500 bg-white shadow-sm px-2.5 py-1.5 rounded-lg border border-slate-100">
-                {watch("notes")?.length || 0} caracteres
-              </span>
-            </div>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* ── Coluna Direita (Agendamento, Profissional, Status e Financeiro) ── */}
-      <div className="lg:col-span-5 space-y-6">
-        {/* Card Principal de Agendamento */}
-        <motion.div
-          variants={itemVariants}
-          className="bg-white rounded-[24px] border border-slate-100 p-6 shadow-sm space-y-6 transition-all duration-300 hover:shadow-xl hover:shadow-slate-500/5 hover:border-slate-200"
-        >
+        <Section title="Agendamento">
           <AppointmentDateTimeSection
             disabled={isViewMode}
             timeSlots={timeSlots}
@@ -232,9 +140,9 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
             onAutoSchedule={onAutoSchedule}
           />
 
-          <div className="pt-6 border-t border-slate-100 space-y-6">
-            <div className="space-y-3">
-              <FieldLabel icon={Briefcase}>Profissional Responsável</FieldLabel>
+          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel>Profissional</FieldLabel>
               <Select
                 value={watch("therapist_id") || THERAPIST_SELECT_NONE}
                 onValueChange={(value) =>
@@ -242,12 +150,12 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                 }
                 disabled={isViewMode || therapistsLoading}
               >
-                <SelectTrigger className="h-11 text-sm border-slate-100 bg-slate-50/40 rounded-xl focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500/50 transition-all">
+                <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-white text-sm text-slate-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
                   <SelectValue
                     placeholder={therapistsLoading ? "Carregando..." : THERAPIST_PLACEHOLDER}
                   />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-slate-200 shadow-xl">
+                <SelectContent className="rounded-lg border-slate-200">
                   <SelectItem value={THERAPIST_SELECT_NONE} className="text-sm">
                     {THERAPIST_PLACEHOLDER}
                   </SelectItem>
@@ -260,35 +168,27 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               </Select>
             </div>
 
-            {/* Status */}
-            <div className="space-y-3">
-              <FieldLabel icon={Info}>Status do Agendamento</FieldLabel>
+            <div>
+              <FieldLabel>Status</FieldLabel>
               <Select
                 value={watchedStatus}
-                onValueChange={(value) =>
-                  setValue("status", value as AppointmentFormData["status"])
-                }
+                onValueChange={(value) => setValue("status", value as AppointmentFormData["status"])}
                 disabled={isViewMode}
               >
-                <SelectTrigger
-                  className={cn(
-                    "h-11 text-sm border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500/50 transition-all",
-                    "bg-slate-50/40",
-                  )}
-                >
+                <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-white text-sm text-slate-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
                   <SelectValue placeholder="Selecione o status" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-slate-200 shadow-xl max-h-[300px]">
+                <SelectContent className="max-h-[280px] rounded-lg border-slate-200">
                   {allStatuses.map((key) => {
                     const config = statusConfig[key] || statusConfig.agendado;
                     return (
-                      <SelectItem key={key} value={key} className="text-sm py-2.5">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="h-2.5 w-2.5 rounded-full shrink-0 shadow-sm transition-transform group-hover:scale-125"
+                      <SelectItem key={key} value={key} className="text-sm">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
                             style={{ backgroundColor: (config as any).color }}
                           />
-                          <span className="font-semibold text-slate-700">{config.label}</span>
+                          <span className="text-slate-700">{config.label}</span>
                         </div>
                       </SelectItem>
                     );
@@ -297,20 +197,12 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               </Select>
             </div>
           </div>
-        </motion.div>
+        </Section>
+      </div>
 
-        {/* Seção Financeiro */}
-        <motion.div
-          variants={itemVariants}
-          className="bg-white rounded-[24px] border border-slate-100 p-6 shadow-sm space-y-5 transition-all duration-300 hover:shadow-xl hover:shadow-emerald-500/5 hover:border-emerald-100 group"
-        >
-          <SectionHeader
-            icon={Info}
-            title="Financeiro"
-            subtitle="Controle de Pagamento"
-            colorClass="emerald"
-          />
-
+      {/* ── Coluna direita: financeiro e observações ── */}
+      <div className="space-y-4">
+        <Section title="Financeiro">
           <AppointmentPaymentTab
             disabled={isViewMode}
             watchPaymentStatus={watchPaymentStatus || "pending"}
@@ -319,8 +211,26 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
             patientId={watchedPatientId}
             patientName={selectedPatientName}
           />
-        </motion.div>
+        </Section>
+
+        <Section
+          title="Observações"
+          action={
+            <span className="text-[11px] text-slate-400">
+              {watch("notes")?.length || 0} caracteres
+            </span>
+          }
+        >
+          <MagicTextarea
+            value={watch("notes") || ""}
+            onValueChange={(val) => setValue("notes", val)}
+            placeholder="Detalhes importantes, queixas ou condutas..."
+            rows={3}
+            disabled={isViewMode}
+            className="min-h-[84px] resize-none rounded-lg border-slate-200 bg-white text-sm leading-relaxed placeholder:text-slate-400 focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500/20"
+          />
+        </Section>
       </div>
-    </motion.div>
+    </div>
   );
 };

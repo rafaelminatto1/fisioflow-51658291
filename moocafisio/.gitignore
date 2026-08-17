@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.turbo/
+.wrangler/
+coverage/
+
+# Nunca versionar segredo, dump ou dado real. Fixtures sintéticas são versionadas
+# explicitamente em packages/testing/src/fixtures.
+.env
+.env.*
+!.env.example
+*.dump
+*.sql.gz
+*.backup

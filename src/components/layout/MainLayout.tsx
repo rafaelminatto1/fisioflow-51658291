@@ -138,21 +138,21 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             ? customHeader
             : !hideDefaultHeader && (
                 <header
-                  className="hidden md:flex h-16 bg-card border-b border-border/80 items-center justify-between px-6 z-40 transition-colors"
+                  className="hidden md:flex h-12 bg-card border-b border-border/80 items-center justify-between px-4 sm:px-6 z-40 transition-colors"
                   data-testid="main-header"
                 >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
-                      <span className="relative flex h-2 w-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <span className="relative flex h-1.5 w-1.5">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
                       </span>
-                      <span className="text-[10px] font-black uppercase tracking-wider">
+                      <span className="text-[9px] font-black uppercase tracking-wider">
                         Online
                       </span>
                     </div>
 
-                    <div className="h-4 w-px bg-border/60 shrink-0" />
+                    <div className="h-3.5 w-px bg-border/60 shrink-0" />
 
                     {showBreadcrumbs && (
                       <div className="animate-fade-in flex items-center min-w-0">
@@ -162,14 +162,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
 
                     {totalToReengage > 0 && (
                       <div className="flex items-center shrink-0">
-                        <div className="h-4 w-px bg-border/60 mr-4" />
+                        <div className="h-3.5 w-px bg-border/60 mr-3" />
                         <Link
                           to="/marketing/dashboard"
-                          className="flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors animate-fade-in"
+                          className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors animate-fade-in"
                           title="Ir para dashboard de marketing"
                         >
-                          <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-                          <span className="text-[10px] font-black text-amber-600 dark:text-amber-500 uppercase tracking-widest">
+                          <AlertTriangle className="h-3 w-3 text-amber-500" />
+                          <span className="text-[9px] font-black text-amber-600 dark:text-amber-500 uppercase tracking-widest">
                             {totalToReengage} pacientes sem retorno
                           </span>
                         </Link>
@@ -177,15 +177,15 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2.5 shrink-0">
                     <Button
                       onClick={handleOpenSchedule}
                       size="sm"
-                      className="h-9 px-3.5 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+                      className="h-8 px-3 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-lg shadow-xs transition-all active:scale-95 cursor-pointer"
                       title="Agendar atendimento"
                       data-testid="header-agendar-btn"
                     >
-                      <CalendarPlus className="w-4 h-4" />
+                      <CalendarPlus className="w-3.5 h-3.5" />
                       <span>Agendar</span>
                     </Button>
 
@@ -193,16 +193,16 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                       <GlobalSearch />
                     </div>
 
-                    <div className="h-5 w-px bg-border/60 mx-1" />
+                    <div className="h-4 w-px bg-border/60 mx-0.5" />
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       <NotificationBell />
                       <ThemeControls />
                     </div>
 
                     {/* Offline Badge */}
                     {isOffline && (
-                      <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 animate-pulse transition-all">
+                      <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 animate-pulse transition-all">
                         <div className="h-1.5 w-1.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
                         <span className="text-[9px] text-red-600 dark:text-red-400 font-black uppercase tracking-widest">
                           Modo Offline
@@ -214,31 +214,31 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
-                          className="flex items-center gap-2.5 h-10 pl-1.5 pr-3 hover:bg-muted transition-all rounded-full border border-border/60 group cursor-pointer"
+                          className="flex items-center gap-2 h-8 pl-1 pr-2.5 hover:bg-muted transition-all rounded-full border border-border/60 group cursor-pointer"
                           data-testid="user-menu"
                         >
                           {loading ? (
-                            <Skeleton className="w-7 h-7 rounded-full" />
+                            <Skeleton className="w-6 h-6 rounded-full" />
                           ) : (
                             <div className="relative">
-                              <Avatar className="w-7 h-7 ring-1 ring-border">
+                              <Avatar className="w-6 h-6 ring-1 ring-border">
                                 <AvatarImage src={profile?.avatar_url || ""} />
-                                <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
+                                <AvatarFallback className="bg-primary text-primary-foreground font-bold text-[10px]">
                                   {initials}
                                 </AvatarFallback>
                               </Avatar>
-                              <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 border border-card rounded-full"></span>
+                              <span className="absolute bottom-0 right-0 w-1.5 h-1.5 bg-emerald-500 border border-card rounded-full"></span>
                             </div>
                           )}
                           <div className="hidden lg:flex flex-col items-start text-left">
-                            <span className="text-xs font-bold text-foreground leading-none">
+                            <span className="text-[11px] font-bold text-foreground leading-none">
                               {loading ? "..." : displayName}
                             </span>
-                            <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider mt-0.5">
+                            <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-wider mt-0.5">
                               {profile?.role || "User"}
                             </span>
                           </div>
-                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground transition-colors ml-0.5" />
+                          <ChevronDown className="w-3 h-3 text-muted-foreground group-hover:text-foreground transition-colors ml-0.5" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
@@ -282,10 +282,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             className={cn(
               "flex-1 relative z-10 flex flex-col min-h-0",
               noPadding
-                ? "pt-[60px] md:pt-0 pb-24 md:pb-0"
+                ? "pt-[48px] md:pt-0 pb-24 md:pb-0"
                 : compactPadding
-                  ? "p-2 sm:p-3 md:p-4 pt-[60px] md:pt-2 pb-20 md:pb-4"
-                  : "p-3 sm:p-4 md:p-6 pt-[60px] md:pt-3 pb-20 md:pb-6",
+                  ? "p-2 sm:p-3 md:p-4 pt-[48px] md:pt-2 pb-20 md:pb-4"
+                  : "p-3 sm:p-4 md:p-6 pt-[48px] md:pt-3 pb-20 md:pb-6",
             )}
           >
             <div

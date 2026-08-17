@@ -160,7 +160,7 @@ export function GlobalSearch({ className }: { className?: string } = {}) {
         tabIndex={-1}
         onClick={() => setOpen(true)}
         className={cn(
-          "flex items-center gap-2.5 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-all rounded-lg border border-border/60",
+          "flex h-8 items-center gap-2 px-2.5 text-xs text-muted-foreground hover:text-foreground bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-all rounded-lg border border-border/60",
           className
         )}
         aria-label="Buscar"

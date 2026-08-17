@@ -5,8 +5,8 @@
     "name": "complete_modular_platform_by_waves",
     "architecture": "modular_hybrid",
     "deliveryRule": "complete_in_destination_incremental_in_delivery",
-    "initialRecommendation": "internal_pilot_saas_ready",
-    "initialRecommendationStatus": "pending_DG_00"
+    "initialRecommendation": "internal_single_clinic_saas_ready_by_isolation_only",
+    "initialRecommendationStatus": "resolved_DG_00_2026_07_14"
   },
   "platform": {
     "preferredCompute": "Cloudflare",
@@ -43,7 +43,7 @@
   ],
   "modules": [
     { "id": "identity-organizations", "status": "approved_complete", "wave": "foundation" },
-    { "id": "saas-administration-billing-white-label", "status": "approved_complete", "wave": "business" },
+    { "id": "saas-administration-billing-white-label", "status": "deferred_out_of_roadmap", "wave": "none", "reason": "DEC-000/DG-00: uso interno, clinica unica, sem SaaS/revenda; arquitetura permanece SaaS-ready somente por isolamento/RLS" },
     { "id": "patients-caregivers-consents", "status": "approved_complete", "wave": "clinical_core" },
     { "id": "episodes-clinical-records-assessments", "status": "approved_complete", "wave": "clinical_core" },
     { "id": "individual-scheduling-booking-waitlist", "status": "approved_complete", "wave": "clinical_core" },
@@ -105,5 +105,6 @@
     "allowed": ["original", "properly_licensed", "authorized", "compatible_public_domain"],
     "forbidden": ["copied_without_permission", "AI_paraphrase_used_to_bypass_rights"]
   },
-  "firstSlice": "staff_login_to_own_membership_context_to_paginated_patient_list_to_read_only_patient_detail_with_audit_and_cross_tenant_tests"
+  "firstSlice": "staff_login_to_server_resolved_membership_context_to_whole_clinic_schedule_to_paginated_patient_list_to_read_only_patient_detail_with_audit_and_cross_tenant_tests",
+  "firstSliceDecisions": ["DEC-022", "DEC-031", "DEC-032"]
 }

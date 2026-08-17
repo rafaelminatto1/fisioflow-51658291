@@ -341,3 +341,15 @@
     font-size: calc(8px * var(--agenda-font-scale, 1)) !important;
   }
 }
+
+/* 16. Remoção de animação/placeholder/mirror de seleção ao clicar no slot */
+.fc .fc-highlight,
+.fc .fc-event-mirror,
+.fc .fc-timegrid-event-mirror,
+.fc .fc-timegrid-event-harness.fc-timegrid-event-mirror {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+

@@ -17,7 +17,6 @@
 
 import interactionPlugin from "@fullcalendar/interaction";
 import type {
-  DateSelectArg,
   DatesSetArg,
   EventClickArg,
   EventContentArg,
@@ -481,12 +480,6 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     onTimeSlotClick?.(iso);
   };
 
-  const handleSelect = (arg: DateSelectArg) => {
-    const rounded = roundDownToMinutes(arg.start, 15);
-    const iso = `${formatLocalDate(rounded)}T${formatLocalTime(rounded)}`;
-    onTimeSlotClick?.(iso);
-  };
-
   const handleEventClick = (info: EventClickArg) => {
     info.jsEvent.preventDefault();
 
@@ -619,6 +612,10 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
       );
     }
 
+    if (kind !== "appointment" || !original) {
+      return undefined;
+    }
+
     const colors = props.colors || {
       background: "transparent",
       accent: "currentColor",
@@ -726,15 +723,15 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
             slotEventOverlap={false}
             expandRows={true}
             editable
-            selectable
-            selectMirror
+            selectable={false}
+            selectMirror={false}
+            unselectAuto={true}
             snapDuration="00:15:00"
             longPressDelay={250}
             height="100%"
             events={events}
             eventContent={renderEventContent}
             dateClick={handleDateClick}
-            select={handleSelect}
             eventClick={handleEventClick}
             eventDrop={handleEventDrop}
             eventResize={handleEventResize}
