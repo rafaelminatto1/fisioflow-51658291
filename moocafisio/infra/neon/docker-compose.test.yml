@@ -1,0 +1,18 @@
+# Postgres local só para rodar os testes de isolamento sem depender do Neon.
+# Contém exclusivamente fixtures sintéticas; nunca apontar para dado real.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: moocafisio_admin
+      POSTGRES_PASSWORD: senha_local_de_teste
+      POSTGRES_DB: moocafisio_test
+    ports:
+      - '55432:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U moocafisio_admin -d moocafisio_test']
+      interval: 2s
+      timeout: 3s
+      retries: 20
