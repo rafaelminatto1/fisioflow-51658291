@@ -1,7 +1,9 @@
 /**
  * appointmentHelpers — funções puras e helpers de capacidade extraídas de appointments.ts.
  */
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { patientPackages, packageUsage, financialAccounts } from "@fisioflow/db";
+import { withTenant } from "../lib/db-utils";
 import { isUuid } from "../lib/validators";
 
 export const STATUS_MAP: Record<string, string> = {
@@ -325,4 +327,123 @@ export function toBoolean(value: unknown, fallback = false): boolean {
     if (["false", "0", "no", "nao", "não"].includes(normalized)) return false;
   }
   return fallback;
+}
+
+/**
+ * Efeitos colaterais financeiros de um agendamento pago. Roda depois do
+ * create/update, no servidor, porque antes isto vivia no cliente e só na
+ * edição — agendamento criado já pago nunca debitava pacote nem lançava
+ * receita (14.6k agendamentos em produção com 0 lançamentos).
+ *
+ * Idempotente nos dois lados: o débito é guardado por `package_usage`
+ * (appointment_id) e o lançamento por `financial_accounts` (appointment_id),
+ * então reenviar o mesmo update não duplica nada.
+ *
+ * Best-effort: uma falha aqui não invalida o agendamento já gravado, só é
+ * logada. O agendamento é o registro clínico; o financeiro é derivado.
+ */
+export async function applyPaymentSideEffects(
+  db: any,
+  params: {
+    organizationId: string;
+    appointmentId: string;
+    patientId: string;
+    packageId: string | null;
+    paymentStatus: string | null;
+    paymentAmount: unknown;
+    paymentMethod: string | null;
+    installments: number;
+    status: string;
+    date: string;
+    userId: string;
+  },
+) {
+  const cobravel = countsTowardCapacity(params.status);
+  const pago = params.paymentStatus === "paid";
+  if (!pago || !cobravel) return;
+
+  // 1. Débito da sessão no pacote do paciente.
+  if (params.packageId) {
+    try {
+      const [jaDebitado] = await db
+        .select({ id: packageUsage.id })
+        .from(packageUsage)
+        .where(eq(packageUsage.appointmentId, params.appointmentId))
+        .limit(1);
+
+      if (!jaDebitado) {
+        const [pacote] = await db
+          .select()
+          .from(patientPackages)
+          .where(
+            withTenant(patientPackages, params.organizationId, eq(patientPackages.id, params.packageId)),
+          )
+          .limit(1);
+
+        if (pacote && (pacote.remainingSessions ?? 0) > 0) {
+          const restantes = (pacote.remainingSessions ?? 0) - 1;
+          await db
+            .update(patientPackages)
+            .set({
+              usedSessions: (pacote.usedSessions ?? 0) + 1,
+              remainingSessions: restantes,
+              lastUsedAt: new Date(),
+              status: restantes <= 0 ? "used" : pacote.status,
+              updatedAt: new Date(),
+            })
+            .where(
+              withTenant(
+                patientPackages,
+                params.organizationId,
+                eq(patientPackages.id, params.packageId),
+              ),
+            );
+
+          await db.insert(packageUsage).values({
+            organizationId: params.organizationId,
+            patientPackageId: params.packageId,
+            patientId: params.patientId,
+            appointmentId: params.appointmentId,
+            usedAt: new Date(),
+            createdBy: params.userId,
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error("[Appointments/Payment] Falha ao debitar pacote:", err?.message ?? err);
+    }
+  }
+
+  // 2. Lançamento de receita. Pagamento por pacote não gera receita nova —
+  //    ela foi reconhecida na venda do pacote.
+  if (params.paymentMethod === "package" || params.packageId) return;
+
+  const valor = Number(params.paymentAmount);
+  if (!Number.isFinite(valor) || valor <= 0) return;
+
+  try {
+    const [jaLancado] = await db
+      .select({ id: financialAccounts.id })
+      .from(financialAccounts)
+      .where(eq(financialAccounts.appointmentId, params.appointmentId))
+      .limit(1);
+    if (jaLancado) return;
+
+    await db.insert(financialAccounts).values({
+      organizationId: params.organizationId,
+      type: "receita",
+      amount: String(valor),
+      status: "pago",
+      description: "Sessão de fisioterapia",
+      dueDate: params.date,
+      paidAt: params.date,
+      patientId: params.patientId,
+      appointmentId: params.appointmentId,
+      category: "atendimento",
+      paymentMethod: params.paymentMethod,
+      notes: params.installments > 1 ? `Parcelado em ${params.installments}x` : null,
+    });
+  } catch (err: any) {
+    console.error("[Appointments/Payment] Falha ao lançar receita:", err?.message ?? err);
+  }
 }

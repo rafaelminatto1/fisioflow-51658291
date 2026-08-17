@@ -9,7 +9,6 @@ import { useOrganizations } from "@/hooks/useOrganizations";
 import { appointmentsApi } from "@/api/v2";
 import { toLocalYMD, getAdjustedTodayYMD } from "@/lib/date-utils";
 
-import { useUsePackageSession } from "@/hooks/usePackages";
 import {
   type AppointmentBase,
   type AppointmentFormData,
@@ -83,7 +82,6 @@ export const useAppointmentForm = ({
   const [isUpdating, setIsUpdating] = useState(false);
 
   const { currentOrganization } = useOrganizations();
-  const { mutateAsync: consumeSession } = useUsePackageSession();
 
   const { getMinCapacityForInterval } = useScheduleCapacity();
   const scheduleOnlyRef = useRef(false);
@@ -352,27 +350,9 @@ export const useAppointmentForm = ({
       }
     }
 
-    // Handle package session debit (this still uses a hook as it's a separate domain logic)
-    if (
-      appointmentData.session_package_id &&
-      appointmentData.payment_status === "paid_package" &&
-      ["confirmado", "atendido", "concluido"].includes(appointmentData.status)
-    ) {
-      try {
-        if (appointmentId) {
-          await consumeSession({
-            patientPackageId: appointmentData.session_package_id,
-            appointmentId: appointmentId,
-          });
-        }
-      } catch (err) {
-        logger.error("Error consuming session", err, "useAppointmentForm");
-        toast({
-          variant: "destructive",
-          description: "Erro ao debitar sessão do pacote. Verifique o saldo.",
-        });
-      }
-    }
+    // O débito do pacote é feito pelo servidor (rota de agendamentos), junto da
+    // gravação — antes rodava aqui e só na edição, então agendamento criado já
+    // pago nunca debitava. Idempotente por package_usage.appointment_id.
 
     if (appointmentData.status === "avaliacao" && appointmentId && !scheduleOnlyRef.current) {
       const navPath = `/patients/${appointmentData.patient_id}/evaluations/new?appointmentId=${appointmentId}`;

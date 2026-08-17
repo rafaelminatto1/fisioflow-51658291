@@ -93,10 +93,11 @@ export function PatientFinancialTab({ patientId, appointments }: PatientFinancia
       descricao: `Sessão ${format(parseResponseDate(tx.appointment_date), "dd/MM/yyyy")}`,
       valor: tx.payment_amount || 0,
       tipo: "receita" as const,
-      status:
-        tx.payment_status === "paid_single" || tx.payment_status === "paid_package"
-          ? ("pago" as const)
-          : ("pendente" as const),
+      // "paid" é o que banco e API devolvem (enum payment_status); os valores
+      // paid_single/paid_package existem só no formulário do modal da agenda.
+      status: ["paid", "paid_single", "paid_package"].includes(tx.payment_status ?? "")
+        ? ("pago" as const)
+        : ("pendente" as const),
       created_at: tx.appointment_date,
       forma_pagamento: tx.payment_method || "",
       observacoes: tx.type || "",

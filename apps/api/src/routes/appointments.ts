@@ -20,6 +20,7 @@ import {
   sanitizeInput,
   toPositiveInteger,
   toBoolean,
+  applyPaymentSideEffects,
 } from "./appointmentHelpers";
 import { createDb } from "../lib/db";
 import { withTenant } from "../lib/db-utils";
@@ -124,6 +125,8 @@ function normalizeAppointmentRow(row: any) {
     payment_amount: row.paymentAmount,
     payment_method: row.paymentMethod ?? null,
     installments: row.installments ?? 1,
+    package_id: row.packageId ?? null,
+    session_package_id: row.packageId ?? null,
     type: presentAppointmentType(row.type),
     patient_name: row.patient?.fullName ?? row.patient_name ?? null,
     patient_phone: row.patient?.phone ?? row.patient_phone ?? null,
@@ -300,6 +303,8 @@ app.post(
         body.installments ?? body.installments_count,
         paymentMethod,
       );
+      const rawPackageId = body.session_package_id ?? body.package_id ?? body.packageId;
+      const packageId = isUuid(rawPackageId) ? String(rawPackageId) : null;
 
       const organizationId = user.organizationId;
 
@@ -356,6 +361,7 @@ app.post(
             paymentAmount === undefined || paymentAmount === null ? null : String(paymentAmount),
           paymentMethod,
           installments,
+          packageId,
           paidAt: paymentStatus === "paid" ? new Date() : null,
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -374,6 +380,21 @@ app.post(
 
       if (response.status === 201) {
         const row = (response.data as any).data;
+
+        await applyPaymentSideEffects(db, {
+          organizationId,
+          appointmentId: String(row.id),
+          patientId: String(row.patient_id),
+          packageId,
+          paymentStatus: paymentStatus ?? "pending",
+          paymentAmount,
+          paymentMethod,
+          installments,
+          status,
+          date,
+          userId: user.uid,
+        });
+
         c.executionCtx.waitUntil(
           (async () => {
             try {
@@ -622,6 +643,9 @@ const updateAppointmentHandler: MiddlewareHandler<{
       const rawPaymentMethod = body.payment_method ?? body.paymentMethod;
       const paymentMethod =
         rawPaymentMethod === undefined ? undefined : normalizePaymentMethod(rawPaymentMethod);
+      const rawPackageId = body.session_package_id ?? body.package_id ?? body.packageId;
+      const packageId =
+        rawPackageId === undefined ? undefined : isUuid(rawPackageId) ? String(rawPackageId) : null;
       const ignoreCapacity = body.ignoreCapacity === true;
 
       const parsedDuration =
@@ -700,6 +724,7 @@ const updateAppointmentHandler: MiddlewareHandler<{
       } else if (body.installments !== undefined) {
         updatePayload.installments = normalizeInstallments(body.installments, "credito");
       }
+      if (packageId !== undefined) updatePayload.packageId = packageId;
       if (body.isGroup !== undefined || body.is_group !== undefined)
         updatePayload.isGroup = body.isGroup ?? body.is_group;
       if (body.isUnlimited !== undefined || body.is_unlimited !== undefined)
@@ -727,6 +752,20 @@ const updateAppointmentHandler: MiddlewareHandler<{
     }
 
     const row = (response.data as any).data;
+
+    await applyPaymentSideEffects(db, {
+      organizationId,
+      appointmentId: String(row.id),
+      patientId: String(row.patient_id ?? row.patientId),
+      packageId: row.package_id ?? null,
+      paymentStatus: row.payment_status ?? null,
+      paymentAmount: row.payment_amount,
+      paymentMethod: row.payment_method ?? null,
+      installments: Number(row.installments) || 1,
+      status: String(row.status ?? ""),
+      date: String(row.date ?? "").substring(0, 10),
+      userId: user.uid,
+    });
 
     // Push side effects to background to keep response fast
     c.executionCtx.waitUntil(

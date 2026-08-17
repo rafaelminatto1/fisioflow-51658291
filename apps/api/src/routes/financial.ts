@@ -697,20 +697,24 @@ app.get("/patient-packages", requireAuth, async (c) => {
   try {
     const result = await db
       .select({
+        // snake_case: é o contrato que todos os consumidores leem
+        // (mapPatientPackage, InternalDashboard, PatientAnalytics) e o mesmo
+        // das rotas irmãs deste arquivo. camelCase aqui fazia os pacotes
+        // chegarem com saldo undefined -> 0 e serem tratados como esgotados.
         id: patientPackages.id,
-        patientId: patientPackages.patientId,
-        packageTemplateId: patientPackages.packageTemplateId,
+        patient_id: patientPackages.patientId,
+        package_template_id: patientPackages.packageTemplateId,
         name: patientPackages.name,
-        totalSessions: patientPackages.totalSessions,
-        usedSessions: patientPackages.usedSessions,
-        remainingSessions: patientPackages.remainingSessions,
+        total_sessions: patientPackages.totalSessions,
+        used_sessions: patientPackages.usedSessions,
+        remaining_sessions: patientPackages.remainingSessions,
         price: patientPackages.price,
-        paymentMethod: patientPackages.paymentMethod,
+        payment_method: patientPackages.paymentMethod,
         status: patientPackages.status,
-        purchasedAt: patientPackages.purchasedAt,
-        expiresAt: patientPackages.expiresAt,
-        lastUsedAt: patientPackages.lastUsedAt,
-        createdAt: patientPackages.createdAt,
+        purchased_at: patientPackages.purchasedAt,
+        expires_at: patientPackages.expiresAt,
+        last_used_at: patientPackages.lastUsedAt,
+        created_at: patientPackages.createdAt,
         patient_name: patients.fullName,
         patient_phone: patients.phone,
       })
