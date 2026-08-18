@@ -155,7 +155,7 @@ ou remover o código.
 
 | Onde | Falta | Natureza |
 | --- | --- | --- |
-| `services/sla-service.ts` | `wa_conversations.org_id`, `wa_sla_tracking.{org_id, priority, started_at, breach_notified_*}` | Serviço inteiro escrito contra outra versão do schema. Não é rename: faltam colunas de controle de notificação. |
+| ~~`services/sla-service.ts`~~ | — | **Resolvido na rodada 3.** |
 | `routes/partnerships.ts`, `routes/patients.ts` | `patients.partnership_id`, `patients.partnership_role` | Feature de parcerias sem schema. |
 | `routes/enterprise-bi.ts` | `organizations.parent_id` | Hierarquia de organizações não modelada. |
 | `routes/exercisePlans.ts` | `exercise_plans.organization_id`, `patients.diagnosis` | `exercise_plans` não é multi-tenant por coluna própria (só via paciente). |
@@ -177,3 +177,62 @@ PGURL="$(neon connection-string <branch> --project-id <id> \
 
 Idem para `check-insert-columns.mjs` e `check-sql-columns.mjs`. Os três saem com
 código 1 quando acham algo, então servem em CI.
+
+
+---
+
+# Rodada 3 — SLA do WhatsApp (2026-08-17)
+
+`sla-service.ts` (238 linhas, 5 funções exportadas) consultava `org_id`,
+`priority`, `started_at`, `active`, `resolution_minutes`, `business_start_hour`
+e `breach_notified_*`. **Nenhuma dessas colunas existe** — nenhuma query rodaria.
+O defeito nunca apareceu porque o arquivo não é importado em lugar nenhum: as 5
+funções têm zero referências no repositório inteiro.
+
+O `drizzle/0002` mostra que as tabelas `wa_sla_config` e `wa_sla_tracking` estão
+exatamente como foram projetadas. Quem divergiu foi só o serviço, escrito contra
+um schema imaginado.
+
+## O que mudou
+
+Nenhuma coluna precisou ser criada: as colunas `*_breached` já cumprem o papel
+que o código atribuía aos `breach_notified_*` (evitar renotificar). O mapeamento:
+
+| Código antigo | Schema real |
+| --- | --- |
+| `c.org_id` | `st.organization_id` (dispensa o JOIN) |
+| `breach_notified_first/next/resolution` | `first_response_breached` / `next_response_breached` / `resolution_breached` |
+| `active` | `is_active` |
+| `resolution_minutes` | `resolution_hours` (× 60) |
+| `business_start_hour` / `business_end_hour` / `business_days` | `business_hours` jsonb (`{start, end, days}`) |
+| `priority`, `started_at` em `wa_sla_tracking` | não existem — a prioridade vive na config, referenciada por `sla_config_id` |
+
+Uma migration foi necessária: **0185**, índice único em
+`wa_sla_tracking(conversation_id)`. O upsert usa `ON CONFLICT (conversation_id)`,
+que exige constraint UNIQUE — só havia índice comum, então mesmo com os nomes
+certos o upsert falharia. As duas branches estavam com 0 linhas e 0 duplicados.
+
+Também blindei `calculateBusinessTarget` contra laço infinito: com
+`businessDays` vazio ou turno de duração zero, o `while` original nunca
+terminava. Agora há teto de voltas, e há teste para os dois casos.
+
+## Verificação
+
+- Queries reais executadas contra o staging em transação com rollback: leitura
+  de config, upsert repetido (1 linha, sem duplicar), varredura de estouro,
+  marcação de notificado (não reencontra), `markFirstResponse`/`markResolved`.
+- 9 testes novos para `calculateBusinessTarget` (transbordo de turno, fim de
+  semana, domingo como 7, expediente vazio, turno zero).
+
+## Continua desligado — de propósito
+
+O serviço agora está correto, mas **nada o chama**. Ligá-lo é decisão de
+produto: passaria a emitir alertas `whatsapp_sla_breach` por WebSocket, e exige
+popular `wa_sla_config` (hoje com 0 linhas nas duas branches). Existe um SLA
+paralelo já funcionando em `cron.ts` (`dispatchLeadSlaEscalations`), baseado em
+`organizations.settings.crm_whatsapp.concierge.slaMinutes` — decidir se os dois
+coexistem ou se um substitui o outro faz parte de ligar este aqui.
+
+Pendência conhecida para o dia em que for ligado: `calculateBusinessTarget` usa
+o fuso do runtime (UTC no Worker), então "8h às 18h" viraria 5h–15h em São
+Paulo. O horário comercial precisa ser resolvido no fuso da clínica.
