@@ -717,6 +717,9 @@ const updateAppointmentHandler: MiddlewareHandler<{
       if (paymentStatus !== undefined) {
         updatePayload.paymentStatus = paymentStatus;
         updatePayload.paidAt = paymentStatus === "paid" ? new Date() : null;
+        // Registrar o pagamento tira o atendimento da categoria "migrado sem
+        // registro": agora ele tem registro.
+        if (paymentStatus === "paid") updatePayload.paymentLegacy = false;
       }
       if (paymentAmount !== undefined)
         updatePayload.paymentAmount = paymentAmount === null ? null : String(paymentAmount);

@@ -49,7 +49,7 @@ function extrairTabelas(texto) {
   const tabelas = [];
   const re = /pgTable\(\s*["'`]([a-z0-9_]+)["'`]\s*,\s*\{/gi;
 
-  for (const m of re.exec_all ? [] : [...texto.matchAll(re)]) {
+  for (const m of texto.matchAll(re)) {
     const nome = m[1];
     // Varre a partir da chave de abertura até fechar o objeto de colunas.
     let i = m.index + m[0].length - 1;

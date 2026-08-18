@@ -330,17 +330,20 @@ export function toBoolean(value: unknown, fallback = false): boolean {
 }
 
 /**
- * Efeitos colaterais financeiros de um agendamento pago. Roda depois do
- * create/update, no servidor, porque antes isto vivia no cliente e só na
- * edição — agendamento criado já pago nunca debitava pacote nem lançava
- * receita (14.6k agendamentos em produção com 0 lançamentos).
+ * Reconcilia os efeitos financeiros de um agendamento: débito de pacote e
+ * lançamento de receita. Roda no servidor depois do create/update.
  *
- * Idempotente nos dois lados: o débito é guardado por `package_usage`
- * (appointment_id) e o lançamento por `financial_accounts` (appointment_id),
- * então reenviar o mesmo update não duplica nada.
+ * "Reconcilia", e não "cria": o agendamento é a fonte da verdade, e o
+ * financeiro é derivado dele. A primeira versão só sabia inserir, então
+ * corrigir o valor não atualizava o lançamento e desmarcar "sessão paga"
+ * deixava a receita lá — o caixa passava a mentir depois de qualquer edição.
  *
- * Best-effort: uma falha aqui não invalida o agendamento já gravado, só é
- * logada. O agendamento é o registro clínico; o financeiro é derivado.
+ * Três desfechos possíveis para cada efeito: criar, atualizar ou desfazer.
+ * Idempotente pelos vínculos `package_usage.appointment_id` e
+ * `financial_accounts.appointment_id`, então reenviar o mesmo update não
+ * duplica nem some com nada.
+ *
+ * Best-effort: falha aqui não invalida o agendamento já gravado, só é logada.
  */
 export async function applyPaymentSideEffects(
   db: any,
@@ -358,92 +361,157 @@ export async function applyPaymentSideEffects(
     userId: string;
   },
 ) {
+  // Status que não cobram (faltou, cancelado...) anulam o pagamento, mesmo que
+  // o registro ainda diga "paid" — daí o efeito ser desfeito, não ignorado.
   const cobravel = countsTowardCapacity(params.status);
-  const pago = params.paymentStatus === "paid";
-  if (!pago || !cobravel) return;
+  const pago = params.paymentStatus === "paid" && cobravel;
 
-  // 1. Débito da sessão no pacote do paciente.
-  if (params.packageId) {
-    try {
-      const [jaDebitado] = await db
-        .select({ id: packageUsage.id })
-        .from(packageUsage)
-        .where(eq(packageUsage.appointmentId, params.appointmentId))
-        .limit(1);
+  await reconciliarPacote(db, params, pago);
+  await reconciliarReceita(db, params, pago);
+}
 
-      if (!jaDebitado) {
-        const [pacote] = await db
-          .select()
-          .from(patientPackages)
-          .where(
-            withTenant(patientPackages, params.organizationId, eq(patientPackages.id, params.packageId)),
-          )
-          .limit(1);
-
-        if (pacote && (pacote.remainingSessions ?? 0) > 0) {
-          const restantes = (pacote.remainingSessions ?? 0) - 1;
-          await db
-            .update(patientPackages)
-            .set({
-              usedSessions: (pacote.usedSessions ?? 0) + 1,
-              remainingSessions: restantes,
-              lastUsedAt: new Date(),
-              status: restantes <= 0 ? "used" : pacote.status,
-              updatedAt: new Date(),
-            })
-            .where(
-              withTenant(
-                patientPackages,
-                params.organizationId,
-                eq(patientPackages.id, params.packageId),
-              ),
-            );
-
-          await db.insert(packageUsage).values({
-            organizationId: params.organizationId,
-            patientPackageId: params.packageId,
-            patientId: params.patientId,
-            appointmentId: params.appointmentId,
-            usedAt: new Date(),
-            createdBy: params.userId,
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error("[Appointments/Payment] Falha ao debitar pacote:", err?.message ?? err);
-    }
-  }
-
-  // 2. Lançamento de receita. Pagamento por pacote não gera receita nova —
-  //    ela foi reconhecida na venda do pacote.
-  if (params.paymentMethod === "package" || params.packageId) return;
-
-  const valor = Number(params.paymentAmount);
-  if (!Number.isFinite(valor) || valor <= 0) return;
+/** Debita a sessão do pacote, devolve quando deixa de ser por pacote, e troca o débito se o pacote mudou. */
+async function reconciliarPacote(
+  db: any,
+  params: Parameters<typeof applyPaymentSideEffects>[1],
+  pago: boolean,
+) {
+  const devePorPacote = pago && Boolean(params.packageId);
 
   try {
-    const [jaLancado] = await db
+    const [uso] = await db
+      .select({ id: packageUsage.id, patientPackageId: packageUsage.patientPackageId })
+      .from(packageUsage)
+      .where(eq(packageUsage.appointmentId, params.appointmentId))
+      .limit(1);
+
+    const usoObsoleto = uso && (!devePorPacote || uso.patientPackageId !== params.packageId);
+
+    if (usoObsoleto) {
+      await devolverSessao(db, params.organizationId, uso.patientPackageId);
+      await db.delete(packageUsage).where(eq(packageUsage.id, uso.id));
+    }
+
+    if (devePorPacote && (!uso || usoObsoleto)) {
+      await debitarSessao(db, params);
+    }
+  } catch (err: any) {
+    console.error("[Appointments/Payment] Falha ao reconciliar pacote:", err?.message ?? err);
+  }
+}
+
+async function debitarSessao(db: any, params: Parameters<typeof applyPaymentSideEffects>[1]) {
+  const [pacote] = await db
+    .select()
+    .from(patientPackages)
+    .where(
+      withTenant(patientPackages, params.organizationId, eq(patientPackages.id, params.packageId!)),
+    )
+    .limit(1);
+
+  if (!pacote || (pacote.remainingSessions ?? 0) <= 0) return;
+
+  const restantes = (pacote.remainingSessions ?? 0) - 1;
+  await db
+    .update(patientPackages)
+    .set({
+      usedSessions: (pacote.usedSessions ?? 0) + 1,
+      remainingSessions: restantes,
+      lastUsedAt: new Date(),
+      status: restantes <= 0 ? "used" : pacote.status,
+      updatedAt: new Date(),
+    })
+    .where(
+      withTenant(patientPackages, params.organizationId, eq(patientPackages.id, params.packageId!)),
+    );
+
+  await db.insert(packageUsage).values({
+    organizationId: params.organizationId,
+    patientPackageId: params.packageId,
+    patientId: params.patientId,
+    appointmentId: params.appointmentId,
+    usedAt: new Date(),
+    createdBy: params.userId,
+  });
+}
+
+/** Devolve a sessão ao saldo e reabre o pacote se ele havia sido esgotado por ela. */
+async function devolverSessao(db: any, organizationId: string, patientPackageId: string) {
+  const [pacote] = await db
+    .select()
+    .from(patientPackages)
+    .where(withTenant(patientPackages, organizationId, eq(patientPackages.id, patientPackageId)))
+    .limit(1);
+
+  if (!pacote) return;
+
+  const restantes = (pacote.remainingSessions ?? 0) + 1;
+  await db
+    .update(patientPackages)
+    .set({
+      usedSessions: Math.max((pacote.usedSessions ?? 0) - 1, 0),
+      remainingSessions: restantes,
+      status: pacote.status === "used" && restantes > 0 ? "active" : pacote.status,
+      updatedAt: new Date(),
+    })
+    .where(withTenant(patientPackages, organizationId, eq(patientPackages.id, patientPackageId)));
+}
+
+/** Cria, atualiza ou remove a receita do atendimento em `financial_accounts`. */
+async function reconciliarReceita(
+  db: any,
+  params: Parameters<typeof applyPaymentSideEffects>[1],
+  pago: boolean,
+) {
+  const valor = Number(params.paymentAmount);
+  // Pagamento por pacote não gera receita nova: ela foi reconhecida na venda.
+  const porPacote = params.paymentMethod === "package" || Boolean(params.packageId);
+  const deveTerReceita = pago && !porPacote && Number.isFinite(valor) && valor > 0;
+
+  try {
+    const [lancamento] = await db
       .select({ id: financialAccounts.id })
       .from(financialAccounts)
       .where(eq(financialAccounts.appointmentId, params.appointmentId))
       .limit(1);
-    if (jaLancado) return;
 
-    await db.insert(financialAccounts).values({
-      organizationId: params.organizationId,
+    if (!deveTerReceita) {
+      if (lancamento) {
+        await db.delete(financialAccounts).where(eq(financialAccounts.id, lancamento.id));
+      }
+      return;
+    }
+
+    const campos = {
       type: "receita",
       amount: String(valor),
       status: "pago",
       description: "Sessão de fisioterapia",
+      // Competência é a data do atendimento; caixa é o dia em que se registrou.
+      // Importa para atendimento antigo cobrado hoje: a receita entra hoje.
       dueDate: params.date,
-      paidAt: params.date,
+      paidAt: hojeYMD(),
       patientId: params.patientId,
       appointmentId: params.appointmentId,
       category: "atendimento",
       paymentMethod: params.paymentMethod,
       notes: params.installments > 1 ? `Parcelado em ${params.installments}x` : null,
-    });
+      updatedAt: new Date(),
+    };
+
+    if (lancamento) {
+      await db
+        .update(financialAccounts)
+        .set(campos)
+        .where(eq(financialAccounts.id, lancamento.id));
+    } else {
+      await db.insert(financialAccounts).values({ organizationId: params.organizationId, ...campos });
+    }
   } catch (err: any) {
-    console.error("[Appointments/Payment] Falha ao lançar receita:", err?.message ?? err);
+    console.error("[Appointments/Payment] Falha ao reconciliar receita:", err?.message ?? err);
   }
+}
+
+function hojeYMD(): string {
+  return new Date().toISOString().slice(0, 10);
 }

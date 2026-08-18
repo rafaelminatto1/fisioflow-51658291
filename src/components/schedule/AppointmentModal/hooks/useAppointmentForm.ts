@@ -34,6 +34,18 @@ interface UseAppointmentFormProps {
   effectiveTherapistId: string;
 }
 
+/**
+ * Converte o `payment_status` do banco (enum `pending | paid | partial |
+ * refunded`) para o vocabulario do formulario, que distingue avulso de pacote.
+ */
+export const normalizePaymentStatusParaFormulario = (
+  status?: string | null,
+  sessionPackageId?: string | null,
+): string => {
+  if (status === "paid") return sessionPackageId ? "paid_package" : "paid_single";
+  return status || "pending";
+};
+
 const normalizeTime = (time?: string): string => {
   if (!time) return "";
   const match = String(time)
@@ -120,7 +132,14 @@ export const useAppointmentForm = ({
           notes: apt.notes || "",
           therapist_id: apt.therapistId || "",
           room: apt.room || "",
-          payment_status: apt.payment_status || "pending",
+          // O banco guarda o enum ("paid"); o formulario usa paid_single /
+          // paid_package para saber se foi avulso ou pacote. Sem traduzir, um
+          // atendimento pago reabria com o toggle ligado mas sem tipo nem forma
+          // de pagamento — e salvar de novo o devolvia para "pendente".
+          payment_status: normalizePaymentStatusParaFormulario(
+            apt.payment_status,
+            apt.session_package_id,
+          ),
           payment_amount: apt.payment_amount || 170,
           payment_method: apt.payment_method || "",
           installments: apt.installments || 1,
@@ -212,7 +231,8 @@ export const useAppointmentForm = ({
     let dbPaymentStatus: "pending" | "paid" | "partial" | "overdue" = "pending";
     if (
       appointmentData.payment_status === "paid_single" ||
-      appointmentData.payment_status === "paid_package"
+      appointmentData.payment_status === "paid_package" ||
+      appointmentData.payment_status === "paid"
     ) {
       dbPaymentStatus = "paid";
     } else if (
