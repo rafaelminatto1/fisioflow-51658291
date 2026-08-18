@@ -299,3 +299,95 @@ Limites que continuam valendo: os scripts só leem SQL cru literal — SQL monta
 em runtime (`${...}`), queries via Drizzle e tabelas do D1 ficam fora do
 alcance. Colunas sem qualificação só são verificadas quando a query toca uma
 tabela só.
+
+---
+
+# Rodada 5 — schema Drizzle × banco (2026-08-18)
+
+Os três verificadores anteriores só liam SQL cru. Tudo que passa pelo Drizzle
+ficava fora — e é por ali que a maior parte do código roda. O novo
+`scripts/check-drizzle-schema.mjs` fecha a lacuna comparando
+`packages/db/src/schema` com o `information_schema`. **80 divergências.**
+
+O detalhe que torna isso grave: `db.select()` sem colunas explícitas pede
+TODAS as colunas declaradas no schema TS. Uma única coluna inexistente na
+declaração derruba qualquer query naquela tabela, não só quem lê o campo.
+
+## Tabelas com nome físico errado (PT-BR no banco, EN no schema)
+
+Mesmo padrão do `tarefas` da rodada 2. Corrigido trocando o nome físico e
+mantendo a propriedade TS, para os chamadores não mudarem:
+
+| Tabela | Usos no código | Colunas corrigidas |
+| --- | --- | --- |
+| `nfse` | 107 | numero, serie, tipo, valor, data_emissao, data_prestacao, destinatario, prestador, servico, chave_acesso, protocolo, verificacao |
+| `vouchers` | 29 | nome, descricao, tipo, sessoes, validade_dias, preco, ativo |
+| `user_vouchers` | 27 | sessoes_restantes, sessoes_totais, data_compra, data_expiracao, ativo, valor_pago |
+| `nfse_config` | 5 | ambiente, municipio_codigo, cnpj_prestador, inscricao_municipal, aliquota_iss, auto_emissao |
+| `patient_objective_assignments` | — | prioridade, notas |
+
+Em `organizations`, a migration 0097 criou `pix_key` e `city`, mas o schema
+declarava `pix_city`; e `is_active` era `active` no banco.
+
+## Tabelas modeladas que nunca foram criadas
+
+`trusted_device_leases` tem **27 usos e a rota `/api/trusted-devices` montada
+em `index.ts`** — a feature inteira respondia erro. Junto dela,
+`note_sync_operations`, `patient_risk_scores`, `patient_risk_score_events` e
+`restore_audit_logs` (auditoria LGPD de restauração). Migrations **0188** e
+**0191** criam as cinco, com o mesmo padrão de RLS por organização.
+
+## Critério usado nas colunas faltantes
+
+- **Código usa o campo → cria a coluna** (migration 0189): `organizations.type`
+  (a 0074 declarava mas nunca rodou), `exercise_prescriptions
+  .target_weekly_frequency` e `.has_home_exercises` (gravados por
+  `clinical/resources.ts`), `protocol_exercises.updated_at`.
+- **Ninguém usa → alinha o schema TS ao banco**: `audit_logs.description`,
+  `clinical_test_templates.display_subtitle`.
+- **Feature modelada mas não construída → cria a coluna** (migration 0190,
+  aditiva e nullable): portal do paciente, logs de exercício, turmas,
+  pré-cadastro. Apagar do schema descartaria desenho já feito; criar custa nada.
+- `group_checkins.session_id` e `.patient_id` são NOT NULL no banco e não
+  estavam declaradas — aí foi o TS que ganhou as colunas.
+
+## Mais drift entre staging e produção
+
+A rodada 4 já tinha achado um caso; este verificador achou outros três:
+
+| Faltava em | O quê | Origem |
+| --- | --- | --- |
+| staging | ~32 colunas de biomecânica | migration 0165 nunca aplicada |
+| staging | `partnerships` | migration 0167 nunca aplicada |
+| staging | `patient_protocols` | migration 0169 nunca aplicada |
+
+Todas aplicadas. **As duas branches agora reportam divergência zero nos quatro
+verificadores.**
+
+## CI
+
+`.github/workflows/schema-drift.yml` roda os quatro em push e PR para `main`,
+usando o secret `DATABASE_URL` que o `db-backup.yml` já usa. Sem o secret, o job
+avisa e passa — não trava fork nem PR externo. Também há `pnpm check:schema`
+para rodar local.
+
+## Verificação
+
+Um SELECT por tabela tocada, nas duas branches, provando que cada nome físico
+novo resolve de verdade — 21 tabelas, zero falhas. Mais 207 arquivos / 1322
+testes da API e typecheck da API limpo.
+
+Sobre o frontend: `tsc` acusa 3443 erros, mas são **pré-existentes**. Confirmei
+guardando minhas mudanças no stash e recontando: 148 erros `TS2305` antes e 148
+depois. Nenhum erro novo veio daqui.
+
+## Aberto de propósito
+
+- **Teste instável**: falhou uma vez, passou em 7 execuções seguidas. Não
+  consegui capturar qual — o relatório não nomeou o arquivo.
+- **SLA do WhatsApp**: correto e testado, mas desligado; ligar é decisão de
+  produto (ver rodada 3), e o fuso horário precisa ser resolvido antes.
+- **Backfill financeiro**: os 11.481 atendimentos históricos sem receita não têm
+  como ser reconstruídos — não há valor nem forma de pagamento registrados.
+- **`patients.whatsapp`**: o código sugeria um número de WhatsApp separado do
+  telefone. Hoje usa `phone`; criar a coluna é decisão de produto.

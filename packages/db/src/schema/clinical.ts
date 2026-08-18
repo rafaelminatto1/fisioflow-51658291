@@ -152,7 +152,6 @@ export const clinicalTestTemplates = pgTable("clinical_test_templates", {
   createdBy: uuid("created_by"),
   name: text("name").notNull(),
   nameEn: text("name_en"),
-  displaySubtitle: text("display_subtitle"),
   category: text("category").notNull(),
   targetJoint: text("target_joint").notNull(),
   purpose: text("purpose"),
@@ -296,8 +295,8 @@ export const patientObjectiveAssignments = pgTable("patient_objective_assignment
   objectiveId: uuid("objective_id")
     .references(() => patientObjectives.id)
     .notNull(),
-  priority: integer("priority").default(2),
-  notes: text("notes"),
+  priority: integer("prioridade").default(2),
+  notes: text("notas"),
   isSensitive: boolean("is_sensitive").default(false).notNull(), // Para filtragem de IA
   createdBy: text("created_by"),
   deletedAt: timestamp("deleted_at"),

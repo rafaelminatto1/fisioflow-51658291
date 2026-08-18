@@ -92,6 +92,9 @@ export const groupCheckins = pgTable(
     enrollmentId: uuid("enrollment_id")
       .references(() => groupEnrollments.id)
       .notNull(),
+    // NOT NULL no banco: sem declarar aqui, todo insert via Drizzle falhava.
+    sessionId: uuid("session_id").notNull(),
+    patientId: uuid("patient_id").notNull(),
     sessionDate: timestamp("session_date").notNull(),
     status: checkInStatusEnum("status").default("present").notNull(),
     notes: text("notes"),

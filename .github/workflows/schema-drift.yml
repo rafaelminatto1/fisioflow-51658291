@@ -1,0 +1,55 @@
+name: Schema drift
+
+# Roda os verificadores de schema contra o banco real. Eles existem porque esta
+# classe de defeito nao quebra build nem typecheck: `status = 'ativo'` num enum
+# que so aceita 'active', INSERT sem coluna NOT NULL, coluna que nao existe,
+# schema Drizzle fora de sincronia. Tudo isso passa no CI atual e falha so em
+# producao, em silencio.
+#
+# Precisa do secret DATABASE_URL (o mesmo ja usado por db-backup.yml). Sem ele,
+# o job avisa e sai sem falhar — para nao travar forks e PRs externos.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  schema-drift:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.0.9
+
+      - name: Setup Node.js v22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verificar schema contra o banco
+        env:
+          PGURL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$PGURL" ]; then
+            echo "::warning::DATABASE_URL nao configurado — verificacao de schema pulada."
+            exit 0
+          fi
+          falhou=0
+          for script in check-enum-literals check-insert-columns check-sql-columns check-drizzle-schema; do
+            echo "::group::$script"
+            node "scripts/$script.mjs" || falhou=1
+            echo "::endgroup::"
+          done
+          exit $falhou

@@ -26,7 +26,6 @@ export const auditLogs = pgTable(
     entityId: uuid("entity_id"),
 
     // Context
-    description: text("description"),
     metadata: jsonb("metadata").default({}), // UI path, specific feature, etc.
     changes: jsonb("changes"), // Before/After diff for updates
 

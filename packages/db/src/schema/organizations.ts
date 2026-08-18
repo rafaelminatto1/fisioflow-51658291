@@ -9,9 +9,9 @@ export const organizations = pgTable("organizations", {
   metadata: jsonb("metadata").default({}),
   parentId: uuid("parent_id"),
   type: varchar("type", { length: 50 }).default("clinic"),
-  pixCity: varchar("pix_city", { length: 100 }),
+  pixCity: varchar("city", { length: 100 }),
   settings: jsonb("settings").default({}),
-  isActive: boolean("is_active").default(true),
+  isActive: boolean("active").default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
