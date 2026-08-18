@@ -25,6 +25,7 @@ export interface AppointmentBase {
   notes?: string;
   therapistId?: string;
   payment_status?: string;
+  payment_legacy?: boolean;
   payment_amount?: number;
   payment_method?: string;
   installments?: number;
@@ -364,6 +365,7 @@ export type AppointmentFormData = {
   therapist_id?: string | null;
   room?: string | null;
   payment_status?: string | null;
+  payment_legacy?: boolean | null;
   payment_amount?: number | null;
   payment_method?: string | null;
   installments?: number | null;

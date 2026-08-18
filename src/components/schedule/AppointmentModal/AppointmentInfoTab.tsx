@@ -23,6 +23,8 @@ import { AppointmentPaymentTab } from "../AppointmentPaymentTab";
 
 interface AppointmentInfoTabProps {
   methods: UseFormReturn<AppointmentFormData>;
+  /** Atendimento veio do sistema antigo, que nao registrava pagamento. */
+  paymentLegacy?: boolean;
   currentMode: "create" | "edit" | "view";
   patients: Patient[];
   patientsLoading: boolean;
@@ -86,6 +88,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   onAutoSchedule,
   therapists,
   therapistsLoading,
+  paymentLegacy,
 }) => {
   const { statusConfig, allStatuses } = useStatusConfig();
   const { setValue, watch } = methods;
@@ -210,6 +213,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
             watchPaymentAmount={watchPaymentAmount || 0}
             patientId={watchedPatientId}
             patientName={selectedPatientName}
+            paymentLegacy={paymentLegacy}
           />
         </Section>
 

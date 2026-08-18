@@ -40,6 +40,8 @@ const brl = (value: number) =>
 
 interface AppointmentPaymentTabProps {
   disabled: boolean;
+  /** Atendimento anterior a migracao: o sistema antigo nao registrava pagamento. */
+  paymentLegacy?: boolean;
   watchPaymentStatus: string;
   watchPaymentMethod: string;
   watchPaymentAmount: number;
@@ -54,6 +56,7 @@ export function AppointmentPaymentTab({
   watchPaymentAmount,
   patientId,
   patientName: _patientName,
+  paymentLegacy,
 }: AppointmentPaymentTabProps) {
   const { register, setValue, watch } = useFormContext<AppointmentFormData>();
   const { data: patientPackages, isLoading: isLoadingPackages } = usePatientPackages(patientId);
@@ -163,7 +166,11 @@ export function AppointmentPaymentTab({
         <Label htmlFor="payment-status-toggle" className="cursor-pointer">
           <span className="block text-sm font-medium text-slate-800">Sessão paga</span>
           <span className="block text-xs text-slate-500">
-            {isPaid ? "Pagamento registrado" : "Pagamento ainda não registrado"}
+            {isPaid
+              ? "Pagamento registrado"
+              : paymentLegacy
+                ? "Atendimento do sistema antigo — sem registro de pagamento"
+                : "Pagamento ainda não registrado"}
           </span>
         </Label>
         <Switch
@@ -174,6 +181,14 @@ export function AppointmentPaymentTab({
           className="shrink-0 data-[state=checked]:bg-emerald-500"
         />
       </div>
+
+      {paymentLegacy && !isPaid && (
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+          Este atendimento veio do sistema anterior, que não guardava pagamento.{" "}
+          <strong className="font-medium text-slate-700">Não é uma cobrança em aberto</strong> — é
+          ausência de registro. Só marque como paga se for cobrar agora.
+        </p>
+      )}
 
       {isPaid && (
         <>

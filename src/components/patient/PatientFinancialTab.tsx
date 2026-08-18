@@ -95,9 +95,14 @@ export function PatientFinancialTab({ patientId, appointments }: PatientFinancia
       tipo: "receita" as const,
       // "paid" é o que banco e API devolvem (enum payment_status); os valores
       // paid_single/paid_package existem só no formulário do modal da agenda.
+      // Atendimento migrado do sistema antigo nao e cobranca em aberto: e
+      // ausencia de registro. Contar como "pendente" faria a recepcao cobrar
+      // de novo um atendimento de anos atras.
       status: ["paid", "paid_single", "paid_package"].includes(tx.payment_status ?? "")
         ? ("pago" as const)
-        : ("pendente" as const),
+        : tx.payment_legacy
+          ? ("sem_registro" as const)
+          : ("pendente" as const),
       created_at: tx.appointment_date,
       forma_pagamento: tx.payment_method || "",
       observacoes: tx.type || "",
@@ -290,7 +295,9 @@ export function PatientFinancialTab({ patientId, appointments }: PatientFinancia
                         "h-10 w-10 rounded-lg flex items-center justify-center shrink-0 transition-colors",
                         tx.status === "pago"
                           ? "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100"
-                          : "bg-amber-50 text-amber-600 group-hover:bg-amber-100",
+                          : tx.status === "sem_registro"
+                            ? "bg-slate-100 text-slate-500"
+                            : "bg-amber-50 text-amber-600 group-hover:bg-amber-100",
                       )}
                     >
                       {tx.tipo === "despesa" ? (
@@ -304,7 +311,9 @@ export function PatientFinancialTab({ patientId, appointments }: PatientFinancia
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {tx.forma_pagamento
                           ? paymentMethodLabels[tx.forma_pagamento] || tx.forma_pagamento
-                          : "Pendente"}
+                          : tx.status === "sem_registro"
+                            ? "Importado do sistema antigo"
+                            : "Pendente"}
                         {tx.categoria && ` • ${categoryLabels[tx.categoria] || tx.categoria}`}
                       </p>
                       {tx.created_at && (
@@ -320,7 +329,15 @@ export function PatientFinancialTab({ patientId, appointments }: PatientFinancia
                         R$ {Number(tx.valor || 0).toFixed(2)}
                       </p>
                       <div className="flex items-center gap-1 mt-1">
-                        {tx.status !== "cancelado" && (
+                        {tx.status === "sem_registro" ? (
+                          <span
+                            className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500"
+                            title="Atendimento anterior à migração: o sistema antigo não registrava pagamento. Não é cobrança em aberto."
+                          >
+                            Sem registro
+                          </span>
+                        ) : null}
+                        {tx.status !== "cancelado" && tx.status !== "sem_registro" && (
                           <Select
                             value={tx.status}
                             onValueChange={(value) => handleStatusChange(tx, value)}

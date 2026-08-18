@@ -107,6 +107,9 @@ export const appointments = pgTable(
     paymentAmount: numeric("payment_amount", { precision: 10, scale: 2 }),
     paymentMethod: varchar("payment_method", { length: 30 }), // 'pix' | 'dinheiro' | 'debito' | 'credito' | 'package'
     installments: integer("installments").default(1), // Parcelas do crédito (1..6)
+    // Migrado de sistema que nao registrava pagamento: ausencia de registro,
+    // nao cobranca pendente.
+    paymentLegacy: boolean("payment_legacy").default(false),
     paidAt: timestamp("paid_at"),
     packageId: uuid("package_id"), // If using session package
 

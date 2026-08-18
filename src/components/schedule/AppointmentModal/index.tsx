@@ -195,6 +195,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           setReminders={setReminders}
           onDuplicate={() => setDuplicateDialogOpen(true)}
           onSubmitAppointment={handleSave}
+          paymentLegacy={Boolean((appointment as any)?.payment_legacy)}
         />
 
         <AppointmentModalFooterActions

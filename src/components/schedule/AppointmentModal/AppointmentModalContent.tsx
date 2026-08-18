@@ -40,6 +40,7 @@ interface AppointmentModalContentProps {
   setReminders: (reminders: any[]) => void;
   onDuplicate: () => void;
   onSubmitAppointment: (data: AppointmentFormData, recurring: RecurringConfig) => void;
+  paymentLegacy?: boolean;
 }
 
 export const AppointmentModalContent: React.FC<AppointmentModalContentProps> = ({
@@ -72,6 +73,7 @@ export const AppointmentModalContent: React.FC<AppointmentModalContentProps> = (
   setReminders,
   onDuplicate,
   onSubmitAppointment,
+  paymentLegacy,
 }) => {
   const { handleSubmit } = methods;
 
@@ -134,6 +136,7 @@ export const AppointmentModalContent: React.FC<AppointmentModalContentProps> = (
               onAutoSchedule={onAutoSchedule}
               therapists={therapists}
               therapistsLoading={therapistsLoading}
+              paymentLegacy={paymentLegacy}
               isNotesExpanded={isNotesExpanded}
               setIsNotesExpanded={setIsNotesExpanded}
             />
