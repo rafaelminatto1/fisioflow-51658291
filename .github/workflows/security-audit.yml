@@ -32,6 +32,12 @@ jobs:
       - name: Check tracked files for dumps, keys and oversized blobs
         run: bash scripts/ci/check-tracked-secrets.sh
 
+      # Terceiro eixo: senha de login escrita no codigo. O TruffleHog so
+      # reconhece chave de provedor, e o gate acima olha tipo/tamanho de
+      # arquivo — senha de pessoa passa pelos dois.
+      - name: Check hardcoded login credentials
+        run: bash scripts/ci/check-hardcoded-logins.sh
+
   secret-scan:
     name: Secret Scanner
     # Mantido no gatilho original (semanal / manual). Os novos gatilhos pull_request e

@@ -12,8 +12,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const BASE = process.env.BASE_URL || "https://www.moocafisio.com.br";
-const EMAIL = process.env.TEST_USER_EMAIL || "rafael.minatto@yahoo.com.br";
-const PASSWORD = process.env.TEST_USER_PASSWORD || "Yukari30@";
+const EMAIL = (process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || "");
+const PASSWORD = (process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || "");
 
 // ─── Auth helper ──────────────────────────────────────────────────────────────
 

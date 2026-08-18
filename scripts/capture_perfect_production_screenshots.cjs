@@ -28,8 +28,8 @@ async function main() {
   await page.waitForTimeout(3000);
 
   console.log('2. Preenchendo credenciais...');
-  await page.fill('input[type="email"]', 'rafael.minatto@yahoo.com.br');
-  await page.fill('input[type="password"]', 'Yukari30@');
+  await page.fill('input[type="email"]', (process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || ""));
+  await page.fill('input[type="password"]', (process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || ""));
   await page.click('button[type="submit"]');
 
   console.log('3. Aguardando login ser processado...');

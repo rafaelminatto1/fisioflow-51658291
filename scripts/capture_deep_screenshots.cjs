@@ -28,8 +28,8 @@ async function run() {
   const passInput = page.locator('input[type="password"], input[name="password"]').first();
 
   if (await emailInput.isVisible()) {
-    await emailInput.fill('rafael.minatto@yahoo.com.br');
-    await passInput.fill('Yukari30@');
+    await emailInput.fill((process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || ""));
+    await passInput.fill((process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || ""));
     
     const submitBtn = page.locator('button[type="submit"], button:has-text("Entrar"), button:has-text("Login")').first();
     await submitBtn.click();

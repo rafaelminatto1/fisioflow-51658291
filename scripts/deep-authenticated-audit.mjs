@@ -3,8 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const BASE_URL = "https://www.moocafisio.com.br";
-const USERNAME = "rafael.minatto@yahoo.com.br";
-const PASSWORD = "Yukari30@";
+const USERNAME = (process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || "");
+const PASSWORD = (process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || "");
 
 const REPORT = {
   timestamp: new Date().toISOString(),

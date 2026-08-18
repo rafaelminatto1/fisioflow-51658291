@@ -2,8 +2,8 @@ import { chromium } from "playwright";
 import path from "path";
 
 const ARTIFACT_DIR = "/home/rafael/.gemini/antigravity/brain/1a754bce-1b29-4649-98cc-6e12bca2cdfb";
-const USER_EMAIL = "rafael.minatto@yahoo.com.br";
-const USER_PASS = "Yukari30@";
+const USER_EMAIL = (process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || "");
+const USER_PASS = (process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || "");
 
 async function main() {
   console.log("Iniciando Chromium para captura da resposta completa do Copiloto...");

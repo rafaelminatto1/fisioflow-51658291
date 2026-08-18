@@ -12,8 +12,8 @@ async function run() {
   await page.goto("https://www.moocafisio.com.br/auth/login", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
 
-  await page.locator('#login-email').fill("rafael.minatto@yahoo.com.br");
-  await page.locator('#login-password').fill("Yukari30@");
+  await page.locator('#login-email').fill((process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || ""));
+  await page.locator('#login-password').fill((process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || ""));
   await page.locator('[data-testid="auth-submit-button"]').click();
 
   await page.waitForURL((url) => !url.pathname.includes("/auth/login"), { timeout: 20000 });

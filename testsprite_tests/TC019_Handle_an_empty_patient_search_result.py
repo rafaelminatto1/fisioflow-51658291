@@ -1,4 +1,5 @@
 import asyncio
+import os
 import re
 from playwright import async_api
 from playwright.async_api import expect
@@ -51,13 +52,13 @@ async def run_test():
         # nome@exemplo.com email field
         elem = page.get_by_test_id('auth-email-input')
         await elem.wait_for(state="visible", timeout=10000)
-        await elem.fill("rafael.minatto@yahoo.com.br")
+        await elem.fill(os.environ.get("E2E_LOGIN_EMAIL", ""))
         
         # -> Fill the email and password fields and click the 'Acessar Minha Conta' button to submit the login form.
         # ••••••• password field
         elem = page.get_by_test_id('auth-password-input')
         await elem.wait_for(state="visible", timeout=10000)
-        await elem.fill("Yukari30@")
+        await elem.fill(os.environ.get("E2E_LOGIN_PASSWORD", ""))
         
         # -> Fill the email and password fields and click the 'Acessar Minha Conta' button to submit the login form.
         # Acessar Minha Conta button

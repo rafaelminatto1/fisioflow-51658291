@@ -9,8 +9,8 @@ import { chromium } from "playwright";
 
   try {
     await page.goto("https://moocafisio.com.br/login", { waitUntil: "networkidle" });
-    await page.fill('input[type="email"]', "rafael.minatto@yahoo.com.br");
-    await page.fill('input[type="password"]', "Yukari30@");
+    await page.fill('input[type="email"]', (process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || ""));
+    await page.fill('input[type="password"]', (process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || ""));
     await page.click('button[type="submit"]');
 
     await page.waitForTimeout(4000);
