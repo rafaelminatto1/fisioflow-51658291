@@ -516,7 +516,7 @@ export async function claimWaitlistSlot(
 
   if (!pId) {
     const insertP = await pool.query(
-      `INSERT INTO patients (organization_id, name, phone) VALUES ($1, $2, $3) RETURNING id`,
+      `INSERT INTO patients (organization_id, full_name, phone) VALUES ($1, $2, $3) RETURNING id`,
       [orgId, entry.patient_name || "Paciente WhatsApp", fromPhone]
     );
     pId = insertP.rows[0].id;

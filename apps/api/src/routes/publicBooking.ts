@@ -56,15 +56,17 @@ export async function getBookedSlots(
   try {
     const booked = await pool.query(
       `SELECT start_time FROM appointments
-       WHERE therapist_id = $1 AND appointment_date = $2
-         AND status NOT IN ('cancelado', 'falta')
+       WHERE therapist_id = $1 AND date = $2
+         AND status NOT IN ('cancelado', 'faltou', 'faltou_com_aviso', 'faltou_sem_aviso')
          AND deleted_at IS NULL`,
       [therapistId, date],
     );
     return booked.rows.map((r: any) => String(r.start_time).substring(0, 5));
-  } catch {
-    // colunas ausentes -> devolve nenhum horário ocupado
-    return [];
+  } catch (err) {
+    // Falhar aqui liberava TODOS os horarios (risco de agendamento duplicado),
+    // entao o erro sobe em vez de virar "nenhum horario ocupado".
+    console.error("[PublicBooking] getBookedSlots falhou:", err);
+    throw err;
   }
 }
 
@@ -169,8 +171,8 @@ app.post("/booking", bookingRateLimit, turnstileVerify, async (c) => {
     // 2. Check availability
     const booked = await pool.query(
       `SELECT id FROM appointments
-       WHERE therapist_id = $1 AND appointment_date = $2 AND start_time = $3
-         AND status NOT IN ('cancelado', 'falta')
+       WHERE therapist_id = $1 AND date = $2 AND start_time = $3
+         AND status NOT IN ('cancelado', 'faltou', 'faltou_com_aviso', 'faltou_sem_aviso')
          AND deleted_at IS NULL`,
       [profile.id, bookingDate, `${body.time}:00`],
     );
@@ -182,12 +184,14 @@ app.post("/booking", bookingRateLimit, turnstileVerify, async (c) => {
     // 3. Create booking request
     const result = await pool.query(
       `INSERT INTO public_booking_requests (
-        organization_id, profile_user_id, patient_name, patient_phone, patient_email,
-        requested_date, requested_time, notes, professional_name, status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending') RETURNING id`,
+        organization_id, profile_id, profile_user_id, slug, patient_name, patient_phone,
+        patient_email, requested_date, requested_time, notes, professional_name, status
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'pending') RETURNING id`,
       [
         profile.organization_id,
+        profile.id,
         profile.user_id,
+        body.slug,
         body.patient.name,
         body.patient.phone,
         body.patient.email || null,
@@ -333,7 +337,7 @@ app.post("/checkin", checkinRateLimit, async (c) => {
   const pool = createPool(c.env);
 
   const appt = await pool.query(
-    `SELECT id, organization_id, patient_id, appointment_date, start_time,
+    `SELECT id, organization_id, patient_id, date AS appointment_date, start_time,
             checkin_token_expires_at, checked_in_at
      FROM appointments
      WHERE checkin_token = $1 AND deleted_at IS NULL

@@ -917,10 +917,10 @@ app.post("/upload-paper", requireAuth, async (c) => {
     try {
       const res = await pool.query(
         `INSERT INTO knowledge_articles
-           (organization_id, title, article_type, group, status, created_by, updated_by)
-         VALUES ($1, $2, 'pdf', $3, 'active', $4, $4)
+           (organization_id, article_id, title, article_type, "group", status, created_by, updated_by)
+         VALUES ($1, $2, $3, 'pdf', $4, 'active', $5, $5)
          RETURNING id`,
-        [orgId, title, areaClinica || "geral", user.uid],
+        [orgId, crypto.randomUUID(), title, areaClinica || "geral", user.uid],
       );
       articleId = String(res.rows[0]?.id ?? "");
     } catch (err) {

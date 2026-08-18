@@ -270,9 +270,18 @@ Retorne SOMENTE JSON válido no formato:
 
           // Salvar na tabela wiki_pages (rascunho)
           const wikiId = crypto.randomUUID();
+          // slug e NOT NULL; sem ele o INSERT falhava e a captura automatica de
+          // conhecimento nunca gravava nada.
+          const wikiSlug = `${String(data.title ?? "pagina")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[̀-ͯ]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "")
+            .substring(0, 60) || "pagina"}-${wikiId.substring(0, 8)}`;
           await sql`
-            INSERT INTO wiki_pages (id, organization_id, title, content, is_public, created_by)
-            VALUES (${wikiId}::uuid, ${orgId}::uuid, ${data.title}, ${data.content}, false, 'ai_autocapture')
+            INSERT INTO wiki_pages (id, organization_id, slug, title, content, is_public, created_by)
+            VALUES (${wikiId}::uuid, ${orgId}::uuid, ${wikiSlug}, ${data.title}, ${data.content}, false, 'ai_autocapture')
           `;
 
           // Indexar no Vectorize

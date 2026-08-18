@@ -89,8 +89,10 @@ export class PatientReengagementWorkflow extends WorkflowEntrypoint<
       // Cria tarefa para a equipe
       const pool = createPool(this.env);
       await pool.query(
-        `INSERT INTO tarefas (title, description, priority, status, organization_id, created_at, updated_at)
-         VALUES ($1, $2, 'alta', 'pendente', $3, NOW(), NOW())`,
+        // Colunas da tabela sao PT-BR (titulo/descricao/prioridade); com os nomes
+        // em ingles o INSERT falhava sempre e a tarefa nunca chegava a recepcao.
+        `INSERT INTO tarefas (titulo, descricao, prioridade, status, organization_id, created_by, created_at, updated_at)
+         VALUES ($1, $2, 'alta', 'pendente', $3, 'workflow:reengagement', NOW(), NOW())`,
         [
           `Ligar para paciente inativo: ${patientName}`,
           `Paciente não agenda consulta há mais de 15 dias. Ligar para ${patientPhone} e oferecer reagendamento.`,

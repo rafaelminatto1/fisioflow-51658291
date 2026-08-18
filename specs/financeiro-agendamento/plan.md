@@ -89,3 +89,91 @@ pacote não gera receita nova (a receita foi na venda do pacote).
 3. F4 (uma linha)
 4. F5 (depende de F2)
 5. Testes + deploy web/api
+
+---
+
+# Rodada 2 — varredura sistemática (2026-08-17)
+
+A primeira rodada corrigiu casos encontrados a mão. Esta rodada automatizou a
+busca pelas *classes* de defeito por trás deles e varreu `apps/api/src` inteiro
+contra o schema real do Neon. Três verificadores novos, em `scripts/`:
+
+| Script | Classe de defeito | Motivador |
+| --- | --- | --- |
+| `check-enum-literals.mjs` | literal fora do enum da coluna | `status = 'ativo'` num enum `active\|expired\|used\|...` |
+| `check-insert-columns.mjs` | INSERT omite coluna NOT NULL sem default | `/packages/sell` omitia `name` e `remaining_sessions` |
+| `check-sql-columns.mjs` | coluna qualificada que não existe | agenda pública filtrava por `appointment_date` (é `date`) |
+
+Todos falham em silêncio: passam no typecheck, não quebram build, e só se
+manifestam como "a tela está vazia" ou "não gravou".
+
+## Corrigido nesta rodada
+
+### Pacotes de sessão (`routes/packages.ts`) — rota inteira quebrada
+`package_status` é enum (`active | expired | used | cancelled | depleted`) e o
+código escrevia `'ativo'`, `'esgotado'`, `'expirado'`: erro 22P02 em runtime.
+Além disso `/sell` omitia `name` e `remaining_sessions` (NOT NULL sem default),
+`/use` nunca decrementava `remaining_sessions`, e o log de uso ia para
+`package_session_log` enquanto o resto do sistema lê `package_usage`.
+Validado por transação com rollback no staging: venda → 10 usos → `used`.
+
+### Agenda pública (`routes/publicBooking.ts`) — risco de overbooking
+`getBookedSlots` filtrava por `appointment_date`, coluna inexistente. A query
+estourava e um `catch` devolvia lista vazia com o comentário "colunas ausentes
+-> devolve nenhum horário ocupado": **todo horário aparecia livre**. O `catch`
+agora propaga o erro. O INSERT da solicitação omitia `slug` (NOT NULL), então
+nenhuma solicitação pública jamais foi gravada. Status `'falta'` (inexistente)
+trocado pelos `faltou*` reais.
+
+### Relatório de ciclo de tratamento (`routes/treatmentCycles.ts`)
+Selecionava `s.session_date`, `s.subjective`, `s.assessment`, `s.plan` — nenhuma
+existe em `sessions`. Com `.catch(() => ({ rows: [] }))`, o relatório saía sem
+evolução clínica nenhuma e sem erro. Mapeado para `date`, `observacao`, `notes`;
+`exercise_plans.title` → `name`; `exercise_plan_items.reps` → `repetitions`.
+
+### Outros INSERTs que falhavam 100% das vezes
+- `flowsBookingCompletion.ts`: `INSERT INTO patients (organization_id, name, ...)`
+  — `patients.name` não existe e `full_name` é NOT NULL. Paciente criado a
+  partir da fila de espera do WhatsApp nunca era gravado.
+- `reengagementWorkflow.ts`: `tarefas (title, description, priority)` — as
+  colunas são `titulo`, `descricao`, `prioridade`, e `created_by` é NOT NULL. A
+  tarefa de ligar para paciente inativo nunca chegava à recepção.
+- `sessionSummary.ts`: `wiki_pages` sem `slug` (NOT NULL) — a captura automática
+  de conhecimento nunca gravou nada.
+- `knowledge.ts`: `knowledge_articles` sem `article_id` (NOT NULL) e com `group`
+  sem aspas (palavra reservada).
+- `whatsapp-webhook.ts`: `identity_history (contact_id, org_id, ...)` — a coluna
+  é `organization_id`.
+- `whatsapp-rbac.ts`: `wa_assignments.team` → `assigned_team`.
+- `marketing.ts`: `referral_redemptions.referral_code_id` → `referral_id`.
+
+## Backlog — precisa de decisão, não de rename
+
+Estes o verificador aponta, mas a correção não é mecânica: o código pressupõe um
+schema que não existe. Corrigir exige decidir entre criar as colunas (migration)
+ou remover o código.
+
+| Onde | Falta | Natureza |
+| --- | --- | --- |
+| `services/sla-service.ts` | `wa_conversations.org_id`, `wa_sla_tracking.{org_id, priority, started_at, breach_notified_*}` | Serviço inteiro escrito contra outra versão do schema. Não é rename: faltam colunas de controle de notificação. |
+| `routes/partnerships.ts`, `routes/patients.ts` | `patients.partnership_id`, `patients.partnership_role` | Feature de parcerias sem schema. |
+| `routes/enterprise-bi.ts` | `organizations.parent_id` | Hierarquia de organizações não modelada. |
+| `routes/exercisePlans.ts` | `exercise_plans.organization_id`, `patients.diagnosis` | `exercise_plans` não é multi-tenant por coluna própria (só via paciente). |
+| `cron.ts` | `patients.whatsapp` | Provavelmente `phone`; confirmar semântica antes de trocar. |
+| `queue.ts` | `exercises.title` | Provavelmente `name`; confirmar. |
+
+Falsos positivos conhecidos do `check-sql-columns.mjs`: alias reaproveitado
+entre CTEs diferentes (em `clinicMetrics.ts`, `p` é `profiles` numa CTE e
+`payments` em outra). O script resolve aliases por statement, não por escopo de
+CTE — vale ler o SQL antes de agir em cima do aviso.
+
+## Como rodar
+
+```
+PGURL="$(neon connection-string <branch> --project-id <id> \
+  --role-name neondb_owner --database-name neondb)" \
+  node scripts/check-enum-literals.mjs
+```
+
+Idem para `check-insert-columns.mjs` e `check-sql-columns.mjs`. Os três saem com
+código 1 quando acham algo, então servem em CI.

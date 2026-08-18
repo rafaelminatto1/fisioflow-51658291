@@ -124,10 +124,10 @@ app.post("/:id/close", requireAuth, async (c) => {
   // Fetch latest sessions
   const sessionsRes = await db
     .query(
-      `SELECT s.id, s.session_date, s.subjective, s.assessment, s.plan
+      `SELECT s.id, s.date AS session_date, s.observacao, s.notes
      FROM sessions s
-     WHERE s.patient_id = $1 AND s.organization_id = $2
-     ORDER BY s.session_date ASC LIMIT 30`,
+     WHERE s.patient_id = $1 AND s.organization_id = $2 AND s.deleted_at IS NULL
+     ORDER BY s.date ASC LIMIT 30`,
       [cycle.patient_id, user.organizationId],
     )
     .catch(() => ({ rows: [] }));
@@ -135,14 +135,14 @@ app.post("/:id/close", requireAuth, async (c) => {
   // Fetch last active exercise plan
   const hepRes = await db
     .query(
-      `SELECT ep.id, ep.title, json_agg(json_build_object(
-        'name', e.name, 'sets', epi.sets, 'reps', epi.reps
+      `SELECT ep.id, ep.name AS title, json_agg(json_build_object(
+        'name', e.name, 'sets', epi.sets, 'reps', epi.repetitions
       )) AS exercises
      FROM exercise_plans ep
      JOIN exercise_plan_items epi ON epi.plan_id = ep.id
      JOIN exercises e ON e.id = epi.exercise_id
      WHERE ep.patient_id = $1 AND ep.status = 'active'
-     GROUP BY ep.id, ep.title LIMIT 1`,
+     GROUP BY ep.id, ep.name LIMIT 1`,
       [cycle.patient_id],
     )
     .catch(() => ({ rows: [] }));
@@ -192,14 +192,14 @@ ${
     ? `
 <h2>Evolução Clínica</h2>
 <table>
-<tr><th>Data</th><th>Subjetivo (S)</th><th>Avaliação (A)</th></tr>
+<tr><th>Data</th><th>Observação</th><th>Notas</th></tr>
 ${sessions
   .slice(0, 5)
   .map(
     (s) => `<tr>
   <td>${s.session_date ? new Date(String(s.session_date)).toLocaleDateString("pt-BR") : "—"}</td>
-  <td>${String(s.subjective ?? "").substring(0, 120)}</td>
-  <td>${String(s.assessment ?? "").substring(0, 120)}</td>
+  <td>${String(s.observacao ?? "").substring(0, 120)}</td>
+  <td>${String(s.notes ?? "").substring(0, 120)}</td>
 </tr>`,
   )
   .join("")}

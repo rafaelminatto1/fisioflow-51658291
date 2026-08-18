@@ -485,7 +485,7 @@ async function handleSystem(pool: any, orgId: string, system: any): Promise<void
 
     if (contactResult.rows.length > 0) {
       await pool.query(
-        `INSERT INTO identity_history (contact_id, org_id, changes) VALUES ($1, $2, $3)`,
+        `INSERT INTO identity_history (contact_id, organization_id, changes) VALUES ($1, $2, $3)`,
         [contactResult.rows[0].id, orgId, JSON.stringify({ system: system })],
       );
     }

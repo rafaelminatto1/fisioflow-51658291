@@ -314,7 +314,7 @@ app.get("/referrals/stats", requireAuth, async (c) => {
               COUNT(rr.id)::int AS referral_count,
               SUM(rc.uses)::int AS total_uses
          FROM referral_codes rc
-         LEFT JOIN referral_redemptions rr ON rr.referral_code_id = rc.id
+         LEFT JOIN referral_redemptions rr ON rr.referral_id = rc.id
          LEFT JOIN patients p ON p.id = rc.patient_id
         WHERE rc.organization_id = $1
         GROUP BY rc.patient_id, p.full_name

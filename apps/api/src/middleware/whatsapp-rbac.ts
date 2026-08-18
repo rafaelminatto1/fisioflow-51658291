@@ -164,7 +164,7 @@ export async function getScopedConversationsFilter(
           OR c.assigned_to IS NULL
           OR EXISTS (
             SELECT 1 FROM wa_assignments wa
-            WHERE wa.conversation_id = c.id AND wa.team = 'recepcao'
+            WHERE wa.conversation_id = c.id AND wa.assigned_team = 'recepcao'
           )
         )`,
         params: [orgId, profileId],

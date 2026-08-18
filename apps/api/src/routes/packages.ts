@@ -185,25 +185,31 @@ app.post("/sell", requireAuth, async (c) => {
 
   // Buscar info do pacote
   const pkgResult = await pool.query(
-    `SELECT total_sessions, valid_days FROM session_packages WHERE id = $1 AND organization_id = $2 AND is_active = true`,
+    `SELECT name, total_sessions, valid_days, price FROM session_packages WHERE id = $1 AND organization_id = $2 AND is_active = true`,
     [body.package_id, user.organizationId],
   );
   if (!pkgResult.rows.length) return c.json({ error: "Pacote não encontrado ou inativo" }, 404);
 
-  const { total_sessions, valid_days } = pkgResult.rows[0];
+  const { name, total_sessions, valid_days, price } = pkgResult.rows[0];
   const expiryDate = valid_days
     ? new Date(Date.now() + valid_days * 86400000).toISOString().split("T")[0]
     : null;
 
   const result = await pool.query(
-    `INSERT INTO patient_packages (organization_id, patient_id, package_id, total_sessions, amount_paid, payment_method, expiry_date, notes, financial_record_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    // name e remaining_sessions sao NOT NULL sem default: omiti-los fazia este
+    // INSERT falhar sempre. price alimenta os relatorios que leem a coluna.
+    `INSERT INTO patient_packages (organization_id, patient_id, package_id, name,
+        total_sessions, used_sessions, remaining_sessions, price, amount_paid,
+        payment_method, status, expiry_date, expires_at, notes, financial_record_id)
+     VALUES ($1, $2, $3, $4, $5, 0, $5, $6, $7, $8, 'active', $9::date, $9::timestamptz, $10, $11)
      RETURNING *`,
     [
       user.organizationId,
       body.patient_id,
       body.package_id,
+      name,
       total_sessions,
+      price ?? body.amount_paid,
       body.amount_paid,
       body.payment_method ?? null,
       expiryDate,
@@ -241,11 +247,14 @@ app.post("/patient-package/:id/use", requireAuth, async (c) => {
   if (!pkgResult.rows.length) return c.json({ error: "Pacote não encontrado" }, 404);
 
   const pkg = pkgResult.rows[0];
-  if (pkg.status !== "ativo") return c.json({ error: `Pacote está ${pkg.status}` }, 400);
+  // package_status e enum: active | expired | used | cancelled | depleted.
+  // Antes comparava com "ativo"/"esgotado"/"expirado", que nao existem no enum —
+  // a comparacao JS nunca batia e os UPDATEs estouravam 22P02 em runtime.
+  if (pkg.status !== "active") return c.json({ error: `Pacote está ${pkg.status}` }, 400);
   if (pkg.remaining_sessions <= 0) return c.json({ error: "Pacote sem sessões restantes" }, 400);
   if (pkg.expiry_date && new Date(pkg.expiry_date) < new Date()) {
     await pool.query(
-      `UPDATE patient_packages SET status = 'expirado', updated_at = NOW() WHERE id = $1`,
+      `UPDATE patient_packages SET status = 'expired', updated_at = NOW() WHERE id = $1`,
       [id],
     );
     return c.json({ error: "Pacote expirado" }, 400);
@@ -253,15 +262,16 @@ app.post("/patient-package/:id/use", requireAuth, async (c) => {
 
   // Registrar uso e incrementar sessões usadas
   await pool.query(
-    `INSERT INTO package_session_log (patient_package_id, appointment_id, notes, created_by)
-     VALUES ($1, $2, $3, $4)`,
-    [id, body.appointment_id ?? null, body.notes ?? null, user.uid],
+    `INSERT INTO package_usage (organization_id, patient_package_id, patient_id, appointment_id, used_at, created_by)
+     VALUES ($1, $2, $3, $4, NOW(), $5)`,
+    [user.organizationId, id, pkg.patient_id, body.appointment_id ?? null, user.uid],
   );
 
   const updateResult = await pool.query(
     `UPDATE patient_packages
      SET used_sessions = used_sessions + 1,
-         status = CASE WHEN (total_sessions - used_sessions - 1) = 0 THEN 'esgotado' ELSE 'ativo' END,
+         remaining_sessions = GREATEST(remaining_sessions - 1, 0),
+         status = CASE WHEN (total_sessions - used_sessions - 1) <= 0 THEN 'used' ELSE status END,
          updated_at = NOW()
      WHERE id = $1 AND used_sessions < total_sessions
      RETURNING *`,
@@ -298,9 +308,9 @@ app.get("/stats", requireAuth, async (c) => {
 
   const result = await pool.query(
     `SELECT
-       COUNT(*) FILTER (WHERE status = 'ativo') AS active_packages,
-       COUNT(*) FILTER (WHERE status = 'esgotado') AS exhausted_packages,
-       COALESCE(SUM(remaining_sessions) FILTER (WHERE status = 'ativo'), 0) AS total_remaining_sessions,
+       COUNT(*) FILTER (WHERE status = 'active') AS active_packages,
+       COUNT(*) FILTER (WHERE status IN ('used', 'depleted')) AS exhausted_packages,
+       COALESCE(SUM(remaining_sessions) FILTER (WHERE status = 'active'), 0) AS total_remaining_sessions,
        COALESCE(SUM(COALESCE(amount_paid, price)), 0) AS total_revenue,
        COUNT(DISTINCT patient_id) AS patients_with_packages
      FROM patient_packages
