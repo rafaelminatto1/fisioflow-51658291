@@ -236,3 +236,66 @@ coexistem ou se um substitui o outro faz parte de ligar este aqui.
 Pendência conhecida para o dia em que for ligado: `calculateBusinessTarget` usa
 o fuso do runtime (UTC no Worker), então "8h às 18h" viraria 5h–15h em São
 Paulo. O horário comercial precisa ser resolvido no fuso da clínica.
+
+
+---
+
+# Rodada 4 — backlog zerado (2026-08-18)
+
+Os três verificadores saem limpos nas duas branches. O que restava:
+
+### Campanha de reativação nunca disparava (`cron.ts`)
+`SELECT p.whatsapp` — a coluna não existe (`patients` só tem `phone`). A query
+estourava e nenhum paciente inativo era contactado. O código ainda fazia
+`patient.whatsapp || patient.phone`, sugerindo intenção de ter um número de
+WhatsApp separado; até existir a coluna, usa `phone`.
+
+### PDF/e-mail do plano de exercícios (`queue.ts`)
+`json_build_object('name', ex.title, ...)` — a coluna de `exercises` é `name`.
+O resto da mesma query já usava `ep.name` e `i.repetitions` corretamente.
+
+### Planos de exercício (`routes/exercisePlans.ts`)
+`exercise_plans` não tem `organization_id` — quatro queries filtravam por ela.
+O tenant vem do paciente, que é exatamente o que a policy de RLS da tabela já
+faz (`EXISTS (SELECT 1 FROM patients p WHERE p.id = exercise_plans.patient_id
+AND p.organization_id = current_setting('app.org_id'))`). As queries agora
+seguem o mesmo caminho. Também removido `p.diagnosis` (é `main_condition`).
+
+Vale registrar o que **não** era problema: a listagem `GET /` não tem filtro de
+organização no SQL, o que parecia vazamento entre clínicas. Não é — RLS está
+`ENABLED` e `FORCED` na tabela, e a policy faz o escopo. A checagem foi feita
+antes de concluir.
+
+### Hierarquia de organizações (`routes/enterprise-bi.ts`)
+`organizations.parent_id` não existia; as duas rotas do arquivo estouravam.
+Migration **0186** cria a coluna (nullable, FK para `organizations`, CHECK
+impedindo auto-referência, índice parcial). Com uma organização só, a rota
+devolve "sem filiais configuradas" — o comportamento correto. No mesmo arquivo,
+`sessions.session_date` → `date`.
+
+### Drift entre staging e produção
+`patients.partnership_id` e `patients.partnership_role` existiam **em produção
+mas não em staging** — ou seja, `partnerships.ts` funcionava em produção e
+quebrava em staging, o inverso do que se espera e a razão de o drift ter
+passado despercebido. Migration **0187** alinha (idempotente; em produção não
+faz nada). O `.down.sql` não remove as colunas de propósito: em produção elas
+antecedem a migration e podem ter dados.
+
+### Verificador de colunas mais preciso
+Aliases ambíguos (o mesmo `p` apontando para `profiles` numa CTE e `payments`
+noutra, em `clinicMetrics.ts`) agora são descartados em vez de resolvidos por
+palpite, e `USING` passou a ser reconhecido como ligação de tabela. Os dois
+falsos positivos conhecidos sumiram sem esconder nenhum achado real.
+
+## Estado final
+
+| Verificador | staging | produção |
+| --- | --- | --- |
+| `check-enum-literals` | OK | OK |
+| `check-insert-columns` | OK | OK |
+| `check-sql-columns` | OK | OK |
+
+Limites que continuam valendo: os scripts só leem SQL cru literal — SQL montado
+em runtime (`${...}`), queries via Drizzle e tabelas do D1 ficam fora do
+alcance. Colunas sem qualificação só são verificadas quando a query toca uma
+tabela só.

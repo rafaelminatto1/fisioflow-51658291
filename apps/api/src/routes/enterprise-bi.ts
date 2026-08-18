@@ -57,7 +57,7 @@ app.get("/regional-audit", requireAuth, async (c) => {
       `SELECT 
         o.name as clinic_name,
         (SELECT SUM(amount) FROM payments WHERE organization_id = o.id AND created_at >= date_trunc('month', NOW())) as revenue,
-        (SELECT COUNT(*) FROM sessions WHERE organization_id = o.id AND session_date >= date_trunc('month', NOW())) as sessions,
+        (SELECT COUNT(*) FROM sessions WHERE organization_id = o.id AND date >= date_trunc('month', NOW())) as sessions,
         (SELECT ROUND(AVG(nps_score),1) FROM satisfaction_surveys WHERE organization_id = o.id) as avg_nps
        FROM organizations o
        WHERE o.parent_id = $1 OR o.id = $1`,

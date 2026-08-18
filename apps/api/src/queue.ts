@@ -1125,7 +1125,7 @@ export async function processPrescriptionCreated(
 
   const res = await db.query(
     `SELECT p.full_name as patient_name, p.email, ep.name as plan_name,
-       json_agg(json_build_object('name', ex.title, 'sets', i.sets, 'reps', i.repetitions, 'notes', i.notes) ORDER BY i.order_index) FILTER (WHERE i.id IS NOT NULL) AS items
+       json_agg(json_build_object('name', ex.name, 'sets', i.sets, 'reps', i.repetitions, 'notes', i.notes) ORDER BY i.order_index) FILTER (WHERE i.id IS NOT NULL) AS items
      FROM exercise_plans ep
      JOIN patients p ON p.id = ep.patient_id
      LEFT JOIN exercise_plan_items i ON i.plan_id = ep.id

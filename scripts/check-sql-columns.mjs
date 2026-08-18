@@ -66,15 +66,29 @@ for (const arquivo of arquivos) {
       ),
     );
 
-    const porAlias = new Map();
+    // Um alias pode apontar para tabelas diferentes em CTEs diferentes do mesmo
+    // statement (em clinicMetrics, `p` e profiles numa CTE e payments noutra).
+    // Guardamos todos os destinos e descartamos os ambiguos: acusar por palpite
+    // gera ruido pior do que deixar passar.
+    const destinos = new Map();
+    const registrar = (chave, tabela) => {
+      if (!destinos.has(chave)) destinos.set(chave, new Set());
+      destinos.get(chave).add(tabela);
+    };
+
     for (const m of stmt.matchAll(
-      /\b(?:UPDATE|INSERT\s+INTO|FROM|JOIN)\s+([a-z_][a-z0-9_]*)(?:\s+(?:AS\s+)?([a-z_][a-z0-9_]*))?/gi,
+      /\b(?:UPDATE|INSERT\s+INTO|FROM|JOIN|USING)\s+([a-z_][a-z0-9_]*)(?:\s+(?:AS\s+)?([a-z_][a-z0-9_]*))?/gi,
     )) {
       const tabela = m[1].toLowerCase();
       if (ctes.has(tabela) || !colunas.has(tabela)) continue;
-      porAlias.set(tabela, tabela);
+      registrar(tabela, tabela);
       const alias = m[2]?.toLowerCase();
-      if (alias && !PALAVRAS.has(alias)) porAlias.set(alias, tabela);
+      if (alias && !PALAVRAS.has(alias)) registrar(alias, tabela);
+    }
+
+    const porAlias = new Map();
+    for (const [chave, tabelas] of destinos) {
+      if (tabelas.size === 1) porAlias.set(chave, [...tabelas][0]);
     }
 
     for (const m of stmt.matchAll(/\b([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)\b/gi)) {

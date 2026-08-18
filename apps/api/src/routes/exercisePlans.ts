@@ -100,7 +100,9 @@ app.post("/:id/pdf", requireAuth, async (c) => {
   const db = await createPool(c.env);
 
   const check = await db.query(
-    "SELECT id, patient_id FROM exercise_plans WHERE id = $1 AND (organization_id = $2 OR $2 IS NULL)",
+    `SELECT ep.id, ep.patient_id FROM exercise_plans ep
+     JOIN patients p ON p.id = ep.patient_id
+     WHERE ep.id = $1 AND ($2::uuid IS NULL OR p.organization_id = $2)`,
     [id, user.organizationId],
   );
   if (!check.rows.length) return c.json({ error: "Plano não encontrado" }, 404);
@@ -151,12 +153,16 @@ app.delete("/:id", requireAuth, async (c) => {
   const db = await createPool(c.env);
 
   const check = await db.query(
-    "SELECT id FROM exercise_plans WHERE id = $1 AND (organization_id = $2 OR $2 IS NULL)",
+    `SELECT ep.id FROM exercise_plans ep
+     JOIN patients p ON p.id = ep.patient_id
+     WHERE ep.id = $1 AND ($2::uuid IS NULL OR p.organization_id = $2)`,
     [id, user.organizationId],
   );
   if (!check.rows.length) return c.json({ error: "Plano não encontrado" }, 404);
 
-  await db.query("DELETE FROM exercise_plans WHERE id = $1 AND organization_id = $2", [
+  await db.query(`DELETE FROM exercise_plans ep
+     USING patients p
+     WHERE ep.id = $1 AND p.id = ep.patient_id AND p.organization_id = $2`, [
     id,
     user.organizationId,
   ]);
@@ -170,11 +176,14 @@ app.get("/:id/compliance", requireAuth, async (c) => {
 
   // Buscar plano + exercícios
   const planResult = await db.query(
-    `SELECT p.*, array_agg(i.exercise_id) FILTER (WHERE i.id IS NOT NULL) AS exercise_ids
-     FROM exercise_plans p
-     LEFT JOIN exercise_plan_items i ON i.plan_id = p.id
-     WHERE p.id = $1 AND p.organization_id = $2
-     GROUP BY p.id`,
+    // exercise_plans nao tem organization_id: o tenant vem do paciente, do mesmo
+    // jeito que a policy de RLS da tabela faz.
+    `SELECT ep.*, array_agg(i.exercise_id) FILTER (WHERE i.id IS NOT NULL) AS exercise_ids
+     FROM exercise_plans ep
+     JOIN patients pac ON pac.id = ep.patient_id
+     LEFT JOIN exercise_plan_items i ON i.plan_id = ep.id
+     WHERE ep.id = $1 AND pac.organization_id = $2
+     GROUP BY ep.id`,
     [planId, c.get("user").organizationId],
   );
 
@@ -255,16 +264,16 @@ app.post("/:id/generate-hep", requireAuth, async (c) => {
 
   // Fetch the plan with patient info
   const planResult = await db.query(
-    `SELECT ep.*, p.main_condition, p.diagnosis
+    `SELECT ep.*, p.main_condition
      FROM exercise_plans ep
      LEFT JOIN patients p ON p.id = ep.patient_id
-     WHERE ep.id = $1 AND ep.organization_id = $2`,
+     WHERE ep.id = $1 AND p.organization_id = $2`,
     [planId, c.get("user").organizationId],
   );
   if (!planResult.rows.length) return c.json({ error: "Plan not found" }, 404);
 
   const plan = planResult.rows[0];
-  const diagnosis = plan.main_condition || plan.diagnosis || plan.name || "";
+  const diagnosis = plan.main_condition || plan.name || "";
 
   // Query FisioBrain for supporting evidence
   let evidenceContext = "";

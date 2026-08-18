@@ -1579,7 +1579,7 @@ async function processRecallCampaigns(pool: any, env: Env, _ctx: ExecutionContex
       // Find patients whose last completed appointment is exactly at the threshold (±1 day window)
       const patients = await pool.query(
         `SELECT
-           p.id, p.full_name, p.phone, p.whatsapp,
+           p.id, p.full_name, p.phone,
            MAX(a.date)::text AS last_appointment_date,
            MAX(a.notes) AS last_condition
          FROM patients p
@@ -1589,13 +1589,13 @@ async function processRecallCampaigns(pool: any, env: Env, _ctx: ExecutionContex
            AND a.status::text IN ('atendido','avaliacao')
            AND a.deleted_at IS NULL
            AND p.deleted_at IS NULL
-         GROUP BY p.id, p.full_name, p.phone, p.whatsapp
+         GROUP BY p.id, p.full_name, p.phone
          HAVING CURRENT_DATE - MAX(a.date)::date BETWEEN $2 AND ($2 + 1)`,
         [campaign.organization_id, campaign.days_without_visit],
       );
 
       for (const patient of patients.rows) {
-        const phone = patient.whatsapp || patient.phone;
+        const phone = patient.phone;
         if (!phone || !env.BACKGROUND_QUEUE) continue;
 
         const firstName = patient.full_name.split(" ")[0];
