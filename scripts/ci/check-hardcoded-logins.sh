@@ -31,7 +31,7 @@ status=0
 # ---------------------------------------------------------------------------
 # Por convencao, fixture sintetica comeca por test/teste/senha/secret/fake/dummy/
 # example. Credencial real de pessoa nao segue esse padrao — e foi assim que
-# "Yukari30@" se destacou no meio de "Senha@123" e "Teste@12345".
+# A credencial real se destacava justamente por nao seguir essa convencao.
 DUMMY_RE='^(new-secret|[Tt]est|[Tt]este|[Ss]enha|[Ss]ecret|super-secret|[Ff]ake|[Dd]ummy|[Ee]xample|[Pp]laceholder|[Cc]hangeme|password|passwd|123456|admin|foo|bar)'
 
 # Campo de senha preenchido com literal: page.fill('input[type="password"]', 'x')
@@ -53,7 +53,7 @@ suspeitos=""
 # Filtro que separa credencial de rotulo de interface. Um valor so e suspeito se
 # PARECE senha: sem espaco, >= 8 caracteres, com digito e com caractere especial.
 # Assim "Confirmar Senha" (tem espaco), "Password" (sem digito) e "ForgotPassword"
-# saem de cena, e "Yukari30@" fica.
+# saem de cena, e uma credencial real fica.
 parece_senha() {
   local v="$1"
   [ ${#v} -ge 8 ] || return 1
