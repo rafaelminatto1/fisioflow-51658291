@@ -42,6 +42,7 @@
     "db:migrate": "node scripts/db-guard.mjs pnpm exec drizzle-kit migrate --config=drizzle.config.ts",
     "db:verify-baseline": "node packages/db/scripts/verify-baseline.mjs",
     "testar:pagamento": "node scripts/testar-pagamento.mjs",
+    "check:orfaos": "node scripts/check-orphans.mjs",
     "check:schema": "for s in check-enum-literals check-insert-columns check-sql-columns check-drizzle-schema; do node scripts/$s.mjs || exit 1; done",
     "db:branch": "npx neonctl branches create",
     "db:backup": "echo 'Run: npx neonctl projects restore' && npx neonctl projects restore",

@@ -52,4 +52,12 @@ jobs:
             node "scripts/$script.mjs" || falhou=1
             echo "::endgroup::"
           done
+
+          # Orfaos olham DADO, nao estrutura, e nem todo achado e defeito
+          # (auditoria sobrevive ao pai de proposito). Reporta sem travar; passe
+          # --strict aqui depois de zerar os casos conhecidos.
+          echo "::group::check-orphans"
+          node scripts/check-orphans.mjs || true
+          echo "::endgroup::"
+
           exit $falhou

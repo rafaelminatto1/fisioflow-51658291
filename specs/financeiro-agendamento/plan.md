@@ -391,3 +391,58 @@ depois. Nenhum erro novo veio daqui.
   como ser reconstruídos — não há valor nem forma de pagamento registrados.
 - **`patients.whatsapp`**: o código sugeria um número de WhatsApp separado do
   telefone. Hoje usa `phone`; criar a coluna é decisão de produto.
+
+---
+
+# Rodada 6 — órfãos: filho vivo com pai apagado (2026-08-18)
+
+O teste E2E rodando contra produção achou o que os verificadores de estrutura
+não pegavam: **excluir um atendimento pago deixava a receita no caixa**. Cinco
+lançamentos de dinheiro inexistente (R$ 920) ficaram em produção até alguém
+olhar o estado depois da limpeza.
+
+A classe é: *apagar o pai não desfaz o que ele gerou*. Os três verificadores
+anteriores olham **estrutura** (coluna existe? enum bate?); este olha **dado**.
+
+## `scripts/check-orphans.mjs`
+
+Percorre as relações e conta, para cada uma, quantas linhas filhas vivas
+apontam para um pai que sumiu ou está com `deleted_at`.
+
+Duas descobertas ao construí-lo, ambas sobre o próprio verificador:
+
+**1. Só FK declarada era cego onde o bug estava.** `financial_accounts` não tem
+*nenhuma* chave estrangeira — `appointment_id` e `patient_id` são referências
+lógicas. Com apenas as FKs do catálogo, o script não teria achado o defeito que
+o motivou. Estendido para inferir referência lógica pelo nome da coluna: passou
+de 384 para 688 relações verificadas.
+
+**2. Inferir pelo nome erra.** `evidence_resources.article_id` foi mapeado para
+`articles` e acusou 19 órfãos. Falso: `article_id` é um id compartilhado com
+`organization_evidence`, e o conteúdo vive em `evidence_articles` por `pmid`.
+O script agora exige que **ao menos uma linha case** com o pai suposto antes de
+acusar — sem isso, o palpite é que está errado, não o dado.
+
+## Resultado em produção
+
+| Relação | Linhas | Veredito |
+| --- | --- | --- |
+| `financial_accounts.appointment_id` | 0 | corrigido nesta rodada |
+| `wiki_page_versions.page_id` | 68 | esperado — histórico permite restaurar |
+| `appointment_reminder_log.appointment_id` | 2 | esperado — registra o que foi disparado |
+| `whatsapp_contacts.patient_id` | 1 | esperado — excluir paciente é **arquivar**, por exigência legal |
+| `wa_tags.organization_id` | 8 | **dado morto** |
+| `exercise_protocols.organization_id` | 3 | **dado morto** |
+
+As três esperadas foram registradas em `ESPERADOS`, com justificativa. Cada
+entrada ali cega o verificador um pouco — por isso exige motivo escrito.
+
+## Pendente de decisão
+
+As 11 linhas de `wa_tags` e `exercise_protocols` apontam para a organização
+`04f4477c-7833-4f96-8571-33157940787e`, que não existe. São invisíveis ao
+sistema (o RLS filtra por organização), então não afetam ninguém hoje. Apagar
+é decisão do dono do dado, não minha — não removi.
+
+Quando essas 11 forem resolvidas, o passo do CI pode virar `--strict` e passar
+a travar em qualquer órfão novo.
