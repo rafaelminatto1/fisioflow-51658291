@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { BoardHeader, type BoardView } from "@/components/boards/BoardHeader";
 import { BoardCalendarView } from "@/components/boards/BoardCalendarView";
 import { BoardListView } from "@/components/boards/BoardListView";
@@ -44,13 +44,6 @@ import { useAuth } from "@/hooks/useAuth";
 import type { Tarefa } from "@/types/tarefas";
 import { LazyTaskDetailModal } from "@/components/tarefas/v2/LazyComponents";
 import { CreateBoardModal } from "@/components/boards/CreateBoardModal";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 export default function BoardDetail() {
@@ -84,20 +77,6 @@ export default function BoardDetail() {
 
   const tarefas = useMemo(() => tarefasRaw ?? [], [tarefasRaw]);
   const columns = board?.columns ?? [];
-
-  const boardStats = useMemo(() => {
-    const completedCount = tarefas.filter((task) => task.status === "CONCLUIDO").length;
-    const overdueCount = tarefas.filter((task) => {
-      if (!task.data_vencimento || task.status === "CONCLUIDO") return false;
-      return new Date(task.data_vencimento).getTime() < Date.now();
-    }).length;
-    return {
-      taskCount: tarefas.length,
-      columnCount: columns.length,
-      completedCount,
-      overdueCount,
-    };
-  }, [columns.length, tarefas]);
 
   if (isLoading) {
     return (
@@ -197,33 +176,8 @@ export default function BoardDetail() {
           onArchive={() => setArchiveConfirmOpen(true)}
           onRefresh={handleRefreshAll}
           onOpenSidebar={() => setSidebarOpen(true)}
-          stats={boardStats}
+          boards={boards}
         />
-
-        <div className="mx-auto flex max-w-[1600px] items-center gap-3 border-b border-border bg-background px-4 py-3 sm:px-6 lg:px-8">
-          <span className="text-sm font-medium text-muted-foreground">Board atual</span>
-          <Select value={board.id} onValueChange={(id) => navigate(`/boards/${id}`)}>
-            <SelectTrigger className="h-9 w-full max-w-xs rounded-xl bg-card">
-              <SelectValue aria-label={board.name}>{board.icon} {board.name}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {boards.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.icon} {option.name}{option.is_starred ? " ★" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto h-9 rounded-xl"
-            onClick={() => setCreateBoardOpen(true)}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Novo board
-          </Button>
-        </div>
 
         <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6 lg:px-8">
           <div className="overflow-hidden rounded-[28px] border border-border/60 bg-card shadow-sm lg:hidden">

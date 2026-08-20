@@ -7,10 +7,11 @@ import {
   CircleDot,
   Clock3,
   Columns3,
-  LayoutGrid,
   List,
   type LucideIcon,
   Users2,
+  BarChart3,
+  LayoutGrid,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +58,12 @@ const VIEW_OPTIONS: Array<{
     label: "Calendário",
     icon: CalendarClock,
     description: "Prazos e datas-chave",
+  },
+  {
+    value: "gantt",
+    label: "Gantt",
+    icon: BarChart3,
+    description: "Cronograma e dependências",
   },
 ];
 
