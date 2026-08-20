@@ -1,4 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
+import dotenv from "dotenv";
+import path from "node:path";
+
+// Le a credencial do .env da raiz (gitignored), como e2e/playwright.config.ts
+// ja faz. Assim da para rodar sem digitar nada a cada execucao.
+dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
 /**
  * Config isolada do teste de pagamento do agendamento.

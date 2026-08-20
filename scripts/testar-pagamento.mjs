@@ -50,6 +50,14 @@ function perguntarNoTerminal(rotulo, { oculto = false } = {}) {
   });
 }
 
+// Se a credencial ja estiver no .env da raiz, nem pergunta.
+try {
+  const dotenv = await import("dotenv");
+  dotenv.default.config({ path: path.join(RAIZ, ".env") });
+} catch {
+  // dotenv ausente: segue perguntando.
+}
+
 const canalizado = await lerEntradaCanalizada();
 
 const email =
