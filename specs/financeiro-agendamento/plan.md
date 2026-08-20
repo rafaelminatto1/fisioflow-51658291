@@ -437,12 +437,30 @@ acusar — sem isso, o palpite é que está errado, não o dado.
 As três esperadas foram registradas em `ESPERADOS`, com justificativa. Cada
 entrada ali cega o verificador um pouco — por isso exige motivo escrito.
 
-## Pendente de decisão
+## Limpeza das 11 linhas mortas (autorizada)
 
-As 11 linhas de `wa_tags` e `exercise_protocols` apontam para a organização
-`04f4477c-7833-4f96-8571-33157940787e`, que não existe. São invisíveis ao
-sistema (o RLS filtra por organização), então não afetam ninguém hoje. Apagar
-é decisão do dono do dado, não minha — não removi.
+Antes de apagar, conferi o que eram — e a conferência mudou o risco da
+operação:
 
-Quando essas 11 forem resolvidas, o passo do CI pode virar `--strict` e passar
-a travar em qualquer órfão novo.
+- **3 `exercise_protocols`** chamados "Protocolo 1776809779817": nomes com
+  timestamp, resíduo de teste de abril.
+- **8 `wa_tags`** com nomes úteis (Agendamento, Financeiro, Lead, Urgente...).
+  Estes preocupavam: apagar configuração real seria perda. Mas a organização
+  verdadeira **já tem as mesmas 8 tags, com nomes idênticos** — as fantasmas
+  eram duplicatas exatas, criadas com o id de org errado.
+
+Também confirmei que nada as referenciava: 0 usos em `wa_conversation_tags`,
+0 exercícios ligados aos protocolos.
+
+Removidas em transação, com contagem conferida antes do COMMIT
+(`scripts/limpar-orfaos-org-fantasma.mjs`, idempotente). As 8 tags da
+organização real seguem intactas.
+
+Em staging apareceu mais um caso: `backup_appointments_therapist_20260730`,
+uma tabela de backup. Retrato congelado aponta para o que existia quando foi
+tirado — cobrar integridade dele não faz sentido. Backups agora são ignorados
+por padrão de nome, não caso a caso.
+
+**As duas branches estão zeradas**, e o passo do CI virou `--strict`: qualquer
+órfão novo trava o build. Verificado por canário — com a árvore limpa sai 0,
+com um achado real sai 1.

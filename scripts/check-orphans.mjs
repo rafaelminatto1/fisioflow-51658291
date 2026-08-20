@@ -58,6 +58,10 @@ const ESPERADOS = new Set([
   "whatsapp_contacts.patient_id",
 ]);
 
+// Tabela de backup e um retrato congelado: por definicao aponta para o que
+// existia quando foi tirada. Cobrar integridade dela nao faz sentido.
+const PADROES_IGNORADOS = [/^backup_/, /_backup(_|$)/, /^snapshot_/];
+
 const client = new pg.Client({ connectionString: process.env.PGURL });
 await client.connect();
 
@@ -138,6 +142,7 @@ const registrar = (a) => {
 for (const fk of fks) {
   const chave = `${fk.tabela_filho}.${fk.coluna_filho}`;
   if (ESPERADOS.has(chave)) continue;
+  if (PADROES_IGNORADOS.some((re) => re.test(fk.tabela_filho))) continue;
 
   const filhoVivo = temSoftDelete.has(fk.tabela_filho) ? "AND f.deleted_at IS NULL" : "";
 

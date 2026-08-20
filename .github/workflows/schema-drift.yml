@@ -53,11 +53,11 @@ jobs:
             echo "::endgroup::"
           done
 
-          # Orfaos olham DADO, nao estrutura, e nem todo achado e defeito
-          # (auditoria sobrevive ao pai de proposito). Reporta sem travar; passe
-          # --strict aqui depois de zerar os casos conhecidos.
+          # Orfaos olham DADO, nao estrutura. Os casos legitimos (auditoria,
+          # historico, backup) estao registrados no proprio script, e as duas
+          # branches estao zeradas — entao aqui ja trava em qualquer orfao novo.
           echo "::group::check-orphans"
-          node scripts/check-orphans.mjs || true
+          node scripts/check-orphans.mjs --strict || falhou=1
           echo "::endgroup::"
 
           exit $falhou
