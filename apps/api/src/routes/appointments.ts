@@ -929,6 +929,23 @@ app.post("/:id/cancel", requireAuth, async (c) => {
 
     if (!row) return c.json({ error: "Agendamento não encontrado" }, 404);
 
+    // Excluir o atendimento tem que desfazer o que ele gerou: a receita sai do
+    // caixa e a sessao volta para o saldo do pacote. Sem isto, apagar um
+    // atendimento pago deixava a receita no financeiro para sempre.
+    await applyPaymentSideEffects(db, {
+      organizationId,
+      appointmentId: id,
+      patientId: String(currentAppt.patientId ?? ""),
+      packageId: null,
+      paymentStatus: "pending",
+      paymentAmount: null,
+      paymentMethod: null,
+      installments: 1,
+      status: "cancelado",
+      date: String(currentAppt.date ?? "").substring(0, 10),
+      userId: user.uid,
+    });
+
     // Check waitlist for this specific date/time slot
     c.executionCtx.waitUntil(
       (async () => {

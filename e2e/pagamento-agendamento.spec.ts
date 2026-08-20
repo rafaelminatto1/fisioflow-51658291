@@ -212,6 +212,23 @@ test.describe("pagamento do agendamento — round-trip", () => {
     expect(await lancamentoDe(id)).toBeNull();
   });
 
+  test("excluir o atendimento tira a receita do caixa", async () => {
+    // Encontrado por este proprio teste rodando contra producao: os
+    // agendamentos eram apagados no fim, mas as receitas ficavam. Excluir um
+    // atendimento pago deixava dinheiro que nao existe no livro-caixa.
+    const id = await criarAgendamento({
+      payment_status: "paid",
+      payment_amount: 180,
+      payment_method: "pix",
+    });
+    expect(await lancamentoDe(id)).toBeTruthy();
+
+    const { status } = await api(bearer, `/api/appointments/${id}`, { method: "DELETE" });
+    expect(status).toBe(200);
+
+    expect(await lancamentoDe(id), "a receita sobreviveu a exclusao").toBeNull();
+  });
+
   test("atendimento novo não nasce marcado como migrado", async () => {
     const id = await criarAgendamento();
     expect((await buscar(id)).payment_legacy).toBe(false);
