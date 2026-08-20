@@ -7,13 +7,17 @@ const server = createTestHarness({
   workers: [{ configPath: "wrangler.integration.toml" }],
 });
 
+// Sobe um Worker de verdade (workerd). Com a suite inteira rodando em paralelo,
+// o boot as vezes passava dos 10s padrao do vitest e o arquivo falhava inteiro,
+// sem nomear caso nenhum — era o teste instavel que aparecia e sumia. O tempo
+// extra so e gasto quando o boot realmente demora.
 beforeAll(async () => {
   await server.listen();
-});
+}, 60_000);
 
 afterAll(async () => {
   await server.close();
-});
+}, 30_000);
 
 describe("API Worker integration", () => {
   it("serves the liveness endpoint from the complete Worker bundle", async () => {

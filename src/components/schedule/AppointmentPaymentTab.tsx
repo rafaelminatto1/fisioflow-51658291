@@ -169,7 +169,7 @@ export function AppointmentPaymentTab({
             {isPaid
               ? "Pagamento registrado"
               : paymentLegacy
-                ? "Atendimento do sistema antigo — sem registro de pagamento"
+                ? "Anterior ao registro de pagamento — sem informação"
                 : "Pagamento ainda não registrado"}
           </span>
         </Label>
@@ -184,7 +184,8 @@ export function AppointmentPaymentTab({
 
       {paymentLegacy && !isPaid && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
-          Este atendimento veio do sistema anterior, que não guardava pagamento.{" "}
+          Este atendimento é anterior ao sistema passar a registrar pagamento — a
+          maioria veio da importação do sistema antigo.{" "}
           <strong className="font-medium text-slate-700">Não é uma cobrança em aberto</strong> — é
           ausência de registro. Só marque como paga se for cobrar agora.
         </p>

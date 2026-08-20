@@ -820,6 +820,36 @@ async function dispatchInstagramProfileBackfill(pool: any, env: Env, batchLimit 
  * que o SLA configurado (organizations.settings.crm_whatsapp.concierge.slaMinutes).
  * Dedup por metadata.sla_escalated = timestamp do último inbound já escalado.
  */
+/**
+ * Esta dentro do expediente da clinica, no fuso de Sao Paulo?
+ *
+ * Sem isto, uma mensagem que chega 22h dispara alerta 10 minutos depois — e o
+ * celular da recepcao toca de madrugada. Alerta que chega fora de hora treina
+ * quem recebe a ignorar, o que estraga o alerta que importa.
+ *
+ * Configuravel em `settings.crm_whatsapp.concierge.businessHours`
+ * ({ start, end, days }, com dias 1=segunda .. 7=domingo). O default cobre o
+ * horario comercial padrao.
+ */
+function dentroDoExpediente(cfg: any, agora: Date = new Date()): boolean {
+  const expediente = cfg?.businessHours ?? {};
+  if (expediente.always === true) return true;
+
+  const inicio = typeof expediente.start === "number" ? expediente.start : 8;
+  const fim = typeof expediente.end === "number" ? expediente.end : 18;
+  const dias: number[] = Array.isArray(expediente.days) ? expediente.days : [1, 2, 3, 4, 5];
+
+  // O Worker roda em UTC; a clinica vive em Sao Paulo.
+  const emSaoPaulo = new Date(
+    agora.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
+  );
+  const diaSemana = emSaoPaulo.getDay() === 0 ? 7 : emSaoPaulo.getDay();
+  if (!dias.includes(diaSemana)) return false;
+
+  const hora = emSaoPaulo.getHours() + emSaoPaulo.getMinutes() / 60;
+  return hora >= inicio && hora < fim;
+}
+
 async function dispatchLeadSlaEscalations(pool: any, env: Env) {
   const { notifyOrganization } = await import("./lib/push");
   const res = await pool.query(`
@@ -855,6 +885,9 @@ async function dispatchLeadSlaEscalations(pool: any, env: Env) {
       const slaMinutes =
         channelSlaMinutes ?? (typeof cfg.slaMinutes === "number" ? cfg.slaMinutes : defaultSlaMinutes);
       if (!slaEnabled) continue;
+      // Fora do expediente ninguem vai responder mesmo: o alerta so viraria
+      // ruido. O contador nao e zerado — assim que abrir, o lead ainda esta la.
+      if (!dentroDoExpediente(cfg)) continue;
 
       const lastIso = new Date(row.last_at).toISOString();
       const ageMin = (now - new Date(row.last_at).getTime()) / 60000;
