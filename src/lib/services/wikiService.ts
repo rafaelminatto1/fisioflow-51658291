@@ -10,11 +10,36 @@ import type {
   WikiTriageEvent,
 } from "@/types/wiki";
 
+/**
+ * A API devolve camelCase (viewCount, htmlContent, parentId) e toda a UI da
+ * wiki le snake_case (view_count, html_content, parent_id). O cast
+ * `as unknown as WikiPage` escondia a divergencia do TypeScript, entao o
+ * contador de visualizacoes nunca aparecia e os filtros de "mais consultadas"
+ * (view_count > 10) eram sempre falsos.
+ */
+function normalizeWikiPage(raw: unknown): WikiPage {
+  const page = (raw ?? {}) as Record<string, unknown>;
+  const pick = (camel: string, snake: string) => page[snake] ?? page[camel];
+
+  return {
+    ...page,
+    view_count: Number(pick("viewCount", "view_count") ?? 0),
+    html_content: pick("htmlContent", "html_content"),
+    parent_id: pick("parentId", "parent_id"),
+    is_published: pick("isPublished", "is_published"),
+    is_public: pick("isPublic", "is_public"),
+    updated_at: pick("updatedAt", "updated_at"),
+    created_at: pick("createdAt", "created_at"),
+    organization_id: pick("organizationId", "organization_id"),
+    tags: Array.isArray(page.tags) ? page.tags : [],
+  } as WikiPage;
+}
+
 export const wikiService = {
   async listPages(_organizationId: string): Promise<WikiPage[]> {
     try {
       const result = await wikiApi.listOrg();
-      return (result.data ?? []) as unknown as WikiPage[];
+      return ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
     } catch {
       return [];
     }
@@ -23,7 +48,7 @@ export const wikiService = {
   async getPageById(_organizationId: string, pageId: string): Promise<WikiPage | null> {
     try {
       const result = await wikiApi.getById(pageId);
-      return (result.data as unknown as WikiPage) ?? null;
+      return result.data ? normalizeWikiPage(result.data) : null;
     } catch {
       return null;
     }
@@ -32,7 +57,7 @@ export const wikiService = {
   async getPageBySlug(_organizationId: string, slug: string): Promise<WikiPage | null> {
     try {
       const result = await wikiApi.get(slug);
-      return (result.data as unknown as WikiPage) ?? null;
+      return result.data ? normalizeWikiPage(result.data) : null;
     } catch {
       return null;
     }

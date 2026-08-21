@@ -113,6 +113,12 @@ function getDateFromTimestamp(value: unknown): Date | null {
   if (value instanceof Date) {
     return value;
   }
+  // A API Neon devolve ISO string; so tratavamos o objeto do Firestore e Date,
+  // entao toda data da wiki caia no fallback "-" (resquicio da migracao).
+  if (typeof value === "string" || typeof value === "number") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
   return null;
 }
 
