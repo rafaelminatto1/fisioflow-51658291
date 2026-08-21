@@ -142,17 +142,16 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                   data-testid="main-header"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
                       <span className="relative flex h-1.5 w-1.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                         <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
                       </span>
-                      <span className="text-[9px] font-black uppercase tracking-wider">
+                      <span className="text-[9px] font-bold uppercase tracking-wider">
                         Online
                       </span>
                     </div>
 
-                    <div className="h-3.5 w-px bg-border/60 shrink-0" />
+                    <div className="hidden lg:block h-3.5 w-px bg-border/60 shrink-0" />
 
                     {showBreadcrumbs && (
                       <div className="animate-fade-in flex items-center min-w-0">
@@ -169,7 +168,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                           title="Ir para dashboard de marketing"
                         >
                           <AlertTriangle className="h-3 w-3 text-amber-500" />
-                          <span className="text-[9px] font-black text-amber-600 dark:text-amber-500 uppercase tracking-widest">
+                          <span className="text-[9px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider">
                             {totalToReengage} pacientes sem retorno
                           </span>
                         </Link>
@@ -186,7 +185,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                       data-testid="header-agendar-btn"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" />
-                      <span>Agendar</span>
+                      <span className="hidden lg:inline">Agendar</span>
                     </Button>
 
                     <div className="relative">
