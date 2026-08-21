@@ -992,7 +992,7 @@ export default function DocumentScannerPage() {
                         {summary.impression && (
                           <div>
                             <h4 className="font-semibold mb-2">Impressão do Exame</h4>
-                            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 text-sm prose prose-blue max-w-none">
+                            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 text-sm prose dark:prose-invert prose-blue max-w-none">
                               <ReactMarkdown>{summary.impression}</ReactMarkdown>
                             </div>
                           </div>

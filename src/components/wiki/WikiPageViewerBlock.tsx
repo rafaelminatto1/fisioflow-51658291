@@ -1,9 +1,9 @@
-import type React from "react";
-import { MessageSquare } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import type React from 'react';
+import { MessageSquare } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 type ViewerComment = {
   id: string;
@@ -23,6 +23,7 @@ type ViewerSelection = {
 export function WikiPageViewerBlock({
   blockId,
   blockLabel,
+  blockType,
   commentCount,
   isCommenting,
   selectedRange,
@@ -40,6 +41,7 @@ export function WikiPageViewerBlock({
 }: {
   blockId: string;
   blockLabel: string;
+  blockType: string;
   commentCount: number;
   isCommenting: boolean;
   selectedRange: ViewerSelection;
@@ -55,27 +57,41 @@ export function WikiPageViewerBlock({
   formatTimestamp: (value: unknown) => string;
   children: React.ReactNode;
 }) {
+  const isHeading = blockType.startsWith('heading');
+
   return (
-    <div className="group relative rounded-xl border border-slate-200 bg-white shadow-sm transition-all hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-1.5 bg-slate-50/50 dark:border-slate-800/50 dark:bg-slate-900/50 rounded-t-xl opacity-80 group-hover:opacity-100 transition-opacity">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-            {blockLabel}
+    // Leitura primeiro: sem caixa por bloco e sem rotulo de tipo ("PARAGRAFO",
+    // "TITULO H2") — isso e vocabulario de editor. O comentar so aparece no
+    // hover/foco, ou quando o bloco ja tem comentarios.
+    <div
+      className={cn(
+        'group relative -mx-2 rounded-xl px-2 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-900/40',
+        // Espaco vai ACIMA do titulo, nao abaixo: assim o titulo fica colado no
+        // texto que ele introduz, em vez de flutuar entre duas secoes.
+        isHeading ? 'mt-7 first:mt-0' : 'mt-2'
+      )}
+    >
+      <div
+        className={
+          commentCount > 0 || isCommenting
+            ? 'absolute right-2 top-0 z-10 flex items-center justify-end gap-2'
+            : 'absolute right-2 top-0 z-10 flex items-center justify-end gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100'
+        }
+      >
+        <span className="sr-only">{blockLabel}</span>
+        {commentCount > 0 && (
+          <span className="inline-flex h-5 items-center gap-1 rounded-md bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-600">
+            <MessageSquare className="h-2.5 w-2.5" />
+            {commentCount}
           </span>
-          {commentCount > 0 && (
-            <Badge variant="secondary" className="h-4 px-1 gap-1 text-[9px]">
-              <MessageSquare className="h-2.5 w-2.5" />
-              {commentCount}
-            </Badge>
-          )}
-        </div>
+        )}
 
         <Button
           variant="ghost"
-          className="h-7 px-2 text-[10px] font-semibold text-slate-500 hover:text-primary transition-colors"
+          className="h-6 px-1.5 text-[10px] font-semibold text-slate-400 transition-colors hover:text-primary"
           onClick={onToggleComment}
         >
-          <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
+          <MessageSquare className="mr-1 h-3 w-3" />
           Comentar
         </Button>
       </div>
@@ -84,7 +100,7 @@ export function WikiPageViewerBlock({
         onMouseUp={onCaptureSelection}
         onTouchEnd={onCaptureSelection}
         onKeyUp={onCaptureSelection}
-        className="p-5 md:p-6"
+        className="py-0"
         data-block-id={blockId}
       >
         {children}
@@ -93,7 +109,7 @@ export function WikiPageViewerBlock({
       {isCommenting && (
         <div className="border-t bg-muted/20 p-3">
           <Label className="mb-2 block text-xs text-muted-foreground">
-            Trecho: {selectedRange?.text || blockExcerpt || "Bloco sem texto"}
+            Trecho: {selectedRange?.text || blockExcerpt || 'Bloco sem texto'}
           </Label>
           {selectedRange && (
             <p className="mb-2 text-[11px] text-muted-foreground">
@@ -132,8 +148,8 @@ export function WikiPageViewerBlock({
                 </p>
               )}
               <p className="whitespace-pre-wrap">{comment.content}</p>
-              {typeof comment.selection_start === "number" &&
-                typeof comment.selection_end === "number" && (
+              {typeof comment.selection_start === 'number' &&
+                typeof comment.selection_end === 'number' && (
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     Offsets: {comment.selection_start} - {comment.selection_end}
                   </p>

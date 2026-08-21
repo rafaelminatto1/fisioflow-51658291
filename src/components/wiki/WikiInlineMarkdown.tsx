@@ -1,11 +1,11 @@
-import React from "react";
-import ReactMarkdown from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
-import remarkGfm from "remark-gfm";
+import React from 'react';
+import ReactMarkdown from 'react-markdown';
+import rehypeHighlight from 'rehype-highlight';
+import remarkGfm from 'remark-gfm';
 
 export function WikiInlineMarkdown({ text }: { text: string }) {
   return (
-    <div className="prose prose-sm max-w-none prose-headings:scroll-mt-24 prose-a:text-primary prose-a:break-all prose-img:rounded-xl prose-img:border prose-pre:overflow-auto prose-pre:rounded-xl prose-pre:border prose-pre:bg-muted/40 prose-blockquote:border-l-primary/40 prose-table:w-full prose-th:bg-muted/40 dark:prose-invert">
+    <div className="prose prose-sm max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-headings:scroll-mt-24 prose-a:text-primary prose-a:break-all prose-img:rounded-xl prose-img:border prose-pre:overflow-auto prose-pre:rounded-xl prose-pre:border prose-pre:bg-muted/40 prose-blockquote:border-l-primary/40 prose-table:w-full prose-th:bg-muted/40 dark:prose-invert">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeHighlight]}
@@ -22,7 +22,7 @@ export function WikiInlineMarkdown({ text }: { text: string }) {
             <img
               {...props}
               src={src}
-              alt={alt ?? "Imagem da wiki"}
+              alt={alt ?? 'Imagem da wiki'}
               loading="lazy"
               className="w-full max-h-[520px] object-contain"
             />

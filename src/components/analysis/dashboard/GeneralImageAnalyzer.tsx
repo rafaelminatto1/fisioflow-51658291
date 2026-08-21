@@ -87,7 +87,7 @@ const GeneralImageAnalyzer: React.FC<GeneralImageAnalyzerProps> = ({ file }) => 
               <span>Processando imagem...</span>
             </div>
           ) : analysis ? (
-            <div className="prose prose-sm max-w-none">
+            <div className="prose dark:prose-invert prose-sm max-w-none">
               {/* If ReactMarkdown is not installed, simple whitespace-pre-wrap div */}
               <div className="whitespace-pre-wrap font-sans text-sm">{analysis.text}</div>
             </div>

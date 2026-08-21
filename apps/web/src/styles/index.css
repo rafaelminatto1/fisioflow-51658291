@@ -56,6 +56,9 @@
 @source "../../../packages/ui/src/**/*.{ts,tsx,js,jsx}";
 @source "../../**/*.{ts,tsx,js,jsx}";
 @plugin "tailwindcss-animate";
+/* Estava no package.json mas nunca registrado: sem isto toda classe
+   `prose` do app e inerte (listas sem marcador, sem ritmo de paragrafo). */
+@plugin "@tailwindcss/typography";
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -317,24 +320,20 @@
   animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/*
+ * Superfícies sólidas: os nomes .glass-* continuam porque muito componente já
+ * os usa, mas nada aqui é translúcido nem borrado. Texto clínico sobre fundo
+ * semitransparente perde contraste conforme o que passa atrás, e backdrop-filter
+ * força uma nova camada de composição em cada painel.
+ */
 @utility glass-panel {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
 }
 
 @utility glass-card {
-  background: rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
-.dark .glass-panel {
-  background: rgba(15, 23, 42, 0.7);
-}
-.dark .glass-card {
-  background: rgba(15, 23, 42, 0.4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
 }
 
 /* ScheduleX Specific overrides */
@@ -346,8 +345,7 @@
 
 .sx__time-grid-event {
   border-radius: 8px !important;
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid var(--color-border) !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
 }
 

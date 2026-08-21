@@ -105,7 +105,7 @@ const AIReportView: React.FC<AIReportViewProps> = ({ report }) => {
         <CardHeader>
           <CardTitle className="text-base">Métricas Detalhadas</CardTitle>
         </CardHeader>
-        <CardContent className="prose prose-sm max-w-none prose-table:border prose-th:bg-muted prose-td:p-2">
+        <CardContent className="prose dark:prose-invert prose-sm max-w-none prose-table:border prose-th:bg-muted prose-td:p-2">
           <ReactMarkdown>{report.metrics_table_markdown}</ReactMarkdown>
         </CardContent>
       </Card>

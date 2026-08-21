@@ -197,7 +197,7 @@ export const SessionHistoryPanel: React.FC<SessionHistoryPanelProps> = ({
                                 Observação clínica
                               </p>
                               <div
-                                className="text-xs text-muted-foreground bg-muted/50 p-2 rounded prose prose-sm max-w-none"
+                                className="text-xs text-muted-foreground bg-muted/50 p-2 rounded prose dark:prose-invert prose-sm max-w-none"
                                 // O backend já sanitiza HTML; o TipTap só emite tags seguras.
                                 dangerouslySetInnerHTML={{ __html: record.observacao || "" }}
                               />

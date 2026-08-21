@@ -3,8 +3,8 @@
  * Editor por blocos estilo Notion com slash menu, drag-and-drop e preview.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Plus,
   Trash2,
@@ -21,25 +21,25 @@ import {
   ChevronDown,
   Database,
   Type,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { uploadFile } from "@/lib/storage/upload";
-import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
-import { wikiService } from "@/lib/services/wikiService";
-import type { WikiComment, WikiPage } from "@/types/wiki";
-import { WikiEditorHeader } from "@/components/wiki/WikiEditorHeader";
-import { WikiEditorMetaSidebar } from "@/components/wiki/WikiEditorMetaSidebar";
-import { WikiEditorSlashBar } from "@/components/wiki/WikiEditorSlashBar";
-import { WikiPageViewerContent } from "@/components/wiki/WikiPageViewerContent";
-import { WikiEditorWorkspace } from "@/components/wiki/WikiEditorWorkspace";
-import { WikiMediaBlockEditor } from "@/components/wiki/WikiMediaBlockEditor";
-import { WikiDatabaseBlockEditor } from "@/components/wiki/WikiDatabaseBlockEditor";
-import { WikiBlockRenderer } from "@/components/wiki/WikiBlockRenderer";
-import { WikiHistoryDiff } from "@/components/wiki/WikiHistoryDiff";
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { uploadFile } from '@/lib/storage/upload';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
+import { wikiService } from '@/lib/services/wikiService';
+import type { WikiComment, WikiPage } from '@/types/wiki';
+import { WikiEditorHeader } from '@/components/wiki/WikiEditorHeader';
+import { WikiEditorMetaSidebar } from '@/components/wiki/WikiEditorMetaSidebar';
+import { WikiEditorSlashBar } from '@/components/wiki/WikiEditorSlashBar';
+import { WikiPageViewerContent } from '@/components/wiki/WikiPageViewerContent';
+import { WikiEditorWorkspace } from '@/components/wiki/WikiEditorWorkspace';
+import { WikiMediaBlockEditor } from '@/components/wiki/WikiMediaBlockEditor';
+import { WikiDatabaseBlockEditor } from '@/components/wiki/WikiDatabaseBlockEditor';
+import { WikiBlockRenderer } from '@/components/wiki/WikiBlockRenderer';
+import { WikiHistoryDiff } from '@/components/wiki/WikiHistoryDiff';
 import {
   buildSlug,
   createId,
@@ -47,22 +47,22 @@ import {
   getSelectionWithinElement,
   sanitizeFileName,
   type BlockTextSelection,
-} from "@/components/wiki/wikiEditorUtils";
+} from '@/components/wiki/wikiEditorUtils';
 
-const EVIDENCE_ROOT_SLUG = "trilhas-evidencia-fisioterapia";
+const EVIDENCE_ROOT_SLUG = 'trilhas-evidencia-fisioterapia';
 
 const EVIDENCE_TRAIL_ORDER = [
-  "trilha-lca-retorno-esporte",
-  "trilha-artroplastia-joelho-quadril",
-  "trilha-ombro-ortopedico-pos-operatorio",
-  "trilha-tornozelo-aquiles-instabilidade",
+  'trilha-lca-retorno-esporte',
+  'trilha-artroplastia-joelho-quadril',
+  'trilha-ombro-ortopedico-pos-operatorio',
+  'trilha-tornozelo-aquiles-instabilidade',
 ] as const;
 
 const EVIDENCE_PROTOCOL_ORDER = [
-  "protocolo-lca-retorno-esporte",
-  "protocolo-artroplastia-joelho-quadril",
-  "protocolo-ombro-ortopedico-pos-operatorio",
-  "protocolo-tornozelo-aquiles-instabilidade",
+  'protocolo-lca-retorno-esporte',
+  'protocolo-artroplastia-joelho-quadril',
+  'protocolo-ombro-ortopedico-pos-operatorio',
+  'protocolo-tornozelo-aquiles-instabilidade',
 ] as const;
 
 const EVIDENCE_PAGE_ORDER = [
@@ -71,7 +71,7 @@ const EVIDENCE_PAGE_ORDER = [
   ...EVIDENCE_PROTOCOL_ORDER,
 ];
 
-function isEvidencePage(page: Pick<WikiPage, "slug">): boolean {
+function isEvidencePage(page: Pick<WikiPage, 'slug'>): boolean {
   return EVIDENCE_PAGE_ORDER.includes(page.slug as (typeof EVIDENCE_PAGE_ORDER)[number]);
 }
 
@@ -79,7 +79,7 @@ interface WikiEditorProps {
   page: WikiPage | null;
   draft?: WikiEditorDraft | null;
   onCancel: () => void;
-  onSave: (data: Omit<WikiPage, "id" | "created_at" | "updated_at" | "version">) => void;
+  onSave: (data: Omit<WikiPage, 'id' | 'created_at' | 'updated_at' | 'version'>) => void;
 }
 
 interface WikiEditorDraft {
@@ -95,22 +95,22 @@ interface WikiEditorDraft {
 }
 
 type WikiBlockType =
-  | "paragraph"
-  | "heading1"
-  | "heading2"
-  | "heading3"
-  | "callout"
-  | "toggle"
-  | "checklist"
-  | "columns"
-  | "image"
-  | "video"
-  | "youtube"
-  | "embed"
-  | "database";
+  | 'paragraph'
+  | 'heading1'
+  | 'heading2'
+  | 'heading3'
+  | 'callout'
+  | 'toggle'
+  | 'checklist'
+  | 'columns'
+  | 'image'
+  | 'video'
+  | 'youtube'
+  | 'embed'
+  | 'database';
 
-type CalloutTone = "info" | "warning" | "success" | "error";
-type DatabaseColumnType = "text" | "number" | "date";
+type CalloutTone = 'info' | 'warning' | 'success' | 'error';
+type DatabaseColumnType = 'text' | 'number' | 'date';
 
 interface WikiChecklistItem {
   id: string;
@@ -135,7 +135,7 @@ interface WikiDatabaseConfig {
   rows: WikiDatabaseRow[];
   filter: string;
   sortColumnId: string;
-  sortDirection: "asc" | "desc";
+  sortDirection: 'asc' | 'desc';
 }
 
 interface WikiBlock {
@@ -166,100 +166,100 @@ interface SerializedWikiBlocksDocument {
   blocks: WikiBlock[];
 }
 
-const WIKI_BLOCK_DOC_PREFIX = "wiki-blocks:v1:";
+const WIKI_BLOCK_DOC_PREFIX = 'wiki-blocks:v1:';
 const MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024;
 
 const SLASH_COMMANDS: SlashCommand[] = [
   {
-    id: "paragraph",
-    label: "Parágrafo",
-    description: "Texto livre em markdown",
-    keywords: ["texto", "p", "paragraph", "body"],
+    id: 'paragraph',
+    label: 'Parágrafo',
+    description: 'Texto livre em markdown',
+    keywords: ['texto', 'p', 'paragraph', 'body'],
     icon: Type,
   },
   {
-    id: "heading1",
-    label: "Título H1",
-    description: "Título principal da seção",
-    keywords: ["h1", "titulo", "heading"],
+    id: 'heading1',
+    label: 'Título H1',
+    description: 'Título principal da seção',
+    keywords: ['h1', 'titulo', 'heading'],
     icon: Heading1,
   },
   {
-    id: "heading2",
-    label: "Título H2",
-    description: "Subtítulo de seção",
-    keywords: ["h2", "subtitulo", "heading"],
+    id: 'heading2',
+    label: 'Título H2',
+    description: 'Subtítulo de seção',
+    keywords: ['h2', 'subtitulo', 'heading'],
     icon: Heading2,
   },
   {
-    id: "heading3",
-    label: "Título H3",
-    description: "Subdivisão menor",
-    keywords: ["h3", "subtitulo", "heading"],
+    id: 'heading3',
+    label: 'Título H3',
+    description: 'Subdivisão menor',
+    keywords: ['h3', 'subtitulo', 'heading'],
     icon: Heading3,
   },
   {
-    id: "callout",
-    label: "Callout",
-    description: "Bloco de destaque com cor/alerta",
-    keywords: ["destaque", "alerta", "nota", "callout"],
+    id: 'callout',
+    label: 'Callout',
+    description: 'Bloco de destaque com cor/alerta',
+    keywords: ['destaque', 'alerta', 'nota', 'callout'],
     icon: AlertCircle,
   },
   {
-    id: "toggle",
-    label: "Toggle",
-    description: "Bloco expansível/retrátil",
-    keywords: ["detalhes", "collapse", "toggle"],
+    id: 'toggle',
+    label: 'Toggle',
+    description: 'Bloco expansível/retrátil',
+    keywords: ['detalhes', 'collapse', 'toggle'],
     icon: ChevronDown,
   },
   {
-    id: "checklist",
-    label: "Checklist",
-    description: "Lista de tarefas com checkboxes",
-    keywords: ["tarefas", "check", "todo", "lista"],
+    id: 'checklist',
+    label: 'Checklist',
+    description: 'Lista de tarefas com checkboxes',
+    keywords: ['tarefas', 'check', 'todo', 'lista'],
     icon: ListChecks,
   },
   {
-    id: "columns",
-    label: "Colunas",
-    description: "Layout em duas colunas",
-    keywords: ["duas colunas", "layout", "columns"],
+    id: 'columns',
+    label: 'Colunas',
+    description: 'Layout em duas colunas',
+    keywords: ['duas colunas', 'layout', 'columns'],
     icon: Columns2,
   },
   {
-    id: "image",
-    label: "Imagem",
-    description: "Imagem por URL ou upload",
-    keywords: ["foto", "media", "imagem", "image"],
+    id: 'image',
+    label: 'Imagem',
+    description: 'Imagem por URL ou upload',
+    keywords: ['foto', 'media', 'imagem', 'image'],
     icon: ImagePlus,
   },
   {
-    id: "video",
-    label: "Vídeo",
-    description: "Vídeo por URL ou upload",
-    keywords: ["video", "media", "mp4"],
+    id: 'video',
+    label: 'Vídeo',
+    description: 'Vídeo por URL ou upload',
+    keywords: ['video', 'media', 'mp4'],
     icon: Video,
   },
   {
-    id: "youtube",
-    label: "YouTube",
-    description: "Embed de YouTube",
-    keywords: ["yt", "youtube", "embed"],
+    id: 'youtube',
+    label: 'YouTube',
+    description: 'Embed de YouTube',
+    keywords: ['yt', 'youtube', 'embed'],
     icon: YoutubeIcon,
   },
   {
-    id: "embed",
-    label: "Embed Externo",
-    description: "Iframe de URL externa",
-    keywords: ["iframe", "embed", "externo"],
+    id: 'embed',
+    label: 'Embed Externo',
+    description: 'Iframe de URL externa',
+    keywords: ['iframe', 'embed', 'externo'],
     icon: Globe,
   },
   {
-    id: "database",
-    label: "Banco de Dados",
-    description: "Tabela embutida com filtro/sort",
-    keywords: ["table", "db", "database", "tabela"],
+    id: 'database',
+    label: 'Banco de Dados',
+    description: 'Tabela embutida com filtro/sort',
+    keywords: ['table', 'db', 'database', 'tabela'],
     icon: Database,
   },
 ];
@@ -269,60 +269,60 @@ function createDefaultDatabaseConfig(): WikiDatabaseConfig {
   const statusColumnId = createId();
 
   return {
-    title: "Tabela sem título",
+    title: 'Tabela sem título',
     columns: [
-      { id: nameColumnId, name: "Nome", type: "text" },
-      { id: statusColumnId, name: "Status", type: "text" },
+      { id: nameColumnId, name: 'Nome', type: 'text' },
+      { id: statusColumnId, name: 'Status', type: 'text' },
     ],
     rows: [
       {
         id: createId(),
         values: {
-          [nameColumnId]: "Exemplo",
-          [statusColumnId]: "Ativo",
+          [nameColumnId]: 'Exemplo',
+          [statusColumnId]: 'Ativo',
         },
       },
     ],
-    filter: "",
+    filter: '',
     sortColumnId: nameColumnId,
-    sortDirection: "asc",
+    sortDirection: 'asc',
   };
 }
 
 function createBlock(type: WikiBlockType): WikiBlock {
   switch (type) {
-    case "paragraph":
-      return { id: createId(), type, text: "" };
-    case "heading1":
-    case "heading2":
-    case "heading3":
-      return { id: createId(), type, text: "" };
-    case "callout":
-      return { id: createId(), type, tone: "info", text: "" };
-    case "toggle":
-      return { id: createId(), type, title: "Detalhes", body: "", open: false };
-    case "checklist":
+    case 'paragraph':
+      return { id: createId(), type, text: '' };
+    case 'heading1':
+    case 'heading2':
+    case 'heading3':
+      return { id: createId(), type, text: '' };
+    case 'callout':
+      return { id: createId(), type, tone: 'info', text: '' };
+    case 'toggle':
+      return { id: createId(), type, title: 'Detalhes', body: '', open: false };
+    case 'checklist':
       return {
         id: createId(),
         type,
-        items: [{ id: createId(), text: "Nova tarefa", checked: false }],
+        items: [{ id: createId(), text: 'Nova tarefa', checked: false }],
       };
-    case "columns":
-      return { id: createId(), type, left: "", right: "" };
-    case "image":
-    case "video":
-    case "youtube":
-    case "embed":
-      return { id: createId(), type, url: "" };
-    case "database":
+    case 'columns':
+      return { id: createId(), type, left: '', right: '' };
+    case 'image':
+    case 'video':
+    case 'youtube':
+    case 'embed':
+      return { id: createId(), type, url: '' };
+    case 'database':
       return { id: createId(), type, database: createDefaultDatabaseConfig() };
     default:
-      return { id: createId(), type: "paragraph", text: "" };
+      return { id: createId(), type: 'paragraph', text: '' };
   }
 }
 
 function normalizeBlock(rawBlock: Partial<WikiBlock>): WikiBlock {
-  const blockType = rawBlock.type ?? "paragraph";
+  const blockType = rawBlock.type ?? 'paragraph';
   const block = createBlock(blockType);
 
   return {
@@ -359,7 +359,7 @@ function deserializeBlocksDocument(htmlContent?: string): WikiBlock[] | null {
 function parseLegacyMarkdownToBlocks(content: string): WikiBlock[] {
   const trimmed = content.trim();
   if (!trimmed) {
-    return [createBlock("paragraph")];
+    return [createBlock('paragraph')];
   }
 
   const chunks = trimmed
@@ -376,36 +376,24 @@ function parseLegacyMarkdownToBlocks(content: string): WikiBlock[] {
       return;
     }
 
-    if (/^#\s+/.test(chunk)) {
+    // Um titulo termina na sua propria linha. Antes, um pedaco que comecava
+    // com marcador de heading virava heading por inteiro, entao a lista que
+    // vinha logo abaixo (sem linha em branco) era exibida dentro do titulo.
+    const headingMatch = chunk.match(/^(#{1,3})\s+([^\r\n]*)\r?\n?([\s\S]*)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
       blocks.push(
         normalizeBlock({
           id: createId(),
-          type: "heading1",
-          text: chunk.replace(/^#\s+/, ""),
-        }),
+          type: (['heading1', 'heading2', 'heading3'] as const)[level - 1],
+          text: headingMatch[2].trim(),
+        })
       );
-      return;
-    }
 
-    if (/^##\s+/.test(chunk)) {
-      blocks.push(
-        normalizeBlock({
-          id: createId(),
-          type: "heading2",
-          text: chunk.replace(/^##\s+/, ""),
-        }),
-      );
-      return;
-    }
-
-    if (/^###\s+/.test(chunk)) {
-      blocks.push(
-        normalizeBlock({
-          id: createId(),
-          type: "heading3",
-          text: chunk.replace(/^###\s+/, ""),
-        }),
-      );
+      const rest = headingMatch[3].trim();
+      if (rest) {
+        blocks.push(normalizeBlock({ id: createId(), type: 'paragraph', text: rest }));
+      }
       return;
     }
 
@@ -415,31 +403,31 @@ function parseLegacyMarkdownToBlocks(content: string): WikiBlock[] {
       blocks.push(
         normalizeBlock({
           id: createId(),
-          type: "callout",
+          type: 'callout',
           tone,
           text: calloutMatch[2].trim(),
-        }),
+        })
       );
       return;
     }
 
     const toggleMatch = chunk.match(
-      /^<details>\s*<summary>([\s\S]*?)<\/summary>\s*([\s\S]*?)<\/details>$/i,
+      /^<details>\s*<summary>([\s\S]*?)<\/summary>\s*([\s\S]*?)<\/details>$/i
     );
     if (toggleMatch) {
       blocks.push(
         normalizeBlock({
           id: createId(),
-          type: "toggle",
+          type: 'toggle',
           title: toggleMatch[1].trim(),
           body: toggleMatch[2].trim(),
-        }),
+        })
       );
       return;
     }
 
     const checklistLines = chunk
-      .split("\n")
+      .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
     if (
@@ -449,13 +437,13 @@ function parseLegacyMarkdownToBlocks(content: string): WikiBlock[] {
       blocks.push(
         normalizeBlock({
           id: createId(),
-          type: "checklist",
+          type: 'checklist',
           items: checklistLines.map((line) => ({
             id: createId(),
             checked: /^-\s\[x\]/i.test(line),
-            text: line.replace(/^-\s\[(x| )\]\s+/i, "").trim(),
+            text: line.replace(/^-\s\[(x| )\]\s+/i, '').trim(),
           })),
-        }),
+        })
       );
       return;
     }
@@ -467,12 +455,12 @@ function parseLegacyMarkdownToBlocks(content: string): WikiBlock[] {
         blocks.push(
           normalizeBlock({
             id: createId(),
-            type: "database",
+            type: 'database',
             database: {
               ...createDefaultDatabaseConfig(),
               ...parsed,
             },
-          }),
+          })
         );
         return;
       } catch {
@@ -480,17 +468,17 @@ function parseLegacyMarkdownToBlocks(content: string): WikiBlock[] {
       }
     }
 
-    blocks.push(normalizeBlock({ id: createId(), type: "paragraph", text: chunk }));
+    blocks.push(normalizeBlock({ id: createId(), type: 'paragraph', text: chunk }));
   });
 
-  return blocks.length > 0 ? blocks : [createBlock("paragraph")];
+  return blocks.length > 0 ? blocks : [createBlock('paragraph')];
 }
 
 function buildBlocksFromSource(
-  source: { content?: string; html_content?: string } | null,
+  source: { content?: string; html_content?: string } | null
 ): WikiBlock[] {
   if (!source) {
-    return [createBlock("paragraph")];
+    return [createBlock('paragraph')];
   }
 
   const parsedDocument = deserializeBlocksDocument(source.html_content);
@@ -498,7 +486,7 @@ function buildBlocksFromSource(
     return parsedDocument;
   }
 
-  return parseLegacyMarkdownToBlocks(source.content || "");
+  return parseLegacyMarkdownToBlocks(source.content || '');
 }
 
 function buildBlocksFromPage(page: WikiPage | null): WikiBlock[] {
@@ -507,130 +495,130 @@ function buildBlocksFromPage(page: WikiPage | null): WikiBlock[] {
 
 function databaseToMarkdown(database: WikiDatabaseConfig): string {
   const columns = database.columns;
-  if (columns.length === 0) return "";
+  if (columns.length === 0) return '';
 
-  const header = `| ${columns.map((column) => column.name).join(" | ")} |`;
-  const separator = `| ${columns.map(() => "---").join(" | ")} |`;
+  const header = `| ${columns.map((column) => column.name).join(' | ')} |`;
+  const separator = `| ${columns.map(() => '---').join(' | ')} |`;
 
   const rows = database.rows.map((row) => {
-    const values = columns.map((column) => row.values[column.id] ?? "");
-    return `| ${values.join(" | ")} |`;
+    const values = columns.map((column) => row.values[column.id] ?? '');
+    return `| ${values.join(' | ')} |`;
   });
 
-  return [header, separator, ...rows].join("\n");
+  return [header, separator, ...rows].join('\n');
 }
 
 function blocksToMarkdown(blocks: WikiBlock[]): string {
   const chunks = blocks.map((block) => {
     switch (block.type) {
-      case "paragraph":
-        return block.text?.trim() || "";
-      case "heading1":
-        return `# ${block.text?.trim() || ""}`;
-      case "heading2":
-        return `## ${block.text?.trim() || ""}`;
-      case "heading3":
-        return `### ${block.text?.trim() || ""}`;
-      case "callout": {
-        const tone = (block.tone || "info").toUpperCase();
-        return `> [!${tone}] ${block.text?.trim() || ""}`;
+      case 'paragraph':
+        return block.text?.trim() || '';
+      case 'heading1':
+        return `# ${block.text?.trim() || ''}`;
+      case 'heading2':
+        return `## ${block.text?.trim() || ''}`;
+      case 'heading3':
+        return `### ${block.text?.trim() || ''}`;
+      case 'callout': {
+        const tone = (block.tone || 'info').toUpperCase();
+        return `> [!${tone}] ${block.text?.trim() || ''}`;
       }
-      case "toggle":
-        return `<details>\n<summary>${block.title?.trim() || "Detalhes"}</summary>\n\n${block.body?.trim() || ""}\n\n</details>`;
-      case "checklist":
+      case 'toggle':
+        return `<details>\n<summary>${block.title?.trim() || 'Detalhes'}</summary>\n\n${block.body?.trim() || ''}\n\n</details>`;
+      case 'checklist':
         return (block.items || [])
-          .map((item) => `- [${item.checked ? "x" : " "}] ${item.text}`)
-          .join("\n");
-      case "columns":
-        return `/columns\n::left\n${block.left?.trim() || ""}\n::right\n${block.right?.trim() || ""}\n/endcolumns`;
-      case "image":
-        return block.url ? `/image ${block.url}` : "/image";
-      case "video":
-        return block.url ? `/video ${block.url}` : "/video";
-      case "youtube":
-        return block.url ? `/youtube ${block.url}` : "/youtube";
-      case "embed":
-        return block.url ? `/embed ${block.url}` : "/embed";
-      case "database": {
+          .map((item) => `- [${item.checked ? 'x' : ' '}] ${item.text}`)
+          .join('\n');
+      case 'columns':
+        return `/columns\n::left\n${block.left?.trim() || ''}\n::right\n${block.right?.trim() || ''}\n/endcolumns`;
+      case 'image':
+        return block.url ? `/image ${block.url}` : '/image';
+      case 'video':
+        return block.url ? `/video ${block.url}` : '/video';
+      case 'youtube':
+        return block.url ? `/youtube ${block.url}` : '/youtube';
+      case 'embed':
+        return block.url ? `/embed ${block.url}` : '/embed';
+      case 'database': {
         const database = block.database ?? createDefaultDatabaseConfig();
         const markdownTable = databaseToMarkdown(database);
         const serialized = JSON.stringify(database);
-        return `### ${database.title || "Banco de dados"}\n\n${markdownTable}\n\n\`\`\`wiki-database\n${serialized}\n\`\`\``;
+        return `### ${database.title || 'Banco de dados'}\n\n${markdownTable}\n\n\`\`\`wiki-database\n${serialized}\n\`\`\``;
       }
       default:
-        return "";
+        return '';
     }
   });
 
-  return chunks.filter(Boolean).join("\n\n").trim();
+  return chunks.filter(Boolean).join('\n\n').trim();
 }
 
 function getBlockLabel(type: WikiBlockType): string {
   switch (type) {
-    case "paragraph":
-      return "Parágrafo";
-    case "heading1":
-      return "Título H1";
-    case "heading2":
-      return "Título H2";
-    case "heading3":
-      return "Título H3";
-    case "callout":
-      return "Callout";
-    case "toggle":
-      return "Toggle";
-    case "checklist":
-      return "Checklist";
-    case "columns":
-      return "Colunas";
-    case "image":
-      return "Imagem";
-    case "video":
-      return "Vídeo";
-    case "youtube":
-      return "YouTube";
-    case "embed":
-      return "Embed";
-    case "database":
-      return "Banco de Dados";
+    case 'paragraph':
+      return 'Parágrafo';
+    case 'heading1':
+      return 'Título H1';
+    case 'heading2':
+      return 'Título H2';
+    case 'heading3':
+      return 'Título H3';
+    case 'callout':
+      return 'Callout';
+    case 'toggle':
+      return 'Toggle';
+    case 'checklist':
+      return 'Checklist';
+    case 'columns':
+      return 'Colunas';
+    case 'image':
+      return 'Imagem';
+    case 'video':
+      return 'Vídeo';
+    case 'youtube':
+      return 'YouTube';
+    case 'embed':
+      return 'Embed';
+    case 'database':
+      return 'Banco de Dados';
     default:
-      return "Bloco";
+      return 'Bloco';
   }
 }
 
 function getBlockExcerpt(block: WikiBlock): string {
   switch (block.type) {
-    case "paragraph":
-    case "heading1":
-    case "heading2":
-    case "heading3":
-    case "callout":
-      return (block.text || "").slice(0, 180).trim();
-    case "toggle":
-      return `${block.title || "Toggle"} ${(block.body || "").slice(0, 120)}`.trim();
-    case "checklist":
+    case 'paragraph':
+    case 'heading1':
+    case 'heading2':
+    case 'heading3':
+    case 'callout':
+      return (block.text || '').slice(0, 180).trim();
+    case 'toggle':
+      return `${block.title || 'Toggle'} ${(block.body || '').slice(0, 120)}`.trim();
+    case 'checklist':
       return (block.items || [])
         .map((item) => item.text)
-        .join(" • ")
+        .join(' • ')
         .slice(0, 180)
         .trim();
-    case "columns":
-      return `${block.left || ""} ${block.right || ""}`.slice(0, 180).trim();
-    case "image":
-    case "video":
-    case "youtube":
-    case "embed":
+    case 'columns':
+      return `${block.left || ''} ${block.right || ''}`.slice(0, 180).trim();
+    case 'image':
+    case 'video':
+    case 'youtube':
+    case 'embed':
       return block.url || `${getBlockLabel(block.type)} sem URL`;
-    case "database":
-      return block.database?.title || "Banco de dados";
+    case 'database':
+      return block.database?.title || 'Banco de dados';
     default:
-      return "";
+      return '';
   }
 }
 function insertBlockAfter(
   blocks: WikiBlock[],
   newBlock: WikiBlock,
-  afterBlockId: string | null,
+  afterBlockId: string | null
 ): WikiBlock[] {
   if (!afterBlockId) {
     return [...blocks, newBlock];
@@ -667,7 +655,7 @@ interface BlockEditorFieldsProps {
   block: WikiBlock;
   isUploading: boolean;
   onUpdate: (blockId: string, updates: Partial<WikiBlock>) => void;
-  onRequestUpload: (blockId: string, mediaType: "image" | "video") => void;
+  onRequestUpload: (blockId: string, mediaType: 'image' | 'video') => void;
 }
 
 function BlockEditorFields({
@@ -677,35 +665,35 @@ function BlockEditorFields({
   onRequestUpload,
 }: BlockEditorFieldsProps) {
   switch (block.type) {
-    case "paragraph":
+    case 'paragraph':
       return (
         <Textarea
-          value={block.text || ""}
+          value={block.text || ''}
           onChange={(event) => onUpdate(block.id, { text: event.target.value })}
           placeholder="Escreva um parágrafo em markdown..."
           className="min-h-[100px]"
         />
       );
 
-    case "heading1":
-    case "heading2":
-    case "heading3":
+    case 'heading1':
+    case 'heading2':
+    case 'heading3':
       return (
         <Input
-          value={block.text || ""}
+          value={block.text || ''}
           onChange={(event) => onUpdate(block.id, { text: event.target.value })}
           placeholder={`Texto do ${getBlockLabel(block.type)}`}
         />
       );
 
-    case "callout":
+    case 'callout':
       return (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Label className="text-xs text-muted-foreground">Tipo</Label>
             <select
               className="h-8 rounded-md border bg-background px-2 text-sm"
-              value={block.tone || "info"}
+              value={block.tone || 'info'}
               onChange={(event) => onUpdate(block.id, { tone: event.target.value as CalloutTone })}
             >
               <option value="info">Informação</option>
@@ -715,7 +703,7 @@ function BlockEditorFields({
             </select>
           </div>
           <Textarea
-            value={block.text || ""}
+            value={block.text || ''}
             onChange={(event) => onUpdate(block.id, { text: event.target.value })}
             placeholder="Conteúdo do callout..."
             className="min-h-[100px]"
@@ -723,16 +711,16 @@ function BlockEditorFields({
         </div>
       );
 
-    case "toggle":
+    case 'toggle':
       return (
         <div className="space-y-2">
           <Input
-            value={block.title || ""}
+            value={block.title || ''}
             onChange={(event) => onUpdate(block.id, { title: event.target.value })}
             placeholder="Título do toggle"
           />
           <Textarea
-            value={block.body || ""}
+            value={block.body || ''}
             onChange={(event) => onUpdate(block.id, { body: event.target.value })}
             placeholder="Conteúdo interno do toggle..."
             className="min-h-[100px]"
@@ -740,7 +728,7 @@ function BlockEditorFields({
         </div>
       );
 
-    case "checklist": {
+    case 'checklist': {
       const items = block.items || [];
       return (
         <div className="space-y-2">
@@ -753,7 +741,7 @@ function BlockEditorFields({
                   const nextItems = items.map((currentItem) =>
                     currentItem.id === item.id
                       ? { ...currentItem, checked: event.target.checked }
-                      : currentItem,
+                      : currentItem
                   );
                   onUpdate(block.id, { items: nextItems });
                 }}
@@ -765,7 +753,7 @@ function BlockEditorFields({
                   const nextItems = items.map((currentItem) =>
                     currentItem.id === item.id
                       ? { ...currentItem, text: event.target.value }
-                      : currentItem,
+                      : currentItem
                   );
                   onUpdate(block.id, { items: nextItems });
                 }}
@@ -788,7 +776,7 @@ function BlockEditorFields({
             variant="outline"
             size="sm"
             onClick={() => {
-              const nextItems = [...items, { id: createId(), text: "", checked: false }];
+              const nextItems = [...items, { id: createId(), text: '', checked: false }];
               onUpdate(block.id, { items: nextItems });
             }}
           >
@@ -799,17 +787,17 @@ function BlockEditorFields({
       );
     }
 
-    case "columns":
+    case 'columns':
       return (
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           <Textarea
-            value={block.left || ""}
+            value={block.left || ''}
             onChange={(event) => onUpdate(block.id, { left: event.target.value })}
             placeholder="Coluna esquerda..."
             className="min-h-[120px]"
           />
           <Textarea
-            value={block.right || ""}
+            value={block.right || ''}
             onChange={(event) => onUpdate(block.id, { right: event.target.value })}
             placeholder="Coluna direita..."
             className="min-h-[120px]"
@@ -817,10 +805,10 @@ function BlockEditorFields({
         </div>
       );
 
-    case "image":
-    case "video":
-    case "youtube":
-    case "embed":
+    case 'image':
+    case 'video':
+    case 'youtube':
+    case 'embed':
       return (
         <WikiMediaBlockEditor
           block={block}
@@ -830,7 +818,7 @@ function BlockEditorFields({
         />
       );
 
-    case "database": {
+    case 'database': {
       const database = block.database || createDefaultDatabaseConfig();
 
       const updateDatabase = (nextDatabase: WikiDatabaseConfig) => {
@@ -843,7 +831,7 @@ function BlockEditorFields({
     default:
       return (
         <Textarea
-          value={block.text || ""}
+          value={block.text || ''}
           onChange={(event) => onUpdate(block.id, { text: event.target.value })}
           placeholder="Conteúdo do bloco"
         />
@@ -856,40 +844,40 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
   const source = page ?? draft ?? null;
 
   const recoverLocalDraft = () => {
-    const draftKey = `wiki_draft_${page?.id || "new"}`;
+    const draftKey = `wiki_draft_${page?.id || 'new'}`;
     const saved = localStorage.getItem(draftKey);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         setTitle(parsed.title);
         setBlocks(parsed.blocks);
-        toast.info("Rascunho recuperado com sucesso!");
+        toast.info('Rascunho recuperado com sucesso!');
       } catch {
-        toast.error("Erro ao carregar rascunho salvo.");
+        toast.error('Erro ao carregar rascunho salvo.');
       }
     } else {
-      toast.info("Nenhum rascunho encontrado para esta página.");
+      toast.info('Nenhum rascunho encontrado para esta página.');
     }
   };
 
-  const [title, setTitle] = useState(source?.title || "");
-  const [icon, setIcon] = useState(source?.icon || "");
-  const [category, setCategory] = useState(source?.category || "");
-  const [tags, setTags] = useState(source?.tags?.join(", ") || "");
+  const [title, setTitle] = useState(source?.title || '');
+  const [icon, setIcon] = useState(source?.icon || '');
+  const [category, setCategory] = useState(source?.category || '');
+  const [tags, setTags] = useState(source?.tags?.join(', ') || '');
   const [isPublished, setIsPublished] = useState(source?.is_published ?? true);
   const [patientVisible, setPatientVisible] = useState(source?.patient_visible ?? false);
-  const [clinicalMetadata, setClinicalMetadata] = useState<WikiPage["clinical_metadata"]>(
-    source?.clinical_metadata || {},
+  const [clinicalMetadata, setClinicalMetadata] = useState<WikiPage['clinical_metadata']>(
+    source?.clinical_metadata || {}
   );
   const [showPreview, setShowPreview] = useState(false);
   const [blocks, setBlocks] = useState<WikiBlock[]>(() => buildBlocksFromSource(source));
-  const [slashInput, setSlashInput] = useState("");
+  const [slashInput, setSlashInput] = useState('');
   const [insertAfterBlockId, setInsertAfterBlockId] = useState<string | null>(null);
   const [draggingBlockId, setDraggingBlockId] = useState<string | null>(null);
   const [uploadingBlockId, setUploadingBlockId] = useState<string | null>(null);
   const [pendingUpload, setPendingUpload] = useState<{
     blockId: string;
-    mediaType: "image" | "video";
+    mediaType: 'image' | 'video';
   } | null>(null);
 
   const slashInputRef = useRef<HTMLInputElement | null>(null);
@@ -898,7 +886,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
 
   // Auto-Save Local
   useEffect(() => {
-    const draftKey = `wiki_draft_${page?.id || "new"}`;
+    const draftKey = `wiki_draft_${page?.id || 'new'}`;
     const timeout = setTimeout(() => {
       if (blocks.length > 0 || title) {
         localStorage.setItem(
@@ -907,7 +895,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
             title,
             blocks,
             timestamp: Date.now(),
-          }),
+          })
         );
       }
     }, 5000);
@@ -916,28 +904,28 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
 
   useEffect(() => {
     const nextSource = page ?? draft ?? null;
-    setTitle(nextSource?.title || "");
-    setIcon(nextSource?.icon || "");
-    setCategory(nextSource?.category || "");
-    setTags(nextSource?.tags?.join(", ") || "");
+    setTitle(nextSource?.title || '');
+    setIcon(nextSource?.icon || '');
+    setCategory(nextSource?.category || '');
+    setTags(nextSource?.tags?.join(', ') || '');
     setIsPublished(nextSource?.is_published ?? true);
     setClinicalMetadata(nextSource?.clinical_metadata || {});
     setBlocks(buildBlocksFromSource(nextSource));
-    setSlashInput("");
+    setSlashInput('');
     setInsertAfterBlockId(null);
     setDraggingBlockId(null);
   }, [page, draft]);
 
-  const slashSearchTerm = slashInput.trim().startsWith("/")
+  const slashSearchTerm = slashInput.trim().startsWith('/')
     ? slashInput.trim().slice(1).toLowerCase()
-    : "";
+    : '';
 
   const filteredCommands = useMemo(() => {
     if (!slashSearchTerm) return SLASH_COMMANDS;
 
     return SLASH_COMMANDS.filter((command) => {
       const haystack =
-        `${command.label} ${command.description} ${command.keywords.join(" ")}`.toLowerCase();
+        `${command.label} ${command.description} ${command.keywords.join(' ')}`.toLowerCase();
       return haystack.includes(slashSearchTerm);
     });
   }, [slashSearchTerm]);
@@ -945,8 +933,8 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
   const updateBlock = (blockId: string, updates: Partial<WikiBlock>) => {
     setBlocks((previousBlocks) =>
       previousBlocks.map((block) =>
-        block.id === blockId ? normalizeBlock({ ...block, ...updates }) : block,
-      ),
+        block.id === blockId ? normalizeBlock({ ...block, ...updates }) : block
+      )
     );
   };
 
@@ -954,7 +942,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     const nextBlock = createBlock(command.id);
     setBlocks((previousBlocks) => insertBlockAfter(previousBlocks, nextBlock, insertAfterBlockId));
     setInsertAfterBlockId(nextBlock.id);
-    setSlashInput("");
+    setSlashInput('');
 
     requestAnimationFrame(() => {
       slashInputRef.current?.focus();
@@ -991,7 +979,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
   const removeBlock = (blockId: string) => {
     setBlocks((previousBlocks) => {
       if (previousBlocks.length <= 1) {
-        toast.error("A página precisa de pelo menos um bloco.");
+        toast.error('A página precisa de pelo menos um bloco.');
         return previousBlocks;
       }
       return previousBlocks.filter((block) => block.id !== blockId);
@@ -1002,9 +990,9 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     }
   };
 
-  const requestUpload = (blockId: string, mediaType: "image" | "video") => {
+  const requestUpload = (blockId: string, mediaType: 'image' | 'video') => {
     setPendingUpload({ blockId, mediaType });
-    if (mediaType === "image") {
+    if (mediaType === 'image') {
       imageUploadInputRef.current?.click();
       return;
     }
@@ -1013,10 +1001,10 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
 
   const handleFileUpload = async (
     event: React.ChangeEvent<HTMLInputElement>,
-    mediaType: "image" | "video",
+    mediaType: 'image' | 'video'
   ) => {
     const file = event.target.files?.[0];
-    event.target.value = "";
+    event.target.value = '';
 
     if (!file || !pendingUpload || pendingUpload.mediaType !== mediaType) {
       return;
@@ -1029,26 +1017,26 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
       return;
     }
 
-    if (mediaType === "image" && !file.type.startsWith("image/")) {
-      toast.error("Selecione um arquivo de imagem válido.");
+    if (mediaType === 'image' && !file.type.startsWith('image/')) {
+      toast.error('Selecione um arquivo de imagem válido.');
       setPendingUpload(null);
       return;
     }
 
-    if (mediaType === "video" && !file.type.startsWith("video/")) {
-      toast.error("Selecione um arquivo de vídeo válido.");
+    if (mediaType === 'video' && !file.type.startsWith('video/')) {
+      toast.error('Selecione um arquivo de vídeo válido.');
       setPendingUpload(null);
       return;
     }
 
-    if (mediaType === "image" && file.size > MAX_IMAGE_UPLOAD_BYTES) {
-      toast.error("Imagem muito grande. Limite de 15MB.");
+    if (mediaType === 'image' && file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error('Imagem muito grande. Limite de 15MB.');
       setPendingUpload(null);
       return;
     }
 
-    if (mediaType === "video" && file.size > MAX_VIDEO_UPLOAD_BYTES) {
-      toast.error("Vídeo muito grande. Limite de 250MB.");
+    if (mediaType === 'video' && file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      toast.error('Vídeo muito grande. Limite de 250MB.');
       setPendingUpload(null);
       return;
     }
@@ -1056,20 +1044,20 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     setUploadingBlockId(blockId);
 
     try {
-      const organizationId = user?.organizationId ?? "global";
-      const userId = user?.id ?? "anon";
-      const pageSlug = buildSlug(title) || "nova-pagina";
-      const folder = mediaType === "image" ? "images" : "videos";
+      const organizationId = user?.organizationId ?? 'global';
+      const userId = user?.id ?? 'anon';
+      const pageSlug = buildSlug(title) || 'nova-pagina';
+      const folder = mediaType === 'image' ? 'images' : 'videos';
       const path = `wiki/${organizationId}/${userId}/${pageSlug}/${folder}/${Date.now()}-${sanitizeFileName(file.name)}`;
       const uploadedFile = await uploadFile(file, {
-        folder: path.split("/").slice(0, -1).join("/"),
+        folder: path.split('/').slice(0, -1).join('/'),
       });
       const uploadedUrl = uploadedFile.url;
 
       updateBlock(blockId, { url: uploadedUrl });
-      toast.success(`${mediaType === "image" ? "Imagem" : "Vídeo"} enviado com sucesso.`);
+      toast.success(`${mediaType === 'image' ? 'Imagem' : 'Vídeo'} enviado com sucesso.`);
     } catch {
-      toast.error("Não foi possível enviar o arquivo.");
+      toast.error('Não foi possível enviar o arquivo.');
     } finally {
       setPendingUpload(null);
       setUploadingBlockId(null);
@@ -1078,7 +1066,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
 
   const handleSave = () => {
     if (!title.trim()) {
-      toast.error("Título é obrigatório");
+      toast.error('Título é obrigatório');
       return;
     }
 
@@ -1086,17 +1074,17 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     const markdownContent = blocksToMarkdown(blocks);
     const htmlContent = serializeBlocksDocument(blocks);
 
-    const isE2E = typeof window !== "undefined" && window.location.search.includes("e2e=true");
+    const isE2E = typeof window !== 'undefined' && window.location.search.includes('e2e=true');
     if (isE2E) {
       console.info(
-        "[E2E][WikiEditor][handleSave]",
+        '[E2E][WikiEditor][handleSave]',
         JSON.stringify({
           title,
           slug,
           template_id: page?.template_id ?? draft?.template_id,
           tags: tags
             ? tags
-                .split(",")
+                .split(',')
                 .map((tag) => tag.trim())
                 .filter(Boolean)
             : [],
@@ -1106,7 +1094,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
           blocks_count: blocks.length,
           organization_id: organizationId,
           user_id: user?.uid,
-        }),
+        })
       );
     }
 
@@ -1121,16 +1109,16 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
       category: category || undefined,
       tags: tags
         ? tags
-            .split(",")
+            .split(',')
             .map((tag) => tag.trim())
             .filter(Boolean)
         : [],
       is_published: isPublished,
       patient_visible: patientVisible,
       clinical_metadata: clinicalMetadata,
-      organization_id: organizationId || "org-1",
-      created_by: user?.uid || "user-1",
-      updated_by: user?.uid || "user-1",
+      organization_id: organizationId || 'org-1',
+      created_by: user?.uid || 'user-1',
+      updated_by: user?.uid || 'user-1',
       parent_id: undefined,
       view_count: page?.view_count ?? 0,
       attachments: page?.attachments ?? [],
@@ -1171,7 +1159,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
               onInsertParagraph={() => insertBlockFromCommand(SLASH_COMMANDS[0])}
               onSelectCommand={(commandId) => {
                 const command = filteredCommands.find(
-                  (currentCommand) => currentCommand.id === commandId,
+                  (currentCommand) => currentCommand.id === commandId
                 );
                 if (command) {
                   insertBlockFromCommand(command);
@@ -1188,14 +1176,14 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(event) => handleFileUpload(event, "image")}
+                onChange={(event) => handleFileUpload(event, 'image')}
               />
               <input
                 ref={videoUploadInputRef}
                 type="file"
                 accept="video/*"
                 className="hidden"
-                onChange={(event) => handleFileUpload(event, "video")}
+                onChange={(event) => handleFileUpload(event, 'video')}
               />
             </>
           }
@@ -1203,7 +1191,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
           onDropBlock={(targetBlockId) => {
             if (!draggingBlockId) return;
             setBlocks((previousBlocks) =>
-              reorderBlocks(previousBlocks, draggingBlockId, targetBlockId),
+              reorderBlocks(previousBlocks, draggingBlockId, targetBlockId)
             );
             setDraggingBlockId(null);
           }}
@@ -1211,7 +1199,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
           onDragEnd={() => setDraggingBlockId(null)}
           onInsertBelow={(blockId) => {
             setInsertAfterBlockId(blockId);
-            setSlashInput("/");
+            setSlashInput('/');
             requestAnimationFrame(() => slashInputRef.current?.focus());
           }}
           onDuplicate={duplicateBlock}
@@ -1257,29 +1245,40 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
  * Renderiza blocos e habilita comentários inline + histórico com diff.
  */
 export function WikiPageViewer({ page, onEdit }: { page: WikiPage; onEdit: () => void }) {
-  const { user } = useAuth();
+  const { user, profile, organizationId } = useAuth();
   const queryClient = useQueryClient();
 
-  const blocks = useMemo(() => buildBlocksFromPage(page), [page]);
+  // O usuario do Neon Auth nao carrega organizationId; ele vem no nivel do
+  // contexto/profile. Ler de `orgId` desabilitava silenciosamente
+  // as queries de comentarios, versoes e conteudo da pagina.
+  const orgId = organizationId ?? profile?.organization_id;
+
+  // `/api/wiki/org/list` devolve so metadados (sem content/html_content), entao
+  // o objeto vindo da listagem nunca renderiza o corpo da pagina. Buscamos a
+  // versao completa por id para o leitor ter o que exibir.
+  const { data: fullPage } = useQuery({
+    queryKey: ['wiki-page-full', orgId, page.id],
+    queryFn: () => (orgId ? wikiService.getPageById(orgId, page.id) : Promise.resolve(null)),
+    enabled: !!orgId && !!page.id,
+    staleTime: 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+  });
+
+  const viewedPage = fullPage ?? page;
+  const blocks = useMemo(() => buildBlocksFromPage(viewedPage), [viewedPage]);
 
   const { data: comments = [] } = useQuery({
-    queryKey: ["wiki-comments", user?.organizationId, page.id],
-    queryFn: () =>
-      user?.organizationId
-        ? wikiService.listComments(user.organizationId, page.id)
-        : Promise.resolve([]),
-    enabled: !!user?.organizationId && !!page.id,
+    queryKey: ['wiki-comments', orgId, page.id],
+    queryFn: () => (orgId ? wikiService.listComments(orgId, page.id) : Promise.resolve([])),
+    enabled: !!orgId && !!page.id,
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
   });
 
   const { data: versions = [] } = useQuery({
-    queryKey: ["wiki-versions", user?.organizationId, page.id],
-    queryFn: () =>
-      user?.organizationId
-        ? wikiService.listPageVersions(user.organizationId, page.id)
-        : Promise.resolve([]),
-    enabled: !!user?.organizationId && !!page.id,
+    queryKey: ['wiki-versions', orgId, page.id],
+    queryFn: () => (orgId ? wikiService.listPageVersions(orgId, page.id) : Promise.resolve([])),
+    enabled: !!orgId && !!page.id,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -1299,7 +1298,7 @@ export function WikiPageViewer({ page, onEdit }: { page: WikiPage; onEdit: () =>
 
   const commentsByBlock = useMemo(() => {
     return comments.reduce<Record<string, WikiComment[]>>((acc, comment) => {
-      const blockId = comment.block_id || "general";
+      const blockId = comment.block_id || 'general';
       if (!acc[blockId]) {
         acc[blockId] = [];
       }
@@ -1325,20 +1324,20 @@ export function WikiPageViewer({ page, onEdit }: { page: WikiPage; onEdit: () =>
   };
 
   const handleSubmitInlineComment = async (block: WikiBlock) => {
-    if (!user?.organizationId || !user.id) {
-      toast.error("Usuário sem organização válida para comentar.");
+    if (!orgId || !user.id) {
+      toast.error('Usuário sem organização válida para comentar.');
       return;
     }
 
-    const draft = (commentDraftsByBlock[block.id] || "").trim();
+    const draft = (commentDraftsByBlock[block.id] || '').trim();
     if (!draft) {
-      toast.error("Digite um comentário antes de enviar.");
+      toast.error('Digite um comentário antes de enviar.');
       return;
     }
     const selectedRange = selectedTextByBlock[block.id];
 
     try {
-      await wikiService.addComment(user.organizationId, {
+      await wikiService.addComment(orgId, {
         page_id: page.id,
         parent_comment_id: undefined,
         content: draft,
@@ -1352,7 +1351,7 @@ export function WikiPageViewer({ page, onEdit }: { page: WikiPage; onEdit: () =>
 
       setCommentDraftsByBlock((currentDrafts) => ({
         ...currentDrafts,
-        [block.id]: "",
+        [block.id]: '',
       }));
       setSelectedTextByBlock((currentSelections) => {
         const nextSelections = { ...currentSelections };
@@ -1362,18 +1361,18 @@ export function WikiPageViewer({ page, onEdit }: { page: WikiPage; onEdit: () =>
       setActiveCommentBlockId(null);
 
       await queryClient.invalidateQueries({
-        queryKey: ["wiki-comments", user.organizationId, page.id],
+        queryKey: ['wiki-comments', orgId, page.id],
       });
-      toast.success("Comentário inline adicionado.");
+      toast.success('Comentário inline adicionado.');
     } catch (error) {
-      console.error("Erro ao adicionar comentário inline:", error);
-      toast.error("Não foi possível adicionar o comentário.");
+      console.error('Erro ao adicionar comentário inline:', error);
+      toast.error('Não foi possível adicionar o comentário.');
     }
   };
 
   return (
     <WikiPageViewerContent
-      page={page}
+      page={viewedPage}
       blocks={blocks}
       versions={versions}
       commentsByBlock={commentsByBlock}
@@ -1410,7 +1409,7 @@ export function WikiPageViewer({ page, onEdit }: { page: WikiPage; onEdit: () =>
       getBlockLabel={getBlockLabel}
       getBlockExcerpt={(blockId) => {
         const block = blocks.find((currentBlock) => currentBlock.id === blockId);
-        return block ? getBlockExcerpt(block) : "";
+        return block ? getBlockExcerpt(block) : '';
       }}
       isEvidencePage={isEvidencePage}
       renderBlock={(blockId) => {

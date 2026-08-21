@@ -22,6 +22,9 @@
 @source "../packages/jules/src/**/*.{ts,tsx,js,jsx}";
 @source "../packages/ui/src/**/*.{ts,tsx,js,jsx}";
 @plugin "tailwindcss-animate";
+/* Estava no package.json mas nunca registrado: sem isto toda classe
+   `prose` do app e inerte (listas sem marcador, sem ritmo de paragrafo). */
+@plugin "@tailwindcss/typography";
 @custom-variant dark (&:is(.dark *));
 
 /* Nunito — família única do FisioFlow Design System (self-hosted, pesos 200–900).
@@ -295,6 +298,22 @@
     --sidebar-accent-foreground: 222.2 47.4% 11.2%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 211 100% 50%;
+
+    /* Status Semantic Colors — "Traffic Light Protocol" */
+    --status-neutral: 220 13% 69%;
+    --status-info: 211 100% 50%;
+    --status-warning: 38 92% 50%;
+    --status-success: 158 64% 45%;
+    --status-danger: 0 84% 60%;
+
+    /* Primary Glow / Dark (used by design system tokens) */
+    --primary-glow: 211 100% 60%;
+    --primary-dark: 211 100% 40%;
+    --secondary-light: 220 14% 98%;
+    --success: 158 64% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
   }
 
   .dark {
@@ -317,6 +336,21 @@
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
     --ring: 211 100% 50%;
+
+    /* Status Semantic Colors — Dark mode */
+    --status-neutral: 215 20% 55%;
+    --status-info: 211 100% 55%;
+    --status-warning: 38 92% 55%;
+    --status-success: 158 64% 50%;
+    --status-danger: 0 72% 55%;
+
+    --primary-glow: 211 100% 65%;
+    --primary-dark: 211 100% 55%;
+    --secondary-light: 217 32% 22%;
+    --success: 158 64% 50%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 55%;
+    --warning-foreground: 0 0% 100%;
   }
 }
 
@@ -342,6 +376,64 @@
 /* Custom Utilities outside @theme */
 .animate-pulse-subtle {
   animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* ── Rationalized Typographic Scale ── */
+@utility text-caption {
+  font-size: 0.625rem; /* 10px */
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+
+@utility text-label {
+  font-size: 0.6875rem; /* 11px */
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+
+@utility text-body-sm {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+
+@utility text-title-sm {
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+
+/* ── Status Badge Utilities ── */
+@utility status-neutral {
+  background-color: hsl(var(--status-neutral) / 0.12);
+  color: hsl(var(--status-neutral));
+  border: 1px solid hsl(var(--status-neutral) / 0.2);
+}
+
+@utility status-info {
+  background-color: hsl(var(--status-info) / 0.1);
+  color: hsl(var(--status-info));
+  border: 1px solid hsl(var(--status-info) / 0.2);
+}
+
+@utility status-warning {
+  background-color: hsl(var(--status-warning) / 0.1);
+  color: hsl(var(--status-warning));
+  border: 1px solid hsl(var(--status-warning) / 0.2);
+}
+
+@utility status-success {
+  background-color: hsl(var(--status-success) / 0.1);
+  color: hsl(var(--status-success));
+  border: 1px solid hsl(var(--status-success) / 0.2);
+}
+
+@utility status-danger {
+  background-color: hsl(var(--status-danger) / 0.1);
+  color: hsl(var(--status-danger));
+  border: 1px solid hsl(var(--status-danger) / 0.2);
 }
 
 @utility glass-panel {
