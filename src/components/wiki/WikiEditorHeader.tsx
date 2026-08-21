@@ -24,14 +24,14 @@ export function WikiEditorHeader({
   onSave: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between border-b bg-white px-6 py-4 shadow-sm sticky top-0 z-30">
-      <div className="flex items-center gap-3">
-        <div className="relative group">
+    <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="group relative min-w-0 flex-1">
           <Input
             placeholder="Título da página..."
             value={title}
             onChange={(event) => onTitleChange(event.target.value)}
-            className="w-80 font-bold font-display text-lg border-transparent hover:border-slate-100 focus:border-blue-500 bg-transparent transition-all px-0 focus:ring-0"
+            className="w-full min-w-0 border-transparent bg-transparent px-0 font-display text-lg font-bold transition-all hover:border-border focus:border-sky-500 focus:ring-0"
           />
           <div className="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 scale-x-0 group-focus-within:scale-x-100 transition-transform origin-left" />
         </div>
@@ -39,11 +39,13 @@ export function WikiEditorHeader({
           placeholder="Icon"
           value={icon}
           onChange={(event) => onIconChange(event.target.value)}
-          className="w-16 h-10 text-center text-xl rounded-xl bg-slate-50 border-slate-100 focus:ring-4 focus:ring-blue-500/5 transition-all"
+          className="h-10 w-14 shrink-0 rounded-xl border-border bg-muted/50 text-center text-xl transition-all"
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      {/* Sem wrap, os 4 botoes somavam 484px e empurravam a pagina para 1168px
+          de largura numa viewport de 774px. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onTogglePreview} className="rounded-xl font-bold text-slate-500 hover:text-blue-600 hover:bg-blue-50">
           {showPreview ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
           {showPreview ? "Ocultar" : "Preview"}

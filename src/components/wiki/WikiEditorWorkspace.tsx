@@ -1,6 +1,5 @@
 import type React from "react";
 import { Copy, GripVertical, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -40,8 +39,11 @@ export function WikiEditorWorkspace({
   renderBlockEditor: (blockId: string) => React.ReactNode;
   renderPreviewBlock: (blockId: string) => React.ReactNode;
 }) {
+  // Empilhado (ate xl) o workspace precisa ter altura propria: com
+  // `flex-1 min-h-0` numa coluna limitada ele encolhia a zero e o painel de
+  // metadados transbordava por cima do texto.
   return (
-    <div className={cn("min-h-0 flex-1", showPreview && "grid grid-cols-1 2xl:grid-cols-2")}>
+    <div className={cn("xl:min-h-0 xl:flex-1", showPreview && "grid grid-cols-1 2xl:grid-cols-2")}>
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", showPreview && "2xl:border-r")}>
         <div className="relative border-b bg-muted/20 px-4 py-3">{commandBar}</div>
 
@@ -56,27 +58,24 @@ export function WikiEditorWorkspace({
                 onDrop={() => onDropBlock(block.id)}
                 onDragEnd={onDragEnd}
                 className={cn(
-                  "rounded-xl border bg-background shadow-sm transition",
+                  "group relative rounded-lg px-2 py-1 transition-colors hover:bg-muted/40",
                   draggingBlockId === block.id && "opacity-50",
                 )}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 bg-slate-50/50">
-                  <div className="flex items-center gap-2">
-                    <GripVertical className="h-4 w-4 text-slate-400 cursor-grab active:cursor-grabbing" />
-                    <Badge variant="outline" className="text-[10px] font-black uppercase tracking-widest bg-white border-slate-200 text-slate-500 rounded-md">
-                      {getBlockLabel(block.type)}
-                    </Badge>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <Button variant="ghost" size="sm" onClick={() => onInsertBelow(block.id)} className="h-8 rounded-lg text-xs font-bold text-slate-500 hover:text-blue-600 hover:bg-blue-50">
-                      <Plus className="mr-1.5 h-3.5 w-3.5" />
-                      Inserir abaixo
+                {/* Escrever primeiro: sem caixa por bloco e sem rotulo de tipo
+                    ("PARAGRAFO"), que e vocabulario de editor. Os controles
+                    aparecem no hover/foco, como num editor de documento. */}
+                <div className="absolute right-2 top-1 z-10 flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <span className="sr-only">{getBlockLabel(block.type)}</span>
+                  <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground active:cursor-grabbing" />
+                  <div className="flex items-center gap-0.5">
+                    <Button variant="ghost" size="icon" onClick={() => onInsertBelow(block.id)} className="h-7 w-7 rounded-md text-muted-foreground hover:text-sky-700 dark:hover:text-sky-300" title="Inserir bloco abaixo">
+                      <Plus className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600"
+                      className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
                       onClick={() => onDuplicate(block.id)}
                       title="Duplicar bloco"
                     >
@@ -85,7 +84,7 @@ export function WikiEditorWorkspace({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 rounded-lg text-slate-400 hover:text-destructive hover:bg-destructive/5"
+                      className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/5"
                       onClick={() => onRemove(block.id)}
                       title="Excluir bloco"
                     >
@@ -94,7 +93,7 @@ export function WikiEditorWorkspace({
                   </div>
                 </div>
 
-                <div className="p-3">{renderBlockEditor(block.id)}</div>
+                <div className="py-0.5">{renderBlockEditor(block.id)}</div>
               </div>
             ))}
           </div>

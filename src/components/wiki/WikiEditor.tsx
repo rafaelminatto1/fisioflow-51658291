@@ -1167,7 +1167,10 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
         onSave={handleSave}
       />
 
-      <div className="flex min-h-0 flex-1">
+      {/* Empilha ate xl: com o painel de metadados fixo em w-80, telas
+          estreitas ficavam com ~210px de area de escrita e 394px de scroll
+          horizontal na pagina. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-visible">
         <WikiEditorWorkspace
           showPreview={showPreview}
           commandBar={
