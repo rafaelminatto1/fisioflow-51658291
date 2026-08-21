@@ -840,8 +840,25 @@ function BlockEditorFields({
 }
 
 export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
-  const { user, organizationId } = useAuth();
-  const source = page ?? draft ?? null;
+  const { user, organizationId, profile } = useAuth();
+  const orgIdEditor = organizationId ?? profile?.organization_id;
+
+  // `/org/list` nao devolve content/html_content, e era esse objeto que chegava
+  // aqui: o editor abria vazio e salvar por cima apagava a pagina. Carregamos a
+  // versao completa antes de montar os blocos.
+  const { data: fullPageForEdit, isPending: carregandoConteudo } = useQuery({
+    queryKey: ['wiki-page-full', orgIdEditor, page?.id],
+    queryFn: () =>
+      orgIdEditor && page?.id
+        ? wikiService.getPageById(orgIdEditor, page.id)
+        : Promise.resolve(null),
+    enabled: Boolean(orgIdEditor && page?.id),
+    staleTime: 60 * 1000,
+  });
+
+  const source = fullPageForEdit ?? page ?? draft ?? null;
+  // Enquanto o conteudo da pagina existente nao chegou, salvar apagaria tudo.
+  const conteudoPendente = Boolean(page?.id) && carregandoConteudo;
 
   const recoverLocalDraft = () => {
     const draftKey = `wiki_draft_${page?.id || 'new'}`;
@@ -902,8 +919,11 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     return () => clearTimeout(timeout);
   }, [blocks, title, page?.id]);
 
+  // Reset ao trocar de pagina. Usa `fullPageForEdit` porque `page` vem da
+  // listagem sem content: usar ele aqui apagava os blocos logo apos a
+  // hidratacao, deixando o editor vazio sobre uma pagina que tem texto.
   useEffect(() => {
-    const nextSource = page ?? draft ?? null;
+    const nextSource = fullPageForEdit ?? page ?? draft ?? null;
     setTitle(nextSource?.title || '');
     setIcon(nextSource?.icon || '');
     setCategory(nextSource?.category || '');
@@ -914,7 +934,7 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     setSlashInput('');
     setInsertAfterBlockId(null);
     setDraggingBlockId(null);
-  }, [page, draft]);
+  }, [fullPageForEdit, page, draft]);
 
   const slashSearchTerm = slashInput.trim().startsWith('/')
     ? slashInput.trim().slice(1).toLowerCase()
@@ -1067,6 +1087,13 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
   const handleSave = () => {
     if (!title.trim()) {
       toast.error('Título é obrigatório');
+      return;
+    }
+
+    // Trava de seguranca: salvar antes do conteudo chegar gravaria a pagina
+    // vazia por cima do que ja existia.
+    if (conteudoPendente) {
+      toast.error('Aguarde o conteúdo da página terminar de carregar.');
       return;
     }
 
