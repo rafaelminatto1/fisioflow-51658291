@@ -2,6 +2,7 @@
  * Wiki / Knowledge Base - Migrated to Neon/Workers
  */
 import { wikiApi } from "@/api/v2/knowledge";
+import { expandSearchQuery } from "@/lib/utils/bilingualSearch";
 import type {
   WikiPage,
   WikiCategory,
@@ -39,6 +40,25 @@ export const wikiService = {
   async listPages(_organizationId: string): Promise<WikiPage[]> {
     try {
       const result = await wikiApi.listOrg();
+      return ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Busca no servidor, que cobre title + content + tags.
+   *
+   * O ILIKE do Postgres nao conhece equivalencias clinicas, entao expandimos os
+   * sinonimos aqui (LCA -> acl -> ligamento cruzado anterior) e enviamos todos
+   * separados por "|". A rota casa qualquer termo em qualquer campo.
+   */
+  async searchPages(_organizationId: string, query: string): Promise<WikiPage[]> {
+    const termos = expandSearchQuery(query);
+    if (termos.length === 0) return [];
+
+    try {
+      const result = await wikiApi.listOrg({ q: termos.join('|') });
       return ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
     } catch {
       return [];

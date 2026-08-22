@@ -52,6 +52,33 @@ const wikiPageFullColumns = {
 };
 
 // ===== DICIONÁRIO =====
+/**
+ * Condicao de busca por termos separados por "|".
+ *
+ * O cliente expande os sinonimos do dicionario clinico (LCA -> acl -> ligamento
+ * cruzado anterior) porque o ILIKE do Postgres nao conhece essas equivalencias,
+ * e envia todos juntos. Casar qualquer termo em qualquer campo e o esperado.
+ *
+ * `tags` e text[]: achatamos para texto, ja que ILIKE nao opera em array.
+ */
+function buscaPorTermos(q: string | undefined) {
+  const termos = (q ?? "")
+    .split("|")
+    .map((termo) => termo.trim())
+    .filter((termo) => termo.length > 0)
+    .slice(0, 12);
+
+  if (termos.length === 0) return undefined;
+
+  const alvos = [wikiPages.title, wikiPages.content, wikiPages.htmlContent];
+  return or(
+    ...termos.flatMap((termo) => [
+      ...alvos.map((alvo) => searchFilter(alvo, termo)),
+      searchFilter(sql`array_to_string(${wikiPages.tags}, ' ')`, termo),
+    ]),
+  );
+}
+
 app.get("/dictionary", async (c) => {
   await verifyToken(c, c.env);
   const db = await createDb(c.env);
@@ -228,31 +255,9 @@ app.get("/", async (c) => {
     isNull(wikiPages.parentId), // apenas páginas raiz
   ];
 
-  // A busca cobria so o titulo, enquanto o cliente pedia title+content+tags —
-  // procurar por um termo do corpo ("criterio de progressao") nao achava nada.
-  //
-  // `q` aceita termos separados por "|": o cliente expande sinonimos PT/EN pelo
-  // dicionario clinico (LCA -> acl, ligamento cruzado anterior) e manda todos,
-  // porque o ILIKE do Postgres nao conhece essas equivalencias. Casar qualquer
-  // termo em qualquer campo e o comportamento esperado.
-  const termos = (q ?? "")
-    .split("|")
-    .map((termo) => termo.trim())
-    .filter((termo) => termo.length > 0)
-    .slice(0, 12);
+  const filtroBuscaPublica = buscaPorTermos(q);
+  if (filtroBuscaPublica) conditions.push(filtroBuscaPublica);
 
-  if (termos.length > 0) {
-    const alvos = [wikiPages.title, wikiPages.content, wikiPages.htmlContent];
-    conditions.push(
-      or(
-        ...termos.flatMap((termo) => [
-          ...alvos.map((alvo) => searchFilter(alvo, termo)),
-          // tags e text[]: achatamos para texto porque ILIKE nao opera em array.
-          searchFilter(sql`array_to_string(${wikiPages.tags}, ' ')`, termo),
-        ]),
-      )!,
-    );
-  }
   if (category) conditions.push(eq(wikiPages.category, category));
 
   const where = and(...conditions);
@@ -385,7 +390,8 @@ app.get("/org/list", requireAuth, async (c) => {
   if (user.organizationId) {
     conditions.push(eq(wikiPages.organizationId, user.organizationId));
   }
-  if (q) conditions.push(searchFilter(wikiPages.title, q));
+  const filtroBusca = buscaPorTermos(q);
+  if (filtroBusca) conditions.push(filtroBusca);
   if (category) conditions.push(eq(wikiPages.category, category));
 
   const where = and(...conditions);

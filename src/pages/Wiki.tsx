@@ -6,7 +6,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Brain, FileText, History, Library, Lightbulb, Plus, Search, Star } from 'lucide-react';
+import {
+  Brain,
+  FileText,
+  History,
+  Library,
+  Lightbulb,
+  Loader2,
+  Plus,
+  Search,
+  Star,
+} from 'lucide-react';
 
 import { PageContainer, PageLayout } from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
@@ -56,6 +66,7 @@ import type { KnowledgeArticle, KnowledgeCurationStatus } from '@/types/knowledg
 
 // Hooks Modulares
 import { useWikiPages } from '@/hooks/wiki/useWikiPages';
+import { isTagQuery, useWikiSearch } from '@/hooks/wiki/useWikiSearch';
 import { useWikiTriage } from '@/hooks/wiki/useWikiTriage';
 import { useKnowledgeBase } from '@/hooks/wiki/useKnowledgeBase';
 
@@ -172,11 +183,16 @@ export default function WikiPage() {
     [selectedTemplateId]
   );
 
+  const { resultados: resultadosServidor, buscando } = useWikiSearch(
+    currentOrganizationId,
+    searchQuery
+  );
+
   // Filtragem de páginas
   const filteredPages = useMemo(() => {
-    // Se a query começar com #, filtramos especificamente por tag
-    if (searchQuery.startsWith('#')) {
-      const tagName = searchQuery.slice(1).toLowerCase();
+    // Tag e busca exata: resolvida no cliente, instantânea.
+    if (isTagQuery(searchQuery)) {
+      const tagName = searchQuery.trim().slice(1).toLowerCase();
       return pages.filter((page) =>
         (page.tags || []).some((t) => t && t.toLowerCase().includes(tagName))
       );
@@ -184,9 +200,12 @@ export default function WikiPage() {
 
     if (!searchQuery) return pages;
 
-    // Utilizando a busca bilíngue (Português/Inglês) + Sinônimos
-    return bilingualFilter(pages, searchQuery, ['title', 'content', 'tags']);
-  }, [pages, searchQuery]);
+    // O servidor cobre o corpo do texto, que a listagem não traz. Enquanto a
+    // resposta não chega, o filtro local sobre título e tags segura a tela.
+    if (resultadosServidor) return resultadosServidor;
+
+    return bilingualFilter(pages, searchQuery, ['title', 'tags']);
+  }, [pages, searchQuery, resultadosServidor]);
 
   const evidenceTree = useMemo(() => getEvidenceTree(pages), [pages]);
 
@@ -565,8 +584,14 @@ export default function WikiPage() {
               ask(searchQuery);
             }
           }}
-          className="h-11 rounded-xl border-border bg-background pl-10 text-sm font-medium"
+          className="h-11 rounded-xl border-border bg-background pl-10 pr-24 text-sm font-medium"
         />
+        {buscando && (
+          <span className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Buscando
+          </span>
+        )}
       </div>
 
       {looksLikeQuestion(searchQuery) && askedQuestion !== searchQuery.trim() ? (
