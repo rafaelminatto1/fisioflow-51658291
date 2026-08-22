@@ -62,3 +62,38 @@ describe('getEvidenceTree', () => {
     expect(isEvidencePage(avulsa)).toBe(false);
   });
 });
+
+/**
+ * Regressao: a lista fixa decidia o que EXISTIA, e a trilha de dor inguinal —
+ * com conteudo real — ficava invisivel na wiki por nao estar nela.
+ */
+describe('trilhas fora da lista conhecida', () => {
+  it('descobre trilha nova pela convencao de slug', () => {
+    const nova = page({ id: 't9', slug: 'trilha-dor-inguinal-isquiotibiais' });
+    const { trails } = getEvidenceTree([ROOT, TRILHA_LCA, nova]);
+
+    expect(trails.map((t) => t.trail.slug)).toContain('trilha-dor-inguinal-isquiotibiais');
+  });
+
+  it('mantem as trilhas consolidadas antes das novas', () => {
+    const nova = page({ id: 't9', slug: 'trilha-aaa-nova' });
+    const { trails } = getEvidenceTree([ROOT, nova, TRILHA_LCA]);
+
+    expect(trails[0].trail.slug).toBe('trilha-lca-retorno-esporte');
+    expect(trails[1].trail.slug).toBe('trilha-aaa-nova');
+  });
+
+  it('pareia o protocolo de uma trilha nova pelo slug', () => {
+    const nova = page({ id: 't9', slug: 'trilha-dor-inguinal-isquiotibiais' });
+    const proto = page({ id: 'p9', slug: 'protocolo-dor-inguinal-isquiotibiais' });
+    const { trails } = getEvidenceTree([ROOT, nova, proto]);
+
+    const alvo = trails.find((t) => t.trail.id === 't9');
+    expect(alvo?.protocols.map((p) => p.id)).toEqual(['p9']);
+  });
+
+  it('tira protocolo novo do acervo geral, como os demais', () => {
+    expect(isEvidencePage({ slug: 'protocolo-dor-inguinal-isquiotibiais' })).toBe(true);
+    expect(isEvidencePage({ slug: 'controle-da-dor-no-dia-a-dia' })).toBe(false);
+  });
+});
