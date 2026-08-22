@@ -2,6 +2,7 @@ import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
+import { comMarcadoresDeEvidencia } from '@/components/wiki/EvidenceMarker';
 
 export function WikiInlineMarkdown({ text }: { text: string }) {
   return (
@@ -10,6 +11,14 @@ export function WikiInlineMarkdown({ text }: { text: string }) {
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeHighlight]}
         components={{
+          // `[E]` / `[C]` do modelo de protocolo viram selos legiveis em vez de
+          // colchetes soltos. Só nos elementos de texto corrido.
+          p: ({ _node, children, ...props }) => (
+            <p {...props}>{comMarcadoresDeEvidencia(children)}</p>
+          ),
+          li: ({ _node, children, ...props }) => (
+            <li {...props}>{comMarcadoresDeEvidencia(children)}</li>
+          ),
           a: ({ _node, ...props }) => (
             <a
               {...props}
