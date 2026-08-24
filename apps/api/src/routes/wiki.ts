@@ -7,7 +7,6 @@
  */
 import { Hono } from "hono";
 import { eq, and, or, isNull, sql } from "drizzle-orm";
-import type { AnyColumn, SQL } from "drizzle-orm";
 import { createDb, createPool } from "../lib/db";
 import { requireAuth, verifyToken, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
