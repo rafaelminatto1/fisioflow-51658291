@@ -2,11 +2,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { eq, and, gte, lte } from "drizzle-orm";
-import { db } from "../lib/db/drizzle";
+import { createDb } from "../lib/db";
+import { withTenant } from "../lib/db-utils";
 import { patients, appointments } from "@fisioflow/db";
-import { HonoEnv } from "../types";
+import type { Env } from "../types/env";
 
-export const checkinRouter = new Hono<HonoEnv>();
+export const checkinRouter = new Hono<{ Bindings: Env; Variables: any }>();
 
 const BiometricRegisterSchema = z.object({
   patientId: z.string().uuid(),
@@ -20,12 +21,13 @@ checkinRouter.post(
   async (c) => {
     const orgId = c.get("orgId");
     const { patientId, faceDescriptor } = c.req.valid("json");
+    const db = createDb(c.env, 'write');
 
-    // Verificar se o paciente existe na organização (já protegido pelo RLS no db se usarmos o client config, mas validando aqui)
+    // Verificar se o paciente existe na organização
     const [patient] = await db
       .select()
       .from(patients)
-      .where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
+      .where(withTenant(patients, orgId, eq(patients.id, patientId)));
 
     if (!patient) {
       return c.json({ error: "Paciente não encontrado." }, 404);
@@ -35,7 +37,7 @@ checkinRouter.post(
     await db
       .update(patients)
       .set({ faceDescriptor, updatedAt: new Date() })
-      .where(eq(patients.id, patientId));
+      .where(withTenant(patients, orgId, eq(patients.id, patientId)));
 
     return c.json({ success: true, message: "Biometria facial registrada com sucesso." });
   },
@@ -53,6 +55,7 @@ checkinRouter.post(
   async (c) => {
     const orgId = c.get("orgId");
     const { faceDescriptor, threshold } = c.req.valid("json");
+    const db = createDb(c.env, 'read');
 
     // Pega início e fim de hoje
     const today = new Date();
@@ -61,25 +64,21 @@ checkinRouter.post(
     endOfToday.setHours(23, 59, 59, 999);
 
     // Busca agendamentos de hoje na organização
-    // Em produção real com milhões de linhas, um pgvector faria isso no DB.
-    // Para clínicas pequenas/médias (30-50 atendimentos/dia), resolver a matemática no Edge é ultra rápido e não exige setup de vector index.
     const todayAppointments = await db
       .select({
         appointmentId: appointments.id,
         patientId: patients.id,
         patientName: patients.fullName,
-        service: appointments.title,
+        service: appointments.notes, // Substituindo title por notes pois appointments não tem title
         startTime: appointments.startTime,
         faceDescriptor: patients.faceDescriptor,
       })
       .from(appointments)
       .innerJoin(patients, eq(appointments.patientId, patients.id))
       .where(
-        and(
-          eq(appointments.organizationId, orgId),
-          gte(appointments.startTime, today),
-          lte(appointments.startTime, endOfToday),
-          // Pode filtrar por status "scheduled"
+        withTenant(appointments, orgId,
+          gte(appointments.startTime, today.toISOString()),
+          lte(appointments.startTime, endOfToday.toISOString())
         )
       );
 
@@ -138,12 +137,13 @@ checkinRouter.post(
   async (c) => {
     const orgId = c.get("orgId");
     const { appointmentId } = c.req.valid("json");
+    const db = createDb(c.env, 'write');
 
     // Verifica agendamento
     const [apt] = await db
       .select()
       .from(appointments)
-      .where(and(eq(appointments.id, appointmentId), eq(appointments.organizationId, orgId)));
+      .where(withTenant(appointments, orgId, eq(appointments.id, appointmentId)));
 
     if (!apt) {
       return c.json({ error: "Agendamento não encontrado" }, 404);
