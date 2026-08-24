@@ -2,7 +2,11 @@
  * Wiki / Knowledge Base - Migrated to Neon/Workers
  */
 import { wikiApi } from "@/api/v2/knowledge";
-import { expandSearchQuery } from "@/lib/utils/bilingualSearch";
+import {
+  comecaPalavra,
+  expandSearchQuery,
+  normalizeForSearch,
+} from "@/lib/utils/bilingualSearch";
 import type {
   WikiPage,
   WikiCategory,
@@ -59,7 +63,17 @@ export const wikiService = {
 
     try {
       const result = await wikiApi.listOrg({ q: termos.join('|') });
-      return ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
+      const paginas = ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
+
+      // O ILIKE do servidor casa no meio da palavra: "lca" acha "aLCAnce" e
+      // "caLCAneo". Aqui ja temos o texto, entao exigimos que o termo comece
+      // uma palavra — o mesmo criterio da expansao de sinonimos.
+      return paginas.filter((pagina) => {
+        const alvo = normalizeForSearch(
+          [pagina.title, pagina.content, (pagina.tags || []).join(' ')].filter(Boolean).join(' ')
+        );
+        return termos.some((termo) => comecaPalavra(alvo, normalizeForSearch(termo)));
+      });
     } catch {
       return [];
     }

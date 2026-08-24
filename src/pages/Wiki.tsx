@@ -81,7 +81,7 @@ import { ScientificPapersView } from '@/components/wiki/ScientificPapersView';
 import { JournalClubView } from '@/features/wiki/components/JournalClubView';
 import { WikiCurationQueue } from '@/features/wiki/components/WikiCurationQueue';
 import { useWikiCurationCapabilities } from '@/hooks/wiki/useWikiCuration';
-import { bilingualFilter } from '@/lib/utils/bilingualSearch';
+import { bilingualFilter, expandSearchQuery } from '@/lib/utils/bilingualSearch';
 import { getEvidenceTree, isEvidencePage } from '@/features/wiki/utils/evidenceTrails';
 
 const TRIAGE_WIP_LIMITS = {
@@ -181,6 +181,12 @@ export default function WikiPage() {
   const activeTemplate = useMemo(
     () => (selectedTemplateId === 'blank' ? null : getTemplateById(selectedTemplateId)),
     [selectedTemplateId]
+  );
+
+  // Os mesmos termos enviados ao servidor localizam o trecho no card.
+  const termosDaBusca = useMemo(
+    () => (searchQuery.trim() && !isTagQuery(searchQuery) ? expandSearchQuery(searchQuery) : []),
+    [searchQuery]
   );
 
   const { resultados: resultadosServidor, buscando } = useWikiSearch(
@@ -633,6 +639,7 @@ export default function WikiPage() {
               <WikiPageCard
                 key={page.id}
                 page={page}
+                termosDaBusca={termosDaBusca}
                 onClick={() => handlePageSelect(page)}
                 onDelete={() => handleDeletePage(page)}
               />

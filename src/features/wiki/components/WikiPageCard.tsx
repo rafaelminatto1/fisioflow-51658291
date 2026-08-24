@@ -22,10 +22,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WikiPage } from "@/types/wiki";
+import { extrairTrecho } from '@/features/wiki/utils/searchSnippet';
 
 interface WikiPageCardProps {
   page: WikiPage;
   onClick: () => void;
+  /** Termos ja expandidos da busca; quando presentes, o card mostra o trecho
+   *  do texto que fez a pagina aparecer em vez do resumo generico. */
+  termosDaBusca?: string[];
   onEdit?: (e: React.MouseEvent) => void;
   onDelete?: (e: React.MouseEvent) => void;
 }
@@ -63,10 +67,14 @@ function PageIcon({ icon }: { icon?: string | null }) {
 export function WikiPageCard({
   page,
   onClick,
+  termosDaBusca,
   onEdit,
   onDelete,
 }: WikiPageCardProps) {
   const hasActions = Boolean(onEdit || onDelete);
+  const trecho = termosDaBusca?.length
+    ? extrairTrecho(page.content || '', termosDaBusca)
+    : null;
   const summary = (page.content || "")
     .replace(/<[^>]*>/g, " ")
     .replace(/[-#*_`>[\]()!]/g, " ")
@@ -189,9 +197,21 @@ export function WikiPageCard({
           )}
         </div>
 
-        <p className="mt-3 line-clamp-2 font-body text-sm leading-relaxed text-muted-foreground">
-          {summary || "Esta página ainda não possui um resumo clínico."}
-        </p>
+        {trecho ? (
+          // Explica POR QUE esta pagina apareceu: sem isso, buscar uma palavra
+          // do meio do texto devolve um titulo que nao a contem.
+          <p className="mt-3 line-clamp-3 font-body text-sm leading-relaxed text-muted-foreground">
+            {trecho.antes}
+            <mark className="rounded bg-sky-100 px-0.5 font-semibold text-sky-900 dark:bg-sky-900/50 dark:text-sky-100">
+              {trecho.destaque}
+            </mark>
+            {trecho.depois}
+          </p>
+        ) : (
+          <p className="mt-3 line-clamp-2 font-body text-sm leading-relaxed text-muted-foreground">
+            {summary || "Esta página ainda não possui um resumo clínico."}
+          </p>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-[11px] font-bold text-muted-foreground">
           {page.tags?.length ? (

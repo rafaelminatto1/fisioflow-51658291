@@ -7,6 +7,7 @@
  */
 import { Hono } from "hono";
 import { eq, and, or, isNull, sql } from "drizzle-orm";
+import type { AnyColumn, SQL } from "drizzle-orm";
 import { createDb, createPool } from "../lib/db";
 import { requireAuth, verifyToken, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
@@ -70,13 +71,14 @@ function buscaPorTermos(q: string | undefined) {
 
   if (termos.length === 0) return undefined;
 
-  const alvos = [wikiPages.title, wikiPages.content, wikiPages.htmlContent];
-  return or(
-    ...termos.flatMap((termo) => [
-      ...alvos.map((alvo) => searchFilter(alvo, termo)),
-      searchFilter(sql`array_to_string(${wikiPages.tags}, ' ')`, termo),
-    ]),
-  );
+  const alvos = [
+    wikiPages.title,
+    wikiPages.content,
+    wikiPages.htmlContent,
+    sql`array_to_string(${wikiPages.tags}, ' ')`,
+  ];
+
+  return or(...termos.flatMap((termo) => alvos.map((alvo) => searchFilter(alvo, termo))));
 }
 
 app.get("/dictionary", async (c) => {
@@ -395,8 +397,17 @@ app.get("/org/list", requireAuth, async (c) => {
   if (category) conditions.push(eq(wikiPages.category, category));
 
   const where = and(...conditions);
+
+  // Numa busca, o corpo do texto acompanha o resultado para o cliente montar o
+  // trecho que explica POR QUE a pagina apareceu — sem isso o usuario procura
+  // uma palavra do meio do texto e recebe um titulo que nao a contem. Fora da
+  // busca o SELECT segue enxuto: sao todas as paginas da organizacao.
+  const trechoParaBusca = filtroBusca
+    ? sql`, left(coalesce(content, ''), 4000) as "content"`
+    : sql``;
+
   const query = sql`
-    SELECT id, slug, title, icon, category, tags, view_count as "viewCount", version, updated_at as "updatedAt"
+    SELECT id, slug, title, icon, category, tags, view_count as "viewCount", version, updated_at as "updatedAt"${trechoParaBusca}
     FROM wiki_pages
     WHERE ${where}
     ORDER BY updated_at DESC
