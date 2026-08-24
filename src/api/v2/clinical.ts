@@ -313,6 +313,9 @@ export const sessionsApi = {
       method: "POST",
     }),
 
+  getInsights: (id: string) =>
+    request<{ data: any[] }>(`/api/sessions/${id}/insights`),
+
   delete: (id: string) => request<{ ok: boolean }>(`/api/sessions/${id}`, { method: "DELETE" }),
 
   autosave: (

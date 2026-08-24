@@ -48,4 +48,43 @@ describe("runCopilot", () => {
     const out = await runCopilot({ callModel, tools: [tool], ctx: {} as any, messages: [] });
     expect(out.answer).toBe("ok");
   });
+
+  it("detects degenerate token loops and falls back to structured output", async () => {
+    const evidenceTool = {
+      name: "search_evidence",
+      description: "search",
+      parameters: z.object({ q: z.string() }),
+      execute: vi.fn(async () => ({
+        articles: [
+          {
+            pmid: "12345678",
+            title: "Fibromyalgia and Physical Therapy Clinical Trial",
+            pub_date: "2025-01-01",
+            evidence_level: "1A",
+            summary: "Aerobic exercise and strength training significantly reduced pain scores.",
+          },
+        ],
+      })),
+    } as any;
+
+    const degenerateOutput = "olumn00000000000000000olumn000000.Forms00000000000>orphism000olumn00000000000000000000000000000";
+
+    const callModel = vi
+      .fn()
+      .mockResolvedValueOnce({ toolCalls: [{ name: "search_evidence", arguments: { q: "fibromyalgia" } }] })
+      .mockResolvedValueOnce({ content: degenerateOutput });
+
+    const out = await runCopilot({
+      callModel,
+      tools: [evidenceTool],
+      ctx: {} as any,
+      messages: [{ role: "user", content: "busque artigos sobre fibromialgia" }],
+    });
+
+    expect(out.answer).toContain("Evidências Científicas Encontradas (PubMed)");
+    expect(out.answer).toContain("12345678");
+    expect(out.answer).toContain("Fibromyalgia and Physical Therapy");
+    expect(out.answer).not.toContain("olumn00000");
+  });
 });
+

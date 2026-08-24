@@ -39,10 +39,18 @@ export function makeCallModel(
   }));
 
   return async (messages) => {
-    const res = (await runAi(env, model, {
-      messages,
-      tools: toolDefs,
-    })) as {
+    const res = (await runAi(
+      env,
+      model,
+      {
+        messages,
+        tools: toolDefs,
+        temperature: 0.3,
+        max_tokens: 2048,
+        repetition_penalty: 1.15,
+      },
+      { cache: false },
+    )) as {
       response?: string;
       tool_calls?: RawToolCall[];
       choices?: Array<{ message?: { content?: string; tool_calls?: RawToolCall[] } }>;

@@ -201,8 +201,15 @@ function formatLabel(value: unknown, fallback: string) {
 export function toCrmConversationViewModel(conversation: Conversation): CrmConversationViewModel {
   const stage = resolveStage(conversation);
   const metadata = conversation.metadata ?? undefined;
-  const source = readStringMetadata(metadata, ["source", "leadSource", "origin"]);
-  const campaign = readStringMetadata(metadata, ["campaign", "campaignName", "utm_campaign"]);
+  const attribution = (metadata?.attribution as any) || undefined;
+  const utm = attribution?.utm || {};
+  const source =
+    utm.source ||
+    readStringMetadata(metadata, ["source", "leadSource", "origin"]) ||
+    (conversation.channel === "webchat" ? "Site Oficial" : "");
+  const campaign =
+    utm.campaign ||
+    readStringMetadata(metadata, ["campaign", "campaignName", "utm_campaign"]);
   const insurance = readStringMetadata(metadata, ["insurance", "convenio", "healthPlan"]);
   const interest = readStringMetadata(metadata, ["interest", "complaint", "serviceInterest"]);
   const nextAction = readStringMetadata(metadata, ["nextAction", "next_action"]);
@@ -231,10 +238,15 @@ export function toCrmConversationViewModel(conversation: Conversation): CrmConve
             : "Vincular paciente e confirmar horário da avaliação."
           : "Acompanhar a evolução e a próxima sessão.");
 
-  // Telefone só faz sentido no WhatsApp. Webchat usa "web:uuid" e Instagram usa
-  // o IGSID — não devem ser exibidos como número de telefone.
+  // Telefone no WhatsApp usa o próprio número. No Webchat, se capturado (phone_e164 ou lead_phone), exibe formatado.
   const channelValue = conversation.channel ?? "whatsapp";
-  const phoneDigits = channelValue === "whatsapp" ? onlyDigits(phone) : "";
+  const rawWebchatPhone = readStringMetadata(metadata, ["lead_phone", "phone"]) || phone;
+  const phoneDigits =
+    channelValue === "whatsapp"
+      ? onlyDigits(phone)
+      : channelValue === "webchat" && rawWebchatPhone && !rawWebchatPhone.startsWith("web:")
+        ? onlyDigits(rawWebchatPhone)
+        : "";
   const phoneLabel = phoneDigits ? formatBrazilPhone(phoneDigits) : "";
 
   const lastMsgTime = conversation.lastMessageAt ? new Date(conversation.lastMessageAt).getTime() : 0;

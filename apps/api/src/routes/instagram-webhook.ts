@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createPool } from "../lib/db";
+import { createPool, runWithOrg } from "../lib/db";
 import { broadcastToOrg } from "../lib/realtime";
 import { resolveOrCreateContact } from "../lib/whatsapp-identity";
 import { findOrCreateConversation, addMessage } from "../lib/whatsapp-conversations";
@@ -125,125 +125,165 @@ async function processInstagram(body: Record<string, unknown>, env: Env): Promis
       }
 
       // Token da org (renovável em settings) para consultar o perfil do remetente.
-      const tokRes = await pool.query(
-        `SELECT settings->>'instagram_access_token' AS t FROM organizations WHERE id = $1`,
-        [orgId],
-      );
-      const igToken: string | undefined = tokRes.rows[0]?.t || env.IG_ACCESS_TOKEN || undefined;
-      const profileCache = new Map<
-        string,
-        { username: string | null; name: string | null; profilePic: string | null } | null
-      >();
-
-      const events = (entry.messaging as any[]) ?? [];
-      for (const ev of events) {
-        const message = ev.message;
-        if (!message) continue;
-
-        // Echo = mensagem SAÍDA da conta (respondida pelo app nativo do IG no
-        // celular OU eco da mensagem que o próprio CRM enviou via API). Nesse
-        // caso o contato é o DESTINATÁRIO (recipient), não o remetente.
-        const isEcho = Boolean(message.is_echo);
-        const contactIgsid = isEcho
-          ? String(ev.recipient?.id ?? "")
-          : String(ev.sender?.id ?? "");
-        if (!contactIgsid) continue;
-        // Eco cujo destinatário é a própria conta (auto-mensagem) — ignora.
-        if (isEcho && contactIgsid === igAccountId) continue;
-
-        // Texto da mensagem; menção em Stories ganha rótulo amigável.
-        const att = Array.isArray(message.attachments) ? message.attachments[0] : null;
-        const attType: string | undefined = att?.type || (message.reply_to?.story ? "story_share" : undefined);
-        const replyToObj = message.reply_to;
-        const referralObj = message.referral;
-
-        const rawMediaUrl: string | undefined =
-          typeof att?.payload?.url === "string" && att.payload.url.length
-            ? att.payload.url
-            : typeof replyToObj?.story?.url === "string"
-              ? replyToObj.story.url
-              : undefined;
-
-        // Espelha no R2 (URLs do CDN do IG expiram → 403).
-        const mediaUrl = await mirrorToR2(env, rawMediaUrl, "crm/instagram/media");
-        let text: string;
-        let messageType: string;
-        let mediaType: string | undefined;
-        if (typeof message.text === "string" && message.text.length) {
-          text = message.text;
-          messageType = "text";
-        } else if (attType && IG_ATTACHMENT_KINDS[attType]) {
-          const kind = IG_ATTACHMENT_KINDS[attType];
-          text = kind.text;
-          messageType = kind.messageType;
-          mediaType = kind.mediaType;
-        } else if (attType) {
-          text = `[${attType}]`;
-          messageType = "attachment";
-        } else {
-          text = "";
-          messageType = "attachment";
-        }
-
-        // Busca o perfil (@username + nome) do contato — uma vez por IGSID.
-        let prof = profileCache.get(contactIgsid);
-        if (prof === undefined) {
-          prof = await fetchInstagramProfile(contactIgsid, igToken);
-          profileCache.set(contactIgsid, prof);
-        }
-        const username = prof?.username ?? null;
-        const avatarUrl = (await mirrorToR2(env, prof?.profilePic ?? undefined, "crm/instagram/avatars")) ?? null;
-        const displayName = formatInstagramDisplayName({
-          name: prof?.name ?? null,
-          username,
-        });
-
-        const contact = await resolveOrCreateContact(
-          pool,
-          orgId,
-          contactIgsid, // IGSID como identificador do contato
-          null,
-          null,
-          username,
-          displayName,
-          avatarUrl,
+      await runWithOrg(orgId, async () => {
+        const tokRes = await pool.query(
+          `SELECT settings->>'instagram_access_token' AS t FROM organizations WHERE id = $1`,
+          [orgId],
         );
-        if (!contact) continue;
+        const igToken: string | undefined = tokRes.rows[0]?.t || env.IG_ACCESS_TOKEN || undefined;
+        const profileCache = new Map<
+          string,
+          { username: string | null; name: string | null; profilePic: string | null } | null
+        >();
 
-        const conversation = await findOrCreateConversation(pool, orgId, contact.id, "instagram");
-        if (!conversation) continue;
+        const events = (entry.messaging as any[]) ?? [];
+        for (const ev of events) {
+          const message = ev.message;
+          if (!message) continue;
 
-        const mid = message.mid ? String(message.mid) : undefined;
+          // Echo = mensagem SAÍDA da conta (respondida pelo app nativo do IG no
+          // celular OU eco da mensagem que o próprio CRM enviou via API). Nesse
+          // caso o contato é o DESTINATÁRIO (recipient), não o remetente.
+          const isEcho = Boolean(message.is_echo);
+          const contactIgsid = isEcho
+            ? String(ev.recipient?.id ?? "")
+            : String(ev.sender?.id ?? "");
+          if (!contactIgsid) continue;
+          // Eco cujo destinatário é a própria conta (auto-mensagem) — ignora.
+          if (isEcho && contactIgsid === igAccountId) continue;
 
-        if (isEcho) {
-          // Dedup: o eco de uma mensagem que o CRM já enviou via API chega com o
-          // MESMO id (meta_message_id). Se já gravamos, não duplica.
-          if (mid) {
-            const dup = await pool.query(
-              `SELECT 1 FROM wa_messages WHERE organization_id = $1 AND meta_message_id = $2 LIMIT 1`,
-              [orgId, mid],
-            );
-            if (dup.rows.length > 0) continue;
+          // Texto da mensagem; menção em Stories ganha rótulo amigável.
+          const att = Array.isArray(message.attachments) ? message.attachments[0] : null;
+          const attType: string | undefined = att?.type || (message.reply_to?.story ? "story_share" : undefined);
+          const replyToObj = message.reply_to;
+          const referralObj = message.referral;
+
+          const rawMediaUrl: string | undefined =
+            typeof att?.payload?.url === "string" && att.payload.url.length
+              ? att.payload.url
+              : typeof replyToObj?.story?.url === "string"
+                ? replyToObj.story.url
+                : undefined;
+
+          // Espelha no R2 (URLs do CDN do IG expiram → 403).
+          const mediaUrl = await mirrorToR2(env, rawMediaUrl, "crm/instagram/media");
+          let text: string;
+          let messageType: string;
+          let mediaType: string | undefined;
+          if (typeof message.text === "string" && message.text.length) {
+            text = message.text;
+            messageType = "text";
+          } else if (attType && IG_ATTACHMENT_KINDS[attType]) {
+            const kind = IG_ATTACHMENT_KINDS[attType];
+            text = kind.text;
+            messageType = kind.messageType;
+            mediaType = kind.mediaType;
+          } else if (attType) {
+            text = `[${attType}]`;
+            messageType = "attachment";
+          } else {
+            text = "";
+            messageType = "attachment";
           }
 
-          const savedEcho = await addMessage(
+          // Busca o perfil (@username + nome) do contato — uma vez por IGSID.
+          let prof = profileCache.get(contactIgsid);
+          if (prof === undefined) {
+            prof = await fetchInstagramProfile(contactIgsid, igToken);
+            profileCache.set(contactIgsid, prof);
+          }
+          const username = prof?.username ?? null;
+          const avatarUrl = (await mirrorToR2(env, prof?.profilePic ?? undefined, "crm/instagram/avatars")) ?? null;
+          const displayName = formatInstagramDisplayName({
+            name: prof?.name ?? null,
+            username,
+          });
+
+          const contact = await resolveOrCreateContact(
+            pool,
+            orgId,
+            contactIgsid, // IGSID como identificador do contato
+            null,
+            null,
+            username,
+            displayName,
+            avatarUrl,
+          );
+          if (!contact) continue;
+
+          const conversation = await findOrCreateConversation(pool, orgId, contact.id, "instagram");
+          if (!conversation) continue;
+
+          const mid = message.mid ? String(message.mid) : undefined;
+
+          if (isEcho) {
+            // Dedup: o eco de uma mensagem que o CRM já enviou via API chega com o
+            // MESMO id (meta_message_id). Se já gravamos, não duplica.
+            if (mid) {
+              const dup = await pool.query(
+                `SELECT 1 FROM wa_messages WHERE organization_id = $1 AND meta_message_id = $2 LIMIT 1`,
+                [orgId, mid],
+              );
+              if (dup.rows.length > 0) continue;
+            }
+
+            const savedEcho = await addMessage(
+              pool,
+              conversation.id,
+              orgId,
+              contact.id,
+              "outbound",
+              "agent",
+              igAccountId, // marcador: enviado pela conta (app nativo do IG)
+              messageType,
+              text,
+              mid,
+              {
+                mediaUrl,
+                mediaType,
+                status: "sent",
+                metadata: {
+                  source: "instagram_app_echo",
+                  ...(attType ? { attachmentType: attType, mediaUrl } : {}),
+                },
+              },
+            );
+
+            await broadcastToOrg(env, orgId, {
+              type: "instagram_message",
+              conversationId: conversation.id,
+              message: savedEcho,
+              contact: { id: contact.id, igsid: contactIgsid },
+            });
+
+            writeEvent(env, { orgId, event: "instagram_echo", route: `type:${messageType}` });
+            continue;
+          }
+
+          const attPayload = att?.payload && typeof att.payload === "object" ? att.payload : {};
+
+          const savedMsg = await addMessage(
             pool,
             conversation.id,
             orgId,
             contact.id,
-            "outbound",
-            "agent",
-            igAccountId, // marcador: enviado pela conta (app nativo do IG)
+            "inbound",
+            "contact",
+            contact.id,
             messageType,
             text,
             mid,
             {
               mediaUrl,
               mediaType,
-              status: "sent",
               metadata: {
-                source: "instagram_app_echo",
-                ...(attType ? { attachmentType: attType, mediaUrl } : {}),
+                ...(attType ? { attachmentType: attType } : {}),
+                mediaUrl,
+                ...attPayload,
+                ...(att?.title ? { title: att.title } : {}),
+                ...(att?.url ? { url: att.url } : {}),
+                ...(replyToObj ? { replyTo: replyToObj } : {}),
+                ...(referralObj ? { referral: referralObj } : {}),
               },
             },
           );
@@ -251,51 +291,13 @@ async function processInstagram(body: Record<string, unknown>, env: Env): Promis
           await broadcastToOrg(env, orgId, {
             type: "instagram_message",
             conversationId: conversation.id,
-            message: savedEcho,
+            message: savedMsg,
             contact: { id: contact.id, igsid: contactIgsid },
           });
 
-          writeEvent(env, { orgId, event: "instagram_echo", route: `type:${messageType}` });
-          continue;
+          writeEvent(env, { orgId, event: "instagram_received", route: `type:${messageType}` });
         }
-
-        const attPayload = att?.payload && typeof att.payload === "object" ? att.payload : {};
-
-        const savedMsg = await addMessage(
-          pool,
-          conversation.id,
-          orgId,
-          contact.id,
-          "inbound",
-          "contact",
-          contact.id,
-          messageType,
-          text,
-          mid,
-          {
-            mediaUrl,
-            mediaType,
-            metadata: {
-              ...(attType ? { attachmentType: attType } : {}),
-              mediaUrl,
-              ...attPayload,
-              ...(att?.title ? { title: att.title } : {}),
-              ...(att?.url ? { url: att.url } : {}),
-              ...(replyToObj ? { replyTo: replyToObj } : {}),
-              ...(referralObj ? { referral: referralObj } : {}),
-            },
-          },
-        );
-
-        await broadcastToOrg(env, orgId, {
-          type: "instagram_message",
-          conversationId: conversation.id,
-          message: savedMsg,
-          contact: { id: contact.id, igsid: contactIgsid },
-        });
-
-        writeEvent(env, { orgId, event: "instagram_received", route: `type:${messageType}` });
-      }
+      });
     }
   } catch (err) {
     console.error("[IG Webhook] processInstagram error:", err);

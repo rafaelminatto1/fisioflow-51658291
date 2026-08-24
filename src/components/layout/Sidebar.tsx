@@ -111,6 +111,11 @@ const GamificationMiniProfile = ({ collapsed }: { collapsed: boolean }) => {
 // ORDEM FLUXO CLÍNICO 2026
 const mainMenuItems = [
   {
+    icon: LayoutDashboard,
+    label: 'Dashboard 360°',
+    href: APP_ROUTES.DASHBOARD,
+  },
+  {
     icon: Calendar,
     label: 'AGENDA',
     href: APP_ROUTES.AGENDA,

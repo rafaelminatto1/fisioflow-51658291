@@ -4,6 +4,8 @@ import { searchEvidence, searchEvidenceSchema } from "./tools/searchEvidence";
 import { searchExercises, searchExercisesSchema } from "./tools/searchExercises";
 import { getPatientHistory, getPatientHistorySchema } from "./tools/getPatientHistory";
 import { scheduleSession, scheduleSessionSchema } from "./tools/scheduleSession";
+import { getDashboardKpis, getDashboardKpisSchema } from "./tools/getDashboardKpis";
+import { predictChurnRisk, predictChurnRiskSchema } from "./tools/predictChurnRisk";
 
 export interface Env {
   FISIOFLOW_API_URL: string;
@@ -13,7 +15,7 @@ export interface Env {
 type Props = { token: string };
 
 export class FisioFlowMCP extends McpAgent<Env, unknown, Props> {
-  server = new McpServer({ name: "fisioflow", version: "1.0.0" });
+  server = new McpServer({ name: "fisioflow", version: "1.1.0" });
 
   async init() {
     const apiUrl = this.env.FISIOFLOW_API_URL;
@@ -77,5 +79,32 @@ export class FisioFlowMCP extends McpAgent<Env, unknown, Props> {
         }
       },
     );
+
+    this.server.tool(
+      "get_dashboard_kpis",
+      "Retorna KPIs do dashboard com métricas operacionais, clínicas e financeiras, incluindo benchmarks de mercado.",
+      getDashboardKpisSchema.shape,
+      async (a) => {
+        try {
+          return ok(await getDashboardKpis(apiUrl, token(), a));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    this.server.tool(
+      "predict_churn_risk",
+      "Prediz o risco de abandono (churn) de um paciente com base em frequência, faltas e padrões de engajamento. Retorna score 0-100, nível de risco e recomendações acionáveis.",
+      predictChurnRiskSchema.shape,
+      async (a) => {
+        try {
+          return ok(await predictChurnRisk(apiUrl, token(), a));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
   }
 }
+

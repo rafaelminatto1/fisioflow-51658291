@@ -1,22 +1,18 @@
 import '@/styles/bundles/evolution.css';
-import { Cake, Filter, Users, Plus, Download, LayoutDashboard, Handshake } from 'lucide-react';
+import { Cake, Filter, Users, Plus, Download, Handshake } from 'lucide-react';
 import { PartnershipsTab } from '@/components/patient/PartnershipsTab';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LazyComponent } from '@/components/common/LazyComponent';
-import { IncompleteRegistrationAlert } from '@/components/dashboard/IncompleteRegistrationAlert';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PageContainer } from '@/components/layout/PageContainer';
 import {
   countActiveFilters,
   PatientAdvancedFilters,
-  PatientAnalytics,
   PatientCreateModal,
   PatientsPageHeader,
   type HeaderFilterChip,
 } from '@/components/patient';
-import { PatientBirthdaysBanner } from '@/components/patient/PatientBirthdaysBanner';
 import { PatientListItem } from '@/components/patient/PatientListItem';
 import { EmptyState } from '@/components/ui';
 import { Button } from '@/components/ui/button';
@@ -45,7 +41,6 @@ import { cn } from '@/lib/utils';
 import { AniversariantesContent } from './relatorios/AniversariantesPage';
 import { usePatientsExport } from './patients/usePatientsExport';
 import { usePatientsUrlState } from './patients/usePatientsUrlState';
-import { ClinicPendingPanel } from "@/components/analytics/ClinicPendingPanel";
 
 const Patients = () => {
   const navigate = useNavigate();
@@ -354,86 +349,44 @@ const Patients = () => {
             </Popover>
           </PatientsPageHeader>
 
-          {/*
-            Pendências da clínica como filtro da lista logo abaixo.
-
-            Fica aqui porque é onde a recepção já está quando vai agir: "165
-            ativos sem próxima sessão" só vira trabalho se der para ver os nomes
-            e começar a ligar — e ver os nomes na PRÓPRIA lista, com busca,
-            ordenação e caminho para o prontuário, em vez de num diálogo à parte
-            que responde a mesma pergunta de outro jeito.
-          */}
-          <ClinicPendingPanel
-            value={filtersState.pending}
-            onChange={(key) => updateSearchParams({ pending: key ?? undefined })}
-          />
-
           <Tabs
             value={activeTab}
             onValueChange={(value) => updateSearchParams({ tab: value })}
             className="w-full"
           >
-            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="premium-glass p-1.5 rounded-2xl border-primary/10">
-                <TabsList className="h-12 bg-transparent p-0 gap-1">
+            <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
+              <div className="bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                <TabsList className="h-10 bg-transparent p-0 gap-1">
                   <TabsTrigger
                     value="list"
-                    className="rounded-xl px-6 text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    className="rounded-xl px-5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                   >
-                    <LayoutDashboard className="mr-2 h-3.5 w-3.5" />
-                    Cockpit Clínico
+                    <Users className="mr-2 h-4 w-4" />
+                    Diretório de Pacientes
                   </TabsTrigger>
                   <TabsTrigger
                     value="birthdays"
-                    className="rounded-xl px-6 text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    className="rounded-xl px-5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                   >
-                    <Cake className="mr-2 h-3.5 w-3.5" />
+                    <Cake className="mr-2 h-4 w-4" />
                     Aniversariantes
                   </TabsTrigger>
                   <TabsTrigger
                     value="parcerias"
-                    className="rounded-xl px-6 text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    className="rounded-xl px-5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                   >
-                    <Handshake className="mr-2 h-3.5 w-3.5" />
+                    <Handshake className="mr-2 h-4 w-4" />
                     Parcerias & Convênios
                   </TabsTrigger>
                 </TabsList>
               </div>
 
-              <div className="px-5 py-2.5 rounded-2xl premium-glass border-primary/5 text-[10px] font-black uppercase tracking-widest text-slate-500">
+              <div className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500">
                 <span className="text-primary font-black">{totalCount}</span> pacientes encontrados
               </div>
             </div>
 
-            <TabsContent value="list" className="mt-6 space-y-6">
-              <PatientBirthdaysBanner />
-
-              {showAnalytics && (
-                <div className="bento-card p-4 bg-primary/5 border-primary/10">
-                  <LazyComponent
-                    placeholder={
-                      <div className="h-[240px] w-full animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
-                    }
-                  >
-                    <PatientAnalytics
-                      totalPatients={totalCount}
-                      classificationStats={{
-                        active: summary.active,
-                        inactive7: summary.inactive7,
-                        inactive30: summary.inactive30,
-                        inactive60: summary.inactive60,
-                        noShowRisk: summary.noShowRisk,
-                        hasUnpaid: summary.hasUnpaid,
-                        newPatients: summary.newPatients,
-                        completed: summary.completed,
-                      }}
-                    />
-                  </LazyComponent>
-                </div>
-              )}
-
-              <IncompleteRegistrationAlert />
-
+            <TabsContent value="list" className="mt-4 space-y-4">
               {isLoading && patients.length === 0 ? (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {Array.from({ length: 6 }).map((_, index) => (

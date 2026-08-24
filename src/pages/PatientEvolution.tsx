@@ -71,6 +71,7 @@ import {
   validateDefensibleDocumentation,
   type DefensibleValidationResult,
 } from '@/lib/evolution/defensibleValidator';
+import { WikiGuardianAlerts } from '@/components/evolution/WikiGuardianAlerts';
 
 import type { EvolutionTab } from '@/hooks/evolution/useEvolutionDataOptimized';
 
@@ -668,6 +669,9 @@ const PatientEvolution = () => {
 
         {/* Barra de Resumo horizontal */}
         <EvolutionSummaryCard stats={evolutionStats} />
+
+        {/* Wiki Guardião - Auditoria em Tempo Real (Aparece após finalizada) */}
+        <WikiGuardianAlerts sessionId={state.currentSoapRecordId} />
       </div>
     ),
     [

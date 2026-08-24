@@ -8,6 +8,7 @@ import {
   integer,
   index,
   customType,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { patients } from "./patients";
 import { sessions } from "./sessions";
@@ -156,4 +157,31 @@ export const clinicalResourceSuggestions = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [withOrganizationPolicy("clinical_resource_suggestions", table.organizationId)],
+);
+
+/**
+ * Session AI Insights (Wiki-Guardião)
+ * Alertas e sugestões gerados pela IA cruzando o prontuário com a Wiki.
+ */
+export const sessionAiInsights = pgTable(
+  "session_ai_insights",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+
+    type: text("type", { enum: ["warning", "suggestion", "praise"] }).notNull(),
+    message: text("message").notNull(),
+    referenceTitle: text("reference_title"), // Ex: "Protocolo LCA - Semana 2"
+    
+    dismissed: boolean("dismissed").default(false).notNull(),
+    
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("idx_session_ai_insights_session").on(table.sessionId),
+    withOrganizationPolicy("session_ai_insights", table.organizationId),
+  ],
 );

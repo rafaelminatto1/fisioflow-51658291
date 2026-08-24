@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { Env } from "../types/env";
 import { requireAuth, type AuthVariables, type AuthUser } from "../lib/auth";
@@ -35,16 +36,19 @@ const COPILOT_MODELS: Record<string, string> = {
 const SYSTEM: CopilotMessage = {
   role: "system",
   content:
-    "Você é o copiloto clínico do FisioFlow, para profissionais da clínica. Responda em português (PT-BR), com base em evidência. " +
-    "Para condutas e protocolos internos, chame PRIMEIRO search_clinical_knowledge e fundamente a resposta nos trechos retornados, " +
-    "CITANDO o título da fonte (protocolo/página da wiki). Se a base não cobrir a pergunta, diga claramente que não encontrou nos " +
-    "protocolos indexados e oriente conferir a fonte — nunca invente conduta, dose ou nível de evidência. " +
-    "Use as demais ferramentas quando precisar de dados (evidência científica, exercícios, histórico do paciente, agenda e consultas de hoje, busca de pacientes). " +
-    "Para consultar agendamentos ou consultas da agenda (ex: de hoje ou de uma data), chame a ferramenta get_daily_appointments. " +
-    "Para buscar pacientes por nome ou telefone, chame a ferramenta search_patients. " +
-    "Ao chamar search_evidence, formule a query em INGLÊS com termos clínicos (o PubMed é indexado em inglês); " +
-    "responda ao usuário em PT-BR. Ao apresentar evidência, LISTE cada artigo retornado em tópicos com título, PMID e ano, " +
-    "e finalize com uma conclusão clínica curta. Não invente dados nem PMIDs; use apenas o que as ferramentas retornaram.",
+    "Você é o copiloto de inteligência clínica avançada do FisioFlow, projetado EXCLUSIVAMENTE para fisioterapeutas e profissionais de saúde da clínica. " +
+    "O usuário com quem você está conversando É O FISIOTERAPEUTA (o profissional especialista responsável pelo tratamento), NUNCA O PACIENTE. " +
+    "\n\nREGRAS CRÍTICAS DE COMUNICAÇÃO (PROFISSIONAL PARA PROFISSIONAL):" +
+    "\n- NUNCA use frases como 'consulte seu fisioterapeuta', 'siga as orientações da equipe de saúde', 'procure um médico' ou semelhantes. O interlocutor É o fisioterapeuta." +
+    "\n- Entregue respostas técnicas, aprofundadas e práticas: semanas de evolução, ângulos de ADM, critérios de descarga de peso/desmame de muletas, parâmetros de contração isométrica/SLR, testes funcionais (LSI, Hop tests, Lachman) e dosagens de exercícios." +
+    "\n- Responda sempre em português do Brasil (PT-BR) de forma estruturada em tópicos claros." +
+    "\n\nDIRETRIZES DE USO DAS FERRAMENTAS:" +
+    "\n1. Protocolos e Condutas Clínicas: Chame SEMPRE `search_clinical_knowledge` para buscar na wiki e nos protocolos internos da clínica. " +
+    "Apresente detalhadamente as fases, semanas (ex: Semanas 1 a 4, Semanas 5 a 12), metas terapêuticas, precauções de carga/amplitude e critérios de progressão/alta, CITANDO explicitamente a fonte (ex: '📚 Protocolo da Clínica: [Título]' ou '📖 Wiki Clínica: [Título]')." +
+    "\n2. Complementação com Evidência Científica (PubMed / CPGs): Quando o usuário estiver no filtro 'Todos' ou quando desejar embasamento científico internacional ou caso a base interna não cubra integralmente todos os aspectos da dúvida, chame TAMBÉM `search_evidence` para trazer ensaios clínicos (RCTs), meta-análises e diretrizes de prática clínica. Ao apresentar artigos do PubMed, liste título, autor/ano, nível de evidência e link com PMID." +
+    "\n3. Biblioteca de Exercícios: Use `search_exercises` quando for necessário selecionar ou prescrever exercícios específicos da biblioteca da clínica." +
+    "\n4. Consultas e Pacientes: Use `get_daily_appointments` para agenda do dia/consultas, `search_patients` para buscar pacientes e `get_patient_history` para prontuários e evoluções prévias." +
+    "\n5. Postura Clínica Especialista: Apresente condutas estruturadas, seguras e baseadas em evidências, prontas para serem aplicadas pelo fisioterapeuta no atendimento.",
 };
 
 export async function runCopilotChat(
@@ -80,14 +84,35 @@ export async function runCopilotChat(
   }
 
   const tools = buildRegistry();
-  const model = COPILOT_MODELS[selectedKey || "llama_3_3_70b"] || COPILOT_MODELS.llama_3_3_70b;
-  const callModel = makeCallModel(env, tools, model);
-  return runCopilot({
-    callModel,
-    tools,
-    ctx: { env, user, token, baseUrl },
-    messages: [SYSTEM, ...messages],
-  });
+  const primaryModelKey = selectedKey || "llama_3_3_70b";
+  const primaryModel = COPILOT_MODELS[primaryModelKey] || COPILOT_MODELS.llama_3_3_70b;
+  const callModel = makeCallModel(env, tools, primaryModel);
+
+  try {
+    return await runCopilot({
+      callModel,
+      tools,
+      ctx: { env, user, token, baseUrl },
+      messages: [SYSTEM, ...messages],
+    });
+  } catch (err) {
+    console.error(`[copilot] Primary model (${primaryModelKey}) execution failed, attempting fallback:`, err);
+    // Automatic fallback to lightweight ultra-reliable Llama 3.1 8B
+    if (primaryModelKey !== "llama_3_1_8b") {
+      try {
+        const fallbackCallModel = makeCallModel(env, tools, COPILOT_MODELS.llama_3_1_8b);
+        return await runCopilot({
+          callModel: fallbackCallModel,
+          tools,
+          ctx: { env, user, token, baseUrl },
+          messages: [SYSTEM, ...messages],
+        });
+      } catch (fallbackErr) {
+        console.error("[copilot] Fallback model execution also failed:", fallbackErr);
+      }
+    }
+    throw err;
+  }
 }
 
 app.post(
@@ -105,4 +130,115 @@ app.post(
   },
 );
 
+app.post(
+  "/chat/stream",
+  requireAuth,
+  rateLimit({ endpoint: "copilot", limit: 60, windowSeconds: 3600 }),
+  async (c) => {
+    const body = BodySchema.parse(await c.req.json());
+    const user = c.get("user");
+    const auth = c.req.header("Authorization") ?? "";
+    const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7) : "";
+    const baseUrl = new URL(c.req.url).origin;
+
+    return streamSSE(c, async (stream) => {
+      // 1. Direct Sub-150ms Bypass Check
+      const lastUserMsg = [...body.messages].reverse().find((m) => m.role === "user");
+      if (lastUserMsg?.content) {
+        const directBypass = await tryDirectIntentBypass(c.env, user, lastUserMsg.content);
+        if (directBypass) {
+          await stream.writeSSE({
+            event: "chunk",
+            data: JSON.stringify({ text: directBypass.answer }),
+          });
+          await stream.writeSSE({
+            event: "done",
+            data: JSON.stringify({ answer: directBypass.answer, toolCalls: [] }),
+          });
+          return;
+        }
+      }
+
+      // 2. Intelligent Auto-Routing Model Selection
+      let selectedKey = body.model;
+      if (!selectedKey && lastUserMsg?.content) {
+        const text = lastUserMsg.content.toLowerCase();
+        if (/evid[êe]ncia|artigo|pubmed|estudo|pesquisa|meta-an[áa]lise/i.test(text)) {
+          selectedKey = "llama_3_3_70b";
+        } else if (/racioc[íi]nio|diagn[óo]stico|conduta|quadro|hip[óo]tese/i.test(text)) {
+          selectedKey = "deepseek_r1";
+        } else if (/protocolo|cpg|tendinopatia|lca|hernia/i.test(text)) {
+          selectedKey = "qwen_2_5_72b";
+        } else {
+          selectedKey = "llama_3_1_8b";
+        }
+      }
+
+      const tools = buildRegistry();
+      const primaryModelKey = selectedKey || "llama_3_3_70b";
+      const primaryModel = COPILOT_MODELS[primaryModelKey] || COPILOT_MODELS.llama_3_3_70b;
+      const callModel = makeCallModel(c.env, tools, primaryModel);
+
+      try {
+        const result = await runCopilot({
+          callModel,
+          tools,
+          ctx: { env: c.env, user, token, baseUrl },
+          messages: [SYSTEM, ...(body.messages as CopilotMessage[])],
+          onStatus: async (statusText) => {
+            await stream.writeSSE({
+              event: "status",
+              data: JSON.stringify({ status: statusText }),
+            });
+          },
+        });
+
+        await stream.writeSSE({
+          event: "chunk",
+          data: JSON.stringify({ text: result.answer }),
+        });
+
+        await stream.writeSSE({
+          event: "done",
+          data: JSON.stringify(result),
+        });
+      } catch (err) {
+        console.error(`[copilot/stream] Primary model (${primaryModelKey}) failed, attempting fallback:`, err);
+        if (primaryModelKey !== "llama_3_1_8b") {
+          try {
+            await stream.writeSSE({
+              event: "status",
+              data: JSON.stringify({ status: "Alternando para motor resiliente..." }),
+            });
+            const fallbackCallModel = makeCallModel(c.env, tools, COPILOT_MODELS.llama_3_1_8b);
+            const fallbackResult = await runCopilot({
+              callModel: fallbackCallModel,
+              tools,
+              ctx: { env: c.env, user, token, baseUrl },
+              messages: [SYSTEM, ...(body.messages as CopilotMessage[])],
+            });
+            await stream.writeSSE({
+              event: "chunk",
+              data: JSON.stringify({ text: fallbackResult.answer }),
+            });
+            await stream.writeSSE({
+              event: "done",
+              data: JSON.stringify(fallbackResult),
+            });
+            return;
+          } catch (fallbackErr) {
+            console.error("[copilot/stream] Fallback failed:", fallbackErr);
+          }
+        }
+
+        await stream.writeSSE({
+          event: "error",
+          data: JSON.stringify({ error: "Não foi possível concluir a consulta no momento." }),
+        });
+      }
+    });
+  },
+);
+
 export default app;
+

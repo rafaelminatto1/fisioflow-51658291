@@ -129,6 +129,8 @@ export type ProtocolIndexRow = {
   is_public?: boolean;
   organization_id?: string | null;
   phases?: unknown;
+  milestones?: unknown;
+  progression_criteria?: unknown;
   restrictions?: unknown;
 };
 
@@ -140,6 +142,57 @@ export function buildProtocolDoc(row: ProtocolIndexRow): string {
   if (row.weeks_total) parts.push(`**Duração:** ${row.weeks_total} semanas`);
   if (row.description) parts.push(`\n## Descrição do Protocolo\n${row.description}`);
   if (row.objectives) parts.push(`\n## Objetivos\n${row.objectives}`);
+
+  if (row.phases) {
+    try {
+      const phasesList = typeof row.phases === "string" ? JSON.parse(row.phases) : row.phases;
+      if (Array.isArray(phasesList) && phasesList.length > 0) {
+        parts.push("\n## Fases e Cronograma do Protocolo");
+        for (const ph of phasesList) {
+          const weeks = ph.weekStart && ph.weekEnd ? ` (Semanas ${ph.weekStart} a ${ph.weekEnd})` : "";
+          parts.push(`### ${ph.name || "Fase"}${weeks}`);
+          if (Array.isArray(ph.goals) && ph.goals.length > 0) {
+            parts.push(`- **Metas/Objetivos:** ${ph.goals.join("; ")}`);
+          }
+          if (Array.isArray(ph.precautions) && ph.precautions.length > 0) {
+            parts.push(`- **Precauções/Cuidados:** ${ph.precautions.join("; ")}`);
+          }
+          if (Array.isArray(ph.criteria) && ph.criteria.length > 0) {
+            parts.push(`- **Critérios de passagem:** ${ph.criteria.join("; ")}`);
+          }
+        }
+      }
+    } catch {}
+  }
+
+  if (row.milestones) {
+    try {
+      const milestonesList = typeof row.milestones === "string" ? JSON.parse(row.milestones) : row.milestones;
+      if (Array.isArray(milestonesList) && milestonesList.length > 0) {
+        parts.push("\n## Marcos Clínicos (Milestones)");
+        for (const m of milestonesList) {
+          const week = m.week ? ` (Semana ${m.week})` : "";
+          const crit = Array.isArray(m.criteria) ? `: ${m.criteria.join(", ")}` : "";
+          const notes = m.notes ? ` — *${m.notes}*` : "";
+          parts.push(`- **${m.title || "Marco"}**${week}${crit}${notes}`);
+        }
+      }
+    } catch {}
+  }
+
+  if (row.progression_criteria) {
+    try {
+      const progList = typeof row.progression_criteria === "string" ? JSON.parse(row.progression_criteria) : row.progression_criteria;
+      if (Array.isArray(progList) && progList.length > 0) {
+        parts.push("\n## Critérios de Progressão");
+        for (const p of progList) {
+          const crit = Array.isArray(p.criteria) ? p.criteria.join("; ") : String(p.criteria || "");
+          parts.push(`- **${p.phase || "Transição"}:** ${crit}`);
+        }
+      }
+    } catch {}
+  }
+
   if (row.contraindications) parts.push(`\n## Contraindicações\n${row.contraindications}`);
   if (row.restrictions) parts.push(`\n## Restrições estruturadas\n${JSON.stringify(row.restrictions)}`);
   return parts.join("\n");
@@ -199,7 +252,7 @@ export async function indexProtocol(env: Env, protocolId: string): Promise<void>
   const res = await pool.query<ProtocolIndexRow>(
     `SELECT id, name, description, condition_name, weeks_total,
             objectives, contraindications, evidence_level, protocol_type,
-            is_public, organization_id, phases, restrictions
+            is_public, organization_id, phases, restrictions, milestones, progression_criteria
      FROM exercise_protocols
      WHERE id = $1 AND is_active = true`,
     [protocolId],

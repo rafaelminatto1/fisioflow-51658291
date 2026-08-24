@@ -6,6 +6,7 @@ const mockAddMessage = vi.fn();
 
 vi.mock("../lib/db", () => ({
   createPool: vi.fn(() => ({ query: vi.fn(async () => ({ rows: [] })) })),
+  runWithOrg: vi.fn((_orgId: string, fn: () => any) => fn()),
 }));
 
 vi.mock("../lib/whatsapp-identity", () => ({
@@ -68,7 +69,7 @@ beforeEach(() => {
 });
 
 describe("processConciergeAsync — aprovação humana p/ conteúdo sensível", () => {
-  it("não envia auto-resposta quando a mensagem tem conteúdo clínico sensível", async () => {
+  it("não envia a resposta clínica gerada por IA; envia handoff e cria tarefa", async () => {
     mockProcessMessage.mockResolvedValue({
       answerable: true,
       reply: "Sim, tratamos lesões no joelho.",
@@ -84,8 +85,21 @@ describe("processConciergeAsync — aprovação humana p/ conteúdo sensível", 
       "5511999998888",
       "Sinto muita dor no joelho desde a cirurgia, vocês tratam?",
     );
-    expect(mockSendTextMessage).not.toHaveBeenCalled();
-    expect(mockAddMessage).not.toHaveBeenCalled();
+    expect(mockSendTextMessage).toHaveBeenCalledTimes(1);
+    expect(mockSendTextMessage).not.toHaveBeenCalledWith("5511999998888", "Sim, tratamos lesões no joelho.");
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      "conv-1",
+      "org-1",
+      "contact-1",
+      "outbound",
+      "system",
+      "contact-1",
+      "text",
+      expect.any(String),
+      expect.any(String),
+      expect.objectContaining({ metadata: expect.objectContaining({ handoff: true }) }),
+    );
   });
 
   it("envia normalmente quando a pergunta não é sensível", async () => {
@@ -105,9 +119,10 @@ describe("processConciergeAsync — aprovação humana p/ conteúdo sensível", 
       "Quanto custa a sessão?",
     );
     expect(mockSendTextMessage).toHaveBeenCalledTimes(1);
+    expect(mockSendTextMessage).toHaveBeenCalledWith("5511999998888", "A sessão avulsa custa R$ 180,00.");
   });
 
-  it("bloqueia intent urgent mesmo sem termos do padrão sensível", async () => {
+  it("bloqueia intent urgent e envia handoff", async () => {
     mockProcessMessage.mockResolvedValue({
       answerable: true,
       reply: "Procure atendimento.",
@@ -123,6 +138,7 @@ describe("processConciergeAsync — aprovação humana p/ conteúdo sensível", 
       "5511999998888",
       "preciso de ajuda agora, é grave",
     );
-    expect(mockSendTextMessage).not.toHaveBeenCalled();
+    expect(mockSendTextMessage).toHaveBeenCalledTimes(1);
+    expect(mockSendTextMessage).not.toHaveBeenCalledWith("5511999998888", "Procure atendimento.");
   });
 });

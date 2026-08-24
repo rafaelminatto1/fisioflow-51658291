@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createPool } from "../lib/db";
+import { createPool, runWithOrg } from "../lib/db";
 import { broadcastToOrg } from "../lib/realtime";
 import { resolveOrCreateContact } from "../lib/whatsapp-identity";
 import {
@@ -175,6 +175,18 @@ app.post("/message", messageRateLimit, async (c: any) => {
 		name?: string;
 		phone?: string;
 		text?: string;
+		attribution?: {
+			pageUrl?: string;
+			pageTitle?: string;
+			referrer?: string;
+			utm?: {
+				source?: string;
+				medium?: string;
+				campaign?: string;
+				term?: string;
+				content?: string;
+			};
+		};
 	};
 	try {
 		body = await c.req.json();
@@ -192,78 +204,81 @@ app.post("/message", messageRateLimit, async (c: any) => {
 	if (!(await orgExists(pool, orgId)))
 		return c.json({ error: "Organização inválida" }, 404);
 
-	try {
-		const waId = `web:${visitorId}`;
-		// Só define o nome quando o visitante informa (1ª resposta). NUNCA sobrescreve
-		// um nome já capturado com o default em mensagens seguintes.
-		const providedName = body.name?.toString().slice(0, 120).trim() || null;
-		const contact = await resolveOrCreateContact(
-			pool,
-			orgId,
-			waId,
-			null,
-			null,
-			null,
-			providedName,
-		);
-		if (!contact) return c.json({ error: "Falha ao criar contato" }, 500);
-		// Fallback de exibição apenas se o contato ainda não tem nome.
-		if (!contact.display_name) {
-			await pool
-				.query(
-					`UPDATE whatsapp_contacts SET display_name = 'Visitante do site' WHERE id = $1`,
-					[contact.id],
-				)
-				.catch(() => {});
-		}
-
-		// Telefone informado pelo visitante via payload ou extraído no próprio texto da mensagem
-		let detectedPhone = body.phone ? body.phone.toString().replace(/\D/g, "").slice(0, 15) : "";
-		if (!detectedPhone || detectedPhone.length < 10) {
-			const phoneMatch = text.match(/(?:\+?55\s?)?(?:\(?([1-9]{2})\)?\s?)?(?:(9\d{4})[-\s]?(\d{4}))/);
-			if (phoneMatch) {
-				const ddd = phoneMatch[1] || "11";
-				detectedPhone = `55${ddd}${phoneMatch[2]}${phoneMatch[3]}`;
+	return await runWithOrg(orgId, async () => {
+		try {
+			const waId = `web:${visitorId}`;
+			// Só define o nome quando o visitante informa (1ª resposta). NUNCA sobrescreve
+			// um nome já capturado com o default em mensagens seguintes.
+			const providedName = body.name?.toString().slice(0, 120).trim() || null;
+			const contact = await resolveOrCreateContact(
+				pool,
+				orgId,
+				waId,
+				null,
+				null,
+				null,
+				providedName,
+			);
+			if (!contact) return c.json({ error: "Falha ao criar contato" }, 500);
+			// Fallback de exibição apenas se o contato ainda não tem nome.
+			if (!contact.display_name) {
+				await pool
+					.query(
+						`UPDATE whatsapp_contacts SET display_name = 'Visitante do site' WHERE id = $1`,
+						[contact.id],
+					)
+					.catch(() => {});
 			}
-		}
 
-		if (detectedPhone && detectedPhone.length >= 10) {
-			await pool
-				.query(
-					`UPDATE whatsapp_contacts SET phone = $2 WHERE id = $1`,
-					[contact.id, detectedPhone],
-				)
-				.catch(() => {});
-
-			// Cria tarefa de alta prioridade no CRM quando o lead deixa seu número no chat do site
-			try {
-				const dupPhoneTask = await pool.query(
-					`SELECT 1 FROM tarefas
-           WHERE organization_id = $1 AND linked_entity_id = $2
-             AND titulo ILIKE 'Ligar para lead do site%'
-             AND created_at > now() - interval '1 day'
-           LIMIT 1`,
-					[orgId, contact.id],
-				);
-				if (dupPhoneTask.rows.length === 0) {
-					await pool.query(
-						`INSERT INTO tarefas (organization_id, created_by, titulo, descricao, status, prioridade, tipo,
-               order_index, tags, label_ids, checklists, attachments, task_references, dependencies,
-               requires_acknowledgment, acknowledgments, linked_entity_type, linked_entity_id)
-             VALUES ($1, 'system', $2, $3, 'A_FAZER', 'ALTA', 'TAREFA',
-               0, '{"Origem: Site"}', '{}', '[]', '[]', '[]', '[]', false, '[]', 'contact', $4)`,
-						[
-							orgId,
-							`Ligar para lead do site — WhatsApp: ${detectedPhone}`,
-							`O visitante deixou o seu número de WhatsApp no chat do site:\n\nTelefone: ${detectedPhone}\nMensagem: "${text}"\n\nChamar no WhatsApp ou ligar para agendar avaliação.`,
-							contact.id,
-						],
-					);
+			// Telefone informado pelo visitante via payload ou extraído no próprio texto da mensagem
+			let detectedPhone = body.phone ? body.phone.toString().replace(/\D/g, "").slice(0, 15) : "";
+			if (!detectedPhone || detectedPhone.length < 10) {
+				const phoneMatch = text.match(/(?:\+?55\s?)?(?:\(?([1-9]{2})\)?\s?)?(?:(9\d{4})[-\s]?(\d{4}))/);
+				if (phoneMatch) {
+					const ddd = phoneMatch[1] || "11";
+					detectedPhone = `55${ddd}${phoneMatch[2]}${phoneMatch[3]}`;
 				}
-			} catch (taskErr) {
-				console.warn("[Webchat] Task creation for lead phone failed:", taskErr);
 			}
-		}
+
+			if (detectedPhone && detectedPhone.length >= 10) {
+				await pool
+					.query(
+						`UPDATE whatsapp_contacts SET phone_e164 = $2 WHERE id = $1`,
+						[contact.id, detectedPhone],
+					)
+					.catch(() => {});
+
+				// Cria tarefa de alta prioridade no CRM quando o lead deixa seu número no chat do site
+				try {
+					const dupPhoneTask = await pool.query(
+						`SELECT 1 FROM tarefas
+	           WHERE organization_id = $1 AND linked_entity_id = $2
+	             AND titulo ILIKE '%lead do site%'
+	             AND created_at > now() - interval '1 day'
+	           LIMIT 1`,
+						[orgId, contact.id],
+					);
+					if (dupPhoneTask.rows.length === 0) {
+						const pageOrigin = body.attribution?.pageTitle || body.attribution?.pageUrl || "Site Oficial";
+						const utmCampaign = body.attribution?.utm?.campaign ? ` (Campanha: ${body.attribution.utm.campaign})` : "";
+						await pool.query(
+							`INSERT INTO tarefas (organization_id, created_by, titulo, descricao, status, prioridade, tipo,
+	               order_index, tags, label_ids, checklists, attachments, task_references, dependencies,
+	               requires_acknowledgment, acknowledgments, linked_entity_type, linked_entity_id)
+	             VALUES ($1, 'system', $2, $3, 'A_FAZER', 'ALTA', 'TAREFA',
+	               0, '{"Origem: Site", "Lead Quente"}', '{}', '[]', '[]', '[]', '[]', false, '[]', 'contact', $4)`,
+							[
+								orgId,
+								`⚡ Lead Quente do Site — WhatsApp: ${detectedPhone}${utmCampaign}`,
+								`Novo lead capturado no chat do site!\n\nNome: ${contact.display_name || providedName || "Não informado"}\nWhatsApp: ${detectedPhone}\nPágina de Origem: ${pageOrigin}\nPrimeira mensagem: "${text}"\n\n👉 Chame no WhatsApp para agendar a primeira avaliação!`,
+								contact.id,
+							],
+						);
+					}
+				} catch (taskErr) {
+					console.warn("[Webchat] Task creation for lead phone failed:", taskErr);
+				}
+			}
 
 		const conversation = await findOrCreateConversation(
 			pool,
@@ -272,6 +287,35 @@ app.post("/message", messageRateLimit, async (c: any) => {
 			"webchat",
 		);
 		if (!conversation) return c.json({ error: "Falha ao abrir conversa" }, 500);
+
+		// Grava dados de atribuição de marketing no metadata da conversa se presentes
+		if (body.attribution && typeof body.attribution === "object") {
+			await pool
+				.query(
+					`UPDATE wa_conversations
+					 SET metadata = jsonb_set(
+						 COALESCE(metadata, '{}'::jsonb),
+						 '{attribution}',
+						 $2::jsonb
+					 ),
+					 updated_at = now()
+					 WHERE id = $1::uuid`,
+					[conversation.id, JSON.stringify(body.attribution)],
+				)
+				.catch(() => {});
+		}
+
+		if (detectedPhone && detectedPhone.length >= 10) {
+			await pool
+				.query(
+					`UPDATE wa_conversations
+					 SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lead_phone}', to_jsonb($2::text)),
+					     updated_at = now()
+					 WHERE id = $1::uuid`,
+					[conversation.id, detectedPhone],
+				)
+				.catch(() => {});
+		}
 
 		const saved = await addMessage(
 			pool,
@@ -290,7 +334,13 @@ app.post("/message", messageRateLimit, async (c: any) => {
 			type: "webchat_message",
 			conversationId: conversation.id,
 			message: saved,
-			contact: { id: contact.id, visitorId },
+			contact: {
+				id: contact.id,
+				visitorId,
+				name: contact.display_name || providedName,
+				phone: detectedPhone || contact.phone_e164,
+			},
+			attribution: body.attribution,
 		});
 		writeEvent(c.env, { orgId, event: "webchat_received" });
 
@@ -325,8 +375,7 @@ app.post("/message", messageRateLimit, async (c: any) => {
 			})();
 
 			if (webchatCfg.enabled && !isNameCapture) {
-				// Re-check: um humano assumiu a conversa? (unificado com
-				// WhatsApp/Instagram via humanOwnsConversation + humanReplyPauseHours).
+				// Re-check: um humano assumiu a conversa?
 				const takeover = await pool.query(
 					`SELECT
              (SELECT MAX(created_at) FROM wa_messages
@@ -482,6 +531,7 @@ app.post("/message", messageRateLimit, async (c: any) => {
 		console.error("[Webchat] POST /message error:", err);
 		return c.json({ error: "Erro interno" }, 500);
 	}
+	});
 });
 
 // Polling: respostas do atendente desde `after`.
@@ -492,66 +542,175 @@ app.get("/poll", pollRateLimit, async (c) => {
 	if (!orgId || !visitorId) return c.json({ messages: [] });
 
 	const pool = await createPool(c.env);
-	try {
-		const conv = await pool.query(
-			`SELECT c.id FROM wa_conversations c
-       JOIN whatsapp_contacts wc ON wc.id = c.contact_id
-       WHERE c.organization_id = $1 AND c.channel = 'webchat' AND wc.wa_id = $2
-       ORDER BY c.updated_at DESC LIMIT 1`,
-			[orgId, `web:${visitorId}`],
-		);
-		if (conv.rows.length === 0) return c.json({ messages: [] });
+	return await runWithOrg(orgId, async () => {
+		try {
+			const conv = await pool.query(
+				`SELECT c.id FROM wa_conversations c
+	       JOIN whatsapp_contacts wc ON wc.id = c.contact_id
+	       WHERE c.organization_id = $1 AND c.channel = 'webchat' AND wc.wa_id = $2
+	       ORDER BY c.updated_at DESC LIMIT 1`,
+				[orgId, `web:${visitorId}`],
+			);
+			if (conv.rows.length === 0) return c.json({ messages: [] });
 
-		// `at` precisa sair com precisão de MICROSSEGUNDOS: o widget ecoa esse valor
-		// como `after` e o Postgres compara contra timestamptz(µs). Serializar via JS
-		// Date trunca em ms e a última mensagem volta em todo poll (loop no widget).
-		const msgs = await pool.query(
-			`SELECT id, content,
-              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
-       FROM wa_messages
-       WHERE conversation_id = $1 AND direction = 'outbound' AND created_at > $2
-       ORDER BY created_at ASC LIMIT 50`,
-			[conv.rows[0].id, after],
-		);
-		return c.json({
-			messages: msgs.rows.map((m: any) => ({
-				id: m.id,
-				text: textOf(m.content),
-				at: m.at,
-			})),
-		});
-	} catch (err) {
-		console.error("[Webchat] GET /poll error:", err);
-		return c.json({ messages: [] });
-	}
+			// `at` precisa sair com precisão de MICROSSEGUNDOS
+			const msgs = await pool.query(
+				`SELECT id, content,
+	              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+	       FROM wa_messages
+	       WHERE conversation_id = $1 AND direction = 'outbound' AND created_at > $2
+	       ORDER BY created_at ASC LIMIT 50`,
+				[conv.rows[0].id, after],
+			);
+			return c.json({
+				messages: msgs.rows.map((m: any) => ({
+					id: m.id,
+					text: textOf(m.content),
+					at: m.at,
+				})),
+			});
+		} catch (err) {
+			console.error("[Webchat] GET /poll error:", err);
+			return c.json({ messages: [] });
+		}
+	});
 });
 
-// Widget embarcável (vanilla JS, sem dependências).
+// Widget embarcável (vanilla JS com alta conversão, sem dependências).
 app.get("/widget.js", (_c) => {
 	const js = `(function(){
   var s=document.currentScript||document.querySelector('script[data-org]');
   var ORG=(s&&s.getAttribute('data-org'))||window.FISIOFLOW_WEBCHAT_ORG;
   var API=(s&&s.getAttribute('data-api'))||'https://api-pro.moocafisio.com.br';
-  var TITLE=(s&&s.getAttribute('data-title'))||'Fale com a Activity Fisioterapia';
+  var TITLE=(s&&s.getAttribute('data-title'))||'Activity Fisioterapia';
+  var SUBTITLE=(s&&s.getAttribute('data-subtitle'))||'🟢 Online agora • Atendimento rápido';
+  var WA_PHONE=(s&&s.getAttribute('data-phone'))||'5511934335858';
   if(!ORG){console.warn('[FisioFlow webchat] data-org ausente');return;}
   var POS=(s&&s.getAttribute('data-position'))==='left'?'left:20px':'right:20px';
   var BOT=(s&&s.getAttribute('data-bottom'))||'20';
   var VID=localStorage.getItem('ff_webchat_vid')||(crypto.randomUUID?crypto.randomUUID():String(Date.now()));
   localStorage.setItem('ff_webchat_vid',VID);
-  var last='1970-01-01T00:00:00Z',open=false,started=false,timer=null,seenIds=new Set();
+  var last='1970-01-01T00:00:00Z',open=false,timer=null,seenIds=new Set();
   var NAME=localStorage.getItem('ff_webchat_name')||'';
-  function greet(){var h;try{h=parseInt(new Intl.DateTimeFormat('pt-BR',{hour:'numeric',hour12:false,timeZone:'America/Sao_Paulo'}).format(new Date()),10);}catch(e){h=(new Date().getUTCHours()-3+24)%24;}var s=h>=5&&h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';return s+', tudo bem?\\nSou o Rafael da Activity Fisioterapia.\\nComo posso ajudar?';}
+  var PHONE=localStorage.getItem('ff_webchat_phone')||'';
+
+  // Coleta de parâmetros UTM e Atribuição
+  function getAttribution(){
+    var u={};
+    try {
+      var sp=new URLSearchParams(window.location.search);
+      ['source','medium','campaign','term','content'].forEach(function(k){
+        var v=sp.get('utm_'+k);
+        if(v) u[k]=v.slice(0,100);
+      });
+    } catch(e){}
+    return {
+      pageUrl: window.location.href.slice(0, 300),
+      pageTitle: (document.title || '').slice(0, 150),
+      referrer: (document.referrer || '').slice(0, 300),
+      utm: Object.keys(u).length ? u : undefined
+    };
+  }
+
+  function greet(){
+    var h;
+    try{
+      h=parseInt(new Intl.DateTimeFormat('pt-BR',{hour:'numeric',hour12:false,timeZone:'America/Sao_Paulo'}).format(new Date()),10);
+    }catch(e){
+      h=(new Date().getUTCHours()-3+24)%24;
+    }
+    var s=h>=5&&h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+    return s+', tudo bem?\\nSou o assistente virtual da Activity Fisioterapia.\\nComo podemos te ajudar hoje?';
+  }
+
   var side=(s&&s.getAttribute('data-position'))==='left'?'left:0':'right:0';
-  var c=document.createElement('div');c.id='fisioflow-webchat';c.style.cssText='position:fixed;'+POS+';bottom:'+BOT+'px;z-index:99999;font-family:system-ui,sans-serif'; // eslint-disable-line
-  c.innerHTML='<button id=ffb style="width:56px;height:56px;border:none;border-radius:50%;background:#1f7aec;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25)">💬</button>'+
-  '<div id=ffp style="position:absolute;bottom:68px;'+side+';display:none;flex-direction:column;width:330px;height:440px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)">'+
-  '<div style="background:#1f7aec;color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center"><span>'+TITLE+'</span><span id=ffc style="cursor:pointer;font-size:16px;opacity:0.85">✕</span></div>'+
-  '<div id=ffm style="flex:1;overflow-y:auto;padding:12px;background:#f6f7f9;font-size:14px"></div>'+
-  '<div style="display:flex;gap:6px;padding:10px;border-top:1px solid #eee;background:#fff">'+
-  '<input id=ffi placeholder="Escreva sua mensagem..." style="flex:1;border:1px solid #ddd;border-radius:8px;padding:9px;font-size:14px;outline:none">'+
-  '<button id=ffs style="border:none;background:#1f7aec;color:#fff;border-radius:8px;padding:0 14px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center">➤</button></div></div>';
+
+  // Injeção de Estilos
+  var style=document.createElement('style');
+  style.textContent=''+
+  '#fisioflow-webchat *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}'+
+  '#ff-teaser{position:absolute;bottom:70px;'+side+';background:#1e293b;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.22);font-size:13px;line-height:1.4;width:240px;cursor:pointer;animation:ff-fade-in 0.3s ease-out;display:flex;align-items:center;gap:8px;z-index:99998;}'+
+  '#ff-teaser:hover{background:#0f172a;}'+
+  '#ff-teaser-close{font-size:14px;color:#94a3b8;cursor:pointer;padding:2px 4px;margin-left:auto;}'+
+  '#ff-teaser-close:hover{color:#fff;}'+
+  '#ff-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:#f8fafc;border-top:1px solid #e2e8f0;scrollbar-width:none;}'+
+  '#ff-chips::-webkit-scrollbar{display:none;}'+
+  '.ff-chip{white-space:nowrap;background:#ffffff;border:1px solid #cbd5e1;color:#1e293b;border-radius:16px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s ease;display:inline-flex;align-items:center;gap:4px;}'+
+  '.ff-chip:hover{background:#1f7aec;color:#ffffff;border-color:#1f7aec;transform:translateY(-1px);box-shadow:0 2px 6px rgba(31,122,236,0.25);}'+
+  '.ff-chip.wa{border-color:#25D366;color:#166534;background:#f0fdf4;}'+
+  '.ff-chip.wa:hover{background:#25D366;color:#ffffff;border-color:#25D366;}'+
+  '.ff-dots{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;}'+
+  '.ff-dots span{width:6px;height:6px;background:#94a3b8;border-radius:50%;animation:ff-blink 1.4s infinite both;}'+
+  '.ff-dots span:nth-child(2){animation-delay:0.2s;}'+
+  '.ff-dots span:nth-child(3){animation-delay:0.4s;}'+
+  '@keyframes ff-blink{0%,80%,100%{opacity:0.2;transform:scale(0.8);}40%{opacity:1;transform:scale(1.1);}}'+
+  '@keyframes ff-fade-in{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}'+
+  '@keyframes ff-pulse{0%{box-shadow:0 0 0 0 rgba(31,122,236,0.5);}70%{box-shadow:0 0 0 12px rgba(31,122,236,0);}}';
+  document.head.appendChild(style);
+
+  var c=document.createElement('div');
+  c.id='fisioflow-webchat';
+  c.style.cssText='position:fixed;'+POS+';bottom:'+BOT+'px;z-index:99999;';
+
+  c.innerHTML=''+
+  '<div id="ff-teaser" style="display:none">'+
+  '  <span>👋 Olá! Precisa de ajuda com horários ou tratamentos?</span>'+
+  '  <span id="ff-teaser-close">✕</span>'+
+  '</div>'+
+  '<button id="ffb" aria-label="Abrir chat de atendimento" style="width:58px;height:58px;border:none;border-radius:50%;background:#1f7aec;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 8px 24px rgba(31,122,236,0.35);display:flex;align-items:center;justify-content:center;transition:transform 0.2s ease, background 0.2s;animation:ff-pulse 2.5s infinite;">💬</button>'+
+  '<div id="ffp" style="position:absolute;bottom:72px;'+side+';display:none;flex-direction:column;width:340px;height:480px;max-width:calc(100vw - 32px);background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 16px 48px rgba(15,23,42,0.22);border:1px solid #e2e8f0;">'+
+  '  <div style="background:#1f7aec;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">'+
+  '    <div style="display:flex;flex-direction:column;gap:2px">'+
+  '      <span style="font-weight:700;font-size:14px;letter-spacing:-0.2px">'+TITLE+'</span>'+
+  '      <span style="font-size:11px;opacity:0.9;font-weight:500">'+SUBTITLE+'</span>'+
+  '    </div>'+
+  '    <span id="ffc" style="cursor:pointer;font-size:18px;opacity:0.85;padding:4px">✕</span>'+
+  '  </div>'+
+  '  <div id="ffm" style="flex:1;overflow-y:auto;padding:12px;background:#f8fafc;font-size:13.5px;display:flex;flex-direction:column;gap:8px"></div>'+
+  '  <div id="ff-chips">'+
+  '    <button type="button" class="ff-chip" data-msg="Gostaria de agendar uma avaliação">📅 Agendar</button>'+
+  '    <button type="button" class="ff-chip" data-msg="Quais são os valores e convênios atendidos?">💰 Valores</button>'+
+  '    <button type="button" class="ff-chip" data-msg="Qual é o endereço da clínica?">📍 Onde Fica</button>'+
+  '    <button type="button" class="ff-chip wa" data-action="whatsapp">💬 WhatsApp</button>'+
+  '  </div>'+
+  '  <div style="display:flex;gap:6px;padding:10px 12px;border-top:1px solid #e2e8f0;background:#fff">'+
+  '    <input id="ffi" placeholder="Escreva sua dúvida aqui..." style="flex:1;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font-size:13.5px;outline:none;background:#f8fafc;color:#0f172a;">'+
+  '    <button id="ffs" aria-label="Enviar" style="border:none;background:#1f7aec;color:#fff;border-radius:10px;padding:0 14px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:background 0.15s">➤</button>'+
+  '  </div>'+
+  '</div>';
+
   document.body.appendChild(c);
-  var p=c.querySelector('#ffp'),m=c.querySelector('#ffm'),i=c.querySelector('#ffi'),ffc=c.querySelector('#ffc');
+
+  var p=c.querySelector('#ffp'),
+      m=c.querySelector('#ffm'),
+      i=c.querySelector('#ffi'),
+      ffc=c.querySelector('#ffc'),
+      teaser=c.querySelector('#ff-teaser'),
+      teaserClose=c.querySelector('#ff-teaser-close');
+
+  // Exibir teaser proativo após 6 segundos se o chat não foi aberto
+  var teaserTimer=setTimeout(function(){
+    if(!open && !sessionStorage.getItem('ff_teaser_dismissed')){
+      teaser.style.display='flex';
+    }
+  }, 6000);
+
+  if(teaserClose){
+    teaserClose.onclick=function(e){
+      e.stopPropagation();
+      teaser.style.display='none';
+      sessionStorage.setItem('ff_teaser_dismissed','1');
+    };
+  }
+
+  if(teaser){
+    teaser.onclick=function(){
+      teaser.style.display='none';
+      sessionStorage.setItem('ff_teaser_dismissed','1');
+      toggleChat(true);
+    };
+  }
+
   function fmt(t){
     if(!t)return'';
     var reLink=new RegExp('\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)','g');
@@ -561,20 +720,157 @@ app.get("/widget.js", (_c) => {
     var esc=res.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     esc=esc.replace(/___WA_BTN_START___(.*?)___WA_BTN_MID___(.*?)___WA_BTN_END___/g, function(_,url,lbl){
       var displayLbl = lbl.trim().indexOf('💬') === 0 ? lbl : '💬 ' + lbl;
-      return '<a href="'+url+'" target="_blank" rel="noopener" style="display:block;margin:8px 0 4px;padding:10px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:20px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.35);font-size:13px">'+displayLbl+'</a>';
+      return '<a href="'+url+'" target="_blank" rel="noopener" style="display:block;margin:8px 0 4px;padding:9px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:12px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.3);font-size:12.5px">'+displayLbl+'</a>';
     });
     var reWa=new RegExp('(^|[\\s\\n])((https?:\\/\\/wa\\.me\\/[^\\s<]+))','g');
     esc=esc.replace(reWa,function(_,prefix,url){
-      return prefix+'<a href="'+url+'" target="_blank" rel="noopener" style="display:block;margin:8px 0 4px;padding:10px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:20px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.35);font-size:13px">💬 Falar no WhatsApp Oficial</a>';
+      return prefix+'<a href="'+url+'" target="_blank" rel="noopener" style="display:block;margin:8px 0 4px;padding:9px 14px;background:#25D366;color:#fff;font-weight:700;text-align:center;border-radius:12px;text-decoration:none;box-shadow:0 3px 10px rgba(37,211,102,0.3);font-size:12.5px">💬 Falar no WhatsApp Oficial</a>';
     });
     return esc;
   }
-  function add(t,mine){var d=document.createElement('div');d.style.cssText='margin:6px 0;display:flex;'+(mine?'justify-content:flex-end':'');var b=document.createElement('div');if(mine){b.textContent=t;}else{b.innerHTML=fmt(t);}b.style.cssText='max-width:85%;padding:8px 11px;border-radius:12px;white-space:pre-line;'+(mine?'background:#d8ebff':'background:#fff;border:1px solid #eee');d.appendChild(b);m.appendChild(d);m.scrollTop=m.scrollHeight;}
-  function poll(){fetch(API+'/api/webchat/poll?org='+encodeURIComponent(ORG)+'&visitorId='+encodeURIComponent(VID)+'&after='+encodeURIComponent(last)).then(function(r){return r.json()}).then(function(d){(d.messages||[]).forEach(function(x){if(!seenIds.has(x.id)){seenIds.add(x.id);add(x.text,false);last=x.at;}});}).catch(function(){});}
-  function send(){var t=i.value.trim();if(!t)return;i.value='';add(t,true);var firstName=!NAME;var payload={org:ORG,visitorId:VID,text:t};if(firstName){NAME=t.slice(0,80);localStorage.setItem('ff_webchat_name',NAME);payload.name=NAME;}fetch(API+'/api/webchat/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(function(r){return r.json()}).then(function(d){started=true;if(firstName){setTimeout(function(){add(greet(),false);if(d&&d.reply){setTimeout(function(){add(d.reply,false);},500);}},400);}else if(d&&d.reply){add(d.reply,false);}}).catch(function(){});}
-  c.querySelector('#ffb').onclick=function(){open=!open;p.style.display=open?'flex':'none';if(open){if(!m.childNodes.length)add(NAME?('Olá de novo! Como posso ajudar?'):'Olá! 😊 Para começarmos, qual é o seu nome?',false);poll();if(!timer)timer=setInterval(poll,4000);}};
-  if(ffc)ffc.onclick=function(){open=false;p.style.display='none';};
-  c.querySelector('#ffs').onclick=send;i.addEventListener('keydown',function(e){if(e.key==='Enter')send();});
+
+  function add(t,mine){
+    var d=document.createElement('div');
+    d.style.cssText='margin:2px 0;display:flex;'+(mine?'justify-content:flex-end':'justify-content:flex-start');
+    var b=document.createElement('div');
+    if(mine){
+      b.textContent=t;
+      b.style.cssText='max-width:85%;padding:8px 12px;border-radius:14px 14px 2px 14px;background:#1f7aec;color:#ffffff;font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,0.08);';
+    }else{
+      b.innerHTML=fmt(t);
+      b.style.cssText='max-width:85%;padding:8px 12px;border-radius:14px 14px 14px 2px;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(0,0,0,0.04);line-height:1.4;';
+    }
+    d.appendChild(b);
+    m.appendChild(d);
+    m.scrollTop=m.scrollHeight;
+  }
+
+  var typingEl=null;
+  function showTyping(show){
+    if(show && !typingEl){
+      typingEl=document.createElement('div');
+      typingEl.style.cssText='margin:2px 0;display:flex;justify-content:flex-start;';
+      var b=document.createElement('div');
+      b.className='ff-dots';
+      b.style.cssText='background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:8px 12px;box-shadow:0 1px 3px rgba(0,0,0,0.04);';
+      b.innerHTML='<span></span><span></span><span></span>';
+      typingEl.appendChild(b);
+      m.appendChild(typingEl);
+      m.scrollTop=m.scrollHeight;
+    }else if(!show && typingEl){
+      if(typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
+      typingEl=null;
+    }
+  }
+
+  function poll(){
+    fetch(API+'/api/webchat/poll?org='+encodeURIComponent(ORG)+'&visitorId='+encodeURIComponent(VID)+'&after='+encodeURIComponent(last))
+      .then(function(r){return r.json()})
+      .then(function(d){
+        (d.messages||[]).forEach(function(x){
+          if(!seenIds.has(x.id)){
+            seenIds.add(x.id);
+            add(x.text,false);
+            last=x.at;
+          }
+        });
+      })
+      .catch(function(){});
+  }
+
+  function send(customText){
+    var t=(typeof customText==='string'?customText:i.value).trim();
+    if(!t)return;
+    if(typeof customText!=='string') i.value='';
+    add(t,true);
+
+    var firstName=!NAME;
+    var payload={
+      org: ORG,
+      visitorId: VID,
+      text: t,
+      attribution: getAttribution()
+    };
+
+    // Detecção se o texto contém número de telefone
+    var phoneMatch=t.match(/(?:(?:\\+|00)?(55)\\s?)?(?:\\(?([1-9]{2})\\)?\\s?)?(?:(9\\d{4})[-\\s]?(\\d{4}))/);
+    if(phoneMatch){
+      PHONE='55'+(phoneMatch[2]||'11')+phoneMatch[3]+phoneMatch[4];
+      localStorage.setItem('ff_webchat_phone',PHONE);
+      payload.phone=PHONE;
+    }else if(PHONE){
+      payload.phone=PHONE;
+    }
+
+    if(firstName){
+      NAME=t.slice(0,80);
+      localStorage.setItem('ff_webchat_name',NAME);
+      payload.name=NAME;
+    }
+
+    showTyping(true);
+
+    fetch(API+'/api/webchat/message',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    })
+    .then(function(r){return r.json()})
+    .then(function(d){
+      showTyping(false);
+      if(firstName){
+        setTimeout(function(){
+          add(greet(),false);
+          if(d&&d.reply){
+            setTimeout(function(){
+              add(d.reply,false);
+            },400);
+          }
+        },300);
+      }else if(d&&d.reply){
+        add(d.reply,false);
+      }
+    })
+    .catch(function(){
+      showTyping(false);
+    });
+  }
+
+  // Ações das Pílulas Rápidas
+  var chips=c.querySelectorAll('.ff-chip');
+  for(var idx=0;idx<chips.length;idx++){
+    (function(chip){
+      chip.onclick=function(){
+        var action=chip.getAttribute('data-action');
+        var msg=chip.getAttribute('data-msg');
+        if(action==='whatsapp'){
+          var waUrl='https://wa.me/'+WA_PHONE+'?text='+encodeURIComponent('Olá! Vim pelo site da Activity Fisioterapia e gostaria de tirar uma dúvida.');
+          window.open(waUrl,'_blank');
+        }else if(msg){
+          send(msg);
+        }
+      };
+    })(chips[idx]);
+  }
+
+  function toggleChat(forceOpen){
+    open=typeof forceOpen==='boolean'?forceOpen:!open;
+    p.style.display=open?'flex':'none';
+    if(teaser) teaser.style.display='none';
+    if(open){
+      if(!m.childNodes.length){
+        add(NAME?('Olá '+NAME+'! 😊 Como podemos te ajudar hoje?'):'Olá! 😊 Para começarmos, qual é o seu nome?',false);
+      }
+      poll();
+      if(!timer)timer=setInterval(poll,4000);
+      setTimeout(function(){ i.focus(); }, 150);
+    }
+  }
+
+  c.querySelector('#ffb').onclick=function(){ toggleChat(); };
+  if(ffc) ffc.onclick=function(){ toggleChat(false); };
+  c.querySelector('#ffs').onclick=function(){ send(); };
+  i.addEventListener('keydown',function(e){if(e.key==='Enter')send();});
 })();`;
 	return new Response(js, {
 		headers: {

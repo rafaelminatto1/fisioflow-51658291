@@ -17,6 +17,7 @@ import { resolveOrCreateContact } from "./lib/whatsapp-identity";
 import { findOrCreateConversation, addMessage } from "./lib/whatsapp-conversations";
 import { broadcastToOrg } from "./lib/realtime";
 import { syncNoteToSemanticIndex } from "./lib/notesIndexing";
+import { auditEvolution } from "./lib/evolutionAuditor";
 import {
   computeAssessmentMetrics,
   decodePoseBundle,
@@ -130,7 +131,8 @@ export type QueueTask =
       };
     }
   | { type: "REINDEX_KB_ITEM"; payload: ReindexKbItemPayload }
-  | { type: "INDEX_NOTE_SEMANTIC"; payload: { noteId: string; organizationId: string } };
+  | { type: "INDEX_NOTE_SEMANTIC"; payload: { noteId: string; organizationId: string } }
+  | { type: "AUDIT_EVOLUTION"; payload: { sessionId: string; organizationId: string } };
 
 export type QueueTaskSummary = {
   taskType: QueueTask["type"];
@@ -243,6 +245,10 @@ export async function handleQueue(batch: MessageBatch<QueueTask>, env: Env): Pro
 
         case "INDEX_NOTE_SEMANTIC":
           await syncNoteToSemanticIndex(env, task.payload);
+          break;
+
+        case "AUDIT_EVOLUTION":
+          await auditEvolution(task.payload, env);
           break;
 
         // Event-driven triggers (from triggerBackgroundEvent → BACKGROUND_QUEUE)

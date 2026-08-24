@@ -15,6 +15,7 @@ const GoogleCallback = lazy(
 );
 
 // Lazy loads - Core pages
+const SmartDashboard = lazy(() => import(/* webpackChunkName: "smart-dashboard" */ "@/pages/SmartDashboard"));
 const Schedule = lazy(() => import(/* webpackChunkName: "schedule" */ "@/pages/Schedule"));
 const Patients = lazy(() => import(/* webpackChunkName: "patients" */ "@/pages/Patients"));
 const Exercises = lazy(() => import(/* webpackChunkName: "exercises" */ "@/pages/Exercises"));
@@ -173,6 +174,17 @@ export const coreRoutes = (
     <Route path="/tarefas" element={<Navigate to="/boards" replace />} />
 
     {/* Core protected routes */}
+    <Route
+      path="/dashboard"
+      element={
+        <RouteErrorBoundary routeName="SmartDashboard">
+          <ProtectedRoute>
+            <SmartDashboard />
+          </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
+    <Route path="/smart-dashboard" element={<Navigate to="/dashboard" replace />} />
     <Route
       path="/agenda"
       element={

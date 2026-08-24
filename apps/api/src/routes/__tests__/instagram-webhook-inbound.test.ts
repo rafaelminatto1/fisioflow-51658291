@@ -12,6 +12,7 @@ const mockQueueSendBatch = vi.fn();
 
 vi.mock("../../lib/db", () => ({
   createPool: vi.fn(() => ({ query: mockQuery })),
+  runWithOrg: vi.fn((_orgId: string, fn: () => any) => fn()),
 }));
 
 vi.mock("../whatsapp", () => ({

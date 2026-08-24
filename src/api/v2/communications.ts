@@ -152,6 +152,81 @@ export const copilotApi = {
       method: "POST",
       body: JSON.stringify({ messages, model }),
     }),
+
+  streamChat: async (
+    messages: CopilotChatMessage[],
+    model?: string,
+    onChunk?: (text: string) => void,
+    onStatus?: (status: string) => void,
+  ): Promise<{ answer: string; toolCalls: Array<{ name: string }> }> => {
+    try {
+      const { getNeonAccessToken } = await import("@/lib/auth/neon-token");
+      const { getWorkersApiUrl } = await import("@/lib/api/config");
+      const token = await getNeonAccessToken();
+      const baseUrl = getWorkersApiUrl();
+      const url = `${baseUrl}/api/copilot/chat/stream`;
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ messages, model }),
+      });
+
+      if (!res.ok || !res.body) {
+        return copilotApi.chat(messages, model);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalAnswer = "";
+      let finalToolCalls: Array<{ name: string }> = [];
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        let currentEvent = "message";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          if (trimmed.startsWith("event:")) {
+            currentEvent = trimmed.slice(6).trim();
+          } else if (trimmed.startsWith("data:")) {
+            const rawData = trimmed.slice(5).trim();
+            try {
+              const data = JSON.parse(rawData);
+              if (currentEvent === "status" && data.status) {
+                onStatus?.(data.status);
+              } else if (currentEvent === "chunk" && typeof data.text === "string") {
+                finalAnswer = data.text;
+                onChunk?.(data.text);
+              } else if (currentEvent === "done") {
+                if (data.answer) finalAnswer = data.answer;
+                if (data.toolCalls) finalToolCalls = data.toolCalls;
+              } else if (currentEvent === "error") {
+                throw new Error(data.error || "Erro durante streaming.");
+              }
+            } catch (e) {
+              console.warn("[streamChat] SSE parse warning:", e);
+            }
+          }
+        }
+      }
+
+      return { answer: finalAnswer, toolCalls: finalToolCalls };
+    } catch (e) {
+      console.warn("[streamChat] Stream failed, falling back to standard chat:", e);
+      return copilotApi.chat(messages, model);
+    }
+  },
 };
 
 export type ActivityFeedItem = { kind: "automation" | "calendar"; title: string; status: string; at: string };

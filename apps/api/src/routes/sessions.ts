@@ -376,6 +376,30 @@ app.get("/:id", requireAuth, async (c) => {
   return c.json({ data: rowToRecord(row) });
 });
 
+// ===== INSIGHTS DA IA (WIKI-GUARDIÃO) =====
+app.get("/:id/insights", requireAuth, async (c) => {
+  const user = c.get("user");
+  const db = createDb(c.env);
+  const id = c.req.param("id");
+  if (!id) return c.json({ error: "ID é obrigatório" }, 400);
+  if (!isValidUuid(id)) return c.json({ error: "ID inválido" }, 400);
+
+  const { sessionAiInsights } = await import("@fisioflow/db");
+
+  const results = await db
+    .select()
+    .from(sessionAiInsights)
+    .where(
+      and(
+        eq(sessionAiInsights.sessionId, id),
+        eq(sessionAiInsights.organizationId, user.organizationId)
+      )
+    )
+    .orderBy(desc(sessionAiInsights.createdAt));
+
+  return c.json({ data: results });
+});
+
 // ===== FINALIZAR =====
 app.post("/:id/finalize", requireAuth, async (c) => {
   const user = c.get("user");
@@ -460,6 +484,21 @@ app.post("/:id/finalize", requireAuth, async (c) => {
       }).catch((err) => {
         console.warn("[sessions/finalize] Could not start SessionSummaryWorkflow:", err?.message);
       });
+    }
+
+    // Trigger AI Clinical Audit (Wiki-Guardião)
+    if (c.env.BACKGROUND_QUEUE) {
+      c.executionCtx.waitUntil(
+        c.env.BACKGROUND_QUEUE.send({
+          type: "AUDIT_EVOLUTION",
+          payload: {
+            sessionId: row.id,
+            organizationId: user.organizationId,
+          }
+        }).catch(err => {
+          console.warn("[sessions/finalize] Failed to enqueue AUDIT_EVOLUTION:", err);
+        })
+      );
     }
 
     // New: Fiscal Notification Trigger (on every 10th session)
