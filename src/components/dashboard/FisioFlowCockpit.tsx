@@ -1,22 +1,25 @@
 import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Activity,
-  BarChart3,
-  Clock,
   Coins,
+  Eye,
+  EyeOff,
   Filter,
   HeartPulse,
   LayoutDashboard,
   Settings2,
-  Sparkles,
-  TrendingUp,
   UserCheck,
 } from "lucide-react";
-import { PageContainer } from "@/components/layout/PageContainer";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSmartDashboardData, type DashboardViewMode } from "@/hooks/useSmartDashboard";
-import { DashboardHeaderActions } from "./DashboardHeaderActions";
+import { cn } from "@/lib/utils";
 import { DailyBriefingBanner } from "./DailyBriefingBanner";
 import { ClinicPendingGrid } from "./ClinicPendingGrid";
 import { CoreMetricsGrid } from "./CoreMetricsGrid";
@@ -47,7 +50,7 @@ export function FisioFlowCockpit() {
         next.set("view", mode);
         return next;
       },
-      { replace: true }
+      { replace: true },
     );
   };
 
@@ -58,7 +61,7 @@ export function FisioFlowCockpit() {
         next.set("tab", tab);
         return next;
       },
-      { replace: true }
+      { replace: true },
     );
   };
 
@@ -88,64 +91,104 @@ export function FisioFlowCockpit() {
   const overdueTotalAmount = 1850;
 
   return (
-    <PageContainer maxWidth="full" className="pt-2 pb-16">
-      <div data-testid="fisioflow-cockpit-dashboard" className="animate-fade-in space-y-6">
-        {/* 1. Header com Saudação, Seletor de Período e Ações Rápidas */}
-        <DashboardHeaderActions
-          viewMode={viewMode}
-          onViewModeChange={handleViewModeChange}
-          hideFinancials={hideFinancials}
-          onToggleHideFinancials={handleToggleHideFinancials}
-        />
+    <div data-testid="fisioflow-cockpit-dashboard" className="animate-fade-in space-y-4">
+      {/* Tabs de Navegação do Centro de Decisão com Seletor de Período Integrado */}
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 bg-muted/60 p-1.5 rounded-2xl border border-border/80 mb-4">
+          <TabsList className="h-9 bg-transparent p-0 gap-1 overflow-x-auto justify-start flex-nowrap">
+            <TabsTrigger
+              value="overview"
+              className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
+            >
+              <LayoutDashboard className="mr-1.5 h-3.5 w-3.5" />
+              Operacional 360°
+            </TabsTrigger>
+            <TabsTrigger
+              value="outcomes"
+              className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
+            >
+              <HeartPulse className="mr-1.5 h-3.5 w-3.5" />
+              Desfechos Clínicos
+            </TabsTrigger>
+            <TabsTrigger
+              value="engagement"
+              className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
+            >
+              <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+              Engajamento
+            </TabsTrigger>
+            <TabsTrigger
+              value="business"
+              className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
+            >
+              <Coins className="mr-1.5 h-3.5 w-3.5" />
+              Unit Economics
+            </TabsTrigger>
+            <TabsTrigger
+              value="funnel"
+              className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
+            >
+              <Filter className="mr-1.5 h-3.5 w-3.5" />
+              Funil Comercial
+            </TabsTrigger>
+            <TabsTrigger
+              value="operations"
+              className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
+            >
+              <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+              Saúde Operacional
+            </TabsTrigger>
+          </TabsList>
 
-        {/* 2. Tabs de Navegação do Centro de Decisão — 6 Visões */}
-        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-          <div className="bg-slate-100 dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 mb-6 overflow-x-auto">
-            <TabsList className="h-10 bg-transparent p-0 gap-1 w-full justify-start sm:w-auto flex-nowrap">
-              <TabsTrigger
-                value="overview"
-                className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
-              >
-                <LayoutDashboard className="mr-1.5 h-3.5 w-3.5" />
-                Operacional 360°
-              </TabsTrigger>
-              <TabsTrigger
-                value="outcomes"
-                className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
-              >
-                <HeartPulse className="mr-1.5 h-3.5 w-3.5" />
-                Desfechos Clínicos
-              </TabsTrigger>
-              <TabsTrigger
-                value="engagement"
-                className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
-              >
-                <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-                Engajamento
-              </TabsTrigger>
-              <TabsTrigger
-                value="business"
-                className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
-              >
-                <Coins className="mr-1.5 h-3.5 w-3.5" />
-                Unit Economics
-              </TabsTrigger>
-              <TabsTrigger
-                value="funnel"
-                className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
-              >
-                <Filter className="mr-1.5 h-3.5 w-3.5" />
-                Funil Comercial
-              </TabsTrigger>
-              <TabsTrigger
-                value="operations"
-                className="rounded-xl px-3 text-[10px] sm:text-xs font-black uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-primary data-[state=active]:shadow-sm whitespace-nowrap"
-              >
-                <Settings2 className="mr-1.5 h-3.5 w-3.5" />
-                Saúde Operacional
-              </TabsTrigger>
-            </TabsList>
+          {/* Seletor de Período & Privacidade Integrados */}
+          <div className="flex items-center gap-1.5 shrink-0 self-end lg:self-auto">
+            <div className="flex items-center gap-1 bg-background/80 p-0.5 rounded-xl border border-border/50">
+              {(["today", "week", "month"] as DashboardViewMode[]).map((mode) => (
+                <Button
+                  key={mode}
+                  variant={viewMode === mode ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => handleViewModeChange(mode)}
+                  className={cn(
+                    "h-7 rounded-lg px-2.5 text-[11px] font-bold transition-all",
+                    viewMode === mode
+                      ? "bg-primary text-primary-foreground shadow-sm font-black"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {mode === "today" ? "Hoje" : mode === "week" ? "Esta Semana" : "Este Mês"}
+                </Button>
+              ))}
+            </div>
+
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleToggleHideFinancials}
+                    className={cn(
+                      "h-8 w-8 p-0 rounded-xl font-bold transition-colors border-border/80",
+                      hideFinancials && "bg-amber-500/10 text-amber-600 border-amber-500/30",
+                    )}
+                  >
+                    {hideFinancials ? (
+                      <EyeOff className="h-3.5 w-3.5 text-amber-500" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="text-xs">
+                    {hideFinancials ? "Exibir valores financeiros" : "Ocultar valores ao atender"}
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
+        </div>
 
           {/* TAB 1: Operacional & Clínico */}
           <TabsContent value="overview" className="space-y-6 mt-0">
@@ -205,6 +248,5 @@ export function FisioFlowCockpit() {
           </TabsContent>
         </Tabs>
       </div>
-    </PageContainer>
   );
 }

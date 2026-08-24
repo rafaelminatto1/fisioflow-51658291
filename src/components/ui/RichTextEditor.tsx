@@ -332,7 +332,9 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       reconnectTimer = window.setTimeout(() => {
         reconnectTimer = null;
-        void p.connect().catch(() => undefined);
+        if (typeof p?.connect === "function") {
+          void Promise.resolve(p.connect()).catch(() => undefined);
+        }
       }, 250);
     };
     const handleOfflineStatus = ({ status }: { status: "connecting" | "connected" | "disconnected" }) => {

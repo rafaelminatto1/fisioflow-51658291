@@ -1,0 +1,91 @@
+{
+  "logs": [
+    "Fetching https://fisioflow-api.rafalegollas.workers.dev/api/ai-search/ask",
+    "Fetching https://fisioflow-api.rafalegollas.workers.dev/api/patient/assistant",
+    "Fetching https://fisioflow-api.rafalegollas.workers.dev/api/ia-studio/generate-protocol",
+    "/api/ia-studio/generate-protocol failed with 500"
+  ],
+  "results": {
+    "aiSearch": {
+      "answered": true,
+      "answer": "Os critérios para progressão de carga em reabilitação de LCA incluem:\n\n- Controlar dor e derrame antes de aumentar corrida, pliometria ou mudança de direção.\n- Avançar força quando houver boa mecânica em agachamento, avanço e tarefas unipodais.\n- Introduzir corrida apenas com tolerância a carga repetida, boa aterrissagem e assimetria funcional reduzida.\n- Antes de treino esportivo completo, exigir desempenho consistente em testes funcionais e exposição progressiva ao gesto.",
+      "sources": [
+        {
+          "id": "ad19d89b64d44b3c613261143f49b674df71d196a9e9211a7768f73782d38cb9",
+          "title": "Princípios de Progressão de Carga em Reabilitação",
+          "slug": "",
+          "category": "clinico",
+          "type": "wiki",
+          "score": 0.9985765218734741
+        },
+        {
+          "id": "eb7ae5f6abd8f56adba99ab4f38532817ecc018d2ae6c3074efe4b143142be9b",
+          "title": "Protocolo Prático: LCA e Retorno ao Esporte",
+          "slug": "",
+          "category": "knowledge",
+          "type": "wiki",
+          "score": 0.9963893890380859
+        },
+        {
+          "id": "e67d82c272a01b1604f612821c31f484f800530b198eed257dfb9cd9a3b0d1ab",
+          "title": "Protocolo Prático: Artroplastia de Joelho e Quadril",
+          "slug": "",
+          "category": "knowledge",
+          "type": "wiki",
+          "score": 0.9959190487861633
+        },
+        {
+          "id": "09eb9838a1916400ec737549e8d04b8ecfa0e549be688bf62ce969d569133464",
+          "title": "Princípios de Progressão de Carga em Reabilitação",
+          "slug": "",
+          "category": "clinico",
+          "type": "wiki",
+          "score": 0.9931815266609192
+        },
+        {
+          "id": "d17b73f6fe08fc7544b3987044ee9b34883e358841ee1abce9d3f1311e07ddc3",
+          "title": "Princípios de Progressão de Carga em Reabilitação",
+          "slug": "",
+          "category": "clinico",
+          "type": "wiki",
+          "score": 0.992774486541748
+        },
+        {
+          "id": "5bd6e00945e6da82c6b9f4e11922f0ae9413d92820ddf579303e4ae663c34bfc",
+          "title": "Princípios de Progressão de Carga em Reabilitação",
+          "slug": "",
+          "category": "clinico",
+          "type": "wiki",
+          "score": 0.9862362742424011
+        },
+        {
+          "id": "6833c33de73b25c4ec9825fda40f9070b1781073e08c1933cb96f41ad87bd4f0",
+          "title": "Princípios de Progressão de Carga em Reabilitação",
+          "slug": "principios-progressao-carga",
+          "category": "clinico",
+          "type": "wiki",
+          "score": 0.983817994594574
+        },
+        {
+          "id": "6512d05fc0f1b66611cedd89fcbccd10514e5d58aa0d1fa0340b1b231c3741a1",
+          "title": "Princípios de Progressão de Carga em Reabilitação",
+          "slug": "",
+          "category": "clinico",
+          "type": "wiki",
+          "score": 0.9791977405548096
+        }
+      ],
+      "topScore": 0.9985765218734741
+    },
+    "patientAssistant": {
+      "answered": false,
+      "enabled": false,
+      "answer": "O assistente de orientações ainda não está disponível. Fale com o seu fisioterapeuta na próxima sessão ou pelo WhatsApp da clínica.",
+      "sources": [],
+      "disclaimer": "Este conteúdo é educativo e não substitui a orientação do seu fisioterapeuta. Em caso de dor intensa ou piora, entre em contato com a clínica."
+    },
+    "iaStudio": {
+      "error": "HTTP 500"
+    }
+  }
+}

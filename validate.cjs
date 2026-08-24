@@ -1,7 +1,10 @@
 const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ 
+    headless: true, 
+    executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' 
+  });
   const context = await browser.newContext();
   const page = await context.newPage();
   
@@ -17,7 +20,11 @@ const { chromium } = require('playwright');
   console.log("Aguardando login...");
   await page.waitForURL('**/agenda*');
   
-  console.log("Screenshot do login:");
+  console.log("Indo para uma sessao...");
+  await page.goto('https://moocafisio.com.br/pacientes');
+  await page.waitForTimeout(5000);
+  
+  console.log("Screenshot:");
   await page.screenshot({ path: 'validate_screenshot.png' });
   console.log("Screenshot salvo.");
   

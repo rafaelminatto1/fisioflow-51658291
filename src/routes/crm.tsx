@@ -8,9 +8,6 @@ const CRMLayout = lazy(
 const CRMPipelinePage = lazy(
   () => import(/* webpackChunkName: "crm-pipeline" */ "@/pages/crm/CRMPipelinePage"),
 );
-const CRMInboxPage = lazy(
-  () => import(/* webpackChunkName: "crm-inbox" */ "@/pages/crm/CRMInboxPage"),
-);
 const CRMTasksPage = lazy(
   () => import(/* webpackChunkName: "crm-tasks" */ "@/pages/crm/CRMTasksPage"),
 );
@@ -35,7 +32,7 @@ export const crmRoutes = (
   >
     <Route index element={<Navigate to="/crm/pipeline" replace />} />
     <Route path="pipeline" element={<CRMPipelinePage />} />
-    <Route path="inbox" element={<CRMInboxPage />} />
+    <Route path="inbox" element={<Navigate to="/crm-whatsapp" replace />} />
     <Route path="tasks" element={<CRMTasksPage />} />
     <Route path="automations" element={<CRMAutomationsPage />} />
     <Route path="analytics" element={<CRMAnalyticsPage />} />

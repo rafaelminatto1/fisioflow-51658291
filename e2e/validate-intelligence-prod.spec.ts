@@ -47,11 +47,12 @@ test.describe("Produção - Validação da Central de IA & Inteligência Unifica
     await page.waitForURL((url) => url.pathname.includes("/inteligencia") && url.searchParams.get("tab") === "knowledge", { timeout: 10000 });
     console.log("✅ Redirecionamento de /base-conhecimento ➔ /inteligencia?tab=knowledge validado!");
 
-    // 7. Validar Badges de Status na página
+    // 7. Validar Abas da Central na página
     await page.goto("https://moocafisio.com.br/inteligencia");
-    await expect(page.locator("text=IA Core: Gemini 1.5 Flash")).toBeVisible();
-    await expect(page.locator("text=PubMed & Crossref Live API")).toBeVisible();
-    await expect(page.locator("text=LGPD Redacted")).toBeVisible();
+    await expect(page.locator("text=Visão Geral").first()).toBeVisible();
+    await expect(page.locator("text=Analytics & Negócio").first()).toBeVisible();
+    await expect(page.locator("text=Copiloto Clínico").first()).toBeVisible();
+    await expect(page.locator("text=Conhecimento & Pesquisa").first()).toBeVisible();
 
     console.log("🎉 Toda a validação da Central de IA em produção passou com 100% de êxito!");
   });

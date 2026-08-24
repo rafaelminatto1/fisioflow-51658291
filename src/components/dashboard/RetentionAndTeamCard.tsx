@@ -1,9 +1,10 @@
 import React from "react";
 import {
+  Smile,
   Star,
   Users,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ const DEFAULT_THERAPISTS = [
 ];
 
 export function RetentionAndTeamCard({ therapists, isLoading }: RetentionAndTeamCardProps) {
-  const navigate = useNavigate();
+  const [, setSearchParams] = useSearchParams();
 
   const displayTherapists =
     therapists && therapists.length > 0
@@ -150,7 +151,13 @@ export function RetentionAndTeamCard({ therapists, isLoading }: RetentionAndTeam
               <Button
                 variant="link"
                 size="sm"
-                onClick={() => navigate("/nps")}
+                onClick={() =>
+                  setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.set("tab", "engagement");
+                    return next;
+                  })
+                }
                 className="p-0 h-auto text-[10px] font-bold text-primary"
               >
                 Ver avaliações

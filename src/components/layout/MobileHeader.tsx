@@ -40,6 +40,8 @@ const menuGroups = [
     items: [
       { icon: Calendar, label: "AGENDA", href: "/agenda" },
       { icon: Users, label: "Pacientes", href: "/patients" },
+      { icon: MessageSquare, label: "Inbox WhatsApp", href: "/crm-whatsapp" },
+      { icon: Target, label: "CRM", href: "/crm" },
     ],
   },
   {
@@ -71,7 +73,6 @@ const menuGroups = [
       { icon: LayoutGrid, label: "Boards", href: "/boards" },
       { icon: Package, label: "Estoque", href: "/inventory" },
       { icon: MessageSquare, label: "Comunicação", href: "/communications" },
-      { icon: MessageCircle, label: "WhatsApp", href: "/crm-whatsapp" },
       { icon: DollarSign, label: "Financeiro", href: "/financial" },
       { icon: Settings, label: "Configurações", href: "/profile" },
     ],

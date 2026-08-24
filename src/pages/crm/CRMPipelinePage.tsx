@@ -110,7 +110,7 @@ export default function CRMPipelinePage() {
           <div className="hidden lg:flex flex-col justify-center gap-1.5 border-l pl-4">
             <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Atalhos do Sistema</span>
             <div className="flex items-center gap-2">
-              <Link to="/crm/inbox">
+              <Link to="/crm-whatsapp">
                 <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950">
                   <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                   Inbox WhatsApp

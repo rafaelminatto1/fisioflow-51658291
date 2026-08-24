@@ -185,3 +185,42 @@ export const sessionAiInsights = pgTable(
     withOrganizationPolicy("session_ai_insights", table.organizationId),
   ],
 );
+
+/**
+ * AI Research Missions (O Bibliotecário Fantasma)
+ * Fila de pesquisa assíncrona. Quando uma nova patologia ou CID é detectada,
+ * o backend insere um gap de conhecimento aqui. Um agente externo (Python MCP)
+ * consome esta fila, pesquisa literatura (PubMed) e resolve a missão.
+ */
+export const aiResearchMissions = pgTable(
+  "ai_research_missions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull(),
+    patientId: uuid("patient_id").references(() => patients.id, { onDelete: "set null" }),
+    
+    // O que precisa ser pesquisado (ex: "Tendinopatia Calcárea AND E11 Diabetes")
+    searchQuery: text("search_query").notNull(),
+    
+    // Contexto original que gerou o gap (ex: CID M75.3, Avaliação Inicial)
+    triggerContext: text("trigger_context").notNull(),
+    
+    status: text("status", { enum: ["pending", "processing", "completed", "failed"] })
+      .default("pending")
+      .notNull(),
+    
+    // Resultado (ex: ID da página da Wiki criada)
+    resultWikiPageId: uuid("result_wiki_page_id"),
+    
+    errorMessage: text("error_message"),
+    
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("idx_ai_research_missions_status").on(table.status),
+    index("idx_ai_research_missions_org").on(table.organizationId),
+    withOrganizationPolicy("ai_research_missions", table.organizationId),
+  ],
+);
+

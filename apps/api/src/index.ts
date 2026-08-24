@@ -98,6 +98,7 @@ import { aiAgentsRoutes } from "./routes/ai-agents";
 import { aiStudioRoutes } from "./routes/ai-studio";
 import { fcmTokensRoutes } from "./routes/fcmTokens";
 import { webhooksRoutes } from "./routes/webhooks";
+import { checkinRouter } from "./routes/checkin";
 import { patientPortalRoutes } from "./routes/patientPortal";
 import { patientAssistantRoutes } from "./routes/patientAssistant";
 import { trustedDevicesRoutes } from "./routes/trustedDevices";
@@ -459,6 +460,7 @@ const apiRoutes = [
   ["/api/churn-prediction", churnPredictionRoutes],
   ["/api/journal-club", journalClubRoutes],
   ["/api/mcp", clinicalMcpRoutes],
+  ["/api/checkin", checkinRouter],
 ] as const;
 
 apiRoutes.forEach(([path, router]) => {

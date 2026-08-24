@@ -53,59 +53,12 @@ export function DailyBriefingBanner({
     birthdaysToday.length > 0 ||
     overduePaymentsCount > 0;
 
+  if (!hasAnyAlerts) return null;
+
   return (
-    <div className="space-y-4 mb-8">
-      {/* AI Morning Briefing Card */}
-      <Card className="rounded-[2rem] border border-primary/20 bg-slate-900 text-white p-6 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Badge className="bg-primary/20 text-sky-300 border border-primary/40 font-black uppercase text-[10px] tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-sky-400" />
-                Briefing Matinal com IA
-              </Badge>
-            </div>
-            <h2 className="text-lg lg:text-xl font-bold tracking-tight text-white">
-              Panorama Operacional & Clínico de Hoje
-            </h2>
-            <p className="text-sm text-slate-300 max-w-3xl leading-relaxed">
-              {medicalReturnsCount > 0
-                ? `Atenção: ${medicalReturnsCount} paciente(s) com consulta médica agendada nos próximos 14 dias. `
-                : "Todos os laudos médicos estão atualizados. "}
-              {churnRiskPatients.length > 0
-                ? `${churnRiskPatients.length} paciente(s) com risco de abandono detectados. `
-                : "Sem novos riscos de abandono identificados. "}
-              {birthdaysToday.length > 0
-                ? `Hoje temos ${birthdaysToday.length} aniversariante(s) na clínica!`
-                : "Mantenha a agenda e evoluções em dia para garantir a excelência clínica."}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            {medicalReturnsCount > 0 && (
-              <Button
-                onClick={() => navigate("/relatorios/medico")}
-                className="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs uppercase tracking-wider h-11 px-5 shadow-sm"
-              >
-                <Stethoscope className="w-4 h-4 mr-2" />
-                Laudos Médicos ({medicalReturnsCount})
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              onClick={() => navigate("/inteligencia?tab=overview")}
-              className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-white font-bold text-xs h-11 px-4"
-            >
-              Central IA
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Priority Action Alert Cards */}
-      {hasAnyAlerts && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="space-y-3 mb-6">
+      {/* Cards de Alertas de Ação Prioritária */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Aniversariantes de Hoje */}
           {birthdaysToday.length > 0 ? (
             <Card className="rounded-2xl border border-pink-200/80 dark:border-pink-900/40 bg-pink-50/50 dark:bg-pink-950/20 p-4">
@@ -248,8 +201,7 @@ export function DailyBriefingBanner({
               </div>
             </Card>
           ) : null}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -25,6 +25,9 @@ const ReferralLanding = lazy(
 const WaitingRoomTV = lazy(
   () => import(/* webpackChunkName: "waiting-room-tv" */ "@/pages/public/WaitingRoomTV"),
 );
+const TotemCheckinPage = lazy(
+  () => import(/* webpackChunkName: "totem-checkin" */ "@/pages/TotemCheckinPage"),
+);
 
 export const authRoutes = (
   <>
@@ -34,6 +37,8 @@ export const authRoutes = (
     <Route path="/auth/login" element={<Auth />} />
     <Route path="/indicacao/:code" element={<ReferralLanding />} />
     <Route path="/tv/recepcao" element={<WaitingRoomTV />} />
+    <Route path="/totem" element={<TotemCheckinPage />} />
+    <Route path="/checkin" element={<TotemCheckinPage />} />
     <Route
       path="/pending-approval"
       element={

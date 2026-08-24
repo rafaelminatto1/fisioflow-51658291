@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { eq, and, sql, desc, or } from 'drizzle-orm';
-import { exerciseProtocols, patientProtocols, patients, sessions } from '@fisioflow/db';
+import { exerciseProtocols, patientProtocols, patients, sessions, aiResearchMissions } from '@fisioflow/db';
 import type { Env } from '../types/env';
 import { requireAuth, type AuthVariables } from '../lib/auth';
 import type { CustomVariables } from '../middleware/requestId';
@@ -1409,6 +1409,21 @@ app.post('/', async (c) => {
         console.warn('[Patients/Create] sync contact pós-insert falhou:', err);
       }
     }
+    // O Bibliotecário Fantasma: Enfileira a pesquisa para novas patologias (CIDs)
+    if (insertValues.pathologiesActive && Array.isArray(insertValues.pathologiesActive) && insertValues.pathologiesActive.length > 0) {
+      try {
+        await db.insert(aiResearchMissions).values({
+          organizationId: user.organizationId,
+          patientId: patient.id,
+          searchQuery: insertValues.pathologiesActive.join(" AND "),
+          triggerContext: "Avaliação Inicial / Novo Paciente (CIDs)",
+          status: "pending",
+        });
+        console.log('[Patients/Create] Missão de pesquisa do Bibliotecário enfileirada!');
+      } catch (missionErr) {
+        console.error('[Patients/Create] Falha ao enfileirar missão do Bibliotecário:', missionErr);
+      }
+    }
 
     // Background event: Patient Created (Sequência de Boas-vindas)
     triggerBackgroundEvent(
@@ -1562,6 +1577,22 @@ const updatePatientHandler = async (c: any) => {
       }
       return c.json({ error: 'Paciente não encontrado' }, 404);
     }
+
+    // O Bibliotecário Fantasma: Enfileira pesquisa se as patologias foram alteradas
+    if (updateValues.pathologiesActive && Array.isArray(updateValues.pathologiesActive) && updateValues.pathologiesActive.length > 0) {
+      try {
+        await db.insert(aiResearchMissions).values({
+          organizationId: user.organizationId,
+          patientId: id,
+          searchQuery: updateValues.pathologiesActive.join(" AND "),
+          triggerContext: "Atualização de Paciente (CIDs)",
+          status: "pending",
+        });
+      } catch (missionErr) {
+        console.error('[Patients/Update] Falha ao enfileirar missão do Bibliotecário:', missionErr);
+      }
+    }
+
     return c.json({ data: normalizePatientRow(row as DbRow) });
   } catch (error) {
     console.error('[Patients/Update] Error:', error);

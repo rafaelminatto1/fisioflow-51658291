@@ -19,6 +19,8 @@ import { PatientAnalyticsTab } from "@/components/patient/PatientAnalyticsTab";
 import { PatientDocumentsTab } from "@/components/patient/PatientDocumentsTab";
 import { PatientFinancialTab } from "@/components/patient/PatientFinancialTab";
 import { PatientGamificationTab } from "@/components/patient/PatientGamificationTab";
+import { PatientEvolutionConflictModal } from "@/components/patient/patientEvolutionConflict";
+import { BiometricRegisterModal } from "@/components/patient/BiometricRegisterModal";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -240,6 +242,7 @@ const PatientProfileContent = () => {
   const [isMedicalReportOpen, setIsMedicalReportOpen] = useState<boolean>(false);
   const [generatedMedicalReport, setGeneratedMedicalReport] = useState<any>(null);
   const [scanFichaOpen, setScanFichaOpen] = useState<boolean>(false);
+  const [biometricModalOpen, setBiometricModalOpen] = useState<boolean>(false);
   const queryClient = useQueryClient();
 
   const { data: evaluationForms = [] } = useEvaluationForms();
@@ -435,7 +438,16 @@ const PatientProfileContent = () => {
             onSchedule={() => setScheduleModalOpen(true)}
             onAskAI={handleAskAI}
             onOpenMedicalReport={handleOpenMedicalReport}
+            onRegisterBiometrics={() => setBiometricModalOpen(true)}
           />
+          {patient && (
+            <BiometricRegisterModal
+              open={biometricModalOpen}
+              onOpenChange={setBiometricModalOpen}
+              patientId={patient.id}
+              patientName={patientName}
+            />
+          )}
           {/*
             Aparece só para quem não tem telefone (997 de 1.022 pacientes hoje).
             O aviso vive onde a lacuna é visível em vez de virar mais um botão no

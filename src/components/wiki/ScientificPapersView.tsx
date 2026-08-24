@@ -1,5 +1,5 @@
-import { ClinicalEvidenceWorkspace } from "@/features/wiki/components/ClinicalEvidenceWorkspace";
+import { ArticlesEvidenceView } from "@/features/wiki/components/ArticlesEvidenceView";
 
 export function ScientificPapersView() {
-  return <ClinicalEvidenceWorkspace />;
+  return <ArticlesEvidenceView />;
 }

@@ -123,7 +123,12 @@ const mainMenuItems = [
   { icon: Users, label: 'Pacientes', href: APP_ROUTES.PATIENTS },
   {
     icon: MessageSquare,
-    label: 'CRM · WhatsApp',
+    label: 'Inbox WhatsApp',
+    href: '/crm-whatsapp',
+  },
+  {
+    icon: Target,
+    label: 'CRM',
     href: '/crm',
     children: [
       { icon: BookOpen, label: 'Wiki Clínica', href: '/wiki' },
@@ -322,7 +327,10 @@ export function Sidebar() {
     const isActive =
       location.pathname === item.href ||
       (item.href !== '/' && location.pathname.startsWith(`${item.href}/`));
-    const unread = item.href === '/crm' ? whatsappUnread : 0;
+    const unread =
+      item.href === '/crm-whatsapp' || item.href === '/whatsapp/inbox'
+        ? whatsappUnread
+        : 0;
     const unreadLabel = unread > 99 ? '99+' : String(unread);
 
     if (item.children) {
@@ -530,7 +538,10 @@ export function Sidebar() {
           <div className="space-y-3">
             <SidebarSection label="Atendimento" collapsed={collapsed}>
               {mainMenuItems
-                .filter((item) => item.href !== '/crm' || canSeeCrm)
+                .filter(
+                  (item) =>
+                    !['/crm', '/crm-whatsapp'].includes(item.href) || canSeeCrm
+                )
                 .map(renderMenuItem)}
             </SidebarSection>
 

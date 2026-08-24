@@ -1,20 +1,14 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Activity,
   BarChart3,
+  BookOpen,
   Brain,
-  Filter,
-  LineChart,
   Lock,
   MessageSquare,
   Settings,
-  Shield,
-  Sparkles,
   Stethoscope,
   Zap,
-  Calendar,
-  BookOpen,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -131,7 +125,7 @@ function IntelligenceContentSkeleton() {
   );
 }
 
-function IntelligenceCommandDeck({
+function IntelligenceTabBar({
   activeTab,
   onSelectTab,
   allowedTabIds,
@@ -141,71 +135,49 @@ function IntelligenceCommandDeck({
   allowedTabIds: ExtendedTabId[];
 }) {
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-      {ALL_HUB_TABS.map((item) => {
-        const Icon = item.icon;
-        const active = activeTab === item.value;
-        const isAllowed = allowedTabIds.includes(item.value);
+    <div className="w-full overflow-x-auto pb-1">
+      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-muted/60 border border-border/80 w-fit min-w-full sm:min-w-0">
+        {ALL_HUB_TABS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.value;
+          const isAllowed = allowedTabIds.includes(item.value);
 
-        return (
-          <button
-            key={item.value}
-            type="button"
-            disabled={!isAllowed}
-            onClick={() => isAllowed && onSelectTab(item.value)}
-            className={cn(
-              "group relative min-h-[132px] overflow-hidden rounded-2xl border p-4 text-left shadow-sm transition-all",
-              !isAllowed
-                ? "cursor-not-allowed opacity-50 bg-muted/20 border-muted"
-                : active
-                ? "border-blue-500/40 bg-blue-500/5 shadow-blue-500/10 dark:bg-blue-950/20"
-                : "bg-card border-border/60 hover:-translate-y-0.5 hover:shadow-md hover:border-blue-500/20",
-            )}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div
-                className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
-                  active
-                    ? "bg-blue-600 text-white"
-                    : isAllowed
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                    : "bg-muted text-muted-foreground",
-                )}
-              >
-                <Icon className="h-5 w-5" />
-              </div>
+          return (
+            <button
+              key={item.value}
+              type="button"
+              disabled={!isAllowed}
+              onClick={() => isAllowed && onSelectTab(item.value)}
+              className={cn(
+                "flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap",
+                !isAllowed
+                  ? "opacity-50 cursor-not-allowed text-muted-foreground"
+                  : active
+                  ? "bg-background text-foreground shadow-sm border border-border/60"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/50",
+              )}
+            >
+              <Icon className={cn("h-4 w-4", active ? "text-primary" : "text-muted-foreground")} />
+              <span>{item.label}</span>
               {!isAllowed ? (
-                <Badge variant="outline" className="text-[9px] border-amber-500/40 text-amber-600 bg-amber-500/10 gap-1">
-                  <Lock className="w-2.5 h-2.5" /> RESTRITO
-                </Badge>
+                <Lock className="h-3 w-3 text-amber-500 ml-0.5" />
               ) : item.badge ? (
-                <Badge className="border-0 bg-blue-500/15 text-[9px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-300">
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "text-[9px] font-black uppercase px-1.5 py-0 h-4 border-0 tracking-wider",
+                    active
+                      ? "bg-primary/10 text-primary"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
                   {item.badge}
                 </Badge>
               ) : null}
-            </div>
-            <div className="mt-3 space-y-1">
-              <p className="text-xs font-black uppercase tracking-wider text-foreground">
-                {item.label}
-              </p>
-              <p className="text-[11px] font-medium leading-normal text-muted-foreground line-clamp-2">
-                {item.description}
-              </p>
-            </div>
-            {isAllowed && (
-              <div
-                className={cn(
-                  "absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-opacity",
-                  active
-                    ? "bg-blue-600 opacity-100"
-                    : "bg-blue-500/30 opacity-0 group-hover:opacity-100",
-                )}
-              />
-            )}
-          </button>
-        );
-      })}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -218,10 +190,6 @@ export default function IntelligenceHub() {
 
   const { isTabAllowed } = useIntelligencePermissions(role);
   const [permissionsModalOpen, setPermissionsModalOpen] = useState(false);
-
-  // Filtros interativos globais
-  const [searchSource, setSearchSource] = useState<"all" | "pubmed" | "clinic" | "protocols">("all");
-  const [periodFilter, setPeriodFilter] = useState<"30d" | "6m" | "all">("all");
 
   const allowedTabIds = useMemo<ExtendedTabId[]>(() => {
     const list: ExtendedTabId[] = ["overview"];
@@ -258,23 +226,11 @@ export default function IntelligenceHub() {
         <Button
           variant="outline"
           size="sm"
-          className="h-9 rounded-xl text-xs font-bold gap-1.5 border-teal-500/30 hover:bg-teal-500/10 text-teal-700 dark:text-teal-300"
+          className="h-8 rounded-xl text-xs font-bold gap-1.5 border-teal-500/30 hover:bg-teal-500/10 text-teal-700 dark:text-teal-300"
           onClick={() => setPermissionsModalOpen(true)}
         >
           <Settings className="h-3.5 w-3.5" />
           Gerenciar Permissões
-        </Button>
-      )}
-
-      {allowedTabIds.includes("copilot") && (
-        <Button
-          variant={tab === "copilot" ? "default" : "outline"}
-          size="sm"
-          className="h-9 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white"
-          onClick={() => handleTabChange("copilot")}
-        >
-          <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
-          Copiloto Clínico
         </Button>
       )}
     </div>
@@ -282,105 +238,20 @@ export default function IntelligenceHub() {
 
   return (
     <PageLayout fullWidth showFooter={tab !== "copilot"}>
-      <PageContainer maxWidth="full" className="space-y-6">
+      <PageContainer maxWidth="full" className="space-y-4">
         <PageHeader
           title="Central de IA & Inteligência Clínica"
-          subtitle="Copiloto clínico, base científica PubMed, estúdio de evoluções e analytics consolidado em uma única central."
+          subtitle="Copiloto clínico, base científica PubMed, estúdio de evoluções e analytics consolidado."
           icon={Brain}
           actions={actions}
         />
 
-        {/* Badges de Status & Segurança em Tempo Real */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border bg-card/60 backdrop-blur-sm">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge variant="outline" className="border-blue-500/30 text-blue-700 bg-blue-500/10 dark:text-blue-300 gap-1 font-semibold">
-              <Sparkles className="w-3 h-3 text-blue-500" /> IA Core: Gemini 1.5 Flash
-            </Badge>
-            <Badge variant="outline" className="border-sky-500/30 text-sky-700 bg-sky-500/10 dark:text-sky-300 gap-1 font-semibold">
-              <BookOpen className="w-3 h-3 text-sky-500" /> PubMed & Crossref Live API
-            </Badge>
-            <Badge variant="outline" className="border-slate-500/30 text-slate-700 bg-slate-500/10 dark:text-slate-300 gap-1 font-semibold">
-              <Shield className="w-3 h-3 text-slate-500" /> LGPD Redacted (Strict)
-            </Badge>
-            <Badge variant="outline" className="border-slate-500/30 text-slate-700 bg-slate-500/10 dark:text-slate-300 gap-1 font-semibold">
-              <Zap className="w-3 h-3 text-amber-500" /> Region: SA-East-1 (São Paulo)
-            </Badge>
-          </div>
-
-          {/* Filtros Contextuais Globais */}
-          <div className="flex items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-lg border">
-              <Filter className="w-3.5 h-3.5 text-muted-foreground ml-1" />
-              <button
-                type="button"
-                onClick={() => setSearchSource("all")}
-                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", searchSource === "all" ? "bg-background shadow text-foreground font-bold" : "text-muted-foreground")}
-              >
-                Tudo
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchSource("pubmed")}
-                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", searchSource === "pubmed" ? "bg-blue-500 text-white font-bold" : "text-muted-foreground")}
-              >
-                PubMed
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchSource("clinic")}
-                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", searchSource === "clinic" ? "bg-blue-600 text-white font-bold" : "text-muted-foreground")}
-              >
-                Prontuários
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg border">
-              <Calendar className="w-3.5 h-3.5 text-muted-foreground ml-1" />
-              <button
-                type="button"
-                onClick={() => setPeriodFilter("30d")}
-                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", periodFilter === "30d" ? "bg-background shadow text-foreground font-bold" : "text-muted-foreground")}
-              >
-                30 Dias
-              </button>
-              <button
-                type="button"
-                onClick={() => setPeriodFilter("all")}
-                className={cn("px-2 py-0.5 rounded text-[11px] font-medium transition-colors", periodFilter === "all" ? "bg-background shadow text-foreground font-bold" : "text-muted-foreground")}
-              >
-                Histórico
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <Tabs value={tab} onValueChange={handleTabChange} className="space-y-6">
-          <section className="rounded-[1.75rem] border border-border bg-card p-4 shadow-sm md:p-5">
-            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
-                  <Activity className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400">
-                    Navegação Inteligente
-                  </p>
-                  <h2 className="text-lg font-black tracking-tight text-foreground">
-                    Selecione o modo de trabalho
-                  </h2>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs font-semibold text-muted-foreground">
-                <LineChart className="h-4 w-4 text-blue-500" />
-                Conectado com Neon DB (AWS sa-east-1) & Cloudflare Workers Edge.
-              </div>
-            </div>
-            <IntelligenceCommandDeck
-              activeTab={tab}
-              onSelectTab={handleTabChange}
-              allowedTabIds={allowedTabIds}
-            />
-          </section>
+        <Tabs value={tab} onValueChange={handleTabChange} className="space-y-4">
+          <IntelligenceTabBar
+            activeTab={tab}
+            onSelectTab={handleTabChange}
+            allowedTabIds={allowedTabIds}
+          />
 
           {/* Aba 1: Visão Geral */}
           <TabsContent value="overview" className="m-0 outline-none">
@@ -391,10 +262,10 @@ export default function IntelligenceHub() {
 
           {/* Aba 2: Analytics & Negócio (Restrito por RBAC) */}
           {allowedTabIds.includes("analytics") && (
-            <TabsContent value="analytics" className="m-0 space-y-8 outline-none">
-              <section className="rounded-[1.75rem] border border-border/60 bg-card p-4 shadow-sm md:p-6">
+            <TabsContent value="analytics" className="m-0 space-y-6 outline-none">
+              <section className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm md:p-6">
                 <div className="mb-5 flex flex-col gap-1">
-                  <Badge variant="outline" className="w-fit mb-1 border-purple-500/30 text-purple-700 bg-purple-500/10">
+                  <Badge variant="outline" className="w-fit mb-1 border-blue-500/30 text-blue-700 bg-blue-500/10 dark:text-blue-300 font-bold">
                     🔒 Restrito ao Perfil Administrador
                   </Badge>
                   <h2 className="text-xl font-black tracking-tight text-foreground">
@@ -416,7 +287,7 @@ export default function IntelligenceHub() {
 
           {/* Aba 3: Copiloto Clínico */}
           {allowedTabIds.includes("copilot") && (
-            <TabsContent value="copilot" className="m-0 min-h-[75vh] rounded-[1.75rem] border overflow-hidden bg-card outline-none">
+            <TabsContent value="copilot" className="m-0 min-h-[75vh] rounded-2xl border overflow-hidden bg-card outline-none">
               <Suspense fallback={<IntelligenceContentSkeleton />}>
                 <CopilotChatContent />
               </Suspense>
@@ -425,7 +296,7 @@ export default function IntelligenceHub() {
 
           {/* Aba 4: Conhecimento & Literatura Científica */}
           {allowedTabIds.includes("knowledge") && (
-            <TabsContent value="knowledge" className="m-0 min-h-[75vh] rounded-[1.75rem] border p-4 bg-card outline-none">
+            <TabsContent value="knowledge" className="m-0 min-h-[75vh] rounded-2xl border p-4 bg-card outline-none">
               <Suspense fallback={<IntelligenceContentSkeleton />}>
                 <KnowledgeAskContent />
               </Suspense>
@@ -435,12 +306,12 @@ export default function IntelligenceHub() {
           {/* Aba 5: Studio IA & Fisio Brain */}
           {allowedTabIds.includes("studio") && (
             <TabsContent value="studio" className="m-0 space-y-6 outline-none">
-              <section className="rounded-[1.75rem] border bg-slate-50 p-4 dark:bg-slate-950 md:p-6">
+              <section className="rounded-2xl border bg-slate-50 p-4 dark:bg-slate-950 md:p-6">
                 <Suspense fallback={<IntelligenceContentSkeleton />}>
                   <IAStudioWorkspace embedded />
                 </Suspense>
               </section>
-              <section className="rounded-[1.75rem] border bg-card p-4 md:p-6">
+              <section className="rounded-2xl border bg-card p-4 md:p-6">
                 <Suspense fallback={<IntelligenceContentSkeleton />}>
                   <BrainDashboardContent />
                 </Suspense>

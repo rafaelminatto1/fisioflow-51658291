@@ -219,8 +219,8 @@ export function TodayLiveSchedule({ appointments, isLoading }: TodayLiveSchedule
                         onClick={() =>
                           navigate(
                             appointment.patient_id
-                              ? `/patients/${appointment.patient_id}/evolution`
-                              : "/evolucao-clinica"
+                              ? `/patients/${appointment.patient_id}?tab=evolution`
+                              : "/evolucao-clinica",
                           )
                         }
                         className="h-8 w-8 text-primary hover:text-primary/80 hover:bg-primary/10 rounded-lg"

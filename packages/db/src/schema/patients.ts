@@ -63,6 +63,7 @@ export const patients = pgTable(
 
     // Profile
     photoUrl: text("photo_url"),
+    faceDescriptor: jsonb("face_descriptor").$type<number[]>(), // Vetor numérico 128D (Face-API)
     profession: varchar("profession", { length: 100 }),
 
     // Address stored in Neon/Postgres JSONB for flexible UI payloads

@@ -32,6 +32,7 @@ interface PatientProfileHeaderProps {
   onSchedule: () => void;
   onAskAI?: () => void;
   onOpenMedicalReport?: () => void;
+  onRegisterBiometrics?: () => void;
 }
 
 function getPatientAge(birthDate: string): number {
@@ -53,6 +54,7 @@ export function PatientProfileHeader({
   onSchedule,
   onAskAI,
   onOpenMedicalReport,
+  onRegisterBiometrics,
 }: PatientProfileHeaderProps) {
   const status = patient.status;
   const isActiveStatus = status === 'active' || status === 'Em Tratamento';
@@ -175,6 +177,17 @@ export function PatientProfileHeader({
               <Edit className="h-4 w-4" />
               Editar
             </Button>
+            {onRegisterBiometrics && (
+              <Button
+                onClick={onRegisterBiometrics}
+                variant="outline"
+                size="sm"
+                className="flex-1 md:flex-none gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50 hover:text-indigo-800 transition-colors shadow-sm font-medium"
+              >
+                <Sparkles className="h-4 w-4" />
+                Biometria
+              </Button>
+            )}
             <Button
               onClick={() => {
                 const url = `https://fisioflow-api.rafalegollas.workers.dev/api/calendar/feed/${patient.id}.ics`;

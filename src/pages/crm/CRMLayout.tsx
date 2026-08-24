@@ -1,21 +1,17 @@
 import React from "react";
 import { Outlet, useLocation, Link } from "react-router-dom";
-import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
+import { PageLayout } from "@/components/layout/PageLayout";
 import { 
   Users, 
-  MessageSquare, 
   CheckSquare, 
   Zap, 
   BarChart3, 
   Send 
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useWhatsAppUnreadCount } from "@/hooks/useWhatsAppUnreadCount";
-import { Badge } from "@/components/ui/badge";
 
 const tabs = [
   { id: "pipeline", label: "Pipeline", path: "/crm/pipeline", icon: Users },
-  { id: "inbox", label: "Inbox", path: "/crm/inbox", icon: MessageSquare },
   { id: "tasks", label: "Tarefas", path: "/crm/tasks", icon: CheckSquare },
   { id: "automations", label: "Automações", path: "/crm/automations", icon: Zap },
   { id: "analytics", label: "Analytics", path: "/crm/analytics", icon: BarChart3 },
@@ -24,7 +20,6 @@ const tabs = [
 
 export default function CRMLayout() {
   const location = useLocation();
-  const unreadCount = useWhatsAppUnreadCount();
 
   return (
     <PageLayout fillViewport noPadding>
@@ -49,15 +44,6 @@ export default function CRMLayout() {
                   >
                     <Icon className={cn("w-4 h-4 mr-2", isActive && "text-primary")} />
                     {tab.label}
-                    
-                    {tab.id === "inbox" && unreadCount > 0 && (
-                      <Badge 
-                        variant="destructive" 
-                        className="ml-2 h-5 min-w-[20px] flex items-center justify-center rounded-full px-1.5 text-xs animate-in zoom-in"
-                      >
-                        {unreadCount > 99 ? '99+' : unreadCount}
-                      </Badge>
-                    )}
                   </Link>
                 );
               })}
