@@ -1,13 +1,15 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Activity,
   AlertTriangle,
   BedDouble,
   ClipboardCheck,
   FileCheck,
+  FileSpreadsheet,
   Heart,
   Shield,
   Smile,
+  Sparkles,
   ThumbsUp,
   Timer,
   TrendingUp,
@@ -15,8 +17,10 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { ClinicBenchmarkAuditModal } from "./dialogs/ClinicBenchmarkAuditModal";
 
 interface TherapistHealth {
   name: string;
@@ -48,6 +52,8 @@ const ROOMS: RoomUtilization[] = [
 ];
 
 export function OperationalHealthCard() {
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
+
   const avgProductivity = Math.round(
     THERAPISTS.reduce((acc, t) => acc + t.productivity, 0) / THERAPISTS.length
   );
@@ -73,6 +79,41 @@ export function OperationalHealthCard() {
 
   return (
     <div className="space-y-6">
+      {/* Clinic Benchmark Audit Modal */}
+      <ClinicBenchmarkAuditModal
+        open={auditModalOpen}
+        onOpenChange={setAuditModalOpen}
+        clinicMetrics={{
+          visitsPerEpisode: 7.8,
+          rebookingRate: 0.82,
+          completionRate: 0.68,
+          productivity: avgProductivity / 100,
+          sameDayDocs: avgSameDayDocs / 100,
+          noShowRate: 0.08,
+          hepAdherence: 0.68,
+          nps: 74,
+        }}
+      />
+
+      {/* Header com botão de auditoria */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border/60 shadow-sm">
+        <div>
+          <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+            Painel de Eficiência Operacional & Equipe
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Monitoramento de sobrecarga, produtividade sustentável e uso da infraestrutura
+          </p>
+        </div>
+        <Button
+          onClick={() => setAuditModalOpen(true)}
+          className="h-9 px-4 rounded-xl font-bold text-xs bg-sky-600 hover:bg-sky-700 text-white gap-2 shadow-sm shrink-0"
+        >
+          <FileSpreadsheet className="h-4 w-4" />
+          Auditoria de Benchmarks com IA (MCP)
+        </Button>
+      </div>
+
       {/* Top Cards Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[

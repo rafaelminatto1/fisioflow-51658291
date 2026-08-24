@@ -680,7 +680,7 @@ export function GlobalAIChatWidget() {
                           <div className="whitespace-pre-wrap text-sm leading-relaxed">
                             {(() => {
                               const text = m.text;
-                              const linkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/g;
+                              const linkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
                               const parts: React.ReactNode[] = [];
                               let lastIdx = 0;
                               let match: RegExpExecArray | null;

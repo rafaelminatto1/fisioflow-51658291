@@ -135,14 +135,14 @@ function montarAmbiente(opcoes = {}) {
     catalog_sha256: sha256(tsvFalso('catalog')),
     policies_sha256: sha256(tsvFalso('policies')),
     functions_sha256: sha256(tsvFalso('functions')),
-    ...(opcoes.manifesto ?? {}),
+    ...opcoes.manifesto,
   };
   writeFileSync(join(baseline, 'manifest.json'), `${JSON.stringify(manifesto, null, 2)}\n`);
 
   // Respostas do psql falso, por assinatura de consulta.
   writeFileSync(
     join(respostas, 'contagens'),
-    `${JSON.stringify({ ...CONTAGENS_FALSAS, ...(opcoes.contagensVivas ?? {}) })}\n`
+    `${JSON.stringify({ ...CONTAGENS_FALSAS, ...opcoes.contagensVivas })}\n`
   );
   for (const nome of ['catalog', 'policies', 'functions']) {
     writeFileSync(join(respostas, nome), opcoes[`tsv_${nome}`] ?? tsvFalso(nome));

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ArrowRight,
   Cake,
@@ -12,6 +12,7 @@ import {
   Repeat,
   Search,
   Share2,
+  ShieldAlert,
   Sparkles,
   Star,
   Stethoscope,
@@ -23,8 +24,10 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { ChurnPredictionModal } from "./dialogs/ChurnPredictionModal";
 
 interface ReferralSource {
   name: string;
@@ -53,6 +56,8 @@ const ENGAGEMENT_EVENTS = [
 ];
 
 export function PatientEngagementCard() {
+  const [churnModalOpen, setChurnModalOpen] = useState(false);
+
   const totalEngagementScore = Math.round(
     ENGAGEMENT_EVENTS.reduce((acc, e) => acc + (e.weight * e.score) / 100, 0)
   );
@@ -65,6 +70,12 @@ export function PatientEngagementCard() {
 
   return (
     <div className="space-y-6">
+      {/* Churn Prediction Modal */}
+      <ChurnPredictionModal
+        open={churnModalOpen}
+        onOpenChange={setChurnModalOpen}
+      />
+
       {/* Patient Engagement Score + First 90 Days */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Engagement Score Composto */}
@@ -133,7 +144,7 @@ export function PatientEngagementCard() {
 
         {/* Retenção & Métricas de Fidelização */}
         <Card className="rounded-[2rem] border border-border/60 bg-white dark:bg-slate-900 p-6 shadow-sm">
-          <CardHeader className="p-0 pb-4">
+          <CardHeader className="p-0 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
                 <UserCheck className="h-5 w-5" />
@@ -147,6 +158,13 @@ export function PatientEngagementCard() {
                 </p>
               </div>
             </div>
+            <Button
+              onClick={() => setChurnModalOpen(true)}
+              className="h-8 px-3 rounded-xl font-bold text-[11px] bg-amber-500 hover:bg-amber-600 text-white gap-1.5 shrink-0 shadow-sm"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Predizer Churn (IA/MCP)
+            </Button>
           </CardHeader>
 
           <CardContent className="p-0 space-y-3">

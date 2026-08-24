@@ -1,13 +1,9 @@
 import React from "react";
 import {
   Calendar,
-  CheckCircle2,
   Clock,
   FileEdit,
   MessageCircle,
-  Play,
-  User,
-  Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";

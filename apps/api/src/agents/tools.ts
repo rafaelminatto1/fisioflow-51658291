@@ -96,7 +96,7 @@ export function buildRegistry(): CopilotTool[] {
         const limit = Math.min(Number(args.limit ?? 6), 10);
         const cleanQ = rawQuery
           .replace(/^\[Filtro:[^\]]+\]\s*/i, "")
-          .replace(/[\(\)\[\]\{\}\*]/g, " ")
+          .replace(/[(\)[\]{\}*]/g, " ")
           .trim();
 
         // Extrai tokens e termos clínicos para busca resiliente

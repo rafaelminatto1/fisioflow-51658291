@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Activity,
   ArrowDown,
   ArrowUp,
   Award,
+  Calculator,
   CheckCircle2,
   ClipboardCheck,
   FileCheck2,
@@ -18,8 +19,10 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { PromCalculatorModal } from "./dialogs/PromCalculatorModal";
 
 interface PromScore {
   name: string;
@@ -86,16 +89,31 @@ const TREATMENT_OUTCOMES = [
 ];
 
 export function ClinicalOutcomesCard() {
+  const [promModalOpen, setPromModalOpen] = useState(false);
+  const [selectedProm, setSelectedProm] = useState("LEFS");
+
   const avgVisitsPerEpisode = 7.8;
   const benchmarkVisits = 7.4;
   const completionRate = 68;
   const goalAttainment = 72;
 
+  const handleOpenPromCalculator = (qId: string) => {
+    setSelectedProm(qId);
+    setPromModalOpen(true);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Prom Calculator Modal */}
+      <PromCalculatorModal
+        open={promModalOpen}
+        onOpenChange={setPromModalOpen}
+        defaultQuestionnaire={selectedProm}
+      />
+
       {/* PROM Scores Grid */}
       <Card className="rounded-[2rem] border border-border/60 bg-white dark:bg-slate-900 p-6 shadow-sm">
-        <CardHeader className="p-0 pb-5">
+        <CardHeader className="p-0 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600">
               <HeartPulse className="h-5 w-5" />
@@ -109,6 +127,13 @@ export function ClinicalOutcomesCard() {
               </p>
             </div>
           </div>
+          <Button
+            onClick={() => handleOpenPromCalculator("LEFS")}
+            className="h-9 px-3.5 rounded-xl font-bold text-xs bg-teal-600 hover:bg-teal-700 text-white gap-2 shadow-sm shrink-0"
+          >
+            <Calculator className="h-4 w-4" />
+            Simular / Calcular Escore PROM (MCP)
+          </Button>
         </CardHeader>
 
         <CardContent className="p-0 space-y-4">
@@ -125,11 +150,14 @@ export function ClinicalOutcomesCard() {
                 ? ((prom.maxScore - prom.currentScore) / prom.maxScore) * 100
                 : (prom.currentScore / prom.maxScore) * 100;
 
+              const qKey = prom.name.startsWith("EVA") ? "EVA" : prom.name;
+
               return (
                 <div
                   key={prom.name}
+                  onClick={() => handleOpenPromCalculator(qKey)}
                   className={cn(
-                    "p-4 rounded-2xl border transition-all duration-200",
+                    "p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-md hover:scale-[1.01] active:scale-[0.99]",
                     isImproved
                       ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/40"
                       : "bg-amber-50/40 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-900/40"
