@@ -746,7 +746,7 @@ export function DocumentAIUploader({
 
                     {/* Resumo */}
                     <TabsContent value={labels.summary} className="space-y-4">
-                      <div className="prose prose-sm max-w-none">
+                      <div className="prose dark:prose-invert prose-sm max-w-none">
                         <p>{result.summary}</p>
                       </div>
 

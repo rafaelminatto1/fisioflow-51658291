@@ -6,7 +6,7 @@
  * GET /api/wiki/:slug/versions — histórico de versões (auth)
  */
 import { Hono } from "hono";
-import { eq, and, isNull, sql } from "drizzle-orm";
+import { eq, and, or, isNull, sql } from "drizzle-orm";
 import { createDb, createPool } from "../lib/db";
 import { requireAuth, verifyToken, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
@@ -52,6 +52,34 @@ const wikiPageFullColumns = {
 };
 
 // ===== DICIONÁRIO =====
+/**
+ * Condicao de busca por termos separados por "|".
+ *
+ * O cliente expande os sinonimos do dicionario clinico (LCA -> acl -> ligamento
+ * cruzado anterior) porque o ILIKE do Postgres nao conhece essas equivalencias,
+ * e envia todos juntos. Casar qualquer termo em qualquer campo e o esperado.
+ *
+ * `tags` e text[]: achatamos para texto, ja que ILIKE nao opera em array.
+ */
+function buscaPorTermos(q: string | undefined) {
+  const termos = (q ?? "")
+    .split("|")
+    .map((termo) => termo.trim())
+    .filter((termo) => termo.length > 0)
+    .slice(0, 12);
+
+  if (termos.length === 0) return undefined;
+
+  const alvos = [
+    wikiPages.title,
+    wikiPages.content,
+    wikiPages.htmlContent,
+    sql`array_to_string(${wikiPages.tags}, ' ')`,
+  ];
+
+  return or(...termos.flatMap((termo) => alvos.map((alvo) => searchFilter(alvo, termo))));
+}
+
 app.get("/dictionary", async (c) => {
   await verifyToken(c, c.env);
   const db = await createDb(c.env);
@@ -228,7 +256,9 @@ app.get("/", async (c) => {
     isNull(wikiPages.parentId), // apenas páginas raiz
   ];
 
-  if (q) conditions.push(searchFilter(wikiPages.title, q));
+  const filtroBuscaPublica = buscaPorTermos(q);
+  if (filtroBuscaPublica) conditions.push(filtroBuscaPublica);
+
   if (category) conditions.push(eq(wikiPages.category, category));
 
   const where = and(...conditions);
@@ -322,11 +352,20 @@ app.get("/:slug/children", async (c) => {
 app.get("/:slug/versions", requireAuth, async (c) => {
   const db = await createDb(c.env);
   const { slug } = c.req.param();
+  const user = c.get("user");
+
+  // O historico carrega snapshots do conteudo. Sem escopo de organizacao, um
+  // usuario de outra clinica lia a versao completa so sabendo o slug — e slugs
+  // sao adivinhaveis (ex.: "protocolo-lca-retorno-esporte").
+  const pageConditions = [eq(wikiPages.slug, slug), isNull(wikiPages.deletedAt)];
+  if (user.organizationId) {
+    pageConditions.push(eq(wikiPages.organizationId, user.organizationId));
+  }
 
   const page = await db
     .select({ id: wikiPages.id })
     .from(wikiPages)
-    .where(and(eq(wikiPages.slug, slug), isNull(wikiPages.deletedAt)))
+    .where(and(...pageConditions))
     .limit(1);
 
   if (!page.length) return c.json({ error: "Página não encontrada" }, 404);
@@ -352,12 +391,22 @@ app.get("/org/list", requireAuth, async (c) => {
   if (user.organizationId) {
     conditions.push(eq(wikiPages.organizationId, user.organizationId));
   }
-  if (q) conditions.push(searchFilter(wikiPages.title, q));
+  const filtroBusca = buscaPorTermos(q);
+  if (filtroBusca) conditions.push(filtroBusca);
   if (category) conditions.push(eq(wikiPages.category, category));
 
   const where = and(...conditions);
+
+  // Numa busca, o corpo do texto acompanha o resultado para o cliente montar o
+  // trecho que explica POR QUE a pagina apareceu — sem isso o usuario procura
+  // uma palavra do meio do texto e recebe um titulo que nao a contem. Fora da
+  // busca o SELECT segue enxuto: sao todas as paginas da organizacao.
+  const trechoParaBusca = filtroBusca
+    ? sql`, left(coalesce(content, ''), 4000) as "content"`
+    : sql``;
+
   const query = sql`
-    SELECT id, slug, title, icon, category, tags, view_count as "viewCount", version, updated_at as "updatedAt"
+    SELECT id, slug, title, icon, category, tags, view_count as "viewCount", version, updated_at as "updatedAt"${trechoParaBusca}
     FROM wiki_pages
     WHERE ${where}
     ORDER BY updated_at DESC
@@ -370,16 +419,34 @@ app.get("/org/list", requireAuth, async (c) => {
 // ===== BUSCAR PÁGINA POR ID =====
 app.get("/by-id/:id", requireAuth, async (c) => {
   const { id } = c.req.param();
+  const user = c.get("user");
 
   const db = await createDb(c.env);
+
+  // Escopo por organizacao: sem isto, qualquer usuario autenticado lia a pagina
+  // de qualquer clinica sabendo o id. O /org/list ao lado ja filtrava; este nao.
+  const conditions = [eq(wikiPages.id, id), isNull(wikiPages.deletedAt)];
+  if (user.organizationId) {
+    conditions.push(eq(wikiPages.organizationId, user.organizationId));
+  }
 
   const rows = await db
     .select(wikiPageFullColumns)
     .from(wikiPages)
-    .where(and(eq(wikiPages.id, id), isNull(wikiPages.deletedAt)))
+    .where(and(...conditions))
     .limit(1);
 
   if (!rows.length) return c.json({ error: "Página não encontrada" }, 404);
+
+  // O leitor usa esta rota (a /:slug exige isPublished+isPublic e esconderia os
+  // rascunhos), entao a contagem de visualizacoes precisa acontecer aqui tambem.
+  c.executionCtx.waitUntil(
+    db
+      .update(wikiPages)
+      .set({ viewCount: sql`${wikiPages.viewCount} + 1` })
+      .where(eq(wikiPages.id, rows[0].id)),
+  );
+
   return c.json({ data: rows[0] });
 });
 

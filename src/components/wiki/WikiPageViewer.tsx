@@ -18,7 +18,7 @@ export function WikiPageViewer({ _pageId, content, onEdit, onClose }: WikiPageVi
   return (
     <Card className="rounded-2xl border-slate-200 shadow-sm bg-white overflow-hidden">
       <CardContent className="p-8">
-        <div className="prose prose-slate max-w-none prose-headings:font-display prose-headings:font-bold prose-p:font-medium prose-p:text-slate-600 leading-relaxed">
+        <div className="prose dark:prose-invert prose-slate max-w-none prose-headings:font-display prose-headings:font-bold prose-p:font-medium prose-p:text-slate-600 leading-relaxed">
           {content ? (
             <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content) }} />
           ) : (

@@ -8,6 +8,19 @@
 - Auth: Neon Auth (JWT, JWKS); logout via POST `/sign-out` (não `keepalive`)
 - 100% Cloudflare + Neon — Firebase removido completamente
 
+### Onde construir: `src/`
+
+O app em produção é `src/` (servido por `apps/web`, ~2.400 arquivos). É ele que
+atende `moocafisio.com.br`.
+
+`moocafisio/` é um recomeço em estágio inicial (~13 arquivos, "primeiro slice
+vertical", sem wiki). O `vite.config.ts` dele chama o repositório externo de
+"legado", o que já causou trabalho duplicado — a mesma trava de placeholder do
+Neon Auth foi escrita duas vezes, em cada app.
+
+**Toda feature nova vai em `src/`** até que exista um plano escrito de migração
+com data. Enquanto isso, não replique correções no `moocafisio/`.
+
 ## Workflow Spec-Driven (Spec Kit instalado)
 
 Qualquer feature > 3 tasks:

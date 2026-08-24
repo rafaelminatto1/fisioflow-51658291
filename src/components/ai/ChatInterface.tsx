@@ -335,7 +335,7 @@ export function ChatInterface({
                         : "bg-gray-100 text-gray-900"
                     }`}
                   >
-                    <div className="prose prose-sm max-w-none">
+                    <div className="prose dark:prose-invert prose-sm max-w-none">
                       <ReactMarkdown>{message.content}</ReactMarkdown>
                     </div>
                     {message.role === "assistant" && isVoiceEnabled && (

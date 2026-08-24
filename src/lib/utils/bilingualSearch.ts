@@ -52,6 +52,29 @@ export function accentIncludes(value: string, query: string): boolean {
  * Example: expandSearchQuery("LCA")
  * -> ["lca", "acl", "anterior cruciate ligament", "ligamento cruzado anterior"]
  */
+/**
+ * Casa a consulta apenas no INICIO de uma palavra do termo.
+ *
+ * Antes era `term.includes(query)`, o que para siglas curtas trazia entradas
+ * sem relacao alguma: "LCA" esta dentro de a-lca-nce, ca-lca-nhar, ca-lca-neo e
+ * a-lca (alca). Buscar LCA expandia para 58 termos e devolvia fascite plantar e
+ * kettlebell junto com o ligamento cruzado.
+ *
+ * O inicio de palavra preserva o caso util (digitar "ligament" alcanca
+ * "ligamento cruzado anterior") sem o ruido do meio da palavra.
+ */
+export function comecaPalavra(termo: string, consulta: string): boolean {
+  if (!consulta) return false;
+  let de = 0;
+  for (;;) {
+    const at = termo.indexOf(consulta, de);
+    if (at === -1) return false;
+    const anterior = at === 0 ? " " : termo[at - 1];
+    if (!/[a-z0-9]/.test(anterior)) return true;
+    de = at + 1;
+  }
+}
+
 export function expandSearchQuery(query: string): string[] {
   if (!query || query.trim() === "") return [];
 
@@ -69,8 +92,7 @@ export function expandSearchQuery(query: string): string[] {
       ...entry.aliases_en.map(normalizeForSearch),
     ];
 
-    // Check if any term in the entry matches or contains the query
-    const isMatch = termsInEntry.some((term) => term.includes(normalizedQuery));
+    const isMatch = termsInEntry.some((term) => comecaPalavra(term, normalizedQuery));
 
     if (isMatch) {
       termsInEntry.forEach((term) => equivalentTerms.add(term));

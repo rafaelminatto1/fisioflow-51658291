@@ -354,7 +354,7 @@ export const PatientDashboard360 = ({
             </div>
 
             {insightResult ? (
-              <div className="text-sm text-slate-700 bg-white p-4 rounded-xl border border-blue-100 shadow-sm prose prose-sm max-w-none prose-p:leading-relaxed">
+              <div className="text-sm text-slate-700 bg-white p-4 rounded-xl border border-blue-100 shadow-sm prose dark:prose-invert prose-sm max-w-none prose-p:leading-relaxed">
                 <ReactMarkdown>{insightResult}</ReactMarkdown>
               </div>
             ) : (

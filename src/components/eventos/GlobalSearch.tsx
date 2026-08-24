@@ -166,8 +166,8 @@ export function GlobalSearch({ className }: { className?: string } = {}) {
         aria-label="Buscar"
       >
         <Search className="w-3.5 h-3.5" aria-hidden="true" />
-        <span className="hidden md:inline-block font-medium">Buscar...</span>
-        <kbd aria-hidden="true" className="hidden md:inline-flex pointer-events-none h-4.5 select-none items-center gap-0.5 rounded border border-border/60 bg-card px-1.5 font-mono text-[9px] font-semibold text-muted-foreground">
+        <span className="hidden lg:inline-block font-medium">Buscar...</span>
+        <kbd aria-hidden="true" className="hidden lg:inline-flex pointer-events-none h-4.5 select-none items-center gap-0.5 rounded border border-border/60 bg-card px-1.5 font-mono text-[9px] font-semibold text-muted-foreground">
           <span className="text-[10px]">⌘</span>K
         </kbd>
       </button>

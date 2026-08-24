@@ -2,6 +2,11 @@
  * Wiki / Knowledge Base - Migrated to Neon/Workers
  */
 import { wikiApi } from "@/api/v2/knowledge";
+import {
+  comecaPalavra,
+  expandSearchQuery,
+  normalizeForSearch,
+} from "@/lib/utils/bilingualSearch";
 import type {
   WikiPage,
   WikiCategory,
@@ -10,11 +15,65 @@ import type {
   WikiTriageEvent,
 } from "@/types/wiki";
 
+/**
+ * A API devolve camelCase (viewCount, htmlContent, parentId) e toda a UI da
+ * wiki le snake_case (view_count, html_content, parent_id). O cast
+ * `as unknown as WikiPage` escondia a divergencia do TypeScript, entao o
+ * contador de visualizacoes nunca aparecia e os filtros de "mais consultadas"
+ * (view_count > 10) eram sempre falsos.
+ */
+function normalizeWikiPage(raw: unknown): WikiPage {
+  const page = (raw ?? {}) as Record<string, unknown>;
+  const pick = (camel: string, snake: string) => page[snake] ?? page[camel];
+
+  return {
+    ...page,
+    view_count: Number(pick("viewCount", "view_count") ?? 0),
+    html_content: pick("htmlContent", "html_content"),
+    parent_id: pick("parentId", "parent_id"),
+    is_published: pick("isPublished", "is_published"),
+    is_public: pick("isPublic", "is_public"),
+    updated_at: pick("updatedAt", "updated_at"),
+    created_at: pick("createdAt", "created_at"),
+    organization_id: pick("organizationId", "organization_id"),
+    tags: Array.isArray(page.tags) ? page.tags : [],
+  } as WikiPage;
+}
+
 export const wikiService = {
   async listPages(_organizationId: string): Promise<WikiPage[]> {
     try {
       const result = await wikiApi.listOrg();
-      return (result.data ?? []) as unknown as WikiPage[];
+      return ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Busca no servidor, que cobre title + content + tags.
+   *
+   * O ILIKE do Postgres nao conhece equivalencias clinicas, entao expandimos os
+   * sinonimos aqui (LCA -> acl -> ligamento cruzado anterior) e enviamos todos
+   * separados por "|". A rota casa qualquer termo em qualquer campo.
+   */
+  async searchPages(_organizationId: string, query: string): Promise<WikiPage[]> {
+    const termos = expandSearchQuery(query);
+    if (termos.length === 0) return [];
+
+    try {
+      const result = await wikiApi.listOrg({ q: termos.join('|') });
+      const paginas = ((result.data ?? []) as unknown[]).map(normalizeWikiPage);
+
+      // O ILIKE do servidor casa no meio da palavra: "lca" acha "aLCAnce" e
+      // "caLCAneo". Aqui ja temos o texto, entao exigimos que o termo comece
+      // uma palavra — o mesmo criterio da expansao de sinonimos.
+      return paginas.filter((pagina) => {
+        const alvo = normalizeForSearch(
+          [pagina.title, pagina.content, (pagina.tags || []).join(' ')].filter(Boolean).join(' ')
+        );
+        return termos.some((termo) => comecaPalavra(alvo, normalizeForSearch(termo)));
+      });
     } catch {
       return [];
     }
@@ -23,7 +82,7 @@ export const wikiService = {
   async getPageById(_organizationId: string, pageId: string): Promise<WikiPage | null> {
     try {
       const result = await wikiApi.getById(pageId);
-      return (result.data as unknown as WikiPage) ?? null;
+      return result.data ? normalizeWikiPage(result.data) : null;
     } catch {
       return null;
     }
@@ -32,7 +91,7 @@ export const wikiService = {
   async getPageBySlug(_organizationId: string, slug: string): Promise<WikiPage | null> {
     try {
       const result = await wikiApi.get(slug);
-      return (result.data as unknown as WikiPage) ?? null;
+      return result.data ? normalizeWikiPage(result.data) : null;
     } catch {
       return null;
     }

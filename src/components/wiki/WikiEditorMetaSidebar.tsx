@@ -44,7 +44,7 @@ export function WikiEditorMetaSidebar({
   onClinicalMetadataChange: (value: WikiPage["clinical_metadata"]) => void;
 }) {
   return (
-    <div className="w-80 space-y-8 overflow-auto border-l bg-slate-50/30 p-6">
+    <div className="w-full shrink-0 space-y-8 overflow-auto border-t bg-muted/20 p-6 xl:w-80 xl:border-l xl:border-t-0">
       <div className="space-y-4">
         <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Publicação</p>
         <div className="flex items-center justify-between">

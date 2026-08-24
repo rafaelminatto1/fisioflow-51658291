@@ -69,7 +69,7 @@ export const ClinicalNarrativeReport = ({
       </CardHeader>
       <CardContent className="p-6">
         <div className="space-y-6">
-          <div className="prose prose-sm sm:prose-base text-slate-700 max-w-none leading-relaxed">
+          <div className="prose dark:prose-invert prose-sm sm:prose-base text-slate-700 max-w-none leading-relaxed">
             {viewMode === "doctor" ? (
               <p>{doctorText}</p>
             ) : (

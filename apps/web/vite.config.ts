@@ -153,6 +153,44 @@ function mockMobileModules() {
   };
 }
 
+/**
+ * Aborta o build quando VITE_NEON_AUTH_URL ainda contem um valor de exemplo.
+ *
+ * O bundle de producao ja foi publicado uma vez com o placeholder literal
+ * (`https://<endpoint>.neonauth.<regiao>...`). Nao quebrou por sorte: o codigo
+ * cai no proxy same-origin `/__neon-auth`. Se essa ordem de fallback mudar, o
+ * login cai em producao — entao falhamos cedo, no build.
+ *
+ * Omitir a variavel e valido e continua usando o proxy same-origin.
+ */
+const NEON_AUTH_PLACEHOLDERS = ["<", ">", "your-", "seu-", "example.com"];
+
+function assertNoPlaceholderAuthUrl(): PluginOption {
+  return {
+    name: "assert-no-placeholder-auth-url",
+    configResolved(config) {
+      const value = (config.env?.VITE_NEON_AUTH_URL as string | undefined)?.trim();
+      if (!value) return;
+
+      const marker = NEON_AUTH_PLACEHOLDERS.find((candidate) =>
+        value.toLowerCase().includes(candidate),
+      );
+      if (!marker) return;
+
+      const message =
+        `VITE_NEON_AUTH_URL contem um placeholder (${marker}): ${value}
+` +
+        "Configure a URL real do Neon Auth ou remova a variavel para usar o " +
+        "proxy same-origin /__neon-auth.";
+
+      if (config.command === "build") {
+        throw new Error(`[neon-auth] ${message}`);
+      }
+      config.logger.warn(`[neon-auth] ${message}`);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const isProduction = mode === "production";
   const isAnalyze = process.env.ANALYZE === "true";
@@ -170,6 +208,7 @@ export default defineConfig(({ mode }) => {
     (process.env.GIT_COMMIT_SHA || process.env.VITE_APP_VERSION || buildTime) + VERSION_SUFFIX;
 
   const plugins: PluginOption[] = [
+    assertNoPlaceholderAuthUrl(),
     debugBuildPlugin(debugBuild),
     tailwindcss(),
     react(),
