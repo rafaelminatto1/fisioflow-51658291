@@ -31,14 +31,12 @@ export interface ScheduleEventContentProps {
   pendencyTitle?: string;
 }
 
-/**
- * Ícone por pendência. Só ícone, sem texto: na visão de semana o card tem uma
- * linha de meta e qualquer rótulo empurraria horário e tipo para fora.
- */
-const PENDENCY_ICON: Record<PendencyFlag, typeof FileWarning> = {
-  sem_evolucao: FileWarning,
-  plato: TrendingDown,
-};
+function renderPendencyIcon(flag: PendencyFlag) {
+  if (flag === "plato") {
+    return <TrendingDown className="h-2.5 w-2.5" aria-hidden />;
+  }
+  return <FileWarning className="h-2.5 w-2.5" aria-hidden />;
+}
 
 /**
  * Render React de um único evento do calendário. Mantido enxuto e
@@ -143,10 +141,11 @@ export function ScheduleEventContent({
             title={pendencyTitle}
             aria-label={pendencyTitle}
           >
-            {pendencyFlags.map((flag) => {
-              const Icon = PENDENCY_ICON[flag];
-              return <Icon key={flag} className="h-2.5 w-2.5" aria-hidden />;
-            })}
+            {pendencyFlags.map((flag) => (
+              <span key={flag} className="inline-flex">
+                {renderPendencyIcon(flag)}
+              </span>
+            ))}
           </span>
         )}
       </div>
