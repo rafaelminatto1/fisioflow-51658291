@@ -24,24 +24,20 @@ export function WikiEditorMetaSidebar({
   category,
   tags,
   page,
-  clinicalMetadata,
   onPublishedChange,
   onPatientVisibleChange,
   onCategoryChange,
   onTagsChange,
-  onClinicalMetadataChange,
 }: {
   isPublished: boolean;
   patientVisible: boolean;
   category: string;
   tags: string;
   page: WikiPage | null;
-  clinicalMetadata: WikiPage["clinical_metadata"];
   onPublishedChange: (value: boolean) => void;
   onPatientVisibleChange: (value: boolean) => void;
   onCategoryChange: (value: string) => void;
   onTagsChange: (value: string) => void;
-  onClinicalMetadataChange: (value: WikiPage["clinical_metadata"]) => void;
 }) {
   return (
     <div className="w-full shrink-0 space-y-8 overflow-auto border-t bg-muted/20 p-6 xl:w-80 xl:border-l xl:border-t-0">
@@ -89,59 +85,6 @@ export function WikiEditorMetaSidebar({
             className="rounded-xl border-slate-200 bg-white shadow-sm focus:ring-4 focus:ring-blue-500/5 transition-all"
           />
           <p className="text-[10px] text-slate-400 font-medium ml-1">Separadas por vírgula</p>
-        </div>
-      </div>
-
-      <div className="space-y-4 pt-6 border-t border-slate-200/60">
-        <p className="text-[10px] font-black uppercase tracking-widest text-blue-600">
-          Inteligência Clínica
-        </p>
-
-        <div className="space-y-1.5">
-          <Label className="text-[11px] font-bold text-slate-600">Alvo RPE (Borg)</Label>
-          <Input
-            type="number"
-            min="0"
-            max="10"
-            placeholder="Ex: 7"
-            className="h-9 rounded-xl border-slate-200 bg-white"
-            value={clinicalMetadata?.rpe_target || ""}
-            onChange={(e) =>
-              onClinicalMetadataChange({ ...clinicalMetadata, rpe_target: Number(e.target.value) })
-            }
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[11px] font-bold text-slate-600">Regra de Progressão</Label>
-          <Input
-            placeholder="Ex: +2kg se RPE < 5"
-            className="h-9 rounded-xl border-slate-200 bg-white"
-            value={clinicalMetadata?.progression_rule || ""}
-            onChange={(e) =>
-              onClinicalMetadataChange({ ...clinicalMetadata, progression_rule: e.target.value })
-            }
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-[11px] font-bold text-slate-600">Nível de Evidência</Label>
-          <select
-            className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs shadow-sm transition-all focus:ring-4 focus:ring-blue-500/5 outline-none"
-            value={clinicalMetadata?.evidence_level || ""}
-            onChange={(e) =>
-              onClinicalMetadataChange({
-                ...clinicalMetadata,
-                evidence_level: e.target.value as any,
-              })
-            }
-          >
-            <option value="">Selecione...</option>
-            <option value="A">Nível A (Forte)</option>
-            <option value="B">Nível B (Moderado)</option>
-            <option value="C">Nível C (Fraco)</option>
-            <option value="D">Nível D (Teórico)</option>
-          </select>
         </div>
       </div>
 
