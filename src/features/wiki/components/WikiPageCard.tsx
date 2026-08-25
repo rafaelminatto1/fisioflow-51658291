@@ -8,56 +8,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Activity,
-  BookOpen,
-  FileText,
-  Folder,
   MoreHorizontal,
   Edit,
   Trash2,
   Eye,
   CalendarDays,
   Tag,
-  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WikiPage } from "@/types/wiki";
+import { resolveWikiIcon } from "@/lib/wiki/wikiIconResolver";
 
 interface WikiPageCardProps {
   page: WikiPage;
   onClick: () => void;
   onEdit?: (e: React.MouseEvent) => void;
   onDelete?: (e: React.MouseEvent) => void;
-}
-
-const PAGE_ICONS = {
-  Activity,
-  BookOpen,
-  FileText,
-  Folder,
-  Zap,
-} as const;
-
-function PageIcon({ icon }: { icon?: string | null }) {
-  if (!icon) return null;
-
-  const Icon = PAGE_ICONS[icon as keyof typeof PAGE_ICONS];
-  const isEmoji = /\p{Extended_Pictographic}/u.test(icon);
-
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-lg text-primary"
-    >
-      {Icon ? (
-        <Icon className="h-4.5 w-4.5" />
-      ) : isEmoji ? (
-        icon
-      ) : (
-        <FileText className="h-4.5 w-4.5" />
-      )}
-    </span>
-  );
 }
 
 export function WikiPageCard({
@@ -122,7 +88,14 @@ export function WikiPageCard({
 
       <div className="min-w-0 flex-1 p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <PageIcon icon={page.icon} />
+          {page.icon && (
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-lg text-primary"
+            >
+              {resolveWikiIcon(page.icon, "sm")}
+            </span>
+          )}
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

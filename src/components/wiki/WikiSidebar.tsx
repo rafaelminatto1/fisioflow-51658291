@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import type { WikiPage, WikiCategory } from "@/types/wiki";
 import { getEvidenceTree, isEvidencePage } from "@/features/wiki/utils/evidenceTrails";
+import { resolveWikiIcon } from "@/lib/wiki/wikiIconResolver";
 
 interface WikiSidebarProps {
   pages: WikiPage[];
@@ -357,8 +358,6 @@ interface PageItemProps {
 }
 
 function PageItem({ page, isSelected, onClick, compact = false }: PageItemProps) {
-  const isEmoji = page.icon ? /\p{Extended_Pictographic}/u.test(page.icon) : false;
-  
   return (
     <button
       onClick={onClick}
@@ -370,17 +369,9 @@ function PageItem({ page, isSelected, onClick, compact = false }: PageItemProps)
           : "hover:bg-muted text-muted-foreground hover:text-foreground",
       )}
     >
-      {page.icon ? (
-        isEmoji ? (
-          <span className="text-sm shrink-0">{page.icon}</span>
-        ) : page.icon === "Target" ? (
-          <span className="shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
-        ) : (
-          <File className="w-3.5 h-3.5 shrink-0 opacity-70" />
-        )
-      ) : (
-        <File className="w-3.5 h-3.5 shrink-0 opacity-70" />
-      )}
+      <span className="shrink-0">
+        {resolveWikiIcon(page.icon, "xs")}
+      </span>
       <span className="truncate flex-1">{page.title}</span>
     </button>
   );

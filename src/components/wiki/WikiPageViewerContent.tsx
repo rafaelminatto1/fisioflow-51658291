@@ -4,31 +4,12 @@ import {
   History as HistoryIcon,
   Share2 as ShareIcon,
   Edit as EditIcon,
-  FileText,
-  Activity,
-  BookOpen,
-  Folder,
-  Zap,
-  Target,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WikiPageViewerBlock } from "@/components/wiki/WikiPageViewerBlock";
 import type { WikiComment, WikiPage, WikiPageVersion } from "@/types/wiki";
-
-function renderIcon(icon: string) {
-  const isEmoji = /\p{Extended_Pictographic}/u.test(icon);
-  if (isEmoji) return icon;
-
-  switch (icon) {
-    case "Activity": return <Activity className="h-8 w-8 text-primary" />;
-    case "BookOpen": return <BookOpen className="h-8 w-8 text-primary" />;
-    case "Folder": return <Folder className="h-8 w-8 text-primary" />;
-    case "Zap": return <Zap className="h-8 w-8 text-primary" />;
-    case "Target": return <Target className="h-8 w-8 text-primary" />;
-    default: return <FileText className="h-8 w-8 text-primary" />;
-  }
-}
+import { resolveWikiIcon } from "@/lib/wiki/wikiIconResolver";
 
 type BlockTextSelection = {
   text: string;
@@ -93,7 +74,7 @@ export function WikiPageViewerContent({
           <div className="flex items-center gap-4">
             {page.icon && (
               <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center text-4xl shadow-sm">
-                {renderIcon(page.icon)}
+                {resolveWikiIcon(page.icon, "lg", "text-primary")}
               </div>
             )}
             <div>
@@ -169,18 +150,23 @@ export function WikiPageViewerContent({
               Evidência Científica
             </p>
             <div className="flex items-center gap-2">
-              <Badge className="bg-primary text-white font-black px-1.5 py-0">
+              <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full font-black text-sm text-white ${
+                page.clinical_metadata.evidence_level === "A" ? "bg-emerald-600" :
+                page.clinical_metadata.evidence_level === "B" ? "bg-sky-600" :
+                page.clinical_metadata.evidence_level === "C" ? "bg-amber-500" :
+                page.clinical_metadata.evidence_level === "D" ? "bg-slate-500" : "bg-slate-400"
+              }`}>
                 {page.clinical_metadata.evidence_level || "?"}
-              </Badge>
+              </span>
               <p className="text-xs font-medium text-muted-foreground">
                 {page.clinical_metadata.evidence_level === "A"
-                  ? "Evidência Forte"
+                  ? "Evidência Forte (ECR)"
                   : page.clinical_metadata.evidence_level === "B"
                     ? "Evidência Moderada"
                     : page.clinical_metadata.evidence_level === "C"
-                      ? "Evidência Fraca"
+                      ? "Evidência Limitada"
                       : page.clinical_metadata.evidence_level === "D"
-                        ? "Consenso Teórico"
+                        ? "Consenso de Especialistas"
                         : "Não especificado"}
               </p>
             </div>
