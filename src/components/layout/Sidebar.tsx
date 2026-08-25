@@ -142,6 +142,9 @@ const clinicaMenuItems = [
   { icon: ClipboardList, label: 'Avaliação Inicial', href: '/avaliacao-inicial' },
   { icon: Activity, label: 'Evolução Clínica', href: '/evolucao-clinica' },
   { icon: Dumbbell, label: 'Exercícios', href: APP_ROUTES.EXERCISES },
+];
+
+const clinicaMaisSubmenu = [
   { icon: Target, label: 'Protocolos', href: '/protocols' },
   { icon: FlaskConical, label: 'Testes Clínicos', href: '/clinical-tests' },
   { icon: ClipboardList, label: 'Avaliações', href: '/templates' },
@@ -265,6 +268,7 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [biomecanicaOpen, setBiomecanicaOpen] = useState(false);
+  const [maisOpcoesClinicaOpen, setMaisOpcoesClinicaOpen] = useState(false);
   const [financeiroOpen, setFinanceiroOpen] = useState(false);
   const [configuracoesOpen, setConfiguracoesOpen] = useState(false);
   const [rotinaOpen, setRotinaOpen] = useState(false);
@@ -291,6 +295,10 @@ export function Sidebar() {
   const isAdminActive = location.pathname.startsWith('/admin');
   const isBiomecanicaActive =
     location.pathname.startsWith('/clinical/biomechanics') || location.pathname === '/biomechanics';
+  const isMaisOpcoesClinicaActive =
+    location.pathname === '/protocols' ||
+    location.pathname === '/clinical-tests' ||
+    location.pathname === '/templates';
   const isFinanceiroActive =
     location.pathname.startsWith('/financial') || location.pathname.startsWith('/financeiro');
   const isConfiguracoesActive =
@@ -473,7 +481,7 @@ export function Sidebar() {
           <div className="flex items-center justify-between">
             <Link to="/agenda" className="flex items-center gap-3 group">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-primary/15 bg-primary/10">
-                <img src="/brand/activity-logo.svg" alt="" className="h-8 w-8 object-contain" />
+                <Activity className="h-6 w-6 text-primary" />
               </div>
               {!collapsed && (
                 <div className="flex flex-col animate-in fade-in slide-in-from-left-2">
@@ -548,6 +556,61 @@ export function Sidebar() {
 
             <SidebarSection label="Clínica" collapsed={collapsed}>
               {clinicaMenuItems.map(renderMenuItem)}
+              
+              <Collapsible
+                open={maisOpcoesClinicaOpen || isMaisOpcoesClinicaActive}
+                onOpenChange={setMaisOpcoesClinicaOpen}
+              >
+                <CollapsibleTrigger asChild>
+                  <button
+                    className={cn(
+                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
+                      isMaisOpcoesClinicaActive
+                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
+                        : 'text-slate-500'
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <LayoutGrid className="h-5 w-5" />
+                      {!collapsed && (
+                        <span className="text-xs font-bold uppercase tracking-widest">
+                          Mais Opções
+                        </span>
+                      )}
+                    </div>
+                    {!collapsed && (
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 transition-transform',
+                          (maisOpcoesClinicaOpen || isMaisOpcoesClinicaActive) && 'rotate-180'
+                        )}
+                      />
+                    )}
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
+                  {clinicaMaisSubmenu.map((item) => {
+                    const SubIcon = item.icon;
+                    const isSubActive = location.pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        to={item.href}
+                        onMouseEnter={() => preloadRoute(item.href)}
+                        className={cn(
+                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
+                          isSubActive
+                            ? 'text-primary bg-primary/5'
+                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
+                        )}
+                      >
+                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                        {!collapsed && item.label}
+                      </Link>
+                    );
+                  })}
+                </CollapsibleContent>
+              </Collapsible>
 
               <Collapsible
                 open={biomecanicaOpen || isBiomecanicaActive}

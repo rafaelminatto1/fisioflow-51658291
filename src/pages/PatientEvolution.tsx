@@ -809,7 +809,7 @@ const PatientEvolution = () => {
   };
 
   return (
-    <PageLayout compactHeader fullWidth noPadding className="h-screen overflow-hidden">
+    <PageLayout compactHeader fullWidth noPadding fillViewport className="h-screen overflow-hidden">
       <ComponentErrorBoundary componentName="PatientEvolution">
         <div className="flex flex-col h-full w-full bg-background overflow-hidden animate-fade-in">
           <EvolutionHeaderV3

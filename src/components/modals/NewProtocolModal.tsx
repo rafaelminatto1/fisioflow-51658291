@@ -17,6 +17,7 @@ import {
   Link2,
   FileText,
   ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { type ExerciseProtocol } from "@/hooks/useExerciseProtocols";
+import { ClinicalEvidenceDrawer } from "@/components/evidence/ClinicalEvidenceDrawer";
 
 interface Milestone {
   week: number;
@@ -85,6 +87,7 @@ export const NewProtocolModal: React.FC<NewProtocolModalProps> = ({
   const [wikiSearch, setWikiSearch] = useState("");
   const [wikiSubgroupFilter, setWikiSubgroupFilter] = useState("all");
   const [wikiDropdownOpen, setWikiDropdownOpen] = useState(false);
+  const [isEvidenceDrawerOpen, setIsEvidenceDrawerOpen] = useState(false);
   const wikiDropdownRef = useRef<HTMLDivElement>(null);
 
   const [formData, setFormData] = useState<ProtocolFormData>({
@@ -598,14 +601,26 @@ export const NewProtocolModal: React.FC<NewProtocolModalProps> = ({
                             <FileText className="w-3.5 h-3.5 text-primary" />
                             Artigos de Referência
                           </Label>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={addReferenceArticle}
-                            className="h-7 text-xs gap-1"
-                          >
-                            <Plus className="w-3 h-3" /> Adicionar Artigo
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              type="button"
+                              onClick={() => setIsEvidenceDrawerOpen(true)}
+                              className="h-7 text-xs gap-1 text-blue-700 bg-blue-50 border-blue-200 hover:bg-blue-100"
+                            >
+                              <Sparkles className="w-3 h-3 text-blue-600" /> Buscar Evidências (PubMed)
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              type="button"
+                              onClick={addReferenceArticle}
+                              className="h-7 text-xs gap-1"
+                            >
+                              <Plus className="w-3 h-3" /> Adicionar Manual
+                            </Button>
+                          </div>
                         </div>
 
                         {formData.reference_articles.length === 0 ? (
@@ -838,6 +853,16 @@ export const NewProtocolModal: React.FC<NewProtocolModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Clinical Evidence Drawer */}
+        <ClinicalEvidenceDrawer
+          open={isEvidenceDrawerOpen}
+          onOpenChange={setIsEvidenceDrawerOpen}
+          targetType="protocol"
+          targetId={protocol?.id || "new-protocol"}
+          targetTitle={formData.name || formData.condition_name || "Protocolo de Exercícios"}
+          initialQuery={formData.condition_name || formData.name || "fisioterapia reabilitação"}
+        />
       </DialogContent>
     </Dialog>
   );

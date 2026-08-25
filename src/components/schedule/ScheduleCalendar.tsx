@@ -267,11 +267,11 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     // FullCalendar DOM may not reflow without an explicit setProperty trigger.
     const container = fcContainerRef.current;
     if (container) {
-      container.style.setProperty("--agenda-slot-height", `${slotHeightPx}px`);
+      container.style.setProperty("--agenda-slot-height", display.fitToScreen ? "0px" : `${slotHeightPx}px`);
     }
 
     api.updateSize();
-  }, [slotHeightPx, appearance.cardSize]);
+  }, [slotHeightPx, appearance.cardSize, display.fitToScreen]);
 
   // Sync external date changes to the calendar instance.
   // Depend on the stable YMD string (not the Date object, which is recreated

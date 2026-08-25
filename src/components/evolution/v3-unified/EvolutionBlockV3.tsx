@@ -19,6 +19,7 @@ import {
   Eye,
   Undo2,
   Redo2,
+  ShieldCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
@@ -43,6 +44,7 @@ import { accentIncludes } from "@/lib/utils/bilingualSearch";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { getBestImageUrl, getImageUrlCandidates } from "@/lib/imageUtils";
 import { ExerciseViewModal } from "../../exercises/ExerciseViewModal";
+import { ClinicalEvidenceDrawer } from "@/components/evidence/ClinicalEvidenceDrawer";
 import {
   getAvailableMainRegions,
   getAvailableSubBranches,
@@ -89,6 +91,7 @@ interface EvolutionItemRowProps {
   handleRemoveItem: (id: string) => void;
   handleUpdateItem: (id: string, updates: Partial<EvolutionItemV3>) => void;
   onOpenExercise?: (exercise: Exercise) => void;
+  onOpenEvidence?: (item: EvolutionItemV3) => void;
   type: EvolutionItemType | "unified";
 }
 
@@ -100,6 +103,7 @@ const EvolutionItemRow: React.FC<EvolutionItemRowProps> = ({
   handleRemoveItem,
   handleUpdateItem,
   onOpenExercise,
+  onOpenEvidence,
   type,
 }) => {
   const { exercises: libraryExercises } = useExercises();
@@ -269,6 +273,17 @@ const EvolutionItemRow: React.FC<EvolutionItemRowProps> = ({
               </div>
 
               <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => onOpenEvidence?.(item)}
+                  className="h-7 w-7 rounded-md text-blue-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
+                  aria-label="Ver Evidência Científica"
+                  title="Ver/Vincular Evidência Científica (EBP)"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                </Button>
+
                 <Button
                   size="icon"
                   variant="ghost"
@@ -499,6 +514,7 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
   const [newItemName, setNewItemName] = useState("");
   const [newItemDialogOpen, setNewItemDialogOpen] = useState(false);
   const [pendingItemName, setPendingItemName] = useState("");
+  const [evidenceDrawerItem, setEvidenceDrawerItem] = useState<EvolutionItemV3 | null>(null);
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [forceHideSuggestions, setForceHideSuggestions] = useState(false);
   const inputWrapRef = useRef<HTMLDivElement>(null);
@@ -1434,6 +1450,7 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
                       handleRemoveItem={handleRemoveItem}
                       handleUpdateItem={handleUpdateItem}
                       onOpenExercise={setViewExercise}
+                      onOpenEvidence={setEvidenceDrawerItem}
                     />
                   ))
                 )}
@@ -1923,6 +1940,18 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
           exercise={viewExercise}
           open={!!viewExercise}
           onOpenChange={(open) => !open && setViewExercise(null)}
+        />
+      )}
+
+      {/* Clinical Evidence Drawer (Point-of-Care EBP) */}
+      {evidenceDrawerItem && (
+        <ClinicalEvidenceDrawer
+          open={Boolean(evidenceDrawerItem)}
+          onOpenChange={(open) => !open && setEvidenceDrawerItem(null)}
+          targetType="exercise"
+          targetId={evidenceDrawerItem.exerciseId || evidenceDrawerItem.id}
+          targetTitle={evidenceDrawerItem.name}
+          initialQuery={evidenceDrawerItem.name}
         />
       )}
     </div>

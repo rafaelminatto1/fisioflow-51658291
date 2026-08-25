@@ -116,6 +116,7 @@ function ViewControls({
   onTheme: (val: string) => void;
   onBorderRadius: (val: string) => void;
   onBorderStyle: (val: string) => void;
+  onFontWeight: (val: string) => void;
   onApplyToAll: () => void;
   onResetView: () => void;
 }) {
@@ -128,6 +129,7 @@ function ViewControls({
   const colorTheme = appearance.colorTheme ?? "status";
   const borderRadius = appearance.borderRadius ?? "lg";
   const borderStyle = appearance.borderStyle ?? "left";
+  const fontWeight = appearance.fontWeight ?? "extrabold";
 
   return (
     <div className="space-y-6">
@@ -252,6 +254,18 @@ function ViewControls({
                   <span className="text-xs text-muted-foreground w-4 text-right">{opacity}%</span>
                   <input type="range" min={20} max={100} step={10} value={opacity} onChange={(e) => onOpacity(Number(e.target.value))} className="w-24 accent-primary" aria-label="Opacidade" />
                 </div>
+              }
+            />
+            <SimpleFieldRow
+              label="Peso da Fonte"
+              control={
+                <select value={fontWeight} onChange={(e) => onFontWeight(e.target.value)} className="w-32 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-primary">
+                  <option value="normal">Normal</option>
+                  <option value="medium">Média</option>
+                  <option value="semibold">Semibold</option>
+                  <option value="bold">Negrito</option>
+                  <option value="extrabold">Extra Negrito</option>
+                </select>
               }
             />
           </div>
@@ -381,6 +395,7 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
       colorTheme: curr.colorTheme,
       borderRadius: curr.borderRadius,
       borderStyle: curr.borderStyle,
+      fontWeight: curr.fontWeight,
     });
   };
 
@@ -495,6 +510,7 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
                 onTheme={(v) => activeHook.setColorTheme(v)}
                 onBorderRadius={(v) => activeHook.setBorderRadius(v)}
                 onBorderStyle={(v) => activeHook.setBorderStyle(v)}
+                onFontWeight={(v) => activeHook.setFontWeight(v)}
                 onApplyToAll={handleApplyToAll}
                 onResetView={() => activeHook.resetView()}
               />
@@ -550,6 +566,10 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
                     label="Ocultar Domingo"
                     control={<Switch checked={display.hideSunday} onCheckedChange={(v) => setDisplay({ hideSunday: v })} />}
                   />
+                  <SimpleFieldRow
+                    label="Ajustar à Tela (Sem rolagem)"
+                    control={<Switch checked={display.fitToScreen} onCheckedChange={(v) => setDisplay({ fitToScreen: v })} />}
+                  />
                 </CardContent>
               </Card>
             </div>
@@ -595,9 +615,10 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
                       borderLeftWidth: activeBorderStyle === "left" || activeBorderStyle === "full" ? "4px" : "0",
                       borderLeftColor: activeBorderStyle === "left" ? "rgb(59 130 246)" : undefined,
                       borderRadius: activeBorderRadius === "none" ? "0" : activeBorderRadius === "sm" ? "2px" : activeBorderRadius === "lg" ? "8px" : activeBorderRadius === "full" ? "9999px" : "4px",
+                      fontWeight: activeHook.appearance.fontWeight === "normal" ? "400" : activeHook.appearance.fontWeight === "medium" ? "500" : activeHook.appearance.fontWeight === "semibold" ? "600" : activeHook.appearance.fontWeight === "bold" ? "700" : "800",
                     }}
                   >
-                    <span className="truncate font-bold tracking-tight z-10">{c.name}</span>
+                    <span className="truncate tracking-tight z-10">{c.name}</span>
                     <div className="flex items-center gap-1.5 opacity-80 z-10 mt-0.5" style={{ fontSize: preview.fontSize - 1 }}>
                       <span className="font-medium">{c.time}</span>
                       {display.showType && <span className="opacity-70 truncate">• Retorno</span>}

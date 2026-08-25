@@ -126,8 +126,11 @@ export function ScheduleEventContent({
       {/* Linha 1: nome dominante */}
       <div className="flex items-start justify-between gap-1.5">
         <p
-          className="fc-event-patient-name min-w-0 font-extrabold leading-tight text-slate-900 dark:text-white"
-          style={{ fontFamily: "var(--font-display, Nunito, sans-serif)" }}
+          className="fc-event-patient-name min-w-0 leading-tight text-slate-900 dark:text-white"
+          style={{ 
+            fontFamily: "var(--font-display, Nunito, sans-serif)",
+            fontWeight: "var(--agenda-font-weight, 800)" 
+          }}
         >
           {title}
         </p>
