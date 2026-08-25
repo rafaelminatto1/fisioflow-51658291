@@ -42,7 +42,7 @@ app.get("/search", async (c) => {
     return c.json(
       {
         answer:
-          "FisioBrain ainda não está configurado. Crie a instância 'fisioflow-knowledge' no Cloudflare Dashboard > AI > AI Search e configure o binding AI_SEARCH.",
+          "FisioBrain ainda não está configurado. Crie a instância 'fisioflow-rag' no Cloudflare Dashboard > AI > AI Search e configure o binding AI_SEARCH.",
         sources: [],
         configured: false,
       },
