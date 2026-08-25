@@ -1,6 +1,6 @@
 import "@/styles/bundles/schedule.css";
-import { useCallback, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
 import { Button } from "@/components/ui/button";
@@ -23,11 +23,24 @@ const TAB_COMPONENTS: Record<TabValue, React.ComponentType<{ registerHandle: (h:
 };
 
 export default function ScheduleSettings() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [handle, setHandle] = useState<TabSaveHandle | null>(null);
 
   const activeTab = useMemo(() => resolveTab(searchParams.get("tab")), [searchParams]);
   const ActiveComponent = TAB_COMPONENTS[activeTab];
+
+  // Prevent accidental page close / reload when dirty
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (handle?.isDirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [handle?.isDirty]);
 
   const handleSelect = useCallback(
     (value: TabValue) => {
@@ -50,14 +63,26 @@ export default function ScheduleSettings() {
     [activeTab, handle, setSearchParams],
   );
 
+  const handleBack = useCallback(() => {
+    if (handle?.isDirty && !window.confirm("Descartar alterações não salvas?")) {
+      return;
+    }
+    handle?.discard();
+    navigate("/agenda");
+  }, [handle, navigate]);
+
   return (
     <PageLayout>
       <PageContainer className="max-w-6xl py-12">
         <div className="mb-12 flex items-center justify-between">
-          <Button asChild variant="outline" size="sm" className="rounded-full border-slate-300 dark:border-slate-700">
-            <Link to="/agenda" aria-label="Voltar para agenda">
-              <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
-            </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleBack}
+            className="rounded-full border-slate-300 dark:border-slate-700"
+            aria-label="Voltar para agenda"
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
         </div>
 

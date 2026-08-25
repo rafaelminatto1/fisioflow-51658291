@@ -347,23 +347,24 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
   // but we can discard it by replacing the state if the user cancels.
   const activeHook = useAgendaAppearancePersistence(activeView, { autoSave: false });
 
-  // Snapshot the raw state when the tab is first loaded
-  const baselineRef = useRef<string>(JSON.stringify(activeHook.raw));
+  // Snapshot the raw state when the tab is loaded or saved
+  const [baseline, setBaseline] = useState<string>(() => JSON.stringify(activeHook.raw));
   
-  const isDirty = JSON.stringify(activeHook.raw) !== baselineRef.current;
+  const isDirty = JSON.stringify(activeHook.raw) !== baseline;
 
   useRegisterTabHandle(registerHandle, {
     isDirty,
     isSaving: activeHook.isSyncing,
     lastSavedAt: activeHook.lastSyncedAt,
     save: () => {
-      baselineRef.current = JSON.stringify(activeHook.raw);
+      setBaseline(JSON.stringify(activeHook.raw));
       activeHook.save(); // triggers API put
       return Promise.resolve();
     },
     discard: () => {
-      const original = JSON.parse(baselineRef.current);
+      const original = JSON.parse(baseline);
       activeHook.replaceState(original);
+      setBaseline(JSON.stringify(original));
     },
   });
 
