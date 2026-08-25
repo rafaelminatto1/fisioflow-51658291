@@ -2,15 +2,13 @@
  * WikiSyncWorkflow — Sincroniza páginas Wiki do Neon → AI Search
  *
  * Cron: 02h BRT (05h UTC) diariamente
- * Lógica: cron busca páginas modificadas nas últimas 25h — ou faz carga completa
- *   se o índice estiver vazio (senão o acervo antigo nunca entraria); manual
- *   sempre faz carga completa
+ * Lógica: cron busca páginas modificadas nas últimas 25h; manual faz carga completa
  * Imediato: hook em routes/wiki.ts PUT dispara re-sync ao publicar
  */
 import { WorkflowEntrypoint, WorkflowStep, WorkflowEvent } from "cloudflare:workers";
 import type { Env } from "../types/env";
 import { neon } from "@neondatabase/serverless";
-import { deveCarregarTudo, serializeWikiPageForIndex } from "../lib/wikiIndexing";
+import { serializeWikiPageForIndex } from "../lib/wikiIndexing";
 
 export type WikiSyncParams = {
   triggerType: "cron" | "manual" | "publish";
@@ -34,22 +32,6 @@ export class WikiSyncWorkflow extends WorkflowEntrypoint<Env, WikiSyncParams> {
       return { synced: 0, skipped: 0 };
     }
 
-    // Ver deveCarregarTudo: o indice vazio promove o cron a carga completa.
-    const indiceVazio = await step.do("check-index-empty", async () => {
-      const items = this.env.AI_SEARCH?.items;
-      if (!items?.list) return false;
-      try {
-        const listing: any = await items.list({ per_page: 1 } as any);
-        const rows: any[] = listing?.result ?? listing?.items ?? [];
-        return rows.length === 0;
-      } catch (error) {
-        console.warn("[WikiSyncWorkflow] index probe failed, keeping incremental:", error);
-        return false;
-      }
-    });
-
-    const carregarTudo = deveCarregarTudo(syncType, indiceVazio);
-
     // 1. Buscar páginas a sincronizar
     const pages = (await step.do("fetch-wiki-pages", async (): Promise<any[]> => {
       const sql = neon(url);
@@ -63,8 +45,9 @@ export class WikiSyncWorkflow extends WorkflowEntrypoint<Env, WikiSyncParams> {
         return rows as any[];
       }
 
-      const rows = carregarTudo
-        ? await sql`
+      const rows =
+        syncType === "manual"
+          ? await sql`
           SELECT id, slug, title, content, html_content, category, tags, is_published
           FROM wiki_pages
           WHERE is_published = true

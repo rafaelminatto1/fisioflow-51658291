@@ -138,19 +138,3 @@ export async function syncWikiPagePatientIndex(env: Env, page: WikiIndexablePage
     env.AI_SEARCH_PATIENT,
   );
 }
-
-/**
- * Decide entre carga completa e janela incremental.
- *
- * O "cron + indice vazio" existe porque a janela de 25h pressupoe uma carga
- * inicial que nunca aconteceu: o acervo foi escrito antes do workflow existir,
- * entao nenhuma pagina caiu na janela e o indice ficou vazio indefinidamente —
- * com o FisioBrain devolvendo sources: [] em toda pergunta.
- */
-export function deveCarregarTudo(
-  syncType: "cron" | "manual" | "publish",
-  indiceVazio: boolean,
-): boolean {
-  if (syncType === "publish") return false;
-  return syncType === "manual" || indiceVazio;
-}
