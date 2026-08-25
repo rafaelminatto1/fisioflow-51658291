@@ -104,6 +104,7 @@ function ViewControls({
   onTheme,
   onBorderRadius,
   onBorderStyle,
+  onFontWeight,
   onApplyToAll,
   onResetView,
 }: {
@@ -120,7 +121,7 @@ function ViewControls({
   onApplyToAll: () => void;
   onResetView: () => void;
 }) {
-  const { appearance, hasOverrideForView } = useAgendaAppearancePersistence(view);
+  const { appearance, hasOverrideForView } = useAgendaAppearancePersistence(view, { autoSave: false });
   const cardSize = (appearance.cardSize ?? "medium") as CardSize;
   const heightScale = appearance.heightScale ?? 5;
   const fontScale = appearance.fontScale ?? 5;
