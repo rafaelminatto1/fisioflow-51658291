@@ -160,15 +160,15 @@ export function GlobalSearch({ className }: { className?: string } = {}) {
         tabIndex={-1}
         onClick={() => setOpen(true)}
         className={cn(
-          "flex items-center gap-2.5 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-all rounded-lg border border-border/60",
+          "flex items-center gap-2 px-2.5 h-7 text-[11px] text-muted-foreground hover:text-foreground bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-all rounded-lg border border-border/60",
           className
         )}
         aria-label="Buscar"
       >
-        <Search className="w-3.5 h-3.5" aria-hidden="true" />
+        <Search className="w-3 h-3" aria-hidden="true" />
         <span className="hidden md:inline-block font-medium">Buscar...</span>
-        <kbd aria-hidden="true" className="hidden md:inline-flex pointer-events-none h-4.5 select-none items-center gap-0.5 rounded border border-border/60 bg-card px-1.5 font-mono text-[9px] font-semibold text-muted-foreground">
-          <span className="text-[10px]">⌘</span>K
+        <kbd aria-hidden="true" className="hidden md:inline-flex pointer-events-none h-4 select-none items-center gap-0.5 rounded border border-border/60 bg-card px-1 font-mono text-[8px] font-semibold text-muted-foreground">
+          <span className="text-[9px]">⌘</span>K
         </kbd>
       </button>
 

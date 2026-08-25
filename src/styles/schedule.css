@@ -22,7 +22,7 @@
 /* 2. Altura de slots e header */
 :root {
   --agenda-slot-height: 12px; /* Compacto: 14h × 56 slots × 12px = 672px (7h–21h) */
-  --agenda-header-height: 42px;
+  --agenda-header-height: 26px;
   --agenda-grid-hour-line: hsl(var(--foreground) / 0.16);
   --agenda-grid-day-line: hsl(var(--border) / 0.65); /* Aumentado de 0.35 → 0.65 para maior visibilidade entre dias */
 }
@@ -64,18 +64,21 @@
   background: hsl(var(--muted)) !important;
   border-right: 1px solid var(--agenda-grid-day-line) !important;
   height: var(--agenda-header-height) !important;
+  padding: 0 !important;
+  vertical-align: middle !important;
 }
 
 .fc .fc-col-header-cell-cushion {
   font-family: var(--font-sans) !important;
-  font-size: 10px !important;
+  font-size: 9.5px !important;
   text-transform: uppercase !important;
-  letter-spacing: 0.1em !important;
+  letter-spacing: 0.08em !important;
   font-weight: 800 !important;
   /* a11y: --muted-foreground em 10px não batia 4.5:1; --foreground passa e
      mantém o header legível (cabeçalhos de dia devem ser bem lidos). */
   color: hsl(var(--foreground)) !important;
-  padding: 8px 4px !important;
+  padding: 3px 2px !important;
+  display: inline-block !important;
 }
 
 /* Header do dia de hoje recebe o azul primário */

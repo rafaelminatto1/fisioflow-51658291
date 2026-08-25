@@ -81,9 +81,9 @@ export function RecurringManager() {
       <SheetTrigger asChild>
         <Button
           variant="outline"
-          className="h-9 px-4 gap-2 border-indigo-500/30 text-indigo-600 hover:bg-indigo-500/10 rounded-lg font-bold text-[11px] uppercase tracking-widest ml-1 shadow-sm transition-all"
+          className="h-7 px-2.5 gap-1.5 border-indigo-500/30 text-indigo-600 hover:bg-indigo-500/10 rounded-lg font-bold text-[10px] uppercase tracking-widest ml-0.5 shadow-xs transition-all"
         >
-          <Repeat className="w-3.5 h-3.5" />
+          <Repeat className="w-3 h-3" />
           Pacotes
         </Button>
       </SheetTrigger>
