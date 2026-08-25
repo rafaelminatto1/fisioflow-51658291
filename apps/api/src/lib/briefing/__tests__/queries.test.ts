@@ -16,7 +16,8 @@ describe("gatherBriefingData", () => {
     expect(raw.appointmentsToday[0]).toMatchObject({ id: "1", status: "agendado", patientId: "p1" });
     expect(raw.noShowsYesterday).toBe(3);
     expect(raw.inactivePatients).toBe(7);
-    // all queries scoped to org
-    for (const call of sql.mock.calls) expect(call[1]).toEqual(["org-1"]);
+    // all queries scoped to org — o org e sempre $1; consultas podem ter outros
+    // parametros depois dele (a de inativos passa os status de acompanhamento).
+    for (const call of sql.mock.calls) expect(call[1][0]).toBe("org-1");
   });
 });

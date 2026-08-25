@@ -458,7 +458,9 @@ app.post("/:id/finalize", requireAuth, async (c) => {
           orgId: user.organizationId,
         },
       }).catch((err) => {
-        console.warn("[sessions/finalize] Could not start SessionSummaryWorkflow:", err?.message);
+        // error, nao warn, e com o erro inteiro: err?.message sozinho descarta o
+        // stack e some no volume de log deste caminho (11k sessoes em 90 dias).
+        console.error("[sessions/finalize] SessionSummaryWorkflow nao iniciou:", err);
       });
     }
 
