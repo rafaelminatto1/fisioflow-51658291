@@ -147,6 +147,7 @@ export function useAgendaAppearance(view: AgendaView) {
       }),
     resetView: () => save({ ...state, [view]: {} }),
     resetAll: () => save({ global: DEFAULT_GLOBAL, day: {}, week: {}, month: {} }),
+    replaceState: (newState: AgendaAppearanceState) => save(newState),
     hasOverrideForView: !!state[view] && Object.keys(state[view] || {}).length > 0,
   };
 }

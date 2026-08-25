@@ -144,8 +144,13 @@ async function putAppearance(state: AgendaAppearanceState): Promise<PutAppearanc
  *
  * Extends `useAgendaAppearance` with cloud persistence.
  */
+export interface AgendaAppearancePersistenceOptions {
+  autoSave?: boolean;
+}
+
 export function useAgendaAppearancePersistence(
   view: AgendaView = "day",
+  options: AgendaAppearancePersistenceOptions = { autoSave: true },
 ): UseAgendaAppearancePersistenceResult {
   const queryClient = useQueryClient();
   const baseHook = useAgendaAppearance(view);
@@ -283,7 +288,7 @@ export function useAgendaAppearancePersistence(
   const setCardSize = useCallback(
     (cardSize: Parameters<UseAgendaAppearanceResult["setCardSize"]>[0]) => {
       baseHook.setCardSize(cardSize);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -291,7 +296,7 @@ export function useAgendaAppearancePersistence(
   const setHeightScale = useCallback(
     (scale: number) => {
       baseHook.setHeightScale(scale);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -299,7 +304,7 @@ export function useAgendaAppearancePersistence(
   const setFontScale = useCallback(
     (scale: number) => {
       baseHook.setFontScale(scale);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -307,7 +312,7 @@ export function useAgendaAppearancePersistence(
   const setOpacity = useCallback(
     (value: number) => {
       baseHook.setOpacity(value);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -315,7 +320,7 @@ export function useAgendaAppearancePersistence(
   const setTimeFontScale = useCallback(
     (scale: number) => {
       baseHook.setTimeFontScale?.(scale);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -323,7 +328,7 @@ export function useAgendaAppearancePersistence(
   const setTypeFontScale = useCallback(
     (scale: number) => {
       baseHook.setTypeFontScale?.(scale);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -331,7 +336,7 @@ export function useAgendaAppearancePersistence(
   const setPaddingScale = useCallback(
     (scale: number) => {
       baseHook.setPaddingScale?.(scale);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -339,7 +344,7 @@ export function useAgendaAppearancePersistence(
   const setColorTheme = useCallback(
     (theme: any) => {
       baseHook.setColorTheme?.(theme);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -347,7 +352,7 @@ export function useAgendaAppearancePersistence(
   const setBorderRadius = useCallback(
     (radius: any) => {
       baseHook.setBorderRadius?.(radius);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -355,7 +360,23 @@ export function useAgendaAppearancePersistence(
   const setBorderStyle = useCallback(
     (style: any) => {
       baseHook.setBorderStyle?.(style);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
+    },
+    [baseHook, debouncedSave],
+  );
+
+  const setFontWeight = useCallback(
+    (weight: any) => {
+      baseHook.setFontWeight?.(weight);
+      if (options.autoSave) debouncedSave();
+    },
+    [baseHook, debouncedSave],
+  );
+
+  const replaceState = useCallback(
+    (newState: any) => {
+      baseHook.replaceState?.(newState);
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -367,7 +388,7 @@ export function useAgendaAppearancePersistence(
   const setAll = useCallback(
     (next: Partial<AgendaViewAppearance>) => {
       baseHook.setAll(next);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -375,25 +396,25 @@ export function useAgendaAppearancePersistence(
   const applyToAllViews = useCallback(
     (values: Partial<AgendaViewAppearance>) => {
       baseHook.applyToAllViews(values);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
 
   const resetView = useCallback(() => {
     baseHook.resetView();
-    debouncedSave();
+    if (options.autoSave) debouncedSave();
   }, [baseHook, debouncedSave]);
 
   const resetAll = useCallback(() => {
     baseHook.resetAll();
-    debouncedSave();
+    if (options.autoSave) debouncedSave();
   }, [baseHook, debouncedSave]);
 
   const setDisplay = useCallback(
     (patch: Parameters<UseAgendaAppearanceResult["setDisplay"]>[0]) => {
       baseHook.setDisplay(patch);
-      debouncedSave();
+      if (options.autoSave) debouncedSave();
     },
     [baseHook, debouncedSave],
   );
@@ -421,6 +442,8 @@ export function useAgendaAppearancePersistence(
     setColorTheme,
     setBorderRadius,
     setBorderStyle,
+    setFontWeight,
+    replaceState,
     save,
     setAll,
     applyToAllViews,

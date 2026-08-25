@@ -4,11 +4,31 @@ import {
   History as HistoryIcon,
   Share2 as ShareIcon,
   Edit as EditIcon,
+  FileText,
+  Activity,
+  BookOpen,
+  Folder,
+  Zap,
+  Target,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WikiPageViewerBlock } from "@/components/wiki/WikiPageViewerBlock";
 import type { WikiComment, WikiPage, WikiPageVersion } from "@/types/wiki";
+
+function renderIcon(icon: string) {
+  const isEmoji = /\p{Extended_Pictographic}/u.test(icon);
+  if (isEmoji) return icon;
+
+  switch (icon) {
+    case "Activity": return <Activity className="h-8 w-8 text-primary" />;
+    case "BookOpen": return <BookOpen className="h-8 w-8 text-primary" />;
+    case "Folder": return <Folder className="h-8 w-8 text-primary" />;
+    case "Zap": return <Zap className="h-8 w-8 text-primary" />;
+    case "Target": return <Target className="h-8 w-8 text-primary" />;
+    default: return <FileText className="h-8 w-8 text-primary" />;
+  }
+}
 
 type BlockTextSelection = {
   text: string;
@@ -73,7 +93,7 @@ export function WikiPageViewerContent({
           <div className="flex items-center gap-4">
             {page.icon && (
               <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center text-4xl shadow-sm">
-                {page.icon}
+                {renderIcon(page.icon)}
               </div>
             )}
             <div>

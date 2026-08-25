@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useMemo } from "react";
 import { SlidersHorizontal, RotateCcw, Globe, Check, Calendar, Layout, Maximize2, Minimize2, Palette, Settings2, MonitorSmartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -339,22 +339,37 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
     applyToAllViews,
     resetAll,
     isSyncing,
-    lastSyncedAt,
-    display,
-    setDisplay,
   } = useAgendaAppearancePersistence("week");
 
-  const activeHook = useAgendaAppearancePersistence(activeView);
+  // Disable autoSave so changes don't persist to backend immediately.
+  // The local storage WILL still update (powering live preview and affecting the main agenda temporarily),
+  // but we can discard it by replacing the state if the user cancels.
+  const activeHook = useAgendaAppearancePersistence(activeView, { autoSave: false });
+
+  // Snapshot the raw state when the tab is first loaded
+  const baselineRef = useRef<string>(JSON.stringify(activeHook.raw));
+  
+  const isDirty = JSON.stringify(activeHook.raw) !== baselineRef.current;
 
   useRegisterTabHandle(registerHandle, {
-    isDirty: false,
-    isSaving: isSyncing,
-    lastSavedAt: lastSyncedAt,
-    save: () => {},
-    discard: () => {},
+    isDirty,
+    isSaving: activeHook.isSyncing,
+    lastSavedAt: activeHook.lastSyncedAt,
+    save: () => {
+      baselineRef.current = JSON.stringify(activeHook.raw);
+      activeHook.save(); // triggers API put
+      return Promise.resolve();
+    },
+    discard: () => {
+      const original = JSON.parse(baselineRef.current);
+      activeHook.replaceState(original);
+    },
   });
 
-  const heightScale = weekAppearance.heightScale ?? 5;
+  const display = activeHook.display;
+  const setDisplay = activeHook.setDisplay;
+
+  const heightScale = activeHook.appearance.heightScale ?? 5;
 
   const handleAutoAdjust = (checked: boolean) => {
     setAutoAdjust(checked);
@@ -413,7 +428,7 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
       description="Personalize o visual, a densidade e o comportamento dos cards na sua agenda."
       action={
         <div className="flex items-center gap-4">
-          <SaveIndicator isSaving={isSyncing} lastSavedAt={lastSyncedAt} />
+          <SaveIndicator isSaving={activeHook.isSyncing} lastSavedAt={activeHook.lastSyncedAt} />
           <Button variant="outline" size="sm" onClick={handleReset} className="text-xs">
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Restaurar Padrões
