@@ -77,6 +77,7 @@ app.post("/", requireAuth, async (c) => {
   try {
     // 1. Recuperação na instância isolada do paciente (somente busca, sem geração).
     const retrieval = await searchAiSearchOn(c.env.AI_SEARCH_PATIENT, {
+      organizationId: c.get("user").organizationId,
       query,
       maxNumResults: 6,
       matchThreshold: ASK_MATCH_THRESHOLD,

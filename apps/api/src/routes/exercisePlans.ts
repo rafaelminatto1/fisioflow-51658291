@@ -281,6 +281,7 @@ app.post("/:id/generate-hep", requireAuth, async (c) => {
   if (diagnosis && c.env.AI_SEARCH) {
     try {
       const searchRes = await searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "You are a physiotherapy evidence search assistant." },
           { role: "user", content: `exercises and protocols for: ${diagnosis}` },

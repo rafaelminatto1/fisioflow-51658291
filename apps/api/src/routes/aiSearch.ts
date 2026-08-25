@@ -37,6 +37,7 @@ aiSearchApp.post("/", requireAuth, async (c) => {
   try {
     if (c.env.AI_SEARCH) {
       const answer = await chatAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           {
             role: "system",
@@ -104,6 +105,7 @@ aiSearchApp.post("/ask", requireAuth, async (c) => {
   try {
     // Recuperação no AI Search (instância interna) — somente busca.
     const retrieval = await searchAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       query,
       maxNumResults: 8,
       matchThreshold: threshold,
@@ -179,6 +181,7 @@ aiSearchApp.post("/suggest", requireAuth, async (c) => {
 
   try {
     const { sources } = await searchAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       query: text.slice(-1500),
       maxNumResults: 5,
       matchThreshold: ASK_MATCH_THRESHOLD,
@@ -498,6 +501,7 @@ aiSearchApp.get("/exercises", requireAuth, async (c) => {
 
   try {
     const { sources } = await searchAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       messages: [
         {
           role: "system",
@@ -538,6 +542,7 @@ aiSearchApp.get("/recommend", requireAuth, async (c) => {
     // Busca Wiki e Exercícios em paralelo no AI Search
     const [wikiRes, exerciseRes] = await Promise.all([
       searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "Find clinical protocols and guides for this condition." },
           { role: "user", content: condition },
@@ -546,6 +551,7 @@ aiSearchApp.get("/recommend", requireAuth, async (c) => {
         filters: { source: "wiki" },
       }),
       searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "Find relevant therapeutic exercises for this condition." },
           { role: "user", content: condition },
@@ -622,6 +628,7 @@ aiSearchApp.get("/unified", requireAuth, async (c) => {
     // Buscar no AI Search e Neon
     const [aiSearchRes, patientMatches] = await Promise.all([
       searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "You are a clinical unified search assistant." },
           { role: "user", content: query },
@@ -702,6 +709,7 @@ aiSearchApp.get("/education", async (c) => {
     const query = `dicas de saúde e orientações para ${patient.condition} ${patient.diagnosis}`;
 
     const wikiRes = await searchAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       messages: [
         { role: "system", content: "Find clinical guides and advice for patients." },
         { role: "user", content: query },

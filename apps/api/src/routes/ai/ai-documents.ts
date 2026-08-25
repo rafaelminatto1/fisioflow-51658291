@@ -269,6 +269,7 @@ app.post("/document/chat", async (c) => {
 
     // 1. Buscar chunks relevantes no AI Search com filtro de documentId
     const searchRes = await searchAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       messages: [
         { role: "system", content: "You are a helpful assistant analyzing clinical documents." },
         { role: "user", content: message },

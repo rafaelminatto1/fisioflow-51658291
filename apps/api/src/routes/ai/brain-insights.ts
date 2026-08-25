@@ -47,6 +47,7 @@ app.get("/:patientId", requireAuth, async (c) => {
     if (c.env.AI_SEARCH) {
       try {
         const searchResult = await searchAiSearch(c.env, {
+          organizationId: c.get("user").organizationId,
           messages: [
             {
               role: "user",

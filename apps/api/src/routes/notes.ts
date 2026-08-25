@@ -314,6 +314,7 @@ app.get("/semantic-search", requireAuth, async (c) => {
   if (!c.env.AI_SEARCH) return c.json({ data: [], unavailable: true });
   try {
     const { sources } = await searchAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       query: query.slice(0, 500),
       maxNumResults: 12,
       // `folder` é um filtro nativo do AI Search para documentos armazenados

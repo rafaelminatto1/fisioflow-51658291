@@ -21,6 +21,17 @@ export type AiSearchSource = {
 };
 
 type SearchParams = {
+  /**
+   * Org do solicitante. Obrigatorio de proposito: o indice AI Search e unico e
+   * compartilhado por todas as clinicas, e filtro por metadata customizada e
+   * ignorado em silencio em instancias builtin (testado: mandar
+   * filters.organizationId de outra org devolve os mesmos resultados, sem erro).
+   * Entao o isolamento so existe se for aplicado aqui, no Worker. Deixar o campo
+   * obrigatorio faz o compilador apontar qualquer chamada que esqueca — um ponto
+   * esquecido seria o furo inteiro. Passe null apenas para busca deliberadamente
+   * global, e nesse caso so conteudo sem org e devolvido.
+   */
+  organizationId: string | null;
   query?: string;
   messages?: AiSearchMessage[];
   maxNumResults?: number;
@@ -31,6 +42,24 @@ type SearchParams = {
   rerank?: boolean;
   rewrite?: boolean;
 };
+
+/**
+ * Descarta fontes de outra organizacao.
+ *
+ * Conteudo sem organizationId no metadata (exercicios, protocolos e as paginas
+ * de catalogo global) e compartilhado e permanece visivel. Divergencia falha
+ * fechada: na duvida, some.
+ */
+export function filtrarFontesPorOrg(
+  sources: AiSearchSource[],
+  organizationId: string | null,
+): AiSearchSource[] {
+  return sources.filter((source) => {
+    const dona = source.metadata?.organizationId;
+    if (dona === undefined || dona === null || dona === "") return true;
+    return String(dona) === organizationId;
+  });
+}
 
 export function buildAiSearchRequest(params: SearchParams): Record<string, unknown> {
   const request: Record<string, unknown> = params.query
@@ -68,7 +97,10 @@ export async function searchAiSearchOn(
   }
 
   const raw = await binding.search(buildAiSearchRequest(params));
-  return { raw, sources: normalizeAiSearchSources(raw) };
+  return {
+    raw,
+    sources: filtrarFontesPorOrg(normalizeAiSearchSources(raw), params.organizationId),
+  };
 }
 
 export async function searchAiSearch(
@@ -88,6 +120,7 @@ export async function chatAiSearchOn(
   raw: any;
   answer: string;
   sources: AiSearchSource[];
+  fontesDeOutraOrg: number;
 }> {
   if (!binding) {
     throw new Error("AI Search nao configurado");
@@ -104,10 +137,18 @@ export async function chatAiSearchOn(
       ? await binding.chatCompletions(request)
       : await binding.search(request);
 
+  // Aqui quem redige a resposta e o proprio servico, a partir dos chunks que ele
+  // recuperou. Filtrar as fontes depois nao desfaz isso: se um chunk de outra
+  // clinica entrou na geracao, o texto ja pode carregar o conteudo. Por isso
+  // contamos o que foi removido e deixamos o chamador descartar a resposta.
+  const todas = normalizeAiSearchSources(raw);
+  const permitidas = filtrarFontesPorOrg(todas, params.organizationId);
+
   return {
     raw,
     answer: extractAiSearchAnswer(raw),
-    sources: normalizeAiSearchSources(raw),
+    sources: permitidas,
+    fontesDeOutraOrg: todas.length - permitidas.length,
   };
 }
 
@@ -118,6 +159,7 @@ export async function chatAiSearch(
   raw: any;
   answer: string;
   sources: AiSearchSource[];
+  fontesDeOutraOrg: number;
 }> {
   return chatAiSearchOn(env.AI_SEARCH, params);
 }

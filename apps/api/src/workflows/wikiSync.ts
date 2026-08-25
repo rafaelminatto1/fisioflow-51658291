@@ -7,7 +7,7 @@
  */
 import { WorkflowEntrypoint, WorkflowStep, WorkflowEvent } from "cloudflare:workers";
 import type { Env } from "../types/env";
-import { neon } from "@neondatabase/serverless";
+import { createPool } from "../lib/db";
 import { serializeWikiPageForIndex } from "../lib/wikiIndexing";
 
 export type WikiSyncParams = {
@@ -26,43 +26,38 @@ export class WikiSyncWorkflow extends WorkflowEntrypoint<Env, WikiSyncParams> {
       return { synced: 0, skipped: 0 };
     }
 
-    const url = this.env.NEON_URL || this.env.HYPERDRIVE?.connectionString;
-    if (!url) {
-      console.warn("[WikiSyncWorkflow] Database URL not configured, skipping.");
-      return { synced: 0, skipped: 0 };
-    }
-
     // 1. Buscar páginas a sincronizar
     const pages = (await step.do("fetch-wiki-pages", async (): Promise<any[]> => {
-      const sql = neon(url);
+      // Hyperdrive expoe um endereco de proxy que so o driver TCP entende. O
+      // neon() e HTTP e nao resolve esse host: toda execucao agendada morria com
+      // 530/1016 antes de ler uma linha. createPool escolhe o driver certo.
+      const pool = createPool(this.env);
+      const COLUNAS = "id, slug, title, content, html_content, category, tags, is_published";
+
       if (syncType === "publish" && wikiPageId) {
-        const rows = await sql`
-          SELECT id, slug, title, content, html_content, category, tags, is_published
-          FROM wiki_pages
-          WHERE id = ${wikiPageId}
-            AND is_published = true
-        `;
-        return rows as any[];
+        const res = await pool.query(
+          `SELECT ${COLUNAS} FROM wiki_pages WHERE id = $1 AND is_published = true`,
+          [wikiPageId],
+        );
+        return res.rows;
       }
 
-      const rows =
+      const res =
         syncType === "manual"
-          ? await sql`
-          SELECT id, slug, title, content, html_content, category, tags, is_published
-          FROM wiki_pages
-          WHERE is_published = true
-          ORDER BY updated_at DESC
-          LIMIT 200
-        `
-          : await sql`
-          SELECT id, slug, title, content, html_content, category, tags, is_published
-          FROM wiki_pages
-          WHERE is_published = true
-            AND updated_at >= now() - INTERVAL '25 hours'
-          ORDER BY updated_at DESC
-          LIMIT 200
-        `;
-      return rows as any[];
+          ? await pool.query(
+              `SELECT ${COLUNAS} FROM wiki_pages
+               WHERE is_published = true
+               ORDER BY updated_at DESC
+               LIMIT 200`,
+            )
+          : await pool.query(
+              `SELECT ${COLUNAS} FROM wiki_pages
+               WHERE is_published = true
+                 AND updated_at >= now() - INTERVAL '25 hours'
+               ORDER BY updated_at DESC
+               LIMIT 200`,
+            );
+      return res.rows;
     })) as any[];
 
     if (!pages || !pages.length) {
