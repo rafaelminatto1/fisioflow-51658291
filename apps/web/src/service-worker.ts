@@ -39,7 +39,9 @@ function isCacheableAssetResponse(request: Request, response: Response): boolean
 }
 
 // Precaching automático de todos os assets do build (injetado pelo Vite PWA)
-precacheAndRoute(self.__WB_MANIFEST);
+const MANIFESTO_DO_BUILD = self.__WB_MANIFEST;
+
+precacheAndRoute(MANIFESTO_DO_BUILD);
 
 // ============================================================================
 // SHELL FALLBACK — toda navegação SPA tenta a rede; se falhar, serve o
@@ -132,24 +134,42 @@ registerRoute(
 // VERSIONAMENTO — detecta nova versão e limpa caches antigos via Service Worker.
 // Garante que após um deploy, os usuários não ficam com assets stale.
 // ============================================================================
+/**
+ * Revisao deste build.
+ *
+ * Vinha de /manifest.json, que nao tem campo version nem build e sai identico
+ * byte a byte entre builds: `current` caia no fallback do pathname, constante
+ * para sempre, e `prev !== current` nunca era verdadeiro. A limpeza pos-deploy
+ * jamais rodou. O usuario ficava com index.html e o chunk de entrada antigos no
+ * precache enquanto os chunks preguicosos vinham novos da rede — grafo de
+ * modulos inconsistente, e a app quebrava com "Cannot access 'x' before
+ * initialization".
+ *
+ * __WB_MANIFEST e substituido em tempo de build pela lista de arquivos
+ * precacheados, com hash na URL. Muda a cada build por construcao, e nao tem
+ * como cair num fallback silencioso.
+ */
+function revisaoDoBuild(): string {
+  const entradas = (MANIFESTO_DO_BUILD ?? []) as Array<{ url: string; revision?: string | null }>;
+  if (entradas.length === 0) return "sem-manifesto";
+  const assinatura = entradas
+    .map((e) => `${e.url}@${e.revision ?? ""}`)
+    .sort()
+    .join("|");
+  let h = 5381;
+  for (let i = 0; i < assinatura.length; i += 1) {
+    h = ((h << 5) + h + assinatura.charCodeAt(i)) | 0;
+  }
+  return `b${(h >>> 0).toString(36)}`;
+}
+
 async function clearOldVersionCaches(): Promise<void> {
   try {
     const cache = await caches.open(APP_VERSION_CACHE);
     // Cache API exposes match(), not get() — using get() threw
     // "TypeError: e.get is not a function", silently disabling deploy cleanup.
     const stored = await cache.match("__app_manifest_revision__");
-    // Busca a versão atual do manifest.webmanifest (gerado pelo Vite com hash)
-    let current = "unknown";
-    try {
-      const resp = await fetch("/manifest.json", { cache: "no-store" });
-      if (resp.ok) {
-        const json = await resp.json();
-        current = json.version || json.build || new URL(resp.url).pathname;
-      }
-    } catch { /* fallback abaixo */ }
-    if (current === "unknown") {
-      current = Date.now().toString(); // Força limpeza se não conseguiu ler
-    }
+    const current = revisaoDoBuild();
     if (stored) {
       const prev = await stored.text();
       if (prev && prev !== current) {
