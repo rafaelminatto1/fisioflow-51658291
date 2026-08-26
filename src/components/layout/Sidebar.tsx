@@ -176,7 +176,7 @@ const biomecanicaSubmenu = [
 const inteligenciaMenuItems = [
   {
     icon: Brain,
-    label: 'Central de IA & Inteligência',
+    label: 'Central de IA',
     href: '/inteligencia',
     badge: 'AI',
   },
