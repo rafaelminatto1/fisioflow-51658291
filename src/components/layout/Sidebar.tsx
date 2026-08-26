@@ -44,6 +44,7 @@ import {
   Calculator,
   Clock,
   TrendingUp,
+  type LucideIcon,
 } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useAuth } from '@/contexts/AuthContext';
@@ -67,8 +68,8 @@ const GamificationMiniProfile = ({ collapsed }: { collapsed: boolean }) => {
 
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center py-4 gap-1 group cursor-help transition-all duration-300">
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-white font-black text-xs shadow-premium-sm group-hover:shadow-premium-md group-hover:scale-110 transition-all duration-500">
+      <div className="flex flex-col items-center py-2 gap-1 group cursor-help transition-all">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-white font-bold text-[10px] shadow-sm">
           L{currentLevel}
         </div>
       </div>
@@ -76,39 +77,38 @@ const GamificationMiniProfile = ({ collapsed }: { collapsed: boolean }) => {
   }
 
   return (
-    <div className="mx-3 my-4 p-4 rounded-[1.5rem] bg-card border border-border shadow-sm hover:shadow-md transition-all duration-500 relative overflow-hidden group">
-      <div className="absolute -right-4 -top-4 w-16 h-16 bg-yellow-400/5 rounded-full blur-2xl group-hover:bg-yellow-400/10 transition-colors" />
-      <div className="flex items-center justify-between mb-3 relative z-10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-yellow-500/20 group-hover:scale-110 transition-transform duration-500">
-            <Trophy className="w-4.5 h-4.5" />
+    <div className="mx-2 mb-2 p-2.5 rounded-xl bg-card border border-border shadow-sm relative overflow-hidden group">
+      <div className="flex items-center justify-between mb-2 relative z-10">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-white shadow-sm">
+            <Trophy className="w-3.5 h-3.5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-[0.1em]">
+            <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">
               Nível
             </span>
-            <span className="text-sm font-black text-slate-900 dark:text-white leading-none">
+            <span className="text-xs font-bold text-foreground leading-none">
               {currentLevel}
             </span>
           </div>
         </div>
         <div className="flex flex-col items-end">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-[0.1em]">
+          <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">
             XP
           </span>
-          <span className="text-[10px] font-black text-slate-700 dark:text-slate-300">
+          <span className="text-[10px] font-bold text-foreground/80">
             {currentXp}/{xpPerLevel}
           </span>
         </div>
       </div>
       <div className="relative z-10">
-        <Progress value={progressPercentage} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
+        <Progress value={progressPercentage} className="h-1 bg-muted" />
       </div>
     </div>
   );
 };
 
-// ORDEM FLUXO CLÍNICO 2026
+// ORDEM FLUXO CLÍNICO 2026 - Title Case Unificado
 const mainMenuItems = [
   {
     icon: LayoutDashboard,
@@ -117,7 +117,7 @@ const mainMenuItems = [
   },
   {
     icon: Calendar,
-    label: 'AGENDA',
+    label: 'Agenda',
     href: APP_ROUTES.AGENDA,
   },
   { icon: Users, label: 'Pacientes', href: APP_ROUTES.PATIENTS },
@@ -147,7 +147,7 @@ const clinicaMenuItems = [
 const clinicaMaisSubmenu = [
   { icon: Target, label: 'Protocolos', href: '/protocols' },
   { icon: FlaskConical, label: 'Testes Clínicos', href: '/clinical-tests' },
-  { icon: ClipboardList, label: 'Avaliações', href: '/templates' },
+  { icon: ClipboardList, label: 'Modelos de Avaliação', href: '/templates' },
 ];
 
 const biomecanicaSubmenu = [
@@ -252,10 +252,10 @@ const SidebarSection = ({
   collapsed: boolean;
   children: React.ReactNode;
 }) => (
-  <div className="space-y-1">
+  <div className="space-y-0.5">
     {!collapsed && (
-      <div className="px-4 pt-2 pb-1 first:pt-0">
-        <span className="text-[10px] font-black text-muted-foreground/40 uppercase tracking-[0.2em]">
+      <div className="px-2.5 pt-2.5 pb-1 first:pt-0">
+        <span className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">
           {label}
         </span>
       </div>
@@ -286,7 +286,6 @@ export function Sidebar() {
     sidebarProfile?.role === 'recepcionista' ||
     (Array.isArray((sidebarProfile as any)?.roles) &&
       (sidebarProfile as any).roles.includes('recepcionista'));
-  // CRM/WhatsApp: admin + recepcionista (fisio/estagiário não veem).
   const canSeeCrm = isAdmin || isRecepcionista;
 
   const { preloadRoute } = useNavPreload();
@@ -343,42 +342,41 @@ export function Sidebar() {
 
     if (item.children) {
       return (
-        <div>
+        <div key={item.href} className="space-y-0.5">
           <Link
-            key={item.href}
             to={item.href}
             onMouseEnter={() => preloadRoute(item.href)}
             className={cn(
-              'group relative flex items-center gap-3 overflow-hidden rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5',
+              'group relative flex items-center gap-2.5 overflow-hidden rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              collapsed ? 'justify-center h-9 px-2' : 'h-8 px-2.5',
               isActive
-                ? 'bg-primary/10 text-primary font-extrabold'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                ? 'bg-primary/10 text-primary font-semibold'
+                : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
             )}
           >
             <div className="relative flex-shrink-0">
               <Icon
                 className={cn(
-                  'h-[18px] w-[18px] transition-colors duration-150',
-                  isActive ? 'text-primary' : 'group-hover:text-primary'
+                  'h-4 w-4 transition-colors duration-150',
+                  isActive ? 'text-primary' : 'group-hover:text-foreground'
                 )}
               />
               {collapsed && unread > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center leading-none shadow-sm">
+                <span className="absolute -right-1.5 -top-1.5 min-w-[14px] h-3.5 px-0.5 rounded-full bg-red-600 text-white text-[8px] font-bold flex items-center justify-center leading-none">
                   {unreadLabel}
                 </span>
               )}
             </div>
             {!collapsed && (
-              <div className="flex items-center justify-between flex-1">
-                <span className="text-xs font-bold tracking-[0.035em]">{item.label}</span>
+              <div className="flex items-center justify-between flex-1 min-w-0">
+                <span className="text-[13px] truncate">{item.label}</span>
                 {unread > 0 ? (
-                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center leading-none shadow-sm">
+                  <span className="min-w-[18px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
                     {unreadLabel}
                   </span>
                 ) : (
                   item.badge && (
-                    <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-4 px-1.5 font-black uppercase">
+                    <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-3.5 px-1 font-bold uppercase">
                       {item.badge}
                     </Badge>
                   )
@@ -386,33 +384,37 @@ export function Sidebar() {
               </div>
             )}
             {isActive && (
-              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 bg-primary rounded-r-full" />
+              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary rounded-r-full" />
             )}
           </Link>
-          {item.children?.map((child: any) => {
-            const ChildIcon = child.icon;
-            const isChildActive = location.pathname === child.href;
-            return (
-              <Link
-                key={child.href}
-                to={child.href}
-                state={
-                  child.href === '/notes'
-                    ? { returnTo: `${location.pathname}${location.search}` }
-                    : undefined
-                }
-                className={cn(
-                  'flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors',
-                  isChildActive
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                )}
-              >
-                <ChildIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                {child.label}
-              </Link>
-            );
-          })}
+          {!collapsed && (
+            <div className="border-l border-border/60 pl-2 ml-4 my-1 space-y-0.5">
+              {item.children?.map((child: any) => {
+                const ChildIcon = child.icon;
+                const isChildActive = location.pathname === child.href;
+                return (
+                  <Link
+                    key={child.href}
+                    to={child.href}
+                    state={
+                      child.href === '/notes'
+                        ? { returnTo: `${location.pathname}${location.search}` }
+                        : undefined
+                    }
+                    className={cn(
+                      'flex items-center gap-2 px-2 py-1 rounded-md text-[12px] transition-colors',
+                      isChildActive
+                        ? 'bg-primary/10 text-primary font-medium'
+                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                    )}
+                  >
+                    <ChildIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                    <span className="truncate">{child.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
       );
     }
@@ -423,36 +425,36 @@ export function Sidebar() {
         to={item.href}
         onMouseEnter={() => preloadRoute(item.href)}
         className={cn(
-          'group relative flex items-center gap-3 overflow-hidden rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-          collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5',
+          'group relative flex items-center gap-2.5 overflow-hidden rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          collapsed ? 'justify-center h-9 px-2' : 'h-8 px-2.5',
           isActive
-            ? 'bg-primary/10 text-primary font-extrabold'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            ? 'bg-primary/10 text-primary font-semibold'
+            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
         )}
       >
         <div className="relative flex-shrink-0">
           <Icon
             className={cn(
-              'h-[18px] w-[18px] transition-colors duration-150',
-              isActive ? 'text-primary' : 'group-hover:text-primary'
+              'h-4 w-4 transition-colors duration-150',
+              isActive ? 'text-primary' : 'group-hover:text-foreground'
             )}
           />
           {collapsed && unread > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center leading-none shadow-sm">
+            <span className="absolute -right-1.5 -top-1.5 min-w-[14px] h-3.5 px-0.5 rounded-full bg-red-600 text-white text-[8px] font-bold flex items-center justify-center leading-none">
               {unreadLabel}
             </span>
           )}
         </div>
         {!collapsed && (
-          <div className="flex items-center justify-between flex-1">
-            <span className="text-xs font-bold tracking-[0.035em]">{item.label}</span>
+          <div className="flex items-center justify-between flex-1 min-w-0">
+            <span className="text-[13px] truncate">{item.label}</span>
             {unread > 0 ? (
-              <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center leading-none shadow-sm">
+              <span className="min-w-[18px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
                 {unreadLabel}
               </span>
             ) : (
               item.badge && (
-                <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-4 px-1.5 font-black uppercase">
+                <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-3.5 px-1 font-bold uppercase">
                   {item.badge}
                 </Badge>
               )
@@ -460,9 +462,82 @@ export function Sidebar() {
           </div>
         )}
         {isActive && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 bg-primary rounded-r-full" />
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary rounded-r-full" />
         )}
       </Link>
+    );
+  };
+
+  const renderCollapsibleGroup = ({
+    label,
+    icon: Icon,
+    isOpen,
+    onOpenChange,
+    isActive,
+    items,
+  }: {
+    label: string;
+    icon: LucideIcon;
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    isActive: boolean;
+    items: { icon: LucideIcon; label: string; href: string }[];
+  }) => {
+    return (
+      <Collapsible open={isOpen || isActive} onOpenChange={onOpenChange}>
+        <CollapsibleTrigger asChild>
+          <button
+            className={cn(
+              'group relative flex items-center justify-between w-full h-8 px-2.5 rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              collapsed ? 'justify-center' : '',
+              isActive
+                ? 'text-foreground font-semibold bg-muted/40'
+                : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+            )}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : '')} />
+              {!collapsed && (
+                <span className="text-[13px] truncate">{label}</span>
+              )}
+            </div>
+            {!collapsed && (
+              <ChevronDown
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-200',
+                  (isOpen || isActive) && 'rotate-180'
+                )}
+              />
+            )}
+          </button>
+        </CollapsibleTrigger>
+        {!collapsed && (
+          <CollapsibleContent className="border-l border-border/60 pl-2 ml-4 my-1 space-y-0.5 animate-in slide-in-from-top-1 duration-150">
+            {items.map((subItem) => {
+              const SubIcon = subItem.icon;
+              const isSubActive =
+                location.pathname === subItem.href ||
+                location.pathname + location.search === subItem.href;
+              return (
+                <Link
+                  key={subItem.href}
+                  to={subItem.href}
+                  onMouseEnter={() => preloadRoute(subItem.href)}
+                  className={cn(
+                    'flex items-center gap-2 px-2 py-1 rounded-md text-[12px] transition-colors',
+                    isSubActive
+                      ? 'bg-primary/10 text-primary font-medium'
+                      : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                  )}
+                >
+                  <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                  <span className="truncate">{subItem.label}</span>
+                </Link>
+              );
+            })}
+          </CollapsibleContent>
+        )}
+      </Collapsible>
     );
   };
 
@@ -473,22 +548,23 @@ export function Sidebar() {
         id="main-navigation"
         tabIndex={-1}
         className={cn(
-          'sticky top-0 z-50 hidden h-screen max-h-screen flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
-          collapsed ? 'w-[76px]' : 'w-[248px]'
+          'sticky top-0 z-50 hidden h-screen max-h-screen flex-col overflow-hidden border-r border-border/70 bg-card transition-[width] duration-200 ease-out md:flex',
+          collapsed ? 'w-[64px]' : 'w-[224px]'
         )}
       >
-        <div className="relative border-b border-border px-4 py-4">
+        {/* Header Compacto */}
+        <div className="relative border-b border-border/60 px-3 py-2.5 shrink-0">
           <div className="flex items-center justify-between">
-            <Link to="/agenda" className="flex items-center gap-3 group">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-primary/15 bg-primary/10">
-                <Activity className="h-6 w-6 text-primary" />
+            <Link to="/agenda" className="flex items-center gap-2.5 group min-w-0">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+                <Activity className="h-4 w-4" />
               </div>
               {!collapsed && (
-                <div className="flex flex-col animate-in fade-in slide-in-from-left-2">
-                  <span className="text-lg font-black tracking-tight text-foreground">
+                <div className="flex flex-col min-w-0 animate-in fade-in slide-in-from-left-1">
+                  <span className="text-[13px] font-bold tracking-tight text-foreground truncate">
                     FisioFlow
                   </span>
-                  <span className="text-[9px] font-extrabold uppercase leading-none tracking-[0.16em] text-primary">
+                  <span className="text-[8.5px] font-bold uppercase leading-none tracking-wider text-primary">
                     Mooca Fisio
                   </span>
                 </div>
@@ -499,11 +575,11 @@ export function Sidebar() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setCollapsed(true)}
-                className="h-8 w-8 shrink-0 rounded-xl transition-opacity"
+                className="h-6 w-6 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
                 aria-label="Minimizar sidebar"
                 title="Minimizar sidebar"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </Button>
             )}
           </div>
@@ -512,38 +588,38 @@ export function Sidebar() {
               variant="ghost"
               size="icon"
               onClick={() => setCollapsed(false)}
-              className="absolute -right-4 top-1/2 z-50 h-8 w-8 -translate-y-1/2 rounded-full border border-border bg-card shadow-sm"
+              className="absolute -right-3 top-1/2 z-50 h-6 w-6 -translate-y-1/2 rounded-full border border-border bg-card shadow-sm text-muted-foreground hover:text-foreground"
               aria-label="Expandir sidebar"
               title="Expandir sidebar"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3 h-3" />
             </Button>
           )}
         </div>
 
-        {/* Quick Search Hint (UX Skill: Fast Access) */}
+        {/* Quick Search Ultra Slim */}
         {!collapsed && (
-          <div className="px-4 mb-2">
+          <div className="px-2.5 pt-2.5 pb-1 shrink-0">
             <button
               onClick={() => document.dispatchEvent(new CustomEvent('open-command-palette'))}
               aria-label="Buscar paciente... (⌘K)"
               data-testid="open-global-search"
-              className="group flex h-10 w-full items-center justify-between rounded-xl border border-border bg-muted/60 px-3 transition-colors hover:border-primary/25 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex h-8 w-full items-center justify-between rounded-lg border border-border/60 bg-muted/40 px-2.5 transition-colors hover:border-primary/30 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className="flex items-center gap-2 text-muted-foreground group-hover:text-primary/70 transition-colors">
-                <Search className="h-4 w-4" />
-                <span className="text-[11px] font-bold tracking-wide">Buscar paciente...</span>
+              <div className="flex items-center gap-2 text-muted-foreground group-hover:text-foreground transition-colors min-w-0">
+                <Search className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[12px] truncate">Buscar...</span>
               </div>
-              <kbd className="h-5 px-1.5 rounded bg-background border border-border text-[9px] font-black text-muted-foreground">
-                ⌘ K
+              <kbd className="h-4 px-1 rounded bg-background border border-border text-[9px] font-semibold text-muted-foreground">
+                ⌘K
               </kbd>
             </button>
           </div>
         )}
 
-        {/* Navigation */}
-        <ScrollArea className="flex-1 min-h-0 px-3 py-2">
-          <div className="space-y-3">
+        {/* Scrollable Navigation */}
+        <ScrollArea className="flex-1 min-h-0 px-2 py-1">
+          <div className="space-y-2.5 pb-4">
             <SidebarSection label="Atendimento" collapsed={collapsed}>
               {mainMenuItems
                 .filter(
@@ -553,132 +629,29 @@ export function Sidebar() {
                 .map(renderMenuItem)}
             </SidebarSection>
 
-
             <SidebarSection label="Clínica" collapsed={collapsed}>
               {clinicaMenuItems.map(renderMenuItem)}
-              
-              <Collapsible
-                open={maisOpcoesClinicaOpen || isMaisOpcoesClinicaActive}
-                onOpenChange={setMaisOpcoesClinicaOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isMaisOpcoesClinicaActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <LayoutGrid className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Mais Opções
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (maisOpcoesClinicaOpen || isMaisOpcoesClinicaActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {clinicaMaisSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
 
-              <Collapsible
-                open={biomecanicaOpen || isBiomecanicaActive}
-                onOpenChange={setBiomecanicaOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isBiomecanicaActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Camera className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Biomecânica
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (biomecanicaOpen || isBiomecanicaActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  <Link
-                    to="/biomechanics"
-                    onMouseEnter={() => preloadRoute('/biomechanics')}
-                    className={cn(
-                      'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                      location.pathname === '/biomechanics'
-                        ? 'text-primary bg-primary/5 font-black'
-                        : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                    )}
-                  >
-                    <LayoutDashboard className="h-3.5 w-3.5 flex-shrink-0" />
-                    {!collapsed && 'Dashboard Lab'}
-                  </Link>
-                  {biomecanicaSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname + location.search === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
+              {renderCollapsibleGroup({
+                label: 'Mais Opções',
+                icon: LayoutGrid,
+                isOpen: maisOpcoesClinicaOpen,
+                onOpenChange: setMaisOpcoesClinicaOpen,
+                isActive: isMaisOpcoesClinicaActive,
+                items: clinicaMaisSubmenu,
+              })}
+
+              {renderCollapsibleGroup({
+                label: 'Biomecânica',
+                icon: Camera,
+                isOpen: biomecanicaOpen,
+                onOpenChange: setBiomecanicaOpen,
+                isActive: isBiomecanicaActive,
+                items: [
+                  { icon: LayoutDashboard, label: 'Dashboard Lab', href: '/biomechanics' },
+                  ...biomecanicaSubmenu,
+                ],
+              })}
             </SidebarSection>
 
             <SidebarSection label="Inteligência & IA" collapsed={collapsed}>
@@ -686,294 +659,71 @@ export function Sidebar() {
             </SidebarSection>
 
             <SidebarSection label="Gestão & Operação" collapsed={collapsed}>
-              <Collapsible open={rotinaOpen || isRotinaActive} onOpenChange={setRotinaOpen}>
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isRotinaActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <CalendarDays className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Rotina Diária
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (rotinaOpen || isRotinaActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {rotinaSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
+              {renderCollapsibleGroup({
+                label: 'Rotina Diária',
+                icon: CalendarDays,
+                isOpen: rotinaOpen,
+                onOpenChange: setRotinaOpen,
+                isActive: isRotinaActive,
+                items: rotinaSubmenu,
+              })}
 
-              <Collapsible
-                open={clinicaGestaoOpen || isClinicaGestaoActive}
-                onOpenChange={setClinicaGestaoOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isClinicaGestaoActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Building2 className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Gestão da Clínica
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (clinicaGestaoOpen || isClinicaGestaoActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {clinicaGestaoSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
-              {isAdmin && (
-                <Collapsible
-                  open={financeiroOpen || isFinanceiroActive}
-                  onOpenChange={setFinanceiroOpen}
-                >
-                  <CollapsibleTrigger asChild>
-                    <button
-                      className={cn(
-                        'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                        isFinanceiroActive
-                          ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                          : 'text-slate-500'
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <DollarSign className="h-5 w-5" />
-                        {!collapsed && (
-                          <span className="text-xs font-bold uppercase tracking-widest">
-                            Financeiro
-                          </span>
-                        )}
-                      </div>
-                      {!collapsed && (
-                        <ChevronDown
-                          className={cn(
-                            'h-3.5 w-3.5 transition-transform',
-                            (financeiroOpen || isFinanceiroActive) && 'rotate-180'
-                          )}
-                        />
-                      )}
-                    </button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                    {financeiroSubmenu.map((item) => {
-                      const SubIcon = item.icon;
-                      return (
-                        <Link
-                          key={item.href}
-                          to={item.href}
-                          onMouseEnter={() => preloadRoute(item.href)}
-                          className={cn(
-                            'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                            location.pathname === item.href
-                              ? 'text-primary bg-primary/5'
-                              : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                          )}
-                        >
-                          <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                          {!collapsed && item.label}
-                        </Link>
-                      );
-                    })}
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
+              {renderCollapsibleGroup({
+                label: 'Gestão da Clínica',
+                icon: Building2,
+                isOpen: clinicaGestaoOpen,
+                onOpenChange: setClinicaGestaoOpen,
+                isActive: isClinicaGestaoActive,
+                items: clinicaGestaoSubmenu,
+              })}
+
+              {isAdmin &&
+                renderCollapsibleGroup({
+                  label: 'Financeiro',
+                  icon: DollarSign,
+                  isOpen: financeiroOpen,
+                  onOpenChange: setFinanceiroOpen,
+                  isActive: isFinanceiroActive,
+                  items: financeiroSubmenu,
+                })}
             </SidebarSection>
 
             <SidebarSection label="Configurações" collapsed={collapsed}>
-              <Collapsible
-                open={configuracoesOpen || isConfiguracoesActive}
-                onOpenChange={setConfiguracoesOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isConfiguracoesActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Settings className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Configurações
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (configuracoesOpen || isConfiguracoesActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {configuracoesSubmenu.filter((item) => !item.adminOnly || isAdmin).map((item) => {
-                    const SubIcon = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          location.pathname === item.href
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
-              {isAdmin && (
-                <Collapsible open={adminOpen || isAdminActive} onOpenChange={setAdminOpen}>
-                  <CollapsibleTrigger asChild>
-                    <button
-                      className={cn(
-                        'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                        isAdminActive
-                          ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                          : 'text-slate-500'
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <ShieldAlert className="h-5 w-5" />
-                        {!collapsed && (
-                          <span className="text-xs font-bold uppercase tracking-widest">
-                            Painel Admin
-                          </span>
-                        )}
-                      </div>
-                      {!collapsed && (
-                        <ChevronDown
-                          className={cn(
-                            'h-3.5 w-3.5 transition-transform',
-                            (adminOpen || isAdminActive) && 'rotate-180'
-                          )}
-                        />
-                      )}
-                    </button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                    {adminSubmenu.map((item) => {
-                      const AdminIcon = item.icon;
-                      return (
-                        <Link
-                          key={item.href}
-                          to={item.href}
-                          onMouseEnter={() => preloadRoute(item.href)}
-                          className={cn(
-                            'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                            location.pathname === item.href
-                              ? 'text-primary bg-primary/5'
-                              : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                          )}
-                        >
-                          <AdminIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                          {!collapsed && item.label}
-                        </Link>
-                      );
-                    })}
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
+              {renderCollapsibleGroup({
+                label: 'Configurações',
+                icon: Settings,
+                isOpen: configuracoesOpen,
+                onOpenChange: setConfiguracoesOpen,
+                isActive: isConfiguracoesActive,
+                items: configuracoesSubmenu.filter((item) => !item.adminOnly || isAdmin),
+              })}
+
+              {isAdmin &&
+                renderCollapsibleGroup({
+                  label: 'Painel Admin',
+                  icon: ShieldAlert,
+                  isOpen: adminOpen,
+                  onOpenChange: setAdminOpen,
+                  isActive: isAdminActive,
+                  items: adminSubmenu,
+                })}
             </SidebarSection>
           </div>
         </ScrollArea>
 
-        {/* Footer */}
-        <div className="shrink-0 p-3 flex flex-col gap-2 border-t border-border/40">
+        {/* Footer Compacto */}
+        <div className="shrink-0 p-2 border-t border-border/60">
           <GamificationMiniProfile collapsed={collapsed} />
           <Button
             variant="ghost"
             onClick={handleLogout}
             className={cn(
-              'w-full justify-start gap-3 text-muted-foreground hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 rounded-2xl transition-all duration-300 group',
-              collapsed ? 'px-0 justify-center h-12' : 'px-4 py-6'
+              'w-full justify-start gap-2.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded-lg transition-colors h-8 px-2.5 text-[12px] font-medium group',
+              collapsed ? 'px-0 justify-center' : ''
             )}
           >
-            <LogOut className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
-            {!collapsed && (
-              <span className="text-xs font-black uppercase tracking-widest">Sair</span>
-            )}
+            <LogOut className="h-4 w-4 shrink-0 group-hover:-translate-x-0.5 transition-transform" />
+            {!collapsed && <span>Sair</span>}
           </Button>
         </div>
       </div>
