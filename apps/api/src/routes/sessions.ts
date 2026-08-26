@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createDb } from "../lib/db";
+import { resolveInternId } from "../lib/interns";
 import { requireAuth, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
 import { sessions, sessionAttachments, sessionTemplates, patients } from "@fisioflow/db";
@@ -97,6 +98,8 @@ function rowToRecord(row: any) {
       ? new Date(row.date).toISOString().split("T")[0]
       : new Date().toISOString().split("T")[0],
     created_by: row.therapistId ? String(row.therapistId) : undefined,
+    therapist_id: row.therapistId ? String(row.therapistId) : undefined,
+    intern_id: row.internId ? String(row.internId) : undefined,
     created_at: new Date(row.createdAt).toISOString(),
     updated_at: new Date(row.updatedAt).toISOString(),
     signed_at: row.finalizedAt ? new Date(row.finalizedAt).toISOString() : undefined,
@@ -211,6 +214,10 @@ app.post("/autosave", requireAuth, async (c) => {
       ? body.client_device_id.trim()
       : undefined;
 
+  const internResolved = await resolveInternId(db, user.organizationId, body.intern_id);
+  if ("error" in internResolved) return c.json({ error: internResolved.error }, 400);
+  const resolvedInternId = internResolved.value;
+
   const buildUpdatePayload = () => {
     const payload: any = {
       lastAutoSaveAt: new Date(),
@@ -228,6 +235,8 @@ app.post("/autosave", requireAuth, async (c) => {
     if (body.therapist_id && isValidUuid(String(body.therapist_id))) {
       payload.therapistId = String(body.therapist_id);
     }
+    // Estagiario e opcional e removivel: `null` explicito limpa a designacao.
+    if (body.intern_id !== undefined) payload.internId = resolvedInternId;
     if (clientDeviceId !== undefined) payload.lastEditedDeviceId = clientDeviceId;
     return payload;
   };
@@ -323,6 +332,7 @@ app.post("/autosave", requireAuth, async (c) => {
         : isValidUuid(user.uid)
           ? user.uid
           : (null as any),
+    internId: resolvedInternId,
     organizationId: user.organizationId,
     date: recordDate,
     duration: durationNum || null,

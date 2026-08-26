@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
+import { InternProductivitySection } from "@/components/reports/InternProductivitySection";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -666,6 +667,8 @@ export default function TeamPerformance() {
               )}
             </CardContent>
           </Card>
+
+          <InternProductivitySection />
         </div>
       </PageContainer>
     </PageLayout>

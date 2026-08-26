@@ -674,6 +674,8 @@ export interface AppointmentRow {
   id: string;
   patient_id: string;
   therapist_id: string;
+  /** Estagiario que executa o atendimento (opcional). */
+  intern_id?: string | null;
   date: string;
   start_time: string;
   end_time: string;

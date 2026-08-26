@@ -452,6 +452,9 @@ export default function RelatorioMedicoPage() {
   });
 
   // Carregar dados do profissional
+  const isFisioterapeuta =
+    profile?.role === "fisioterapeuta" || (profile?.roles?.includes("fisioterapeuta") ?? false);
+
   const carregarDadosProfissional = async () => {
     if (!user) return { profile: null, org: null };
     return { profile, org };
@@ -495,9 +498,12 @@ export default function RelatorioMedicoPage() {
           "") as string,
         email: (paciente.email ?? "") as string,
       },
+      // Só um fisioterapeuta assina o relatório. Se quem gerou for estagiário ou
+      // recepção, os campos ficam em branco e o editor obriga a escolher o
+      // responsável no dropdown "Fisioterapeuta Responsável".
       profissional_emissor: {
-        nome: profile?.full_name || "",
-        registro: profile?.crefito || "",
+        nome: isFisioterapeuta ? profile?.full_name || "" : "",
+        registro: isFisioterapeuta ? profile?.crefito || "" : "",
         uf_registro: "",
         especialidade: "Fisioterapia",
         email: user?.email || "",

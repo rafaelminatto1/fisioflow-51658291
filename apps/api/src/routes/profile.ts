@@ -211,14 +211,30 @@ app.get("/therapists", requireAuth, async (c) => {
   const user = c.get("user");
   const pool = createPool(c.env);
   try {
-    // Include users whose primary role is fisioterapeuta OR who have fisioterapeuta in their roles array (multi-role support)
+    // Devolve DOIS conjuntos: quem pode receber atendimento novo (fisioterapeuta
+    // ativo, incluindo multi-papel via array `roles`) e quem ja e responsavel por
+    // algum atendimento. O segundo grupo existe porque filtrar so por ativo
+    // escondia o responsavel de 55% dos registros (fisioterapeutas desligados e
+    // perfis com outro papel que atenderam no passado) — e um <Select> cujo valor
+    // corrente nao esta na lista renderiza VAZIO, fazendo o atendimento parecer
+    // sem responsavel. `selectable=false` marca quem so pode ser exibido.
     const result = await pool.query(
-      `SELECT id, COALESCE(NULLIF(full_name,''), NULLIF(name,''), split_part(email,'@',1), 'Sem nome') AS name, crefito
-       FROM profiles
-       WHERE organization_id = $1
-         AND (role = 'fisioterapeuta' OR ('fisioterapeuta' = ANY(roles) AND roles IS NOT NULL))
-         AND (is_active IS NULL OR is_active = true)
-       ORDER BY name ASC`,
+      `SELECT p.id,
+              COALESCE(NULLIF(p.full_name,''), NULLIF(p.name,''), split_part(p.email,'@',1), 'Sem nome') AS name,
+              p.crefito,
+              ((p.role = 'fisioterapeuta' OR ('fisioterapeuta' = ANY(p.roles) AND p.roles IS NOT NULL))
+               AND (p.is_active IS NULL OR p.is_active = true)) AS selectable
+       FROM profiles p
+       WHERE p.organization_id = $1
+         AND (
+           ((p.role = 'fisioterapeuta' OR ('fisioterapeuta' = ANY(p.roles) AND p.roles IS NOT NULL))
+            AND (p.is_active IS NULL OR p.is_active = true))
+           OR EXISTS (
+             SELECT 1 FROM appointments a
+             WHERE a.therapist_id = p.id AND a.organization_id = p.organization_id
+           )
+         )
+       ORDER BY selectable DESC, name ASC`,
       [user.organizationId],
     );
 
@@ -227,10 +243,52 @@ app.get("/therapists", requireAuth, async (c) => {
         id: String(t.id),
         name: String(t.name),
         crefito: t.crefito ?? undefined,
+        selectable: t.selectable !== false,
       })),
     });
   } catch (error) {
     console.error("[Profile/Therapists] error:", error);
+    return c.json({ data: [] });
+  }
+});
+
+app.get("/interns", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = createPool(c.env);
+  try {
+    // Mesma regra de /therapists, trocando o papel: estagiario ativo para escolha
+    // nova, mais quem ja executa algum atendimento (mesmo desligado depois), para
+    // o <Select> conseguir exibir o responsavel de registros antigos.
+    const result = await pool.query(
+      `SELECT p.id,
+              COALESCE(NULLIF(p.full_name,''), NULLIF(p.name,''), split_part(p.email,'@',1), 'Sem nome') AS name,
+              p.crefito,
+              ((p.role = 'estagiario' OR ('estagiario' = ANY(p.roles) AND p.roles IS NOT NULL))
+               AND (p.is_active IS NULL OR p.is_active = true)) AS selectable
+       FROM profiles p
+       WHERE p.organization_id = $1
+         AND (
+           ((p.role = 'estagiario' OR ('estagiario' = ANY(p.roles) AND p.roles IS NOT NULL))
+            AND (p.is_active IS NULL OR p.is_active = true))
+           OR EXISTS (
+             SELECT 1 FROM appointments a
+             WHERE a.intern_id = p.id AND a.organization_id = p.organization_id
+           )
+         )
+       ORDER BY selectable DESC, name ASC`,
+      [user.organizationId],
+    );
+
+    return c.json({
+      data: result.rows.map((t: any) => ({
+        id: String(t.id),
+        name: String(t.name),
+        crefito: t.crefito ?? undefined,
+        selectable: t.selectable !== false,
+      })),
+    });
+  } catch (error) {
+    console.error("[Profile/Interns] error:", error);
     return c.json({ data: [] });
   }
 });

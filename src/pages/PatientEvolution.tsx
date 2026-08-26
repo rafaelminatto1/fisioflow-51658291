@@ -315,8 +315,9 @@ const PatientEvolution = () => {
       measurements: state.evolutionData.measurements,
       home_exercises: state.evolutionData.homeExercises,
       ...(state.selectedTherapistId ? { therapist_id: state.selectedTherapistId } : {}),
+      intern_id: state.selectedInternId || null,
     }),
-    [state.evolutionData, state.selectedTherapistId]
+    [state.evolutionData, state.selectedTherapistId, state.selectedInternId]
   );
 
   const {
@@ -831,6 +832,12 @@ const PatientEvolution = () => {
             onShowAIScribe={() => state.setShowAIScribe(true)}
             onShowAISummary={() => setSoapSummaryOpen(true)}
             onCreatePreparationNote={() => void openPreparationNote()}
+            therapists={state.therapists}
+            selectedTherapistId={state.selectedTherapistId}
+            onTherapistChange={state.setSelectedTherapistId}
+            interns={state.interns}
+            selectedInternId={state.selectedInternId}
+            onInternChange={state.setSelectedInternId}
           />
 
           <EvolutionTabsBar

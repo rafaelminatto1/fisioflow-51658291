@@ -50,6 +50,8 @@ export interface CalendarFilters {
   types: string[];
   /** IDs de terapeutas para filtrar */
   therapists: string[];
+  /** IDs de estagiários para filtrar */
+  interns?: string[];
   /** Intervalo de datas */
   dateRange?: {
     start: Date;

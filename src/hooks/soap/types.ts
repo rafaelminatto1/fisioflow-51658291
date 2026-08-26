@@ -61,6 +61,8 @@ export interface EvolutionRecord {
   finalized_by?: string;
   record_date: string;
   created_by: string;
+  /** Estagiario que executou a sessao. */
+  intern_id?: string;
   created_at: string;
   updated_at: string;
   signed_at?: string;
@@ -92,6 +94,8 @@ export interface CreateEvolutionData {
   patient_id: string;
   appointment_id?: string;
   therapist_id?: string;
+  /** Estagiario que executou a sessao; `null` limpa a designacao. */
+  intern_id?: string | null;
   client_device_id?: string;
   observacao?: string;
   pain_scale?: number | null;

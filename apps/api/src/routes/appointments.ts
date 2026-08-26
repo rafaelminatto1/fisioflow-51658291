@@ -25,6 +25,7 @@ import {
 import { createDb } from "../lib/db";
 import { withTenant } from "../lib/db-utils";
 import { isUuid } from "../lib/validators";
+import { resolveInternId } from "../lib/interns";
 import { triggerBackgroundEvent } from "../lib/backgroundEvents";
 import { broadcastToOrg } from "../lib/realtime";
 import { sendPushToOrg } from "../lib/webpush";
@@ -117,6 +118,7 @@ function normalizeAppointmentRow(row: any) {
     id: String(row.id),
     patient_id: row.patientId,
     therapist_id: row.therapistId,
+    intern_id: row.internId ?? null,
     organization_id: row.organizationId,
     start_time: row.startTime ? String(row.startTime).substring(0, 5) : null,
     end_time: row.endTime ? String(row.endTime).substring(0, 5) : null,
@@ -149,7 +151,15 @@ app.get("/", requireAuth, async (c) => {
       return c.json({ data: [] });
     }
 
-    const { dateFrom, dateTo, therapistId, patientId, status, limit = "100" } = c.req.query();
+    const {
+      dateFrom,
+      dateTo,
+      therapistId,
+      internId: internIdFilter,
+      patientId,
+      status,
+      limit = "100",
+    } = c.req.query();
 
     // Validar formato de datas (YYYY-MM-DD)
     if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
@@ -174,6 +184,15 @@ app.get("/", requireAuth, async (c) => {
         ))`,
       )!;
     }
+    if (internIdFilter) {
+      // Mesmo suporte Profile ID / Auth ID do filtro de fisioterapeuta.
+      conditions = and(
+        conditions,
+        sql`(${appointments.internId} = ${internIdFilter} OR ${appointments.internId} IN (
+          SELECT p.id FROM profiles p WHERE p.organization_id = ${organizationId} AND p.user_id = ${internIdFilter}
+        ))`,
+      )!;
+    }
     if (patientId) conditions = and(conditions, eq(appointments.patientId, patientId))!;
     if (status) conditions = and(conditions, eq(appointments.status, status as any))!;
 
@@ -184,6 +203,7 @@ app.get("/", requireAuth, async (c) => {
         id: appointments.id,
         patientId: appointments.patientId,
         therapistId: appointments.therapistId,
+        internId: appointments.internId,
         date: sql<string>`${appointments.date}::text`,
         startTime: appointments.startTime,
         endTime: appointments.endTime,
@@ -298,6 +318,7 @@ app.post(
             ? rawAdditionalNames.map((item) => String(item)).join("\n")
             : String(rawAdditionalNames);
       const rawGroupId = body.groupId ?? body.group_id;
+      const rawInternId = body.intern_id ?? body.internId;
       const paymentStatus = body.payment_status ?? body.paymentStatus;
       const paymentAmount = body.payment_amount ?? body.paymentAmount;
       const paymentMethod = normalizePaymentMethod(body.payment_method ?? body.paymentMethod);
@@ -315,6 +336,10 @@ app.post(
       if (!startTime) return c.json({ error: "start_time é obrigatório" }, 400);
       if (!endTime) return c.json({ error: "end_time é obrigatório" }, 400);
       if (!therapistId) return c.json({ error: "therapist_id não encontrado no token" }, 401);
+
+      const internResolved = await resolveInternId(db, organizationId, rawInternId);
+      if ("error" in internResolved) return c.json({ error: internResolved.error }, 400);
+      const internId = internResolved.value;
 
       // Validação de UUID para therapistId
       if (!isUuid(therapistId)) {
@@ -344,6 +369,7 @@ app.post(
         const insertValues: any = {
           patientId,
           therapistId,
+          internId,
           date,
           startTime: startTime.length === 5 ? `${startTime}:00` : startTime,
           endTime: endTime.length === 5 ? `${endTime}:00` : endTime,
@@ -558,6 +584,7 @@ app.get("/:id", requireAuth, async (c) => {
         id: appointments.id,
         patientId: appointments.patientId,
         therapistId: appointments.therapistId,
+        internId: appointments.internId,
         date: sql<string>`${appointments.date}::text`,
         startTime: appointments.startTime,
         endTime: appointments.endTime,
@@ -638,6 +665,7 @@ const updateAppointmentHandler: MiddlewareHandler<{
       const status = body.status;
       const notes = body.notes;
       const therapistIdInput = body.therapist_id ?? body.therapistId;
+      const internIdInput = body.intern_id ?? body.internId;
       const rawDuration = body.duration ?? body.duration_minutes;
       const type = body.type !== undefined ? normalizeAppointmentType(body.type) : undefined;
       const room = body.room ?? body.room_id;
@@ -711,6 +739,11 @@ const updateAppointmentHandler: MiddlewareHandler<{
       if (status !== undefined) updatePayload.status = normalizedStatus;
       if (notes !== undefined) updatePayload.notes = notes;
       if (therapistIdInput !== undefined) updatePayload.therapistId = therapistIdInput || null;
+      if (internIdInput !== undefined) {
+        const resolved = await resolveInternId(tx, organizationId, internIdInput);
+        if ("error" in resolved) return { status: 400, data: { error: resolved.error } };
+        updatePayload.internId = resolved.value;
+      }
       if (parsedDuration !== undefined) updatePayload.durationMinutes = parsedDuration;
       if (type !== undefined) updatePayload.type = type;
       if (room !== undefined) updatePayload.roomId = isUuid(room) ? room : null;

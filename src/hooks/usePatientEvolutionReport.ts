@@ -45,6 +45,8 @@ export interface PatientEvolutionData {
     mobilityScore: number;
     observations: string;
     therapist: string;
+    /** CREFITO do responsável; sai no relatório junto com o nome. */
+    therapistCrefito?: string;
     duration: number;
     subjective?: string;
     objective?: string;
@@ -201,9 +203,11 @@ export const usePatientEvolutionReport = (patientId: string) => {
 
       // Buscar informações dos terapeutas
       const therapistMap = new Map<string, string>();
+      const crefitoMap = new Map<string, string>();
       const therapistsRes = await profileApi.listTherapists();
       (therapistsRes?.data ?? []).forEach((therapist: any) => {
         therapistMap.set(therapist.id, therapist.name);
+        if (therapist.crefito) crefitoMap.set(therapist.id, therapist.crefito);
       });
 
       // Processar sessões
@@ -231,6 +235,7 @@ export const usePatientEvolutionReport = (patientId: string) => {
           mobilityScore,
           observations: record.plan || "",
           therapist: therapistMap.get(record.created_by) || "Não informado",
+          therapistCrefito: crefitoMap.get(record.created_by),
           duration: 60,
           subjective: record.subjective || "",
           objective: record.objective || "",

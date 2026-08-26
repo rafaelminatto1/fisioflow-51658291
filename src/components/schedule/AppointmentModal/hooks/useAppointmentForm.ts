@@ -57,6 +57,8 @@ const normalizeTime = (time?: string): string => {
 
 type AppointmentWithPatientFallback = AppointmentBase & {
   patient_id?: string;
+  intern_id?: string | null;
+  internId?: string | null;
   patient_name?: string;
   patient?: {
     name?: string;
@@ -131,6 +133,7 @@ export const useAppointmentForm = ({
           status: apt.status || "agendado",
           notes: apt.notes || "",
           therapist_id: apt.therapistId || "",
+          intern_id: normalizedApt?.intern_id || normalizedApt?.internId || "",
           room: apt.room || "",
           // O banco guarda o enum ("paid"); o formulario usa paid_single /
           // paid_package para saber se foi avulso ou pacote. Sem traduzir, um
@@ -158,6 +161,7 @@ export const useAppointmentForm = ({
         status: "agendado",
         notes: "",
         therapist_id: effectiveTherapistId,
+        intern_id: "",
         payment_status: "pending",
         payment_amount: 170,
         payment_method: "",
@@ -246,6 +250,7 @@ export const useAppointmentForm = ({
     const formattedData: any = {
       patient_id: appointmentData.patient_id,
       therapist_id: appointmentData.therapist_id || effectiveTherapistId,
+      intern_id: appointmentData.intern_id || null,
       date: appointmentData.appointment_date,
       start_time: appointmentData.appointment_time,
       end_time: endTimeString,

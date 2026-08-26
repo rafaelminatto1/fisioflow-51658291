@@ -46,8 +46,14 @@ export interface ScheduleToolbarProps {
     status: string[];
     types: string[];
     therapists: string[];
+    interns?: string[];
   };
-  onFiltersChange: (filters: { status: string[]; types: string[]; therapists: string[] }) => void;
+  onFiltersChange: (filters: {
+    status: string[];
+    types: string[];
+    therapists: string[];
+    interns?: string[];
+  }) => void;
   onClearFilters: () => void;
   patientFilter: string;
   onPatientFilterChange: (value: string) => void;

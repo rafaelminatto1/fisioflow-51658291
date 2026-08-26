@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Activity, Save, Stethoscope } from "lucide-react";
 import type { RelatorioMedicoData } from "@/pages/relatorios/RelatorioMedicoPage";
+import { ResponsibleTherapistSelect } from "./ResponsibleTherapistSelect";
 
 export function RelatorioMedicoEditor({
   data,
@@ -178,6 +179,21 @@ export function RelatorioMedicoEditor({
             </div>
           </CardContent>
         </Card>
+
+        <ResponsibleTherapistSelect
+          value={data.profissional_emissor}
+          onChange={(signer) =>
+            onChange({
+              ...data,
+              profissional_emissor: {
+                ...data.profissional_emissor,
+                nome: signer.nome,
+                registro: signer.registro,
+                especialidade: data.profissional_emissor?.especialidade || "Fisioterapia",
+              },
+            })
+          }
+        />
 
         <Card>
           <CardHeader>

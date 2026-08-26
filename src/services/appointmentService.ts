@@ -304,6 +304,7 @@ export class AppointmentService {
       const payload = {
         patientId: data.patient_id,
         therapistId: data.therapist_id || "",
+        intern_id: data.intern_id || null,
         organizationId,
         date: rawDate,
         startTime: rawTime,
@@ -451,6 +452,7 @@ export class AppointmentService {
       if (updates.status) updateData.status = updates.status;
       if (updates.notes !== undefined) updateData.notes = updates.notes;
       if (updates.therapist_id !== undefined) updateData.therapist_id = updates.therapist_id;
+      if (updates.intern_id !== undefined) updateData.intern_id = updates.intern_id;
       if (updates.room !== undefined) updateData.room = updates.room;
       if (updates.payment_status !== undefined) updateData.payment_status = updates.payment_status;
       if (updates.payment_amount !== undefined) updateData.payment_amount = updates.payment_amount;
