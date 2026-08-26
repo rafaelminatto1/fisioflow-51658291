@@ -29,7 +29,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import FullCalendar from "@fullcalendar/react";
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@/styles/fullcalendar.css";
 
 import type { PendencyFlag } from "@/hooks/clinical/useAppointmentPendencies";
@@ -475,196 +475,219 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
 
   // --- Handlers ----------------------------------------------------------
 
-  const handleDateClick = (info: { date: Date }) => {
-    const rounded = roundDownToMinutes(info.date, 15);
-    const iso = `${formatLocalDate(rounded)}T${formatLocalTime(rounded)}`;
-    onTimeSlotClick?.(iso);
-  };
+  const handleDateClick = useCallback(
+    (info: { date: Date }) => {
+      const rounded = roundDownToMinutes(info.date, 15);
+      const iso = `${formatLocalDate(rounded)}T${formatLocalTime(rounded)}`;
+      onTimeSlotClick?.(iso);
+    },
+    [onTimeSlotClick],
+  );
 
-  const handleSelect = (arg: DateSelectArg) => {
-    const rounded = roundDownToMinutes(arg.start, 15);
-    const iso = `${formatLocalDate(rounded)}T${formatLocalTime(rounded)}`;
-    onTimeSlotClick?.(iso);
-  };
+  const handleSelect = useCallback(
+    (arg: DateSelectArg) => {
+      const rounded = roundDownToMinutes(arg.start, 15);
+      const iso = `${formatLocalDate(rounded)}T${formatLocalTime(rounded)}`;
+      onTimeSlotClick?.(iso);
+    },
+    [onTimeSlotClick],
+  );
 
-  const handleEventClick = (info: EventClickArg) => {
-    info.jsEvent.preventDefault();
+  const handleEventClick = useCallback(
+    (info: EventClickArg) => {
+      info.jsEvent.preventDefault();
 
-    const kind = (info.event.extendedProps as { _kind?: string })._kind;
+      const kind = (info.event.extendedProps as { _kind?: string })._kind;
 
-    if (kind === "blocked") return; // background events are not interactive
+      if (kind === "blocked") return; // background events are not interactive
 
-    if (kind === "task") {
-      const original = (info.event.extendedProps as { original: Tarefa }).original;
-      onTaskClick?.(original);
-      return;
-    }
+      if (kind === "task") {
+        const original = (info.event.extendedProps as { original: Tarefa }).original;
+        onTaskClick?.(original);
+        return;
+      }
 
-    if (selectionOn && onToggleSelection) {
-      onToggleSelection(info.event.id);
-      return;
-    }
+      if (selectionOn && onToggleSelection) {
+        onToggleSelection(info.event.id);
+        return;
+      }
 
-    const original = (info.event.extendedProps as { original: RawAppointment }).original;
+      const original = (info.event.extendedProps as { original: RawAppointment }).original;
 
-    // Guardamos o retângulo do elemento clicado para posicionar o popover
-    const rect = info.el.getBoundingClientRect();
-    setPopoverAnchorRect(rect);
+      // Guardamos o retângulo do elemento clicado para posicionar o popover
+      const rect = info.el.getBoundingClientRect();
+      setPopoverAnchorRect(rect);
 
-    if (onEventClick) {
-      onEventClick({ id: info.event.id });
-    }
+      if (onEventClick) {
+        onEventClick({ id: info.event.id });
+      }
 
-    // Always set quick view for appointments if not in selection mode
-    setQuickViewAppointment(original);
-  };
+      // Always set quick view for appointments if not in selection mode
+      setQuickViewAppointment(original);
+    },
+    [selectionOn, onToggleSelection, onEventClick, onTaskClick],
+  );
 
-  const handleEventDrop = (info: EventDropArg) => {
-    const kind = (info.event.extendedProps as { _kind?: string })._kind;
-    if (kind !== "appointment") {
-      info.revert();
-      return;
-    }
-    if (!info.event.start || !info.event.end || !onAppointmentReschedule) {
-      info.revert();
-      return;
-    }
-    const startIso = `${formatLocalDate(info.event.start)}T${formatLocalTime(info.event.start)}`;
-    const endIso = `${formatLocalDate(info.event.end)}T${formatLocalTime(info.event.end)}`;
-    onAppointmentReschedule(info.event.id, startIso, endIso);
-  };
+  const handleEventDrop = useCallback(
+    (info: EventDropArg) => {
+      const kind = (info.event.extendedProps as { _kind?: string })._kind;
+      if (kind !== "appointment") {
+        info.revert();
+        return;
+      }
+      if (!info.event.start || !info.event.end || !onAppointmentReschedule) {
+        info.revert();
+        return;
+      }
+      const startIso = `${formatLocalDate(info.event.start)}T${formatLocalTime(info.event.start)}`;
+      const endIso = `${formatLocalDate(info.event.end)}T${formatLocalTime(info.event.end)}`;
+      onAppointmentReschedule(info.event.id, startIso, endIso);
+    },
+    [onAppointmentReschedule],
+  );
 
-  const handleEventResize = (info: EventResizeDoneArg) => {
-    const kind = (info.event.extendedProps as { _kind?: string })._kind;
-    if (kind !== "appointment") {
-      info.revert();
-      return;
-    }
-    if (!info.event.start || !info.event.end || !onAppointmentReschedule) {
-      info.revert();
-      return;
-    }
-    if (diffMinutes(info.event.start, info.event.end) < 15) {
-      info.revert();
-      return;
-    }
-    const startIso = `${formatLocalDate(info.event.start)}T${formatLocalTime(info.event.start)}`;
-    const endIso = `${formatLocalDate(info.event.end)}T${formatLocalTime(info.event.end)}`;
-    onAppointmentReschedule(info.event.id, startIso, endIso);
-  };
+  const handleEventResize = useCallback(
+    (info: EventResizeDoneArg) => {
+      const kind = (info.event.extendedProps as { _kind?: string })._kind;
+      if (kind !== "appointment") {
+        info.revert();
+        return;
+      }
+      if (!info.event.start || !info.event.end || !onAppointmentReschedule) {
+        info.revert();
+        return;
+      }
+      if (diffMinutes(info.event.start, info.event.end) < 15) {
+        info.revert();
+        return;
+      }
+      const startIso = `${formatLocalDate(info.event.start)}T${formatLocalTime(info.event.start)}`;
+      const endIso = `${formatLocalDate(info.event.end)}T${formatLocalTime(info.event.end)}`;
+      onAppointmentReschedule(info.event.id, startIso, endIso);
+    },
+    [onAppointmentReschedule],
+  );
 
-  const handleDatesSet = (arg: DatesSetArg) => {
-    if (!onDateChange) return;
-    const activeStart = arg.view.currentStart;
-    const activeEnd = arg.view.currentEnd;
-    if (!activeStart || !activeEnd) return;
+  const handleDatesSet = useCallback(
+    (arg: DatesSetArg) => {
+      if (!onDateChange) return;
+      const activeStart = arg.view.currentStart;
+      const activeEnd = arg.view.currentEnd;
+      if (!activeStart || !activeEnd) return;
 
-    const startYmd = formatLocalDate(activeStart);
+      const startYmd = formatLocalDate(activeStart);
 
-    // If the calendar's displayed period start date has not changed, this datesSet
-    // event was likely triggered by a re-render or option update, not navigation.
-    // Skip to prevent infinite loops of reverting programmatic date changes.
-    if (lastActiveStartRef.current === startYmd) {
-      return;
-    }
-    lastActiveStartRef.current = startYmd;
+      // If the calendar's displayed period start date has not changed, this datesSet
+      // event was likely triggered by a re-render or option update, not navigation.
+      // Skip to prevent infinite loops of reverting programmatic date changes.
+      if (lastActiveStartRef.current === startYmd) {
+        return;
+      }
+      lastActiveStartRef.current = startYmd;
 
-    // Swallow the datesSet echo triggered by our own programmatic gotoDate.
-    if (suppressDatesSetRef.current) {
-      suppressDatesSetRef.current = false;
-      return;
-    }
-    // Compare on calendar-day (YMD) boundaries, never raw timestamps:
-    // currentDate is LOCAL NOON while currentStart/currentEnd are LOCAL
-    // MIDNIGHT, so a raw `>=`/`<` comparison is off by 12h and can misfire at
-    // the period edges. Only sync the URL when the selected day falls outside
-    // the displayed period; otherwise we'd snap currentDate back to the period
-    // start (e.g. Monday) on every internal fire — an infinite loop bouncing
-    // the URL between two adjacent weeks.
-    // currentEnd is exclusive (midnight of the day after the last visible day);
-    // shift back one day to get the last visible day for an inclusive compare.
-    const lastVisibleYmd = formatLocalDate(new Date(activeEnd.getTime() - 86400000));
-    if (currentYmd >= startYmd && currentYmd <= lastVisibleYmd) return;
-    onDateChange(activeStart);
-  };
+      // Swallow the datesSet echo triggered by our own programmatic gotoDate.
+      if (suppressDatesSetRef.current) {
+        suppressDatesSetRef.current = false;
+        return;
+      }
+      // Compare on calendar-day (YMD) boundaries, never raw timestamps:
+      // currentDate is LOCAL NOON while currentStart/currentEnd are LOCAL
+      // MIDNIGHT, so a raw `>=`/`<` comparison is off by 12h and can misfire at
+      // the period edges. Only sync the URL when the selected day falls outside
+      // the displayed period; otherwise we'd snap currentDate back to the period
+      // start (e.g. Monday) on every internal fire — an infinite loop bouncing
+      // the URL between two adjacent weeks.
+      // currentEnd is exclusive (midnight of the day after the last visible day);
+      // shift back one day to get the last visible day for an inclusive compare.
+      const lastVisibleYmd = formatLocalDate(new Date(activeEnd.getTime() - 86400000));
+      if (currentYmd >= startYmd && currentYmd <= lastVisibleYmd) return;
+      onDateChange(activeStart);
+    },
+    [currentYmd, onDateChange],
+  );
 
-  const renderEventContent = (arg: EventContentArg) => {
-    const props = arg.event.extendedProps as {
-      _kind?: string;
-      colors?: { background: string; accent: string; text: string };
-      isGroup?: boolean;
-      groupCount?: number;
-      hasHighPain?: boolean;
-      hasNoShowRisk?: boolean;
-      pendencyFlags?: PendencyFlag[];
-      pendencyTitle?: string;
-      original?: RawAppointment;
-    };
+  const renderEventContent = useCallback(
+    (arg: EventContentArg) => {
+      const extProps = (arg.event.extendedProps ?? {}) as {
+        _kind?: string;
+        colors?: { background: string; accent: string; text: string };
+        isGroup?: boolean;
+        groupCount?: number;
+        hasHighPain?: boolean;
+        hasNoShowRisk?: boolean;
+        pendencyFlags?: PendencyFlag[];
+        pendencyTitle?: string;
+        original?: RawAppointment;
+      };
 
-    const kind = props._kind;
-    if (kind === "blocked") return undefined;
+      const kind = extProps._kind;
+      if (kind === "blocked") return undefined;
 
-    if (kind === "task") {
-      const taskColors = { background: "transparent", accent: "currentColor", text: "inherit" };
+      if (kind === "task") {
+        const taskColors = { background: "transparent", accent: "currentColor", text: "inherit" };
+        return (
+          <ScheduleEventContent
+            title={arg.event.title}
+            timeText=""
+            isAllDay
+            isGroup={false}
+            isTask
+            colors={taskColors}
+            isSelected={false}
+          />
+        );
+      }
+
+      const colors = extProps.colors || {
+        background: "transparent",
+        accent: "currentColor",
+        text: "inherit",
+      };
+      const isGroup = !!extProps.isGroup;
+      const groupCount = extProps.groupCount || 0;
+
+      const original = extProps.original;
+      const durationLabel = original?.duration ? `${original.duration}min` : undefined;
+      const typeLabel =
+        (original?.appointment_type_name as string | undefined) ||
+        (original?.type as string | undefined) ||
+        undefined;
+      const phone =
+        (original?.patient_phone as string | undefined) ||
+        (original?.phone as string | undefined) ||
+        undefined;
+
+      const isItemSelected = selectionOn && Boolean(selectedIds?.has(arg.event.id));
+
       return (
         <ScheduleEventContent
           title={arg.event.title}
-          timeText=""
-          isAllDay
-          isGroup={false}
-          isTask
-          colors={taskColors}
-          isSelected={false}
+          timeText={arg.timeText}
+          isAllDay={arg.event.allDay}
+          isGroup={isGroup}
+          groupCount={groupCount}
+          isTask={false}
+          colors={colors}
+          isSelected={isItemSelected}
+          hasHighPain={extProps.hasHighPain}
+          hasNoShowRisk={extProps.hasNoShowRisk}
+          durationLabel={durationLabel}
+          typeLabel={typeLabel}
+          phone={phone}
+          show={{
+            duration: display?.showDuration ?? true,
+            type: display?.showType ?? true,
+            phone: display?.showPhone ?? false,
+          }}
+          status={original?.status}
+          theme={appearance?.colorTheme ?? "status"}
+          pendencyFlags={extProps.pendencyFlags}
+          pendencyTitle={extProps.pendencyTitle}
         />
       );
-    }
-
-    const colors = props.colors || {
-      background: "transparent",
-      accent: "currentColor",
-      text: "inherit",
-    };
-    const isGroup = !!props.isGroup;
-    const groupCount = props.groupCount || 0;
-
-    const original = props.original;
-    const durationLabel = original?.duration ? `${original.duration}min` : undefined;
-    const typeLabel =
-      (original?.appointment_type_name as string | undefined) ||
-      (original?.type as string | undefined) ||
-      undefined;
-    const phone =
-      (original?.patient_phone as string | undefined) ||
-      (original?.phone as string | undefined) ||
-      undefined;
-
-    return (
-      <ScheduleEventContent
-        title={arg.event.title}
-        timeText={arg.timeText}
-        isAllDay={arg.event.allDay}
-        isGroup={isGroup}
-        groupCount={groupCount}
-        isTask={false}
-        colors={colors}
-        isSelected={selectionOn && !!selectedIds?.has(arg.event.id)}
-        hasHighPain={props.hasHighPain}
-        hasNoShowRisk={props.hasNoShowRisk}
-        durationLabel={durationLabel}
-        typeLabel={typeLabel}
-        phone={phone}
-        show={{
-          duration: display.showDuration,
-          type: display.showType,
-          phone: display.showPhone,
-        }}
-        status={original?.status}
-        theme={appearance.colorTheme}
-        pendencyFlags={props.pendencyFlags}
-        pendencyTitle={props.pendencyTitle}
-      />
-    );
-  };
+    },
+    [selectionOn, selectedIds, display, appearance?.colorTheme],
+  );
 
   // --- Render ------------------------------------------------------------
 

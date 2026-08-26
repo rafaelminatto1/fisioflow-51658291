@@ -35,7 +35,7 @@ async function hasTable(pool: ReturnType<typeof createPool>, tableName: string):
   return Boolean(result.rows[0]?.table_name);
 }
 
-async function hasColumn(
+async function _hasColumn(
   pool: ReturnType<typeof createPool>,
   table: string,
   column: string,

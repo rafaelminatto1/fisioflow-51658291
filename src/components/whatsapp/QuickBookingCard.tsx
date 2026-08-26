@@ -53,7 +53,7 @@ export function QuickBookingCard({ onSelectSlot, onSendSlotsMessage }: QuickBook
   };
 
   return (
-    <div className="rounded-xl border border-primary/30 bg-gradient-to-br from-primary/5 via-background to-muted/20 p-3 shadow-sm text-xs space-y-2.5 max-w-[340px]">
+    <div className="w-full max-w-[340px] rounded-xl border border-primary/30 bg-gradient-to-br from-primary/5 via-background to-muted/20 p-3 shadow-sm text-xs space-y-2.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 font-bold text-foreground">
           <Calendar className="h-4 w-4 text-primary" />

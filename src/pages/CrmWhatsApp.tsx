@@ -42,6 +42,9 @@ import {
   UserPlus,
   Zap,
   Calendar,
+  ArrowLeft,
+  Info,
+  X,
 } from "lucide-react";
 import { Instagram } from "@/components/icons/InstagramIcon";
 import { toast } from "sonner";
@@ -741,9 +744,9 @@ function MessageBubble({
       onPointerCancel={onPointerCancel}
       onPointerLeave={onPointerLeave}
       className={cn(
-        // break-words/pre-wrap: links longos sem espaço não podem estourar a
+        // break-words/break-all: links longos sem espaço não podem estourar a
         // largura do chat (gerava scroll horizontal na conversa).
-        "relative max-w-[64%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
+        "relative max-w-[85%] sm:max-w-[75%] md:max-w-[70%] whitespace-pre-wrap break-words break-all rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
         isOutbound
           ? isTemplate
             ? "ml-auto rounded-tr-[3px] border border-[hsl(142_50%_75%)] bg-white"
@@ -841,6 +844,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const [pipelineFilter, setPipelineFilter] = useState<PipelineFilter>("all");
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showLeadDetails, setShowLeadDetails] = useState<boolean>(false);
   // Deep-link: /crm-whatsapp?conversation=<id> (link de volta das tarefas)
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
@@ -1778,15 +1782,47 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const innerContent = (
     <div className="flex h-full min-h-0 flex-col bg-background w-full">
           <div className="z-10 border-b border-border bg-background">
-            <div className="flex items-center gap-4 px-6 py-4">
-              <h1 className="flex items-center gap-3 text-xl font-extrabold tracking-tight">
-                CRM
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 dark:bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  WhatsApp conectado
-                </span>
-              </h1>
-              <div className="ml-4 flex flex-1 flex-wrap gap-1.5">
+            <div className="flex flex-col gap-3 px-4 sm:px-6 py-3 sm:py-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="flex items-center gap-2.5 text-lg sm:text-xl font-extrabold tracking-tight shrink-0">
+                  CRM
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 dark:bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    WhatsApp conectado
+                  </span>
+                </h1>
+                <div className="flex items-center gap-1.5 lg:hidden">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setNewConversationOpen(true)}
+                    className="h-8 rounded-lg bg-primary px-2.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 shadow-2xs"
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                  </Button>
+                  <InboxFiltersPopover
+                    filters={inboxFilters}
+                    onChange={setInboxFilters}
+                    assignees={assigneeOptions}
+                    tags={availableTags}
+                  />
+                  <InboxNotificationsPopover
+                    unread={unreadCards}
+                    soundEnabled={soundEnabled}
+                    onToggleSound={handleToggleSound}
+                    onSelectConversation={setSelectedId}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => navigate("/crm-whatsapp/configuracoes")}
+                    aria-label="Configurações do CRM·WhatsApp"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <Settings className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1">
                 {(Object.keys(pipelineLabels) as PipelineFilter[]).map(
                   (key) => (
                     <button
@@ -1794,19 +1830,19 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       type="button"
                       onClick={() => setPipelineFilter(key)}
                       className={cn(
-                        "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all duration-200",
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all duration-200",
                         pipelineFilter === key
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                          ? "bg-primary text-primary-foreground shadow-2xs"
+                          : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                     >
-                      {pipelineLabels[key]}
+                      <span>{pipelineLabels[key]}</span>
                       <span
                         className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition-colors",
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition-colors",
                           pipelineFilter === key
                             ? "bg-primary-foreground/20 text-primary-foreground"
-                            : "bg-muted-foreground/10 text-muted-foreground",
+                            : "bg-background/80 text-muted-foreground",
                         )}
                       >
                         {pipelineCounts[key]}
@@ -1815,17 +1851,17 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   ),
                 )}
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="hidden lg:flex items-center gap-2 shrink-0">
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => setNewConversationOpen(true)}
-                  className="h-9 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                  className="h-9 rounded-xl bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 shadow-2xs"
                 >
-                  <MessageSquarePlus className="mr-2 h-4 w-4" />
+                  <MessageSquarePlus className="mr-1.5 h-4 w-4" />
                   Nova conversa
                 </Button>
-                <div className="h-4 w-px bg-border/50 mx-1"></div>
+                <div className="h-4 w-px bg-border/50 mx-0.5"></div>
                 <InboxFiltersPopover
                   filters={inboxFilters}
                   onChange={setInboxFilters}
@@ -1848,8 +1884,8 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto border-t border-border/60 px-6 py-2.5">
-              <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-border/60 px-4 sm:px-6 py-2">
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Plataforma
               </span>
               {PLATFORM_FILTERS.map(({ key, label }) => (
@@ -1858,16 +1894,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   type="button"
                   onClick={() => setPlatformFilter(key)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
                     platformFilter === key
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-primary bg-primary text-primary-foreground shadow-2xs"
                       : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
                   {label}
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
                       platformFilter === key
                         ? "bg-primary-foreground/20 text-primary-foreground"
                         : "bg-muted text-muted-foreground",
@@ -1879,10 +1915,13 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
               ))}
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 overflow-hidden bg-muted/20">
-            <aside className="flex min-h-0 w-full flex-col border-r border-border/50 bg-background/50 lg:w-[260px] xl:w-[280px] shrink-0">
-              <div className="p-4">
-                <div className="flex items-center gap-2.5 rounded-xl bg-muted/80 px-3.5 py-2.5 transition-colors focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
+          <div className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/20">
+            <aside className={cn(
+              "min-h-0 flex-col border-r border-border/50 bg-background/50 lg:w-[260px] xl:w-[280px] shrink-0",
+              selectedId ? "hidden lg:flex" : "flex w-full",
+            )}>
+              <div className="p-3 sm:p-4">
+                <div className="flex items-center gap-2.5 rounded-xl bg-muted/80 px-3.5 py-2 transition-colors focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
                   <Search className="h-4 w-4 text-muted-foreground shrink-0" />
                   <Input
                     id="crm-search-input"
@@ -1924,10 +1963,22 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
               </div>
             </aside>
 
-            <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+            <section className={cn(
+              "min-h-0 min-w-0 flex-1 flex-col bg-background",
+              selectedId ? "flex" : "hidden lg:flex",
+            )}>
               {selectedConversationVm ? (
                 <>
-                  <div className="flex items-center gap-3 border-b border-border bg-card px-4 py-3">
+                  <div className="flex items-center gap-2 sm:gap-3 border-b border-border bg-card px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      aria-label="Voltar para conversas"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary lg:hidden shrink-0 -ml-1"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+
                     <ContactAvatar
                       name={selectedConversationVm.name}
                       avatarUrl={
@@ -1937,22 +1988,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       }
                       avatarGradient={selectedConversationVm.avatarGradient}
                       initials={selectedConversationVm.initials}
-                      className="h-10 w-10"
+                      className="h-9 w-9 sm:h-10 sm:w-10 shrink-0"
                       fallbackClassName="text-sm font-extrabold"
                     />
-                    <div className="min-w-0">
-                      <div className="text-sm font-extrabold">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-extrabold leading-tight">
                         {selectedConversationVm.name}
                       </div>
                       <div className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-muted-foreground">
                         {selectedConversationVm.phoneLabel ? (
-                          <span>{selectedConversationVm.phoneLabel}</span>
+                          <span className="truncate">{selectedConversationVm.phoneLabel}</span>
                         ) : null}
                         {selectedConversationVm.phoneLabel ? (
-                          <span aria-hidden>·</span>
+                          <span aria-hidden className="shrink-0">·</span>
                         ) : null}
                         <span
                           className={cn(
+                            "truncate",
                             selectedConversationVm.presenceLabel ===
                               "Ativo agora" &&
                               "font-bold text-[hsl(142_60%_38%)]",
@@ -1962,15 +2014,15 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         </span>
                       </div>
                     </div>
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ml-auto flex items-center gap-1 shrink-0">
                       <Button
                         size="sm"
                         variant={showQuickBooking ? "default" : "outline"}
                         onClick={() => setShowQuickBooking((prev) => !prev)}
-                        className="h-8 text-xs font-semibold gap-1 px-2.5 shadow-2xs"
+                        className="h-8 text-xs font-semibold gap-1 px-2 sm:px-2.5 shadow-2xs shrink-0"
                       >
                         <Calendar className="h-3.5 w-3.5" />
-                        <span>Horários</span>
+                        <span className="hidden sm:inline">Horários</span>
                       </Button>
 
                       <button
@@ -1978,11 +2030,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         onClick={() => setMessageSearchOpen((prev) => !prev)}
                         aria-label="Buscar nesta conversa"
                         className={cn(
-                          "flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary",
+                          "flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary shrink-0",
                           messageSearchOpen && "bg-secondary text-foreground",
                         )}
                       >
-                        <Search className="h-[18px] w-[18px]" />
+                        <Search className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
@@ -1994,9 +2046,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             ? `Ligar para ${selectedConversationVm.phoneLabel}`
                             : "Contato sem telefone"
                         }
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40 shrink-0"
                       >
-                        <Phone className="h-[18px] w-[18px]" />
+                        <Phone className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
@@ -2008,17 +2060,30 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             : undefined
                         }
                         disabled={!selectedConversationVm.patientId}
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                        title="Agendar consulta"
+                        className="hidden sm:flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40 shrink-0"
                       >
-                        <CalendarPlus className="h-[18px] w-[18px]" />
+                        <CalendarPlus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowLeadDetails((prev) => !prev)}
+                        aria-label="Detalhes do lead"
+                        title="Detalhes do lead"
+                        className={cn(
+                          "flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary transition-colors shrink-0",
+                          showLeadDetails && "bg-secondary text-foreground font-bold",
+                        )}
+                      >
+                        <Info className="h-4 w-4" />
                       </button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary"
+                            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary shrink-0"
                           >
-                            <MoreVertical className="h-[18px] w-[18px]" />
+                            <MoreVertical className="h-4 w-4" />
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -2370,35 +2435,35 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       </div>
                     )}
 
-                    <div className="mt-3 flex gap-2 overflow-x-auto border-t border-border bg-card px-4 py-2">
+                    <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar border-t border-border bg-card px-3 sm:px-4 py-2">
                       {quickReplyItems.map((item) => (
                         <button
                           key={item.id}
                           type="button"
                           onClick={() => handleQuickReply(item)}
                           className={cn(
-                            "inline-flex whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors",
+                            "inline-flex shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-bold transition-colors",
                             item.prominent
-                              ? "border-[hsl(142_50%_80%)] bg-[hsl(142_60%_95%)] text-[hsl(142_55%_30%)]"
+                              ? "border-[hsl(142_50%_80%)] bg-[hsl(142_60%_95%)] text-[hsl(142_55%_30%)] shadow-2xs"
                               : "border-border bg-background text-muted-foreground hover:border-[hsl(142_50%_55%)] hover:text-[hsl(142_55%_30%)]",
                           )}
                         >
                           {item.prominent ? (
-                            <Zap className="mr-1 h-3 w-3" />
+                            <Zap className="mr-1 h-3 w-3 shrink-0" />
                           ) : null}
                           {item.label}
                         </button>
                       ))}
                     </div>
 
-                    <div className="flex gap-2 border-t border-border bg-card px-4 py-2">
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-border bg-card px-3 sm:px-4 py-2">
                       <button
                         type="button"
                         onClick={() => void handleSummarize()}
                         disabled={aiBusy !== null}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1.5 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60 shadow-2xs"
                       >
-                        <Sparkles className="h-3 w-3" />
+                        <Sparkles className="h-3 w-3 shrink-0" />
                         {aiBusy === "summary"
                           ? "Resumindo…"
                           : "Resumir conversa"}
@@ -2407,14 +2472,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         type="button"
                         onClick={() => void handleSuggestReply()}
                         disabled={aiBusy !== null}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1.5 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60 shadow-2xs"
                       >
-                        <Sparkles className="h-3 w-3" />
+                        <Sparkles className="h-3 w-3 shrink-0" />
                         {aiBusy === "suggest" ? "Gerando…" : "Sugerir resposta"}
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-3 border-t border-border bg-card px-4 py-3">
+                    <div className="flex items-center gap-2 sm:gap-3 border-t border-border bg-card px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -2427,15 +2492,15 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         onClick={handleAttachClick}
                         disabled={sending}
                         title="Anexar mídia"
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:opacity-50"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary disabled:opacity-50 shrink-0"
                       >
-                        <Paperclip className="h-5 w-5" />
+                        <Paperclip className="h-4 w-4 sm:h-5 sm:w-5" />
                       </button>
-                      <div className="flex-1 rounded-[22px] bg-muted/60 px-4 py-2.5">
+                      <div className="flex-1 min-w-0 rounded-[22px] bg-muted/60 px-3 sm:px-4 py-1.5 sm:py-2">
                         {replyMessage ? (
-                          <div className="mb-2 flex items-start justify-between gap-3 rounded-2xl bg-background/85 px-3 py-2">
+                          <div className="mb-1.5 flex items-start justify-between gap-2 rounded-xl bg-background/85 px-2.5 py-1.5">
                             <div className="min-w-0">
-                              <div className="text-[10px] font-extrabold uppercase tracking-[0.05em] text-primary">
+                              <div className="text-[9px] font-extrabold uppercase tracking-[0.05em] text-primary">
                                 Respondendo mensagem
                               </div>
                               <div className="truncate text-xs text-muted-foreground">
@@ -2446,14 +2511,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             <button
                               type="button"
                               onClick={() => setReplyMessage(null)}
-                              className="text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+                              className="text-[10px] font-bold text-muted-foreground transition-colors hover:text-foreground shrink-0"
                             >
                               limpar
                             </button>
                           </div>
                         ) : null}
                         <div className="flex items-center gap-2">
-                          <Smile className="h-[18px] w-[18px] text-muted-foreground" />
+                          <Smile className="h-4 w-4 text-muted-foreground shrink-0" />
                           <input
                             ref={composerRef}
                             value={composer}
@@ -2468,23 +2533,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               }
                             }}
                             placeholder="Escreva uma mensagem..."
-                            className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+                            className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground min-w-0"
                           />
                         </div>
                       </div>
                       <button
                         type="button"
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary shrink-0"
                       >
-                        <Mic className="h-5 w-5" />
+                        <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleSend()}
                         disabled={!composer.trim() || sending}
-                        className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 shrink-0 shadow-2xs"
                       >
-                        <Send className="h-[18px] w-[18px]" />
+                        <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                       </button>
                     </div>
                   </div>
@@ -2496,9 +2561,34 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
               )}
             </section>
 
-            <aside className="flex min-h-0 w-full flex-col overflow-y-auto border-l border-border bg-muted/30 lg:w-[250px] xl:w-[270px] shrink-0">
+            {/* Mobile Backdrop when lead details is open */}
+            {showLeadDetails && selectedConversationVm && (
+              <div
+                className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+                onClick={() => setShowLeadDetails(false)}
+              />
+            )}
+
+            {/* Column 3: Lead Details Panel */}
+            <aside className={cn(
+              "min-h-0 flex-col overflow-y-auto border-l border-border bg-card/50 transition-all duration-200 shrink-0",
+              showLeadDetails
+                ? "fixed inset-y-0 right-0 z-40 w-full max-w-[320px] bg-background shadow-2xl flex lg:static lg:w-[260px] xl:w-[280px] lg:shadow-none"
+                : "hidden",
+            )}>
               {selectedConversationVm ? (
                 <>
+                  <div className="flex items-center justify-between border-b border-border px-4 py-3 lg:hidden shrink-0">
+                    <span className="text-sm font-bold">Detalhes do Lead</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowLeadDetails(false)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+                      aria-label="Fechar detalhes"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                   <div className="border-b border-border bg-card px-4 pb-4 pt-5 text-center">
                     <ContactAvatar
                       name={selectedConversationVm.name}
@@ -2512,13 +2602,13 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       className="mx-auto mb-3 h-16 w-16"
                       fallbackClassName="text-[22px] font-extrabold"
                     />
-                    <div className="text-base font-extrabold">
+                    <div className="truncate text-base font-extrabold">
                       {selectedConversationVm.name}
                     </div>
-                    <div className="mt-0.5 text-xs font-semibold text-muted-foreground">
+                    <div className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">
                       {selectedConversationVm.phoneLabel}
                     </div>
-                    <div className="mt-3 flex justify-center gap-2">
+                    <div className="mt-3 grid grid-cols-3 gap-1.5">
                       <Button
                         variant="secondary"
                         size="sm"
@@ -2529,12 +2619,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               : `/patients/new?name=${encodeURIComponent(selectedConversationVm.name)}&phone=${encodeURIComponent(selectedConversationVm.phoneDigits)}`,
                           )
                         }
-                        className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
+                        className="h-auto flex-col gap-1 rounded-xl px-1.5 py-2 text-[10px] font-bold"
                       >
-                        <UserPlus className="h-[18px] w-[18px]" />
-                        {selectedConversationVm.patientId
-                          ? "Ver paciente"
-                          : "Criar paciente"}
+                        <UserPlus className="h-4 w-4" />
+                        <span className="truncate">
+                          {selectedConversationVm.patientId
+                            ? "Ver paciente"
+                            : "Criar paciente"}
+                        </span>
                       </Button>
                       <Button
                         variant="secondary"
@@ -2553,10 +2645,10 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                 `/patients/new?name=${encodeURIComponent(selectedConversationVm.name)}&phone=${encodeURIComponent(selectedConversationVm.phoneDigits)}&next=schedule`,
                               )
                         }
-                        className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
+                        className="h-auto flex-col gap-1 rounded-xl px-1.5 py-2 text-[10px] font-bold"
                       >
-                        <CalendarPlus className="h-[18px] w-[18px]" />
-                        Agendar
+                        <CalendarPlus className="h-4 w-4" />
+                        <span className="truncate">Agendar</span>
                       </Button>
                       <Button
                         variant="secondary"
@@ -2565,10 +2657,10 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           setNoteDraft("");
                           setNoteOpen(true);
                         }}
-                        className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
+                        className="h-auto flex-col gap-1 rounded-xl px-1.5 py-2 text-[10px] font-bold"
                       >
-                        <StickyNote className="h-[18px] w-[18px]" />
-                        Nota
+                        <StickyNote className="h-4 w-4" />
+                        <span className="truncate">Nota</span>
                       </Button>
                     </div>
                   </div>
@@ -2626,11 +2718,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           />
                         ))}
                       </div>
-                      <div className="mt-2 flex justify-between text-[9px] font-bold text-muted-foreground">
+                      <div className="mt-2 grid grid-cols-5 gap-0.5 text-[8px] sm:text-[9px] font-bold text-muted-foreground text-center">
                         {progressLabels.map((label, index) => (
                           <span
                             key={`${label}-${index}`}
                             className={cn(
+                              "truncate leading-tight px-0.5",
                               index ===
                                 selectedConversationVm.stage.progressIndex &&
                                 "text-primary",
@@ -2655,28 +2748,28 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         <div className="mb-3.5 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-3 shadow-xs">
                           <div className="flex items-center justify-between gap-2 mb-2">
                             <div className="flex items-center gap-1.5 font-bold text-xs">
-                              <Instagram className="h-4 w-4 text-primary" />
+                              <Instagram className="h-4 w-4 text-primary shrink-0" />
                               <span>Perfil do Instagram</span>
                             </div>
-                            <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
+                            <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20 shrink-0">
                               Direct
                             </span>
                           </div>
                           <div className="text-xs space-y-1.5">
                             <div className="flex items-center justify-between font-medium border-b border-border/40 pb-1">
-                              <span className="text-muted-foreground">
+                              <span className="text-muted-foreground shrink-0">
                                 Handle IG:
                               </span>
-                              <span className="font-bold text-foreground">
+                              <span className="font-bold text-foreground truncate ml-2">
                                 {selectedConversationVm.instagramHandle ||
                                   "@instagram_user"}
                               </span>
                             </div>
                             <div className="flex items-center justify-between font-medium border-b border-border/40 pb-1">
-                              <span className="text-muted-foreground">
+                              <span className="text-muted-foreground shrink-0">
                                 Interações:
                               </span>
-                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="font-semibold text-emerald-600 dark:text-emerald-400 truncate ml-2">
                                 1 Collab · 2 Stories
                               </span>
                             </div>
@@ -2686,7 +2779,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               rel="noopener noreferrer"
                               className="mt-2 flex items-center justify-center gap-1 rounded-xl bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors"
                             >
-                              <Instagram className="h-3.5 w-3.5" />
+                              <Instagram className="h-3.5 w-3.5 shrink-0" />
                               Ver Perfil no Instagram
                             </a>
                           </div>
@@ -2696,12 +2789,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         {typeof selectedConversationVm.leadScore ===
                         "number" ? (
                           <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                            <span className="font-semibold text-muted-foreground">
+                            <span className="font-semibold text-muted-foreground shrink-0">
                               Lead score
                             </span>
                             <span
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-extrabold",
+                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-extrabold shrink-0",
                                 selectedConversationVm.leadScore >= 70
                                   ? "bg-[hsl(142_60%_92%)] text-[hsl(142_55%_28%)]"
                                   : selectedConversationVm.leadScore >= 40
@@ -2715,51 +2808,51 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           </div>
                         ) : null}
                         <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
+                          <span className="font-semibold text-muted-foreground shrink-0">
                             Origem
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(142_60%_92%)] px-2 py-0.5 font-bold text-[hsl(142_55%_28%)]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(142_60%_92%)] px-2 py-0.5 font-bold text-[hsl(142_55%_28%)] shrink-0">
                             <Camera className="h-[11px] w-[11px]" />
-                            {selectedConversationVm.sourceLabel}
+                            <span className="truncate max-w-[120px]">{selectedConversationVm.sourceLabel}</span>
                           </span>
                         </div>
                         <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
+                          <span className="font-semibold text-muted-foreground shrink-0">
                             Campanha
                           </span>
-                          <span className="font-bold">
+                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
                             {selectedConversationVm.campaignLabel}
                           </span>
                         </div>
                         <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
+                          <span className="font-semibold text-muted-foreground shrink-0">
                             Convênio
                           </span>
-                          <span className="font-bold">
+                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
                             {selectedConversationVm.insuranceLabel}
                           </span>
                         </div>
                         <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
+                          <span className="font-semibold text-muted-foreground shrink-0">
                             Interesse
                           </span>
-                          <span className="font-bold">
+                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
                             {selectedConversationVm.interestLabel}
                           </span>
                         </div>
                         <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
+                          <span className="font-semibold text-muted-foreground shrink-0">
                             Primeiro contato
                           </span>
-                          <span className="font-bold">
+                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
                             {selectedConversationVm.firstContactLabel}
                           </span>
                         </div>
                         <div className="flex items-center justify-between py-1.5">
-                          <span className="font-semibold text-muted-foreground">
+                          <span className="font-semibold text-muted-foreground shrink-0">
                             Responsável
                           </span>
-                          <span className="font-bold">
+                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
                             {selectedConversationVm.ownerLabel}
                           </span>
                         </div>
@@ -2775,9 +2868,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           type="button"
                           onClick={() => void handleSuggestNextAction()}
                           disabled={aiBusy !== null}
-                          className="inline-flex items-center gap-1 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-2 py-0.5 text-[10px] font-bold text-[hsl(211_80%_40%)] hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
+                          className="inline-flex items-center gap-1 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-2 py-0.5 text-[10px] font-bold text-[hsl(211_80%_40%)] hover:bg-[hsl(211_100%_94%)] disabled:opacity-60 shrink-0"
                         >
-                          <Sparkles className="h-3 w-3" />
+                          <Sparkles className="h-3 w-3 shrink-0" />
                           {aiBusy === "nextaction"
                             ? "Gerando…"
                             : "Sugerir (IA)"}
@@ -2785,12 +2878,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       </div>
                       <div className="rounded-[10px] border border-[hsl(28_80%_85%)] bg-[hsl(28_92%_95%)] px-3 py-3">
                         <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.05em] text-[hsl(25_70%_38%)]">
-                          <Clock3 className="h-3 w-3" />
-                          {aiNextAction
-                            ? "Próxima ação (IA)"
-                            : selectedConversationVm.nextActionTitle}
+                          <Clock3 className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {aiNextAction
+                              ? "Próxima ação (IA)"
+                              : selectedConversationVm.nextActionTitle}
+                          </span>
                         </div>
-                        <div className="mt-1 text-xs font-bold text-[hsl(25_60%_25%)]">
+                        <div className="mt-1 text-xs font-bold text-[hsl(25_60%_25%)] break-words">
                           {aiNextAction ??
                             selectedConversationVm.nextActionBody}
                         </div>
@@ -2807,7 +2902,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             key={tag.id}
                             type="button"
                             onClick={() => void handleRemoveTag(tag.id)}
-                            className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                            className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive shrink-0"
                           >
                             #{tag.name}
                           </button>
@@ -2817,7 +2912,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             <DropdownMenuTrigger asChild>
                               <button
                                 type="button"
-                                className="rounded-full px-2.5 py-1 text-[11px] font-bold text-primary"
+                                className="rounded-full px-2.5 py-1 text-[11px] font-bold text-primary shrink-0"
                               >
                                 + adicionar
                               </button>

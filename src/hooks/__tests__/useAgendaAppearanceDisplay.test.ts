@@ -8,8 +8,13 @@ describe("useAgendaAppearance — display", () => {
   it("usa DEFAULT_DISPLAY quando não há nada salvo", () => {
     const { result } = renderHook(() => useAgendaAppearance("week"));
     expect(result.current.display).toEqual({
-      showDuration: true, showType: true, showPhone: false,
-      nowIndicator: true, businessHours: true, hideSunday: true,
+      showDuration: true,
+      showType: true,
+      showPhone: false,
+      nowIndicator: true,
+      businessHours: true,
+      hideSunday: true,
+      fitToScreen: false,
     });
   });
 

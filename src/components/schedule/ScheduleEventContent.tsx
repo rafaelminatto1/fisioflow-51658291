@@ -38,6 +38,14 @@ function renderPendencyIcon(flag: PendencyFlag) {
   return <FileWarning className="h-2.5 w-2.5" aria-hidden />;
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  CONFIRMED: "Confirmado",
+  ATTENDED: "Compareceu",
+  CANCELLED: "Cancelado",
+  NO_SHOW: "Falta",
+  PENDING: "Pendente",
+};
+
 /**
  * Render React de um único evento do calendário. Mantido enxuto e
  * orientado a tokens para a renderização virtualizada do FullCalendar
@@ -48,7 +56,7 @@ function renderPendencyIcon(flag: PendencyFlag) {
  * 2. Horário (leve, alinhado à direita)
  * 3. Status (dot na cor do status) + tipo + alerta de dor
  */
-export function ScheduleEventContent({
+export const ScheduleEventContent = React.memo(function ScheduleEventContent({
   title,
   timeText,
   isAllDay: _isAllDay,
@@ -95,13 +103,6 @@ export function ScheduleEventContent({
   const baseLabel = isTask ? "Tarefa" : isGroup ? "Grupo" : startTime || "Consulta";
   const metaLabel = isGroup ? `${baseLabel} · ${groupCount}` : baseLabel;
 
-  const STATUS_LABELS: Record<string, string> = {
-    CONFIRMED: "Confirmado",
-    ATTENDED: "Compareceu",
-    CANCELLED: "Cancelado",
-    NO_SHOW: "Falta",
-    PENDING: "Pendente",
-  };
   const statusLabel = status ? STATUS_LABELS[status] || "Agendado" : "";
 
   return (
@@ -201,4 +202,4 @@ export function ScheduleEventContent({
       </div>
     </div>
   );
-}
+});
