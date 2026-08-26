@@ -1068,7 +1068,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   );
 
   useEffect(() => {
-    if (!selectedId && filteredConversations.length > 0) {
+    if (
+      !selectedId &&
+      filteredConversations.length > 0 &&
+      typeof window !== "undefined" &&
+      window.innerWidth >= 1024
+    ) {
       setSelectedId(filteredConversations[0].id);
     }
   }, [filteredConversations, selectedId]);
