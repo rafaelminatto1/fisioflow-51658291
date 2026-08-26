@@ -113,6 +113,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             client={queryClient}
             persistOptions={{
               persister,
+              // Sem buster o cache persistido sobrevive a qualquer deploy: uma
+              // resposta vazia gravada uma vez era reidratada para sempre, e o
+              // React Query nao refazia a busca. A wiki mostrava "0 paginas" com
+              // 23 no banco, sem uma unica chamada a /api/wiki. VersionManager ja
+              // supunha este acoplamento ("o Persister lidara com seu proprio
+              // cache via buster"), mas a prop nunca foi passada.
+              buster: __APP_VERSION__,
               maxAge: 1000 * 60 * 60 * 24 * 7,
               // P3.2: persiste mutations paused (default) E pending que falharam
               // pelo menos uma vez, desde que tenham idempotency key (segurança
