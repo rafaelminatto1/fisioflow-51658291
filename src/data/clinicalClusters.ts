@@ -83,4 +83,17 @@ export const diagnosticClusters: ClinicalDiagnosticCluster[] = [
     logic: "min_count",
     min_count_required: 2,
   },
+  {
+    id: "cluster-patellofemoral",
+    name: "Cluster de Dor Patelofemoral",
+    target_joint: "Joelho",
+    condition: "Dor Patelofemoral",
+    description:
+      "Combinação de testes para triagem de dor patelofemoral e mecanossensibilidade.",
+    tests: ["builtin-ake-test", "builtin-single-leg-squat", "builtin-step-down-test"],
+    interpretation:
+      "AKE positivo (dor na extensão com quadril em 90°), Single Leg Squat com valgo dinâmico e Step-down com dor indicam comprometimento patelofemoral. A presença de 2 ou mais testes positivos aumenta a probabilidade de patologia patelofemoral (LR+ ~4.2).",
+    logic: "min_count",
+    min_count_required: 2,
+  },
 ];
