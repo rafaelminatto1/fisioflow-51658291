@@ -2,11 +2,6 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import {
-  Activity,
-  Layers,
-  Sparkles,
-} from "lucide-react";
 
 export interface BodyRegionOption {
   id: string;

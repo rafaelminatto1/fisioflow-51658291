@@ -131,10 +131,8 @@ export const POSE_LANDMARKS = {
  * Obter nome amigável do landmark
  */
 export function getLandmarkName(index: number): string {
-  return (
-    Object.entries(POSE_LANDMARKS).find(([, name]) => index === Number(name))?.[1] ||
-    `unknown_${index}`
-  );
+  const entry = Object.entries(POSE_LANDMARKS).find(([, val]) => index === Number(val));
+  return entry ? entry[0] : `unknown_${index}`;
 }
 
 /**
@@ -276,37 +274,37 @@ export enum MainJoint {
  */
 export function getAngleTriad(joint: MainJoint): AngleTriad | null {
   switch (joint) {
-    case LEFT_KNEE:
+    case MainJoint.LEFT_KNEE:
       return {
         pivot: POSE_LANDMARKS.LEFT_HIP,
         a: POSE_LANDMARKS.LEFT_KNEE,
         b: POSE_LANDMARKS.LEFT_ANKLE,
       };
-    case RIGHT_KNEE:
+    case MainJoint.RIGHT_KNEE:
       return {
         pivot: POSE_LANDMARKS.RIGHT_HIP,
         a: POSE_LANDMARKS.RIGHT_KNEE,
         b: POSE_LANDMARKS.RIGHT_ANKLE,
       };
-    case LEFT_ELBOW:
+    case MainJoint.LEFT_ELBOW:
       return {
         pivot: POSE_LANDMARKS.LEFT_SHOULDER,
         a: POSE_LANDMARKS.LEFT_ELBOW,
         b: POSE_LANDMARKS.LEFT_WRIST,
       };
-    case RIGHT_ELBOW:
+    case MainJoint.RIGHT_ELBOW:
       return {
         pivot: POSE_LANDMARKS.RIGHT_SHOULDER,
         a: POSE_LANDMARKS.RIGHT_ELBOW,
         b: POSE_LANDMARKS.RIGHT_WRIST,
       };
-    case LEFT_HIP:
+    case MainJoint.LEFT_HIP:
       return {
         pivot: POSE_LANDMARKS.LEFT_SHOULDER,
         a: POSE_LANDMARKS.LEFT_HIP,
         b: POSE_LANDMARKS.LEFT_KNEE,
       };
-    case RIGHT_HIP:
+    case MainJoint.RIGHT_HIP:
       return {
         pivot: POSE_LANDMARKS.RIGHT_SHOULDER,
         a: POSE_LANDMARKS.RIGHT_HIP,
@@ -497,6 +495,24 @@ export const DEFAULT_THRESHOLDS: Record<ExerciseType, RepetitionThresholds> = {
     minDuration: 800,
     maxDuration: 6000,
   },
+  [ExerciseType.SHOULDER_PRESS]: {
+    upThreshold: 160,
+    downThreshold: 80,
+    minDuration: 800,
+    maxDuration: 6000,
+  },
+  [ExerciseType.HIP_ABDUCTION]: {
+    upThreshold: 45,
+    downThreshold: 10,
+    minDuration: 500,
+    maxDuration: 5000,
+  },
+  [ExerciseType.KNEE_FLEXION]: {
+    upThreshold: 130,
+    downThreshold: 30,
+    minDuration: 600,
+    maxDuration: 6000,
+  },
 };
 
 // ============================================================================
@@ -518,7 +534,7 @@ export interface ExerciseMetrics {
   /** Número de repetições completadas */
   repetitions: number;
   /** Média de ângulos de todas as articulações */
-  avgAngles: Record<MainJoint, number>;
+  avgAngles: Partial<Record<MainJoint, number>>;
   /** Tempo total em milissegundos */
   duration: number;
   /** FPS médio da detecção */

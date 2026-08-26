@@ -62,7 +62,7 @@ export const generatePrescriptionPDF = (prescription: Prescription) => {
   doc.text("Exercícios", margin, yPos);
 
   yPos += 10;
-  prescription.exercises.forEach((exercise, index) => {
+  prescription.exercises.forEach((exercise: any, index: number) => {
     // Check page break
     if (yPos > 270) {
       doc.addPage();

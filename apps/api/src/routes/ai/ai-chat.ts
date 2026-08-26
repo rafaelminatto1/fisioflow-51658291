@@ -30,6 +30,23 @@ import {
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
+function safeLogEvent(c: any, data: any) {
+  try {
+    const ctx = c.executionCtx;
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(Promise.resolve(logEvent(c.env, ctx, data)).catch(() => {}));
+      return;
+    }
+  } catch {
+    // ExecutionContext not available in this environment
+  }
+  try {
+    Promise.resolve(logEvent(c.env, undefined as any, data)).catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
 app.post("/service", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
@@ -62,17 +79,15 @@ app.post("/service", async (c) => {
         });
         const duration = performance.now() - start;
 
-        c.executionCtx.waitUntil(
-          logEvent(c.env, c.executionCtx, {
-            level: "info",
-            type: "ai_inference_latency",
-            message: "smartChat clinicalChat completed",
-            metadata: {
-              action: "clinicalChat",
-              durationMs: duration,
-            },
-          }),
-        );
+        safeLogEvent(c, {
+          level: "info",
+          type: "ai_inference_latency",
+          message: "smartChat clinicalChat completed",
+          metadata: {
+            action: "clinicalChat",
+            durationMs: duration,
+          },
+        });
 
         return c.json({ data: { response: result.text, thoughts: result.thoughts } });
       } catch (error) {
@@ -201,17 +216,15 @@ Retorne um objeto estruturado. Recomende somente IDs desta lista. Inclua answer,
         };
         return c.json({ data: { success: true, data: safeParsed } });
       } catch (error) {
-        c.executionCtx.waitUntil(
-          logEvent(c.env, c.executionCtx, {
-            level: "error",
-            type: "ai_inference_error",
-            message: "exerciseSuggestion failed",
-            metadata: {
-              action: "exerciseSuggestion",
-              error: error instanceof Error ? error.message : String(error),
-            },
-          }),
-        );
+        safeLogEvent(c, {
+          level: "error",
+          type: "ai_inference_error",
+          message: "exerciseSuggestion failed",
+          metadata: {
+            action: "exerciseSuggestion",
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
         return c.json(
           {
             error: "Não foi possível gerar recomendações clínicas agora.",
@@ -434,33 +447,29 @@ Regras:
         });
         const duration = performance.now() - start;
 
-        c.executionCtx.waitUntil(
-          logEvent(c.env, c.executionCtx, {
-            level: "info",
-            type: "ai_inference_latency",
-            message: "Treatment assistant completed",
-            metadata: {
-              action,
-              durationMs: duration,
-              model: "gemini-3.1-pro-preview",
-              contextLength: context.length,
-            },
-          }),
-        );
+        safeLogEvent(c, {
+          level: "info",
+          type: "ai_inference_latency",
+          message: "Treatment assistant completed",
+          metadata: {
+            action,
+            durationMs: duration,
+            model: "gemini-3.1-pro-preview",
+            contextLength: context.length,
+          },
+        });
 
         return c.json({ data: { suggestion: result.text } });
       } catch (error) {
-        c.executionCtx.waitUntil(
-          logEvent(c.env, c.executionCtx, {
-            level: "error",
-            type: "ai_inference_error",
-            message: "Treatment assistant failed, using heuristic",
-            metadata: {
-              action,
-              error: error instanceof Error ? error.message : String(error),
-            },
-          }),
-        );
+        safeLogEvent(c, {
+          level: "error",
+          type: "ai_inference_error",
+          message: "Treatment assistant failed, using heuristic",
+          metadata: {
+            action,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
       }
     }
 
@@ -513,19 +522,17 @@ Analise o risco de não-aderência ao tratamento fisioterapêutico, identifique 
     });
     const duration = performance.now() - start;
 
-    c.executionCtx.waitUntil(
-      logEvent(c.env, c.executionCtx, {
-        level: "info",
-        type: "ai_inference_latency",
-        message: "Treatment adherence prediction completed",
-        metadata: {
-          action: "predict_adherence",
-          durationMs: duration,
-          model: "gemini-3.1-pro-preview",
-          riskLevel: adherence.riskLevel,
-        },
-      }),
-    );
+    safeLogEvent(c, {
+      level: "info",
+      type: "ai_inference_latency",
+      message: "Treatment adherence prediction completed",
+      metadata: {
+        action: "predict_adherence",
+        durationMs: duration,
+        model: "gemini-3.1-pro-preview",
+        riskLevel: adherence.riskLevel,
+      },
+    });
 
     return c.json({
       data: {
@@ -537,17 +544,15 @@ Analise o risco de não-aderência ao tratamento fisioterapêutico, identifique 
       },
     });
   } catch (error) {
-    c.executionCtx.waitUntil(
-      logEvent(c.env, c.executionCtx, {
-        level: "error",
-        type: "ai_inference_error",
-        message: "Treatment adherence prediction failed, using heuristic",
-        metadata: {
-          action: "predict_adherence",
-          error: error instanceof Error ? error.message : String(error),
-        },
-      }),
-    );
+    safeLogEvent(c, {
+      level: "error",
+      type: "ai_inference_error",
+      message: "Treatment adherence prediction failed, using heuristic",
+      metadata: {
+        action: "predict_adherence",
+        error: error instanceof Error ? error.message : String(error),
+      },
+    });
     const fallbackRisk = inferRiskLevel(`${patientId} ${context}`);
     return c.json({
       data: {
@@ -586,19 +591,17 @@ Gere uma análise clínica estruturada em português brasileiro com resumo execu
     });
     const duration = performance.now() - start;
 
-    c.executionCtx.waitUntil(
-      logEvent(c.env, c.executionCtx, {
-        level: "info",
-        type: "ai_inference_latency",
-        message: "Clinical analysis completed",
-        metadata: {
-          action: "analysis",
-          durationMs: duration,
-          model: "gemini-3.1-pro-preview",
-          trend: report.trend,
-        },
-      }),
-    );
+    safeLogEvent(c, {
+      level: "info",
+      type: "ai_inference_latency",
+      message: "Clinical analysis completed",
+      metadata: {
+        action: "analysis",
+        durationMs: duration,
+        model: "gemini-3.1-pro-preview",
+        trend: report.trend,
+      },
+    });
 
     return c.json({
       data: {
@@ -609,17 +612,15 @@ Gere uma análise clínica estruturada em português brasileiro com resumo execu
       },
     });
   } catch (error) {
-    c.executionCtx.waitUntil(
-      logEvent(c.env, c.executionCtx, {
-        level: "error",
-        type: "ai_inference_error",
-        message: "Clinical analysis failed, using heuristic",
-        metadata: {
-          action: "analysis",
-          error: error instanceof Error ? error.message : String(error),
-        },
-      }),
-    );
+    safeLogEvent(c, {
+      level: "error",
+      type: "ai_inference_error",
+      message: "Clinical analysis failed, using heuristic",
+      metadata: {
+        action: "analysis",
+        error: error instanceof Error ? error.message : String(error),
+      },
+    });
     return c.json({ data: buildClinicalReport(metrics, history) });
   }
 });

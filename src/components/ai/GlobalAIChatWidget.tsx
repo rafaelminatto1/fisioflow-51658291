@@ -115,7 +115,7 @@ export function GlobalAIChatWidget() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState<FilterCategory>("all");
-  const [selectedModel, setSelectedModel] = useState<AIModelOption>("llama_3_3_70b");
+  const [selectedModel, _setSelectedModel] = useState<AIModelOption>("llama_3_3_70b");
 
   // Multi-Thread CRUD State
   const [threads, setThreads] = useState<ChatThread[]>(() => {
@@ -345,7 +345,7 @@ export function GlobalAIChatWidget() {
             : t,
         ),
       );
-    } catch (err) {
+    } catch {
       const errorMsg: ChatMessage = {
         id: `err-${Date.now()}`,
         sender: "ai",

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -12,9 +13,12 @@ import {
   AlertTriangle,
   ArrowUpDown,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Plus,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Users,
   X,
@@ -229,75 +233,96 @@ export function PatientsPageHeader({
 
       <div
         className={cn(
-          'space-y-5 rounded-2xl border border-border bg-card p-5 shadow-none',
+          'space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-none',
           isSimplified &&
-            'mt-0 rounded-2xl border-border bg-card p-4 shadow-none md:p-6 dark:bg-slate-900/60'
+            'mt-0 rounded-2xl border-border bg-card p-3 sm:p-4 md:p-6 shadow-none'
         )}
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
-          <div className="relative md:col-span-2 lg:col-span-1">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              id="search-patients"
-              name="search-patients"
-              type="search"
-              value={searchTerm}
-              onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Buscar por nome, contato, patologia, parceiro ou profissional"
-              className="h-12 rounded-xl border-input bg-background pl-11 text-sm font-medium"
-            />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="search-patients"
+                name="search-patients"
+                type="search"
+                value={searchTerm}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder="Buscar paciente, telefone ou patologia..."
+                className="h-11 sm:h-12 rounded-xl border-input bg-background pl-11 text-xs sm:text-sm font-medium"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMobileFiltersExpanded(!mobileFiltersExpanded)}
+              className={cn(
+                "md:hidden h-11 px-3 rounded-xl border-border gap-1.5 text-xs font-semibold shrink-0",
+                (statusFilter !== 'all' || pathologyFilter !== 'all' || pathologyStatusFilter !== 'all' || paymentModelFilter !== 'all' || financialStatusFilter !== 'all' || mobileFiltersExpanded) && "border-primary text-primary bg-primary/5"
+              )}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              <span>Filtros</span>
+              {mobileFiltersExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </Button>
           </div>
 
-          <HeaderSelect
-            value={statusFilter}
-            onValueChange={onStatusFilterChange}
-            placeholder="Status do paciente"
-            items={[
-              { value: 'all', label: 'Todos status' },
-              { value: 'Inicial', label: 'Inicial' },
-              { value: 'Em Tratamento', label: 'Em Tratamento' },
-              { value: 'Recuperação', label: 'Recuperação' },
-              { value: 'Concluído', label: 'Concluído' },
-              { value: 'Alta', label: 'Alta' },
-            ]}
-          />
+          <div className={cn(
+            "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 transition-all",
+            !mobileFiltersExpanded && "hidden md:grid"
+          )}>
+            <HeaderSelect
+              value={statusFilter}
+              onValueChange={onStatusFilterChange}
+              placeholder="Status do paciente"
+              items={[
+                { value: 'all', label: 'Todos status' },
+                { value: 'Inicial', label: 'Inicial' },
+                { value: 'Em Tratamento', label: 'Em Tratamento' },
+                { value: 'Recuperação', label: 'Recuperação' },
+                { value: 'Concluído', label: 'Concluído' },
+                { value: 'Alta', label: 'Alta' },
+              ]}
+            />
 
-          <HeaderSelect
-            value={pathologyFilter}
-            onValueChange={onPathologyFilterChange}
-            placeholder="Patologia principal"
-            items={[
-              { value: 'all', label: 'Patologias' },
-              ...pathologyOptions.map((option) => ({
-                value: option,
-                label: option,
-              })),
-            ]}
-          />
+            <HeaderSelect
+              value={pathologyFilter}
+              onValueChange={onPathologyFilterChange}
+              placeholder="Patologia principal"
+              items={[
+                { value: 'all', label: 'Patologias' },
+                ...pathologyOptions.map((option) => ({
+                  value: option,
+                  label: option,
+                })),
+              ]}
+            />
 
-          <HeaderSelect
-            value={pathologyStatusFilter}
-            onValueChange={onPathologyStatusFilterChange}
-            placeholder="Status da patologia"
-            items={[
-              { value: 'all', label: 'Status clínico' },
-              ...PATIENT_DIRECTORY_PATHOLOGY_STATUSES,
-            ]}
-          />
+            <HeaderSelect
+              value={pathologyStatusFilter}
+              onValueChange={onPathologyStatusFilterChange}
+              placeholder="Status da patologia"
+              items={[
+                { value: 'all', label: 'Status clínico' },
+                ...PATIENT_DIRECTORY_PATHOLOGY_STATUSES,
+              ]}
+            />
 
-          <HeaderSelect
-            value={paymentModelFilter}
-            onValueChange={onPaymentModelFilterChange}
-            placeholder="Pagamento"
-            items={[{ value: 'all', label: 'Pagamento' }, ...PATIENT_PAYER_MODEL_OPTIONS]}
-          />
+            <HeaderSelect
+              value={paymentModelFilter}
+              onValueChange={onPaymentModelFilterChange}
+              placeholder="Pagamento"
+              items={[{ value: 'all', label: 'Pagamento' }, ...PATIENT_PAYER_MODEL_OPTIONS]}
+            />
 
-          <HeaderSelect
-            value={financialStatusFilter}
-            onValueChange={onFinancialStatusFilterChange}
-            placeholder="Financeiro"
-            items={[{ value: 'all', label: 'Financeiro' }, ...PATIENT_FINANCIAL_STATUS_OPTIONS]}
-          />
+            <HeaderSelect
+              value={financialStatusFilter}
+              onValueChange={onFinancialStatusFilterChange}
+              placeholder="Financeiro"
+              items={[{ value: 'all', label: 'Financeiro' }, ...PATIENT_FINANCIAL_STATUS_OPTIONS]}
+            />
+          </div>
         </div>
 
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">

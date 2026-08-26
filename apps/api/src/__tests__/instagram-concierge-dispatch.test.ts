@@ -6,9 +6,13 @@ const mockAddMessage = vi.fn();
 const mockNeedsHumanApproval = vi.fn();
 
 vi.mock("../services/ai-concierge", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../services/ai-concierge")>();
+  const actual = await importOriginal<Record<string, any>>();
   return {
-    ...original,
+    ...actual,
+    loadConciergeSettings: vi.fn().mockResolvedValue({
+      instagramAutoReply: true,
+      instagramReplyDelayMinutes: 3,
+    }),
     AIConciergeService: {
       processMessage: (...args: unknown[]) => mockProcessMessage(...args),
     },
@@ -47,9 +51,13 @@ const CONV_ROW = {
 };
 
 function makePool(historyRows: Array<{ direction: string; content: string }>) {
+  const row = {
+    ...CONV_ROW,
+    last_at: new Date(Date.now() - 10 * 60000).toISOString(),
+  };
   return {
     query: vi.fn(async (sql: string) => {
-      if (sql.includes("c.channel = 'instagram'")) return { rows: [CONV_ROW] };
+      if (sql.includes("c.channel = 'instagram'")) return { rows: [row] };
       if (sql.includes("ORDER BY created_at DESC")) return { rows: historyRows };
       return { rows: [] };
     }),
@@ -89,7 +97,7 @@ describe("dispatchInstagramConcierge", () => {
   it("não se reapresenta quando já saudou nesta conversa", async () => {
     mockProcessMessage.mockResolvedValue({
       answerable: true,
-      reply: `${GREETING}`,
+      reply: `${GREETING}\nA sessão avulsa custa R$ 180,00.`,
       intent: "other",
     });
     const { dispatchInstagramConcierge } = await import("../cron");

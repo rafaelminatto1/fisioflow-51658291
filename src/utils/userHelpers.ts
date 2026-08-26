@@ -7,7 +7,7 @@ import { fisioLogger as logger } from "@/lib/errors/logger";
 export async function getUserOrganizationId(): Promise<string | null> {
   try {
     const result = await profileApi.me();
-    const orgId = result.data?.organization_id || result.data?.organizationId || null;
+    const orgId = result.data?.organization_id || (result.data as any)?.organizationId || null;
     return orgId;
   } catch (error) {
     logger.error("Erro ao buscar organização do usuário", error, "userHelpers");

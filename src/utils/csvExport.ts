@@ -20,8 +20,8 @@ export const generateTransactionsCSV = (transactions: Transaction[]): string => 
   const headers = ["ID", "Data", "Descrição", "Tipo", "Valor", "Status", "Paciente", "Origem"];
   const rows = transactions.map((t) => {
     const date = t.created_at ? format(new Date(t.created_at), "dd/MM/yyyy HH:mm") : "";
-    const patientName = (t.metadata?.patient_name as string | undefined) || "";
-    const source = (t.metadata?.source as string | undefined) || "";
+    const patientName = ((t as any).metadata?.patient_name as string | undefined) || "";
+    const source = ((t as any).metadata?.source as string | undefined) || "";
 
     // Escape special characters and wrap in quotes
     const safeDesc = `"${(t.descricao || "").replace(/"/g, '""')}"`;

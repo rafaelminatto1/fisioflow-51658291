@@ -4,23 +4,15 @@ import {
   Users,
   BookOpen,
   Sparkles,
-  Award,
   Calendar,
   MessageSquare,
   CheckCircle2,
-  AlertCircle,
   Plus,
   ThumbsUp,
-  Share2,
-  ExternalLink,
   ChevronRight,
   ShieldCheck,
-  Flame,
-  Clock,
-  Send,
-  HelpCircle,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -37,7 +29,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { request } from "@/api/v2/base";
-import { useAuth } from "@/contexts/AuthContext";
 
 export interface JournalClubSession {
   id: string;
@@ -90,7 +81,6 @@ export interface ClinicalGuideline {
 }
 
 export function JournalClubView() {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);

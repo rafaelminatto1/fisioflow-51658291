@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { getBestImageUrl } from "@/lib/imageUtils";
 import type { Exercise } from "@/hooks/useExercises";
@@ -16,10 +16,6 @@ import {
   Scale,
   Dumbbell,
   Home,
-  ShieldAlert,
-  ArrowUpRight,
-  ArrowDownRight,
-  CheckCircle2,
   X,
 } from "lucide-react";
 

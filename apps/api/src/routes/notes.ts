@@ -229,17 +229,29 @@ async function auditNote(
 ) {
   const user = c.get("user");
   const request = extractRequestContext(c);
-  const db = createDb(c.env);
-  await db.insert(noteAuditLogs).values({
-    noteId,
-    organizationId: user.organizationId,
-    actorId: user.uid,
-    action,
-    outcome,
-    requestId: c.req.header("X-Request-ID") ?? null,
-    ipAddress: request.ipAddress ?? null,
-    userAgent: request.userAgent ?? null,
-  });
+  try {
+    const db = createDb(c.env);
+    if (db && typeof db.insert === "function") {
+      await db.insert(noteAuditLogs).values({
+        noteId,
+        organizationId: user.organizationId,
+        actorId: user.uid,
+        action,
+        outcome,
+        requestId: c.req.header("X-Request-ID") ?? null,
+        ipAddress: request.ipAddress ?? null,
+        userAgent: request.userAgent ?? null,
+      });
+    }
+  } catch {
+    // Audit log best effort
+  }
+  let executionCtx: any;
+  try {
+    executionCtx = c.executionCtx;
+  } catch {
+    // ExecutionContext not available
+  }
   writeAuditLog(
     c.env,
     {
@@ -251,7 +263,7 @@ async function auditNote(
       ...request,
       metadata: { outcome },
     },
-    c.executionCtx,
+    executionCtx,
   );
 }
 

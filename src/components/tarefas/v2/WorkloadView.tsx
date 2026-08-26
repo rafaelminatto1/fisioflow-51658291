@@ -3,8 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Users, CheckSquare, Clock, AlertTriangle, ShieldCheck, Sparkles } from "lucide-react";
-import { useTarefas, Tarefa } from "@/hooks/useTarefas";
+import { Users, CheckSquare, AlertTriangle } from "lucide-react";
+import { useTarefas } from "@/hooks/useTarefas";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 
 export function WorkloadView() {

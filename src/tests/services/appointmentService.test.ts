@@ -262,7 +262,7 @@ describe("AppointmentService.cancelAppointment", () => {
   });
 
   it("cancels an appointment successfully", async () => {
-    vi.mocked(appointmentsApi.cancel).mockResolvedValue({ data: { id: "appt-uuid-1" } });
+    vi.mocked(appointmentsApi.cancel).mockResolvedValue({ success: true } as any);
 
     await expect(
       AppointmentService.cancelAppointment("appt-uuid-1", "Paciente solicitou"),

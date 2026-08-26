@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CommandDialog,
@@ -11,14 +11,8 @@ import {
 } from "@/components/ui/command";
 import {
   BrainCircuit,
-  Search,
-  User,
   Calendar,
-  FileText,
-  Dumbbell,
   Sparkles,
-  BookOpen,
-  ArrowRight,
   Stethoscope,
   Award,
 } from "lucide-react";

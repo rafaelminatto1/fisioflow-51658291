@@ -32,7 +32,6 @@ export function ExerciseCardGrid({
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
       {exercises.map((exercise) => {
         const isFavorite = favoriteIds.has(exercise.id);
-        const hasMedia = exercise.video_url || exercise.thumbnail_url;
 
         return (
           <Card

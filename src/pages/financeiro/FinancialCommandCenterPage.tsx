@@ -169,10 +169,10 @@ const FinancialCommandCenterPage = () => {
           </div>
         }
       >
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mt-3 sm:mt-4 w-full sm:w-auto">
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-9 rounded-xl sm:rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 text-xs truncate"
             onClick={() =>
               actions.updateQueryParams({
                 tab: "collections",
@@ -180,12 +180,12 @@ const FinancialCommandCenterPage = () => {
               })
             }
           >
-            <HandCoins className="mr-2 h-4 w-4" />
-            Cobrar paciente
+            <HandCoins className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Cobrar paciente</span>
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-9 rounded-xl sm:rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 text-xs truncate"
             onClick={() =>
               actions.updateQueryParams({
                 tab: "documents",
@@ -194,12 +194,12 @@ const FinancialCommandCenterPage = () => {
               })
             }
           >
-            <Receipt className="mr-2 h-4 w-4" />
-            Emitir recibo
+            <Receipt className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Emitir recibo</span>
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-9 rounded-xl sm:rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 text-xs truncate"
             onClick={() =>
               actions.updateQueryParams({
                 tab: "documents",
@@ -208,16 +208,16 @@ const FinancialCommandCenterPage = () => {
               })
             }
           >
-            <FileText className="mr-2 h-4 w-4" />
-            Emitir NFS-e
+            <FileText className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Emitir NFS-e</span>
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-9 rounded-xl sm:rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 text-xs truncate"
             onClick={() => actions.handleOpenTransactionModal("despesa")}
           >
-            <Wallet className="mr-2 h-4 w-4" />
-            Registrar despesa
+            <Wallet className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Registrar despesa</span>
           </Button>
         </div>
       </PageHeader>
@@ -226,10 +226,10 @@ const FinancialCommandCenterPage = () => {
         <Tabs
           value={state.activeTab}
           onValueChange={actions.handleMainTabChange}
-          className="space-y-6"
+          className="space-y-4 sm:space-y-6"
         >
-          <div className="sticky top-14 z-20 rounded-[28px] border border-white/80 bg-card p-1.5 shadow-premium dark:border-slate-800/80 dark:bg-slate-950/80">
-            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
+          <div className="sticky top-14 z-20 rounded-2xl sm:rounded-[28px] border border-border bg-card p-1 sm:p-1.5 shadow-sm overflow-x-auto no-scrollbar">
+            <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-1 bg-transparent p-0 min-w-max">
               <TabsTrigger
                 value="summary"
                 className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"

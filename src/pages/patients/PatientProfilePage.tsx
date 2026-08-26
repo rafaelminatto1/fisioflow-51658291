@@ -19,7 +19,6 @@ import { PatientAnalyticsTab } from "@/components/patient/PatientAnalyticsTab";
 import { PatientDocumentsTab } from "@/components/patient/PatientDocumentsTab";
 import { PatientFinancialTab } from "@/components/patient/PatientFinancialTab";
 import { PatientGamificationTab } from "@/components/patient/PatientGamificationTab";
-import { PatientEvolutionConflictModal } from "@/components/patient/patientEvolutionConflict";
 import { BiometricRegisterModal } from "@/components/patient/BiometricRegisterModal";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {

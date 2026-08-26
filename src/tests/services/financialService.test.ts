@@ -158,6 +158,8 @@ describe("FinancialService.createTransaction", () => {
       descricao: "Sessão",
       valor: 150,
       status: "concluido",
+      organization_id: "org-1",
+      data_transacao: new Date().toISOString(),
     });
 
     expect(result.id).toBe("tx-uuid-1");
@@ -173,6 +175,8 @@ describe("FinancialService.createTransaction", () => {
         descricao: "Sessão",
         valor: 150,
         status: "concluido",
+        organization_id: "org-1",
+        data_transacao: new Date().toISOString(),
       }),
     ).rejects.toThrow();
   });
@@ -187,6 +191,8 @@ describe("FinancialService.createTransaction", () => {
       descricao: "Sessão",
       valor: 150,
       status: "concluido",
+      organization_id: "org-1",
+      data_transacao: new Date().toISOString(),
     });
     expect(result).toBeDefined();
     expect(result.id).toBe("tx-uuid-1");

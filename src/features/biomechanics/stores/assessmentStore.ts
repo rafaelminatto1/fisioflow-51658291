@@ -81,7 +81,7 @@ interface AssessmentState {
 
 export const useAssessmentStore = create<AssessmentState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       // ── Initial state ───────────────────────────────────────────────────
       assessmentId: null,
       declaredFps: 30,

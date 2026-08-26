@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import type { jsPDF } from "jspdf";
 import { loadJsPdfRuntime } from "@/lib/export/jspdfRuntime";
 import { GaitMetrics, JumpMetrics } from "../types/biomechanics";
 

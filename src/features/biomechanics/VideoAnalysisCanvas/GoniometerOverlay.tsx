@@ -23,7 +23,6 @@ const POINT_FILL = "#f59e0b";
 const POINT_STROKE = "#ffffff";
 const ARC_STROKE = "#fcd34d"; // amber-300
 const LABEL_FILL = "#1c1917"; // stone-900
-const LABEL_BG = "rgba(251,191,36,0.9)"; // amber-400 semi
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -76,7 +75,6 @@ interface AngleGroupProps {
 
 function AngleGroup({ pts, angleDeg, id, onPointDrag, onClick }: AngleGroupProps) {
   const [a, b, c] = pts;
-  const flatPoints = [a.x, a.y, b.x, b.y, c.x, c.y];
   const arcRadius = 28;
   const startAngle = angleStartDeg(b, a);
   const endAngle = angleStartDeg(b, c);

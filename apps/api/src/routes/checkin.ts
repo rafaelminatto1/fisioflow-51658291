@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
-import { eq, and, gte, lte } from "drizzle-orm";
+import { eq, gte, lte } from "drizzle-orm";
 import { createDb } from "../lib/db";
 import { withTenant } from "../lib/db-utils";
 import { patients, appointments } from "@fisioflow/db";

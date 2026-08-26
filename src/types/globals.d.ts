@@ -22,6 +22,8 @@ interface GtagFn {
 }
 
 declare global {
+  type TimestampLike = string | number | Date;
+
   interface Window {
     gtag?: GtagFn;
     analytics?: {

@@ -23,7 +23,7 @@ const DEFAULT_THERAPISTS = [
   { id: "3", name: "Dr. Lucas Andrade", role: "Reabilitação Esportiva", sessions: 36, rating: 4.8 },
 ];
 
-export function RetentionAndTeamCard({ therapists, isLoading }: RetentionAndTeamCardProps) {
+export function RetentionAndTeamCard({ therapists, isLoading: _isLoading }: RetentionAndTeamCardProps) {
   const [, setSearchParams] = useSearchParams();
 
   const displayTherapists =

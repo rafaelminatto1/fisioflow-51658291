@@ -37,19 +37,14 @@ import {
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Checkbox } from "../components/ui/checkbox";
 import { PageBreadcrumbs } from "../components/ui/page-breadcrumbs";
-import { toast } from "sonner";
 
 import {
   MOCK_COLUMNS,
-  MOCK_CARDS,
-  TEAM_COLUMNS,
-  TEAM_CARDS,
   BoardColumn,
   BoardCard,
   CardTag,
@@ -129,7 +124,6 @@ function KanbanCard({
       {/* Tags */}
       <div className="flex flex-wrap gap-1.5 mb-2">
         {card.tags.map((tag: CardTag, i: number) => {
-          let badgeVariant = tag.variant;
           let badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ";
           switch (tag.variant) {
             case "info": badgeClass += "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400"; break;
@@ -572,7 +566,7 @@ export default function BoardsPage() {
   const queryClient = useQueryClient();
   
   // Fetch Boards
-  const { data: boardsResponse, isLoading: isLoadingBoards } = useQuery({
+  const { data: boardsResponse, isLoading: _isLoadingBoards } = useQuery({
     queryKey: ["boards"],
     queryFn: () => boardsApi.list(),
   });
@@ -590,7 +584,7 @@ export default function BoardsPage() {
   const activeBoard = boards.find((b) => b.id === activeTab) || boards[0];
 
   // Fetch Tasks for active board
-  const { data: tasksResponse, isLoading: isLoadingTasks } = useQuery({
+  const { data: tasksResponse, isLoading: _isLoadingTasks } = useQuery({
     queryKey: ["tarefas", activeTab],
     queryFn: () => tarefasApi.list(activeTab === "equipe" ? undefined : { boardId: activeTab }),
     enabled: !!activeTab && activeTab !== "novo",

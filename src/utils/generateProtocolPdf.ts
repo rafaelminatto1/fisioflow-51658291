@@ -81,7 +81,7 @@ export const generateProtocolPdf = async (
     autoTable(doc, {
       startY: yPos,
       head: [["Semana", "Descrição"]],
-      body: milestones.map((m) => [`Semana ${m.week}`, m.description] as [string, string]),
+      body: milestones.map((m) => [`Semana ${m.week}`, (m as any).description || m.title || ""] as [string, string]),
       theme: "grid",
       headStyles: { fillColor: [34, 197, 94] }, // Green-500
       styles: { fontSize: 10, cellPadding: 3 },
@@ -113,10 +113,14 @@ export const generateProtocolPdf = async (
     autoTable(doc, {
       startY: yPos,
       head: [["Período", "Restrição"]],
-      body: restrictions.map((r) => [
-        `Semana ${r.week_start}${r.week_end ? ` - ${r.week_end}` : ""}`,
-        r.description,
-      ]),
+      body: restrictions.map((r) => {
+        const start = r.weekStart ?? (r as any).week_start ?? "";
+        const end = r.weekEnd ?? (r as any).week_end;
+        return [
+          `Semana ${start}${end ? ` - ${end}` : ""}`,
+          r.description,
+        ];
+      }),
       theme: "grid",
       headStyles: { fillColor: [245, 158, 11] }, // Amber-500
       styles: { fontSize: 10, cellPadding: 3 },

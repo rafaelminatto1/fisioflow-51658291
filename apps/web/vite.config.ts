@@ -1,7 +1,6 @@
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import babel from "@rolldown/plugin-babel";
 import path from "path";
 import { visualizer } from "rollup-plugin-visualizer";
 import type { PluginOption } from "vite";
@@ -165,16 +164,17 @@ export default defineConfig(({ mode }) => {
   const imageOptimizerEnabled = pluginEnabled("image_optimizer", false);
   const sentryEnabled = Boolean(isProduction && process.env.SENTRY_AUTH_TOKEN);
   const buildTime = Date.now().toString();
-  const VERSION_SUFFIX = "-v2.6.0-vite8.1.0";
+  const VERSION_SUFFIX = "-v2.6.0-vite8.2.2";
   const appVersion =
     (process.env.GIT_COMMIT_SHA || process.env.VITE_APP_VERSION || buildTime) + VERSION_SUFFIX;
 
   const plugins: PluginOption[] = [
     debugBuildPlugin(debugBuild),
     tailwindcss(),
-    react(),
-    babel({
-      presets: [reactCompilerPreset({ target: "19" })],
+    react({
+      babel: {
+        presets: [reactCompilerPreset({ target: "19" })],
+      },
     }),
     mockMobileModules(),
     htmlPlugin(appVersion, buildTime),

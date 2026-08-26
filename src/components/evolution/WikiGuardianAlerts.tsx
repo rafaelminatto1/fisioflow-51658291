@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { sessionsApi } from "@/api/v2/clinical";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BrainCircuit, AlertTriangle, Lightbulb, CheckCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";

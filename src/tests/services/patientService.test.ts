@@ -40,7 +40,7 @@ import type { ServiceResult } from "@/types/common";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function makePatientApiResponse(overrides = {}) {
+function makePatientApiResponse(overrides = {}): any {
   return {
     data: {
       id: "patient-uuid-1",
@@ -239,7 +239,7 @@ describe("PatientService.deletePatient", () => {
 
   it("returns ServiceResult with null data on success", async () => {
     vi.mocked(patientsApi.get).mockResolvedValue(makePatientApiResponse());
-    vi.mocked(patientsApi.delete).mockResolvedValue({ data: null });
+    vi.mocked(patientsApi.delete).mockResolvedValue({ success: true } as any);
 
     const result = await PatientService.deletePatient("patient-uuid-1");
 
@@ -250,7 +250,7 @@ describe("PatientService.deletePatient", () => {
   });
 
   it("returns ServiceResult with error on API failure", async () => {
-    vi.mocked(patientsApi.get).mockResolvedValue(makePatientApiResponse());
+    vi.mocked(patientsApi.get).mockResolvedValue(makePatientApiResponse() as any);
     vi.mocked(patientsApi.delete).mockRejectedValue(new Error("Delete failed"));
 
     const result = await PatientService.deletePatient("patient-uuid-1");
@@ -284,7 +284,7 @@ describe("Property 1: ServiceResult completeness", () => {
           { minLength: 0, maxLength: 5 },
         ),
         async (patients) => {
-          vi.mocked(patientsApi.list).mockResolvedValue({ data: patients });
+          vi.mocked(patientsApi.list).mockResolvedValue({ data: patients as any });
           const result = await PatientService.getActivePatients("org-1");
           // On success: data is non-null (even if empty array), error is null
           expect(result.error).toBeNull();

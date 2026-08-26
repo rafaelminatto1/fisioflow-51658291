@@ -1,14 +1,10 @@
 import React, { useState } from "react";
 import {
   ArrowRight,
-  Cake,
-  Clock,
   Flame,
   Globe,
   HeartHandshake,
   MessageCircle,
-  Percent,
-  Phone,
   Repeat,
   Search,
   Share2,
@@ -18,7 +14,6 @@ import {
   Stethoscope,
   TrendingUp,
   UserCheck,
-  UserPlus,
   Users,
   Zap,
 } from "lucide-react";

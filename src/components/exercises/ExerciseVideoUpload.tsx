@@ -10,7 +10,6 @@ import {
   Image as ImageIconLucide,
   Video,
   Upload,
-  Sparkles,
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

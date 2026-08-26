@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { AlertTriangle, CheckCircle, Clock, FileWarning, TrendingDown, XCircle, UserCheck } from "lucide-react";
 import type { PendencyFlag } from "@/hooks/clinical/useAppointmentPendencies";
 
@@ -56,7 +56,7 @@ const STATUS_LABELS: Record<string, string> = {
  * 2. Horário (leve, alinhado à direita)
  * 3. Status (dot na cor do status) + tipo + alerta de dor
  */
-export const ScheduleEventContent = React.memo(function ScheduleEventContent({
+export const ScheduleEventContent = memo(function ScheduleEventContent({
   title,
   timeText,
   isAllDay: _isAllDay,

@@ -280,12 +280,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             tabIndex={-1}
             aria-label="Conteúdo principal"
             className={cn(
-              "flex-1 relative z-10 flex flex-col min-h-0",
+              "flex-1 relative z-10 flex flex-col min-h-0 w-full overflow-x-hidden",
               noPadding
-                ? "pt-[60px] md:pt-0 pb-24 md:pb-0"
+                ? "pt-[68px] md:pt-0 pb-24 md:pb-0"
                 : compactPadding
-                  ? "p-2 sm:p-3 md:p-4 pt-[60px] md:pt-2 pb-20 md:pb-4"
-                  : "p-3 sm:p-4 md:p-6 pt-[60px] md:pt-3 pb-20 md:pb-6",
+                  ? "p-2 sm:p-3 md:p-4 pt-[68px] md:pt-2 pb-20 md:pb-4"
+                  : "p-3 sm:p-4 md:p-6 pt-[68px] md:pt-3 pb-20 md:pb-6",
             )}
           >
             <div

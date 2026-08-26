@@ -191,6 +191,7 @@ export const createMockQueryChain = () => {
     range: vi.fn().mockReturnThis(),
     single: vi.fn(),
     maybeSingle: vi.fn(),
+    then: vi.fn().mockResolvedValue({ data: null, error: null }),
   };
 
   return chain;

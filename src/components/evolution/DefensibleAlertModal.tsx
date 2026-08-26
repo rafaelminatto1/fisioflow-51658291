@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ShieldAlert, CheckCircle2, AlertTriangle, Info } from "lucide-react";
+import { ShieldAlert, AlertTriangle, Info } from "lucide-react";
 import type { DefensibleValidationResult } from "@/lib/evolution/defensibleValidator";
 
 interface DefensibleAlertModalProps {

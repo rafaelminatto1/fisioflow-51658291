@@ -5,7 +5,6 @@
  * conversão de artigos em protocolos, geração de cartilhas para pacientes e cálculo de PROMs.
  */
 import { Hono } from "hono";
-import { z } from "zod";
 import type { Env } from "../types/env";
 import { WORKERS_AI_MODELS } from "../lib/workersAi";
 import { createDb } from "../lib/db";

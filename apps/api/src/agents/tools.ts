@@ -88,7 +88,7 @@ export function buildRegistry(): CopilotTool[] {
         "Busca na base de conhecimento clínico da clínica (páginas da Wiki, trilhas de evidência e protocolos de reabilitação com fases e semanas). " +
         "Use para fundamentar condutas, patologias e protocolos internos. Retorna trechos estruturados com título, fases/semanas e fonte para citação.",
       parameters: z.object({
-        q: z.string().min(2),
+        q: z.string().trim().min(3),
         limit: z.coerce.number().int().min(1).max(10).optional(),
       }),
       execute: async (ctx, args) => {

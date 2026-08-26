@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Camera, CheckCircle, XCircle } from "lucide-react";
+import { Camera, CheckCircle } from "lucide-react";
 
 interface BiometricRegisterModalProps {
   open: boolean;
@@ -13,7 +13,7 @@ interface BiometricRegisterModalProps {
 export function BiometricRegisterModal({
   open,
   onOpenChange,
-  patientId,
+  patientId: _patientId,
   patientName,
 }: BiometricRegisterModalProps) {
   const [cameraActive, setCameraActive] = useState(false);
