@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -265,7 +265,41 @@ const SidebarSection = ({
 );
 
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+  const location = useLocation();
+  const isAgenda = location.pathname === '/agenda' || location.pathname.startsWith('/agenda');
+
+  const shouldAutoCollapse = () => {
+    if (typeof window === 'undefined') return false;
+    const width = window.innerWidth;
+    if (isAgenda && width < 1380) return true;
+    if (width < 1200) return true;
+    return false;
+  };
+
+  const [collapsed, setCollapsed] = useState(() => shouldAutoCollapse());
+  const userManuallyToggledRef = useRef(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      const width = window.innerWidth;
+      const targetCollapse = (isAgenda && width < 1380) || width < 1200;
+      if (targetCollapse && !collapsed && !userManuallyToggledRef.current) {
+        setCollapsed(true);
+      } else if (!targetCollapse && collapsed && !userManuallyToggledRef.current) {
+        setCollapsed(false);
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isAgenda, collapsed]);
+
+  useEffect(() => {
+    if (isAgenda && typeof window !== 'undefined' && window.innerWidth < 1380) {
+      setCollapsed(true);
+    }
+  }, [location.pathname, isAgenda]);
+
   const [adminOpen, setAdminOpen] = useState(false);
   const [biomecanicaOpen, setBiomecanicaOpen] = useState(false);
   const [maisOpcoesClinicaOpen, setMaisOpcoesClinicaOpen] = useState(false);
@@ -273,7 +307,6 @@ export function Sidebar() {
   const [configuracoesOpen, setConfiguracoesOpen] = useState(false);
   const [rotinaOpen, setRotinaOpen] = useState(false);
   const [clinicaGestaoOpen, setClinicaGestaoOpen] = useState(false);
-  const location = useLocation();
   const { toast } = useToast();
   const { profile: sidebarProfile, signOut } = useAuth();
   const isAdmin =
@@ -369,17 +402,18 @@ export function Sidebar() {
             </div>
             {!collapsed && (
               <div className="flex items-center justify-between flex-1 min-w-0">
-                <span className="text-[13px] truncate">{item.label}</span>
-                {unread > 0 ? (
-                  <span className="min-w-[18px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
-                    {unreadLabel}
-                  </span>
-                ) : (
-                  item.badge && (
-                    <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-3.5 px-1 font-bold uppercase">
-                      {item.badge}
-                    </Badge>
-                  )
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[13px] truncate">{item.label}</span>
+                  {unread > 0 && (
+                    <span className="min-w-[16px] h-3.5 px-1 rounded-full bg-red-600 text-white text-[8.5px] font-bold flex items-center justify-center leading-none">
+                      {unreadLabel}
+                    </span>
+                  )}
+                </div>
+                {item.badge && (
+                  <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-3.5 px-1 font-bold uppercase ml-auto">
+                    {item.badge}
+                  </Badge>
                 )}
               </div>
             )}
@@ -447,17 +481,18 @@ export function Sidebar() {
         </div>
         {!collapsed && (
           <div className="flex items-center justify-between flex-1 min-w-0">
-            <span className="text-[13px] truncate">{item.label}</span>
-            {unread > 0 ? (
-              <span className="min-w-[18px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
-                {unreadLabel}
-              </span>
-            ) : (
-              item.badge && (
-                <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-3.5 px-1 font-bold uppercase">
-                  {item.badge}
-                </Badge>
-              )
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[13px] truncate">{item.label}</span>
+              {unread > 0 && (
+                <span className="min-w-[16px] h-3.5 px-1 rounded-full bg-red-600 text-white text-[8.5px] font-bold flex items-center justify-center leading-none">
+                  {unreadLabel}
+                </span>
+              )}
+            </div>
+            {item.badge && (
+              <Badge className="bg-primary/10 text-primary border-0 text-[9px] h-3.5 px-1 font-bold uppercase ml-auto">
+                {item.badge}
+              </Badge>
             )}
           </div>
         )}
@@ -549,7 +584,7 @@ export function Sidebar() {
         tabIndex={-1}
         className={cn(
           'sticky top-0 z-50 hidden h-screen max-h-screen flex-col overflow-hidden border-r border-border/70 bg-card transition-[width] duration-200 ease-out md:flex',
-          collapsed ? 'w-[64px]' : 'w-[224px]'
+          collapsed ? 'w-[60px]' : 'w-[200px]'
         )}
       >
         {/* Header Compacto */}
@@ -574,7 +609,10 @@ export function Sidebar() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => setCollapsed(true)}
+                onClick={() => {
+                  userManuallyToggledRef.current = true;
+                  setCollapsed(true);
+                }}
                 className="h-6 w-6 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
                 aria-label="Minimizar sidebar"
                 title="Minimizar sidebar"
@@ -587,7 +625,10 @@ export function Sidebar() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setCollapsed(false)}
+              onClick={() => {
+                userManuallyToggledRef.current = true;
+                setCollapsed(false);
+              }}
               className="absolute -right-3 top-1/2 z-50 h-6 w-6 -translate-y-1/2 rounded-full border border-border bg-card shadow-sm text-muted-foreground hover:text-foreground"
               aria-label="Expandir sidebar"
               title="Expandir sidebar"
