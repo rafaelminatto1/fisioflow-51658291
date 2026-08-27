@@ -79,11 +79,22 @@ app.post("/gallery", requireAuth, async (c) => {
     const db = await createDb(c.env);
     const user = c.get("user");
     const body = await c.req.json();
+    const allowedTypes = new Set(["image", "video", "youtube"]);
+    if (!body?.name || !body?.url || !allowedTypes.has(body.type)) {
+      return c.json({ error: "name, url e type válido são obrigatórios" }, 400);
+    }
 
     const [row] = await db
       .insert(mediaGallery)
       .values({
-        ...body,
+        name: String(body.name).slice(0, 255),
+        type: body.type,
+        url: String(body.url),
+        thumbnailUrl: body.thumbnailUrl ? String(body.thumbnailUrl) : null,
+        folder: body.folder ? String(body.folder).slice(0, 255) : "Geral",
+        size: body.size == null ? null : Number(body.size),
+        mimeType: body.mimeType ? String(body.mimeType).slice(0, 100) : null,
+        metadata: body.metadata && typeof body.metadata === "object" ? body.metadata : null,
         organizationId: user.organizationId,
       })
       .returning();

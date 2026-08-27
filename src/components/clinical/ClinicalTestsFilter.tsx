@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 
 interface ClinicalTestsFilterProps {
   searchTerm: string;
@@ -27,10 +27,10 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-9 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-[color,background-color,border-color,box-shadow,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 ${
+      className={`h-10 shrink-0 rounded-full border px-3.5 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 md:h-[30px] ${
         active
-          ? "border-sky-500 bg-sky-500 text-white shadow-[0_5px_14px_rgba(14,165,233,0.22)]"
-          : "border-slate-200 bg-white text-slate-600 hover:-translate-y-0.5 hover:border-sky-300 hover:text-sky-700"
+          ? "border-sky-500 bg-sky-500 text-white"
+          : "border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:text-sky-700"
       }`}
     >
       {label}
@@ -49,27 +49,32 @@ export function ClinicalTestsFilter({
   filteredCount,
   inputRef,
 }: ClinicalTestsFilterProps) {
+  const activeRegion = joints.includes(activeFilter) ? activeFilter : "Todos";
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-      <div className="flex flex-col gap-4 border-b border-slate-100 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
-        <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-600">
-            Busca clínica
-          </p>
-          <p className="mt-1 text-sm font-bold text-slate-700">
-            {filteredCount} de {totalCount} testes disponíveis
-          </p>
+    <section
+      aria-label="Busca e filtros da biblioteca"
+      className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 md:px-3 md:py-2"
+    >
+      <div className="flex flex-col gap-2 md:flex-row md:items-center">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <h2 className="text-sm font-extrabold tracking-tight text-slate-800">Filtros</h2>
+          <span className="shrink-0 text-[11px] font-bold tabular-nums text-slate-500">
+            {filteredCount === totalCount
+              ? `${totalCount} testes`
+              : `${filteredCount} de ${totalCount} testes`}
+          </span>
         </div>
 
-        <div className="relative w-full lg:max-w-[430px]">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="relative w-full md:ml-auto md:w-[360px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             ref={inputRef}
             id="search-clinical-tests"
             name="search-clinical-tests"
             type="search"
-            placeholder="Buscar teste, patologia, articulação..."
-            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-20 text-sm font-semibold text-slate-800 outline-none transition focus:border-sky-400 focus:bg-white focus:ring-4 focus:ring-sky-500/10"
+            placeholder="Buscar teste, patologia ou articulação..."
+            className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-16 text-xs font-semibold text-slate-800 outline-none transition focus:border-sky-400 focus:ring-4 focus:ring-sky-500/10 md:h-8"
             value={searchTerm}
             onChange={(event) => onSearchChange(event.target.value)}
           />
@@ -78,53 +83,55 @@ export function ClinicalTestsFilter({
               type="button"
               onClick={() => onSearchChange("")}
               aria-label="Limpar busca"
-              className="absolute right-10 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              className="absolute right-8 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : null}
-          <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-black text-slate-400 shadow-sm">
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[10px] font-black text-slate-400">
             /
           </kbd>
         </div>
       </div>
 
-      <div className="grid gap-4 px-4 py-4 lg:grid-cols-[auto_1px_1fr] lg:gap-5 lg:px-5">
-        <div>
-          <p className="mb-2.5 text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">
+      <div className="mt-2 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+        <div
+          className="flex min-w-0 flex-wrap items-center gap-1"
+          role="group"
+          aria-label="Categorias"
+        >
+          <span className="mr-1 hidden text-[9px] font-black uppercase tracking-[0.14em] text-slate-400 lg:inline">
             Categorias
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((category) => (
-              <FilterChip
-                key={category}
-                label={category}
-                active={activeFilter === category}
-                onClick={() => onFilterChange(category)}
-              />
-            ))}
-          </div>
+          </span>
+          {categories.map((category) => (
+            <FilterChip
+              key={category}
+              label={category === "Todos" ? "Todas" : category}
+              active={activeFilter === category}
+              onClick={() => onFilterChange(category)}
+            />
+          ))}
         </div>
 
-        <div className="hidden bg-slate-200 lg:block" aria-hidden="true" />
-
-        <div>
-          <p className="mb-2.5 text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">
-            Regiões e foco anatômico
-          </p>
-          <div className="flex flex-wrap gap-1.5">
+        <label className="relative block w-full md:ml-auto md:w-[190px]">
+          <span className="sr-only">Região anatômica</span>
+          <select
+            aria-label="Região anatômica"
+            value={activeRegion}
+            onChange={(event) => onFilterChange(event.target.value)}
+            className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs font-bold text-slate-700 outline-none transition hover:border-sky-300 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/15 md:h-[30px]"
+          >
+            <option value="Todos">Todas as regiões</option>
             {joints
               .filter((joint) => joint !== "Todos")
               .map((joint) => (
-                <FilterChip
-                  key={joint}
-                  label={joint}
-                  active={activeFilter === joint}
-                  onClick={() => onFilterChange(joint)}
-                />
+                <option key={joint} value={joint}>
+                  {joint}
+                </option>
               ))}
-          </div>
-        </div>
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+        </label>
       </div>
     </section>
   );

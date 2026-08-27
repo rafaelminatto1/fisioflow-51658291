@@ -370,6 +370,63 @@ export async function applyPaymentSideEffects(
   await reconciliarReceita(db, params, pago);
 }
 
+/**
+ * Confere, ANTES de gravar, se dá para cobrar esta sessão do pacote escolhido.
+ *
+ * O débito em si é best-effort e roda depois do insert: quando o pacote não
+ * tinha saldo ele simplesmente não debitava e ninguém ficava sabendo — o
+ * atendimento nascia "pago por pacote" e sumia do caixa. Aqui a mesma condição
+ * vira um 400 com motivo, antes de existir agendamento.
+ *
+ * `appointmentId` presente = edição: se a sessão JÁ debita este mesmo pacote,
+ * o saldo atual já a inclui e revalidar recusaria um update inocente.
+ */
+export async function validarSaldoDoPacote(
+  db: any,
+  params: {
+    organizationId: string;
+    packageId: string | null;
+    paymentStatus: string | null | undefined;
+    status: string;
+    appointmentId?: string;
+  },
+): Promise<{ error: string } | null> {
+  if (!params.packageId) return null;
+  if (params.paymentStatus !== "paid") return null;
+  if (!countsTowardCapacity(params.status)) return null;
+
+  if (params.appointmentId) {
+    const [uso] = await db
+      .select({ patientPackageId: packageUsage.patientPackageId })
+      .from(packageUsage)
+      .where(eq(packageUsage.appointmentId, params.appointmentId))
+      .limit(1);
+    if (uso && String(uso.patientPackageId) === String(params.packageId)) return null;
+  }
+
+  const [pacote] = await db
+    .select({
+      remainingSessions: patientPackages.remainingSessions,
+      status: patientPackages.status,
+    })
+    .from(patientPackages)
+    .where(
+      withTenant(patientPackages, params.organizationId, eq(patientPackages.id, params.packageId)),
+    )
+    .limit(1);
+
+  if (!pacote) {
+    return { error: "O pacote informado não existe nesta clínica." };
+  }
+  if ((pacote.remainingSessions ?? 0) <= 0) {
+    return {
+      error:
+        "O pacote escolhido não tem sessões restantes. Registre um novo pacote ou cobre a sessão como avulsa.",
+    };
+  }
+  return null;
+}
+
 /** Debita a sessão do pacote, devolve quando deixa de ser por pacote, e troca o débito se o pacote mudou. */
 async function reconciliarPacote(
   db: any,

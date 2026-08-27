@@ -44,6 +44,9 @@ export const mediaGallery = pgTable(
       duration?: number;
       youtubeId?: string;
       provider?: "r2" | "stream" | "youtube";
+      context?: "clinical_test" | "exercise" | "general";
+      usage?: "cover" | "initial_position" | "final_position" | "gallery";
+      objectKey?: string;
     }>(),
 
     isActive: text("is_active").default("true"), // Usando text para flexibilidade ou boolean se preferir

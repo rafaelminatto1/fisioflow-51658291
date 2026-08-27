@@ -15,6 +15,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { SectionCard } from "@/components/schedule/settings/shared/SectionCard";
+import { PricingSection } from "@/components/schedule/settings/shared/PricingSection";
 import { EmptyState } from "@/components/schedule/settings/shared/EmptyState";
 import { SortableList } from "@/components/schedule/settings/shared/SortableList";
 import { useAppointmentTypes } from "@/hooks/useAppointmentTypes";
@@ -363,6 +364,8 @@ export function AtendimentosTab({ registerHandle }: TabComponentProps) {
           />
         )}
       </SectionCard>
+
+      <PricingSection />
 
       {/* Dialog para criar novo status — substitui window.prompt() */}
       <Dialog open={newStatusDialog} onOpenChange={setNewStatusDialog}>

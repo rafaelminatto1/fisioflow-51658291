@@ -143,11 +143,13 @@ export const useAppointmentForm = ({
             apt.payment_status,
             apt.session_package_id,
           ),
-          payment_amount: apt.payment_amount || 170,
+          // Sem pagamento registrado o valor e 0, nao 170: o card do modal
+          // mostra o valor do proprio paciente enquanto esta "nao paga", e um
+          // 170 fantasma aqui fazia as duas telas discordarem.
+          payment_amount: apt.payment_amount || 0,
           payment_method: apt.payment_method || "",
           installments: apt.installments || 1,
           is_recurring: apt.is_recurring || false,
-          recurring_until: apt.recurring_until ? toLocalYMD(new Date(apt.recurring_until)) : "",
           session_package_id: apt.session_package_id || "",
         };
       }
@@ -163,11 +165,10 @@ export const useAppointmentForm = ({
         therapist_id: effectiveTherapistId,
         intern_id: "",
         payment_status: "pending",
-        payment_amount: 170,
+        payment_amount: 0,
         payment_method: "",
         installments: 1,
         is_recurring: false,
-        recurring_until: "",
         session_package_id: "",
       };
     },
@@ -232,19 +233,17 @@ export const useAppointmentForm = ({
     );
     const endTimeString = format(endTime, "HH:mm");
 
-    let dbPaymentStatus: "pending" | "paid" | "partial" | "overdue" = "pending";
+    // O enum do banco e `pending | paid | partial | refunded` — nao existe
+    // "overdue". Mandar essa string derrubava o INSERT com erro de enum.
+    let dbPaymentStatus: "pending" | "paid" | "partial" = "pending";
     if (
       appointmentData.payment_status === "paid_single" ||
       appointmentData.payment_status === "paid_package" ||
       appointmentData.payment_status === "paid"
     ) {
       dbPaymentStatus = "paid";
-    } else if (
-      appointmentData.payment_status === "pending" ||
-      appointmentData.payment_status === "partial" ||
-      appointmentData.payment_status === "overdue"
-    ) {
-      dbPaymentStatus = appointmentData.payment_status;
+    } else if (appointmentData.payment_status === "partial") {
+      dbPaymentStatus = "partial";
     }
 
     const formattedData: any = {
@@ -264,6 +263,11 @@ export const useAppointmentForm = ({
       session_type: (appointmentData.type === "Fisioterapia" ? "individual" : "group") as
         | "individual"
         | "group",
+      // `room` e `is_recurring` existiam no formulário e nunca chegavam ao
+      // banco — a sala se perdia na criação e nenhum atendimento nascia
+      // marcado como recorrente, apesar das colunas existirem no schema.
+      room: appointmentData.room || null,
+      is_recurring: Boolean(appointmentData.is_recurring),
       session_package_id: appointmentData.session_package_id || null,
       payment_method:
         appointmentData.payment_status === "paid_package"
@@ -285,7 +289,7 @@ export const useAppointmentForm = ({
     const appointmentId = appointment?.id;
 
     if (appointmentData.is_recurring && !appointmentId && recurringConfig.days.length > 0) {
-      const startDate = parseISO(appointmentData.appointment_date);
+      const startDate = parseISO(appointmentData.appointment_date ?? "");
       const occurrences = buildRecurringDates(startDate, recurringConfig);
 
       if (occurrences.length === 0) {
@@ -296,27 +300,48 @@ export const useAppointmentForm = ({
         return;
       }
 
-      toast({
-        title: "Agendamentos recorrentes",
-        description: `Criando ${occurrences.length} agendamentos...`,
-      });
-
+      // Uma chamada só: o servidor grava a série inteira num INSERT, sob um
+      // mesmo recurrence_group_id, e só a primeira sessão carrega o pagamento.
       setIsCreating(true);
       try {
-        for (const occ of occurrences) {
-          const occEndTime = new Date(
-            new Date(`${format(occ.date, "yyyy-MM-dd")}T${occ.time}`).getTime() +
-              appointmentData.duration * 60000,
-          );
-          await appointmentsApi.create({
+        const enviarSerie = (forcar: boolean) =>
+          appointmentsApi.createBatch({
             ...formattedData,
             organizationId: currentOrganization?.id,
-            date: format(occ.date, "yyyy-MM-dd"),
-            start_time: occ.time,
-            end_time: format(occEndTime, "HH:mm"),
-            ignoreCapacity,
+            recurrence_pattern: "weekly",
+            occurrences: occurrences.map((occ) => ({
+              date: format(occ.date, "yyyy-MM-dd"),
+              start_time: occ.time,
+            })),
+            ignoreCapacity: ignoreCapacity || forcar,
           });
+
+        let resposta: Awaited<ReturnType<typeof enviarSerie>>;
+        try {
+          resposta = await enviarSerie(false);
+        } catch (erro: any) {
+          // 409 do lote traz TODAS as datas lotadas de uma vez; nada foi criado.
+          // Pergunta uma única vez em vez de falhar sessão a sessão.
+          const conflitos = erro?.payload?.conflicts as { date: string }[] | undefined;
+          if (erro?.status !== 409 || !conflitos?.length) throw erro;
+
+          const datas = conflitos
+            .map((c) => `${c.date.slice(8, 10)}/${c.date.slice(5, 7)}`)
+            .join(", ");
+          const confirmar = window.confirm(
+            `${conflitos.length} de ${occurrences.length} datas estão com a capacidade cheia (${datas}).\n\n` +
+              "Deseja agendar a série mesmo assim?",
+          );
+          if (!confirmar) return;
+          resposta = await enviarSerie(true);
         }
+
+        const criados = Array.isArray(resposta?.data) ? resposta.data.length : occurrences.length;
+        toast({
+          title: "Série criada",
+          description: `${criados} sessões agendadas a partir de ${format(occurrences[0].date, "dd/MM/yyyy")}.`,
+        });
+
         await invalidateAppointmentsCache(
           queryClient,
           appointmentData.appointment_date,

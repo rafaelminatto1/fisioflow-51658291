@@ -11,7 +11,8 @@ import { wikiRoutes } from "./routes/wiki";
 import { wikiCurationRoutes } from "./routes/wikiCuration";
 import { notesRoutes } from "./routes/notes";
 import { knowledgeRoutes } from "./routes/knowledge";
-import { templatesRoutes } from "./routes/templates";
+  import { papersRoutes } from "./routes/papers";
+  import { templatesRoutes } from "./routes/templates";
 import { sessionsRoutes } from "./routes/sessions";
 import { mediaRoutes } from "./routes/media";
 import { patientsRoutes } from "./routes/patients";
@@ -328,6 +329,7 @@ const apiRoutes = [
   ["/api/notes", notesRoutes],
   ["/api/trusted-devices", trustedDevicesRoutes],
   ["/api/knowledge", knowledgeRoutes],
+  ["/api/papers", papersRoutes],
   ["/api/templates", templatesRoutes],
   ["/api/sessions", sessionsRoutes],
   ["/api/auth", authRoutes],

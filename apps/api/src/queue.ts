@@ -1265,10 +1265,45 @@ function formatDatePtBr(dateVal: any): string {
   }
 }
 
+/**
+ * A clínica pode desligar a confirmação por WhatsApp em Configurações →
+ * Políticas. O toggle era gravado e lido de volta pela tela, mas NADA o
+ * consultava na hora de enviar: desligado, a mensagem saía do mesmo jeito.
+ *
+ * Ausência de linha = ligado, que é o padrão que a própria rota de settings
+ * devolve (`send_confirmation_whatsapp ?? true`).
+ */
+async function confirmacaoPorWhatsAppLigada(env: Env, organizationId: string): Promise<boolean> {
+  if (!organizationId) return true;
+  try {
+    const pool = createPool(env);
+    const res = await pool.query(
+      `SELECT send_confirmation_whatsapp, enable_confirmation
+         FROM scheduling_notification_settings
+        WHERE organization_id = $1
+        LIMIT 1`,
+      [organizationId],
+    );
+    const row = res.rows?.[0];
+    if (!row) return true;
+    return (row.send_confirmation_whatsapp ?? row.enable_confirmation ?? true) !== false;
+  } catch (err) {
+    // Tabela ausente ou banco fora: não é motivo para deixar de avisar o paciente.
+    console.warn("[Queue] Falha ao ler send_confirmation_whatsapp (assumindo ligado):", err);
+    return true;
+  }
+}
+
 async function handleAppointmentCreated(data: any, env: Env) {
   const { appointmentId, patientId, patientName, patientPhone, date, startTime, organizationId } =
     data;
   if (!patientPhone) return;
+  if (!(await confirmacaoPorWhatsAppLigada(env, organizationId))) {
+    console.log(
+      `[Queue] Confirmação por WhatsApp desligada para a org ${organizationId}. Pulando ${appointmentId}.`,
+    );
+    return;
+  }
 
   let finalDate = date;
   let finalStartTime = startTime;

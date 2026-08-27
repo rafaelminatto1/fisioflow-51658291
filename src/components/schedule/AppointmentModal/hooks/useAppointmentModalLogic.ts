@@ -58,8 +58,6 @@ export const useAppointmentModalLogic = ({
   const {
     currentMode,
     setCurrentMode,
-    setActiveTab,
-    setIsNotesExpanded,
     setRecurringConfig,
     setCapacityDialogOpen,
     setPendingFormData,
@@ -135,8 +133,6 @@ export const useAppointmentModalLogic = ({
     });
     reset(formData);
     setCurrentMode(appointment ? "edit" : initialMode);
-    setActiveTab("info");
-    setIsNotesExpanded(true);
 
     const apptDate = defaultDate || (appointment?.date ? new Date(appointment.date) : new Date());
     const apptTime =
@@ -156,8 +152,6 @@ export const useAppointmentModalLogic = ({
     initialMode,
     reset,
     setCurrentMode,
-    setActiveTab,
-    setIsNotesExpanded,
     setRecurringConfig,
     getInitialFormData,
   ]);

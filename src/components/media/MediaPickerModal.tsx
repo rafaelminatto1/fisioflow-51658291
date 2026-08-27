@@ -13,7 +13,7 @@ import { OptimizedImage } from "../ui/OptimizedImage";
 import { FileUpload } from "../ui/file-upload";
 import { toast } from "sonner";
 
-interface MediaGalleryModalProps {
+interface MediaPickerModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (media: MediaItem) => void;
@@ -21,13 +21,13 @@ interface MediaGalleryModalProps {
   allowedTypes?: ("image" | "video" | "youtube")[];
 }
 
-export function MediaGalleryModal({
+export function MediaPickerModal({
   open,
   onOpenChange,
   onSelect,
   initialFolder = "Exercícios",
   allowedTypes: _allowedTypes = ["image", "video", "youtube"],
-}: MediaGalleryModalProps) {
+}: MediaPickerModalProps) {
   const { media, folders, loading, fetchGallery, fetchFolders, saveToGallery, deleteFromGallery } =
     useMediaGallery();
 

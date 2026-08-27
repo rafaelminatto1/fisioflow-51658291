@@ -17,7 +17,8 @@ import {
   patients,
   exercises,
 } from '@fisioflow/db';
-import { eq, and, or, sql, asc, desc, inArray } from 'drizzle-orm';
+import { eq, and, or, sql, asc, desc, inArray, isNull } from 'drizzle-orm';
+import { normalizeCatalogAliases } from '../../lib/catalogAliases';
 import {
   type ClinicalRouteApp,
   normalizeEvolutionTemplateRow,
@@ -52,6 +53,9 @@ function normalizeClinicalTestTemplateRow(row: Record<string, any>) {
     organization_id: organizationId,
     created_by: row.created_by ?? row.createdBy ?? null,
     name: row.name ?? null,
+    name_en: row.name_en ?? row.nameEn ?? null,
+    aliases_pt: normalizeCatalogAliases(row.aliases_pt ?? row.aliasesPt),
+    aliases_en: normalizeCatalogAliases(row.aliases_en ?? row.aliasesEn),
     target_joint: row.target_joint ?? row.targetJoint ?? null,
     instructions: row.instructions ?? row.execution ?? null,
     execution: row.execution ?? row.instructions ?? null,
@@ -80,6 +84,9 @@ const clinicalTestTemplateStableColumns = {
   organizationId: clinicalTestTemplates.organizationId,
   createdBy: clinicalTestTemplates.createdBy,
   name: clinicalTestTemplates.name,
+  nameEn: clinicalTestTemplates.nameEn,
+  aliasesPt: clinicalTestTemplates.aliasesPt,
+  aliasesEn: clinicalTestTemplates.aliasesEn,
   category: clinicalTestTemplates.category,
   targetJoint: clinicalTestTemplates.targetJoint,
   purpose: clinicalTestTemplates.purpose,
@@ -116,6 +123,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
         eq(conductLibrary.organizationId, user.organizationId),
         sql`${conductLibrary.organizationId} IS NULL`
       ),
+      isNull(clinicalTestTemplates.deletedAt),
     ];
 
     if (category) {
@@ -258,6 +266,7 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
 
     const conditions = and(
       eq(clinicalTestTemplates.id, id),
+      isNull(clinicalTestTemplates.deletedAt),
       or(
         eq(clinicalTestTemplates.organizationId, user.organizationId),
         sql`${clinicalTestTemplates.organizationId} IS NULL`
@@ -291,6 +300,9 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
         organizationId: body.organization_id ?? user.organizationId,
         createdBy: body.created_by ?? user.uid,
         name: String(body.name),
+        nameEn: body.name_en ?? null,
+        aliasesPt: normalizeCatalogAliases(body.aliases_pt),
+        aliasesEn: normalizeCatalogAliases(body.aliases_en),
         category: body.category,
         targetJoint: body.target_joint,
         purpose: body.purpose ?? null,
@@ -326,6 +338,11 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
       .update(clinicalTestTemplates)
       .set({
         name: body.name !== undefined ? body.name : undefined,
+        nameEn: body.name_en !== undefined ? body.name_en || null : undefined,
+        aliasesPt:
+          body.aliases_pt !== undefined ? normalizeCatalogAliases(body.aliases_pt) : undefined,
+        aliasesEn:
+          body.aliases_en !== undefined ? normalizeCatalogAliases(body.aliases_en) : undefined,
         category: body.category !== undefined ? body.category : undefined,
         targetJoint: body.target_joint !== undefined ? body.target_joint : undefined,
         purpose: body.purpose !== undefined ? body.purpose || null : undefined,
@@ -388,7 +405,8 @@ export function registerClinicalResourceRoutes(app: ClinicalRouteApp) {
     const { id } = c.req.param();
 
     await db
-      .delete(clinicalTestTemplates)
+      .update(clinicalTestTemplates)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(
         and(
           eq(clinicalTestTemplates.id, id),

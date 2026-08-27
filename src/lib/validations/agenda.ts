@@ -296,18 +296,8 @@ export const appointmentFormSchema = z
     payment_method: z.string().optional().nullable(),
     installments: z.number().optional().nullable(),
     session_package_id: z.string().optional().nullable(),
+    // `recurring_until` saiu: a recorrencia agora manda as datas geradas, uma a
+    // uma, para POST /appointments/batch. Uma data-limite solta nao descrevia a
+    // serie (dias da semana, quantidade) e ninguem a lia no servidor.
     is_recurring: z.boolean().optional().nullable(),
-    recurring_until: z.string().optional().nullable(),
-  })
-  .refine(
-    (data) => {
-      if (data.is_recurring && data.recurring_until) {
-        return new Date(data.recurring_until) > new Date(data.appointment_date);
-      }
-      return true;
-    },
-    {
-      message: "Data final da recorrência deve ser posterior à data do agendamento",
-      path: ["recurring_until"],
-    },
-  );
+  });

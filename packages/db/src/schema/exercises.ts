@@ -120,6 +120,8 @@ export const exercises = pgTable(
     // Internacionalização e Busca
     nameEn: varchar("name_en", { length: 250 }),
     aliases: text("aliases").array().default([]),
+    aliasesPt: text("aliases_pt").array().default([]),
+    aliasesEn: text("aliases_en").array().default([]),
 
     // Clínico
     pathologiesIndicated: text("pathologies_indicated").array().default([]),

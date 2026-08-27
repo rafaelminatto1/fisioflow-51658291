@@ -81,7 +81,7 @@ type ExerciseExtended = Exercise & {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { knowledgeBase } from "@/data/knowledgeBase";
 import { exerciseDictionary, ExerciseEntry } from "@/data/exerciseDictionary";
-import { MediaGalleryModal } from "../media/MediaGalleryModal";
+import { MediaPickerModal } from "../media/MediaPickerModal";
 import {
   DndContext,
   closestCenter,
@@ -1474,7 +1474,7 @@ onKeyDown={(e) => {
           </Button>
         </div>
 
-<MediaGalleryModal
+<MediaPickerModal
   open={isGalleryOpen}
   onOpenChange={setIsGalleryOpen}
   onSelect={(item) => {

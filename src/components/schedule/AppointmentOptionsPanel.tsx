@@ -300,6 +300,8 @@ interface AppointmentOptionsPanelProps {
   reminders: AppointmentReminderData[];
   setReminders: (reminders: AppointmentReminderData[]) => void;
   onDuplicate?: () => void;
+  /** Some quando a recorrência já é editada em outro lugar da tela. */
+  showRecurring?: boolean;
 }
 
 export function AppointmentOptionsPanel({
@@ -312,6 +314,7 @@ export function AppointmentOptionsPanel({
   reminders,
   setReminders,
   onDuplicate,
+  showRecurring = true,
 }: AppointmentOptionsPanelProps) {
   const { watch, setValue } = useFormContext<AppointmentFormData>();
   const isRecurring = watch("is_recurring");
@@ -356,7 +359,12 @@ export function AppointmentOptionsPanel({
         />
       </div>
 
-      <div className="space-y-2 rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
+      <div
+        className={cn(
+          "space-y-2 rounded-xl border border-blue-100 bg-white p-4 shadow-sm",
+          !showRecurring && "hidden",
+        )}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">

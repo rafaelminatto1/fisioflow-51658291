@@ -10,11 +10,13 @@ import { useAppointments } from "@/hooks/useAppointments";
 import { useScheduleCapacity } from "@/hooks/useScheduleCapacity";
 import { type AppointmentBase } from "@/types/appointment";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useScheduleSettings } from "@/hooks/useScheduleSettings";
 
 import { AppointmentModalHeader } from "./AppointmentModalHeader";
 import { AppointmentModalContent } from "./AppointmentModalContent";
 import { AppointmentModalFooterActions } from "./AppointmentModalFooterActions";
 import { AppointmentModalAuxDialogs } from "./AppointmentModalAuxDialogs";
+import { AppointmentSeriesDialog } from "./AppointmentSeriesDialog";
 import { useAppointmentModalState } from "./hooks/useAppointmentModalState";
 import { useAppointmentForm } from "./hooks/useAppointmentForm";
 import { useAppointmentModalLogic } from "./hooks/useAppointmentModalLogic";
@@ -74,8 +76,6 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const {
     currentMode,
     setCurrentMode,
-    activeTab,
-    setActiveTab,
     isCalendarOpen,
     setIsCalendarOpen,
     recurringConfig,
@@ -98,8 +98,6 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setPendingFormData,
     waitlistQuickAddOpen,
     setWaitlistQuickAddOpen,
-    isNotesExpanded,
-    setIsNotesExpanded,
   } = state;
 
   const effectiveTherapistId = user?.uid || "";
@@ -151,6 +149,34 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     logic;
 
   const watchedStatus = watch("status");
+  const [optionsOpen, setOptionsOpen] = React.useState(false);
+
+  // O aviso do rodapé só pode prometer o que o servidor de fato faz: a fila
+  // envia a confirmação quando o paciente tem telefone E a clínica não
+  // desligou o toggle em Configurações → Políticas.
+  const { notificationSettings } = useScheduleSettings();
+  const watchedPatientId = watch("patient_id");
+  const pacienteDaVez = (activePatients || []).find((p) => p.id === watchedPatientId);
+  const whatsappConfirmation = React.useMemo(() => {
+    if (currentMode !== "create") return null;
+    if (!notificationSettings) return null;
+    if (notificationSettings.send_confirmation_whatsapp === false) return "desligada" as const;
+    if (!watchedPatientId) return null;
+    return pacienteDaVez?.phone ? ("sera-enviada" as const) : ("sem-telefone" as const);
+  }, [currentMode, notificationSettings, watchedPatientId, pacienteDaVez]);
+
+  // Sessão que veio de uma recorrência: excluir e salvar passam pelo diálogo de
+  // escopo (só esta / esta e as futuras / toda a série) antes de agir.
+  const recurrenceGroupId = (appointment as any)?.recurrence_group_id as string | undefined;
+  const [seriesAction, setSeriesAction] = React.useState<"edit" | "delete" | null>(null);
+  /** Ligado quando o usuário já escolheu "só esta sessão" — evita reabrir o diálogo. */
+  const skipSeriesPromptRef = React.useRef(false);
+  const seriesDate =
+    typeof appointment?.date === "string"
+      ? String(appointment.date).slice(0, 10)
+      : appointment?.date instanceof Date
+        ? appointment.date.toISOString().slice(0, 10)
+        : "";
 
   return (
     <FormProvider {...methods}>
@@ -160,11 +186,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         isMobile={isMobile}
         contentClassName="max-w-4xl"
       >
-        <AppointmentModalHeader currentMode={currentMode} onClose={onClose} />
+        <AppointmentModalHeader
+          currentMode={currentMode}
+          onClose={onClose}
+          onOpenOptions={() => setOptionsOpen(true)}
+        />
 
         <AppointmentModalContent
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          optionsOpen={optionsOpen}
+          setOptionsOpen={setOptionsOpen}
+          recurrenceGroupId={recurrenceGroupId}
           methods={methods}
           currentMode={currentMode}
           patients={activePatients || []}
@@ -185,8 +216,6 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           onAutoSchedule={handleAutoSchedule}
           therapists={therapists}
           therapistsLoading={therapistsLoading}
-          isNotesExpanded={isNotesExpanded}
-          setIsNotesExpanded={setIsNotesExpanded}
           selectedEquipments={selectedEquipments}
           setSelectedEquipments={setSelectedEquipments}
           recurringConfig={recurringConfig}
@@ -194,7 +223,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           reminders={reminders}
           setReminders={setReminders}
           onDuplicate={() => setDuplicateDialogOpen(true)}
-          onSubmitAppointment={handleSave}
+          onSubmitAppointment={(data, recurring) => {
+            if (recurrenceGroupId && currentMode === "edit" && !skipSeriesPromptRef.current) {
+              setSeriesAction("edit");
+              return;
+            }
+            skipSeriesPromptRef.current = false;
+            handleSave(data, recurring);
+          }}
           paymentLegacy={Boolean((appointment as any)?.payment_legacy)}
         />
 
@@ -204,8 +240,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           isUpdating={isUpdating}
           watchedStatus={watchedStatus}
           onClose={onClose}
-          onDelete={handleDelete}
+          onDelete={() => (recurrenceGroupId ? setSeriesAction("delete") : handleDelete())}
           onEdit={() => setCurrentMode("edit")}
+          isSeries={Boolean(recurrenceGroupId)}
+          whatsappConfirmation={whatsappConfirmation}
           onSave={() => {
             scheduleOnlyRef.current = false;
           }}
@@ -238,16 +276,43 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             setCapacityDialogOpen(false);
             setWaitlistQuickAddOpen(true);
           }}
-          onChooseAnotherTime={() => {
-            setCapacityDialogOpen(false);
-            setActiveTab("info");
-          }}
+          onChooseAnotherTime={() => setCapacityDialogOpen(false)}
           onScheduleAnyway={handleScheduleAnyway}
           waitlistQuickAddOpen={waitlistQuickAddOpen}
           setWaitlistQuickAddOpen={setWaitlistQuickAddOpen}
           pendingFormData={pendingFormData}
           setPendingFormData={setPendingFormData}
         />
+
+        {recurrenceGroupId && seriesAction && (
+          <AppointmentSeriesDialog
+            open
+            onOpenChange={(open) => !open && setSeriesAction(null)}
+            recurrenceGroupId={recurrenceGroupId}
+            appointmentDate={seriesDate}
+            action={seriesAction}
+            changes={
+              seriesAction === "edit"
+                ? {
+                    status: watch("status"),
+                    notes: watch("notes"),
+                    duration: watch("duration"),
+                    therapist_id: watch("therapist_id") || null,
+                    intern_id: watch("intern_id") || null,
+                  }
+                : undefined
+            }
+            onSingle={() => {
+              if (seriesAction === "delete") {
+                handleDelete();
+                return;
+              }
+              skipSeriesPromptRef.current = true;
+              methods.handleSubmit((data) => handleSave(data, recurringConfig))();
+            }}
+            onDone={onClose}
+          />
+        )}
       </CustomModal>
     </FormProvider>
   );

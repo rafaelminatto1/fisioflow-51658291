@@ -11,11 +11,12 @@ interface ConflictCheck {
   totalConflictCount?: number;
 }
 
-interface PendingFormData {
-  appointment_date?: string;
-  appointment_time?: string;
-  patient_id?: string;
-}
+/**
+ * O que o diálogo de capacidade precisa saber do formulário pendente. É o
+ * próprio `AppointmentFormData` — declarar um subconjunto estrutural fazia o
+ * `setPendingFormData` do estado não encaixar aqui.
+ */
+type PendingFormData = AppointmentFormData;
 
 interface AppointmentModalAuxDialogsProps {
   appointment?: AppointmentBase | null;

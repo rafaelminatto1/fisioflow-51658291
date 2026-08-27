@@ -21,11 +21,13 @@ import {
   toPositiveInteger,
   toBoolean,
   applyPaymentSideEffects,
+  validarSaldoDoPacote,
 } from "./appointmentHelpers";
 import { createDb } from "../lib/db";
 import { withTenant } from "../lib/db-utils";
 import { isUuid } from "../lib/validators";
 import { resolveInternId } from "../lib/interns";
+import { resolveTherapistId } from "../lib/therapists";
 import { triggerBackgroundEvent } from "../lib/backgroundEvents";
 import { broadcastToOrg } from "../lib/realtime";
 import { sendPushToOrg } from "../lib/webpush";
@@ -135,6 +137,10 @@ function normalizeAppointmentRow(row: any) {
     patient_phone: row.patient?.phone ?? row.patient_phone ?? null,
     created_at: row.createdAt ? String(row.createdAt) : null,
     updated_at: row.updatedAt ? String(row.updatedAt) : null,
+    is_recurring: row.isRecurring ?? false,
+    recurrence_group_id: row.recurrenceGroupId ?? null,
+    recurrence_pattern: row.recurrencePattern ?? null,
+    room: row.roomId ?? null,
     is_group: row.isGroup,
     is_unlimited: row.isUnlimited,
     additional_names: row.additionalNames,
@@ -215,6 +221,11 @@ app.get("/", requireAuth, async (c) => {
         paymentMethod: appointments.paymentMethod,
         installments: appointments.installments,
         paymentLegacy: appointments.paymentLegacy,
+        packageId: appointments.packageId,
+        roomId: appointments.roomId,
+        isRecurring: appointments.isRecurring,
+        recurrenceGroupId: appointments.recurrenceGroupId,
+        recurrencePattern: appointments.recurrencePattern,
         createdAt: appointments.createdAt,
         updatedAt: appointments.updatedAt,
         isGroup: appointments.isGroup,
@@ -295,8 +306,9 @@ app.post(
       }
       durationMinutes = durationMinutes || 60;
 
-      // Sempre usa o ID de perfil vinculado ao usuário como therapistId
-      const therapistId = user.profileId || user.uid;
+      // O responsável escolhido no formulário vence; o perfil de quem está
+      // logado é só o fallback de quando o cliente não manda ninguém.
+      const rawTherapistId = body.therapist_id ?? body.therapistId;
       const notes = body.notes ?? null;
       const type = normalizeAppointmentType(body.type ?? body.session_type);
       const status = normalizeStatus(body.status);
@@ -328,6 +340,15 @@ app.post(
       );
       const rawPackageId = body.session_package_id ?? body.package_id ?? body.packageId;
       const packageId = isUuid(rawPackageId) ? String(rawPackageId) : null;
+      const rawRoom = body.room ?? body.room_id ?? body.roomId;
+      const roomId = isUuid(rawRoom) ? String(rawRoom) : null;
+      const isRecurring = toBoolean(body.is_recurring ?? body.isRecurring, false);
+      const rawRecurrenceGroupId = body.recurrence_group_id ?? body.recurrenceGroupId;
+      const recurrenceGroupId = isUuid(rawRecurrenceGroupId) ? String(rawRecurrenceGroupId) : null;
+      const recurrencePattern =
+        typeof (body.recurrence_pattern ?? body.recurrencePattern) === "string"
+          ? String(body.recurrence_pattern ?? body.recurrencePattern).slice(0, 50)
+          : null;
 
       const organizationId = user.organizationId;
 
@@ -335,11 +356,34 @@ app.post(
       if (!date) return c.json({ error: "date é obrigatório" }, 400);
       if (!startTime) return c.json({ error: "start_time é obrigatório" }, 400);
       if (!endTime) return c.json({ error: "end_time é obrigatório" }, 400);
+
+      // Quem está logado sempre pode se atribuir o atendimento, mesmo que o
+      // papel do perfil não seja `fisioterapeuta` (admin que também atende) —
+      // era exatamente isso que a rota fazia antes de passar a ler o campo.
+      const ownProfileIds = [user.profileId, user.uid].filter(Boolean).map(String);
+      const isSelf = rawTherapistId && ownProfileIds.includes(String(rawTherapistId).trim());
+
+      let therapistId: string | null = null;
+      if (isSelf) {
+        therapistId = String(rawTherapistId).trim();
+      } else {
+        const therapistResolved = await resolveTherapistId(db, organizationId, rawTherapistId);
+        if ("error" in therapistResolved) return c.json({ error: therapistResolved.error }, 400);
+        therapistId = therapistResolved.value || user.profileId || user.uid;
+      }
       if (!therapistId) return c.json({ error: "therapist_id não encontrado no token" }, 401);
 
       const internResolved = await resolveInternId(db, organizationId, rawInternId);
       if ("error" in internResolved) return c.json({ error: internResolved.error }, 400);
       const internId = internResolved.value;
+
+      const saldoError = await validarSaldoDoPacote(db, {
+        organizationId,
+        packageId,
+        paymentStatus,
+        status,
+      });
+      if (saldoError) return c.json(saldoError, 400);
 
       // Validação de UUID para therapistId
       if (!isUuid(therapistId)) {
@@ -384,6 +428,10 @@ app.post(
           groupId: isUuid(rawGroupId) ? rawGroupId : null,
           isUnlimited,
           additionalNames,
+          roomId,
+          isRecurring,
+          recurrencePattern,
+          recurrenceGroupId,
           paymentStatus: paymentStatus ?? "pending",
           paymentAmount:
             paymentAmount === undefined || paymentAmount === null ? null : String(paymentAmount),
@@ -492,6 +540,479 @@ app.post(
   },
 );
 
+/** Teto de ocorrências por série — protege de um payload absurdo. */
+const MAX_OCCURRENCES = 60;
+
+/**
+ * POST /appointments/batch — cria uma SÉRIE recorrente de uma vez.
+ *
+ * Antes o cliente fazia um `await create()` por ocorrência, em série: 30 sessões
+ * eram 30 round-trips sem transação, e cair no 17º deixava 16 criadas, nenhuma
+ * marcada como série e nenhum aviso. Aqui vai tudo num único INSERT multi-linha
+ * — atômico por definição no Postgres — sob um mesmo `recurrence_group_id`.
+ *
+ * `dryRun: true` devolve só o relatório de conflito de capacidade, sem gravar:
+ * é assim que o modal avisa "3 das 10 datas estão lotadas" ANTES de criar.
+ *
+ * Pagamento: só a PRIMEIRA ocorrência carrega o pagamento informado. Repetir o
+ * `paid` em todas marcaria 10 sessões como pagas de uma vez e mandaria o
+ * reconciliador debitar 10 sessões do pacote.
+ */
+app.post(
+  "/batch",
+  requireAuth,
+  rateLimit({ limit: 60, windowSeconds: 3600, endpoint: "appointments-batch" }),
+  async (c) => {
+    const user = c.get("user");
+    const db = createDb(c.env, "write");
+    const organizationId = user.organizationId;
+
+    try {
+      const body = sanitizeInput(await c.req.json());
+
+      const patientId = body.patientId || body.patient_id;
+      const rawOccurrences = Array.isArray(body.occurrences) ? body.occurrences : [];
+      const ignoreCapacity = body.ignoreCapacity === true;
+      const dryRun = body.dryRun === true;
+
+      // No dryRun só interessa a capacidade das datas — o paciente ainda pode
+      // nem estar escolhido quando o usuário monta a recorrência.
+      if (!patientId && !dryRun) return c.json({ error: "patient_id é obrigatório" }, 400);
+      if (rawOccurrences.length === 0) {
+        return c.json({ error: "Nenhuma data gerada para a recorrência." }, 400);
+      }
+      if (rawOccurrences.length > MAX_OCCURRENCES) {
+        return c.json(
+          { error: `Máximo de ${MAX_OCCURRENCES} sessões por série (recebidas ${rawOccurrences.length}).` },
+          400,
+        );
+      }
+
+      const durationMinutes = toPositiveInteger(body.durationMinutes ?? body.duration, 60);
+      const status = normalizeStatus(body.status);
+      const type = normalizeAppointmentType(body.type ?? body.session_type);
+      const notes = body.notes ?? null;
+      const rawRoom = body.room ?? body.room_id ?? body.roomId;
+      const roomId = isUuid(rawRoom) ? String(rawRoom) : null;
+      const recurrencePattern =
+        typeof (body.recurrence_pattern ?? body.recurrencePattern) === "string"
+          ? String(body.recurrence_pattern ?? body.recurrencePattern).slice(0, 50)
+          : "weekly";
+
+      const paymentStatus = body.payment_status ?? body.paymentStatus ?? "pending";
+      const paymentAmount = body.payment_amount ?? body.paymentAmount;
+      const paymentMethod = normalizePaymentMethod(body.payment_method ?? body.paymentMethod);
+      const installments = normalizeInstallments(body.installments, paymentMethod);
+      const rawPackageId = body.session_package_id ?? body.package_id ?? body.packageId;
+      const packageId = isUuid(rawPackageId) ? String(rawPackageId) : null;
+
+      const rawTherapistId = body.therapist_id ?? body.therapistId;
+      const ownProfileIds = [user.profileId, user.uid].filter(Boolean).map(String);
+      let therapistId: string | null = null;
+      if (rawTherapistId && ownProfileIds.includes(String(rawTherapistId).trim())) {
+        therapistId = String(rawTherapistId).trim();
+      } else {
+        const resolved = await resolveTherapistId(db, organizationId, rawTherapistId);
+        if ("error" in resolved) return c.json({ error: resolved.error }, 400);
+        therapistId = resolved.value || user.profileId || user.uid;
+      }
+      if (!therapistId || !isUuid(therapistId)) {
+        return c.json({ error: "therapist_id não encontrado no token" }, 401);
+      }
+
+      const internResolved = await resolveInternId(db, organizationId, body.intern_id ?? body.internId);
+      if ("error" in internResolved) return c.json({ error: internResolved.error }, 400);
+
+      // Normaliza e ordena as ocorrências; datas repetidas viram uma só.
+      const seen = new Set<string>();
+      const occurrences: { date: string; startTime: string; endTime: string }[] = [];
+      for (const occ of rawOccurrences) {
+        const date = String(occ?.date ?? occ?.appointment_date ?? "").slice(0, 10);
+        const rawStart = String(occ?.start_time ?? occ?.startTime ?? "").slice(0, 5);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(rawStart)) {
+          return c.json({ error: `Ocorrência inválida: ${JSON.stringify(occ)}` }, 400);
+        }
+        const chave = `${date}T${rawStart}`;
+        if (seen.has(chave)) continue;
+        seen.add(chave);
+        occurrences.push({
+          date,
+          startTime: rawStart,
+          endTime: calculateEndTime(rawStart, durationMinutes),
+        });
+      }
+      occurrences.sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+
+      // Capacidade de TODAS as datas antes de gravar qualquer uma.
+      const conflitos: { date: string; startTime: string; capacity: number; total: number }[] = [];
+      if (!ignoreCapacity) {
+        for (const occ of occurrences) {
+          const capacityError = await enforceCapacity(db, organizationId, {
+            date: occ.date,
+            startTime: occ.startTime,
+            endTime: occ.endTime,
+            status,
+            ignoreCapacity: false,
+          });
+          if (capacityError) {
+            conflitos.push({
+              date: occ.date,
+              startTime: occ.startTime,
+              capacity: (capacityError as any).capacity,
+              total: (capacityError as any).total,
+            });
+          }
+        }
+      }
+
+      if (dryRun) {
+        return c.json({
+          data: {
+            dryRun: true,
+            total: occurrences.length,
+            conflicts: conflitos,
+            occurrences,
+          },
+        });
+      }
+
+      if (conflitos.length > 0) {
+        return c.json(
+          {
+            error: "Capacidade do horário excedida em uma ou mais datas da série.",
+            conflicts: conflitos,
+            total: occurrences.length,
+          },
+          409,
+        );
+      }
+
+      const saldoError = await validarSaldoDoPacote(db, {
+        organizationId,
+        packageId,
+        paymentStatus,
+        status,
+      });
+      if (saldoError) return c.json(saldoError, 400);
+
+      const recurrenceGroupId = crypto.randomUUID();
+      const agora = new Date();
+
+      // `any` pelo mesmo motivo do insert de criação única: `status` e `type`
+      // são enums no schema e chegam aqui já normalizados como string.
+      const linhas: any[] = occurrences.map((occ, indice) => {
+        // Só a primeira sessão da série carrega o pagamento informado.
+        const primeira = indice === 0;
+        return {
+          patientId,
+          therapistId,
+          internId: internResolved.value,
+          date: occ.date,
+          startTime: `${occ.startTime}:00`,
+          endTime: `${occ.endTime}:00`,
+          durationMinutes,
+          organizationId,
+          status,
+          type,
+          notes,
+          roomId,
+          isRecurring: true,
+          recurrencePattern,
+          recurrenceGroupId,
+          paymentStatus: primeira ? (paymentStatus ?? "pending") : "pending",
+          paymentAmount:
+            primeira && paymentAmount !== undefined && paymentAmount !== null
+              ? String(paymentAmount)
+              : null,
+          paymentMethod: primeira ? paymentMethod : null,
+          installments: primeira ? installments : 1,
+          packageId: primeira ? packageId : null,
+          paidAt: primeira && paymentStatus === "paid" ? agora : null,
+          createdAt: agora,
+          updatedAt: agora,
+          createdBy: therapistId,
+        };
+      });
+
+      const inseridos = await db.insert(appointments).values(linhas).returning();
+      const rows = inseridos.map((row: any) => normalizeAppointmentRow(row));
+      const primeiraLinha = inseridos[0];
+
+      if (primeiraLinha) {
+        await applyPaymentSideEffects(db, {
+          organizationId,
+          appointmentId: String(primeiraLinha.id),
+          patientId: String(patientId),
+          packageId,
+          paymentStatus: paymentStatus ?? "pending",
+          paymentAmount,
+          paymentMethod,
+          installments,
+          status,
+          date: occurrences[0].date,
+          userId: user.uid,
+        });
+      }
+
+      c.executionCtx.waitUntil(
+        (async () => {
+          try {
+            // Um push para a série inteira — 30 notificações seriam spam.
+            await sendPushToOrg(
+              organizationId,
+              {
+                title: "Série de agendamentos criada",
+                body: `${rows.length} sessões a partir de ${occurrences[0].date}`,
+                url: "/agenda",
+                tag: `appointment-series-${recurrenceGroupId}`,
+              },
+              c.env,
+            ).catch(() => {});
+
+            for (const row of inseridos) {
+              const rem = await loadReminderInput(c.env, organizationId, row.id);
+              if (rem) await scheduleReminder(c.env, rem.input, rem.rcfg);
+            }
+          } catch (err) {
+            console.error("[Appointments/Batch] Background task error:", err);
+          }
+        })(),
+      );
+
+      return c.json(
+        { data: rows, meta: { recurrenceGroupId, created: rows.length } },
+        201,
+      );
+    } catch (error: any) {
+      if (isConflictError(error)) {
+        return c.json(
+          { error: "Conflito de horário em uma das datas da série. Nenhuma sessão foi criada." },
+          409,
+        );
+      }
+      console.error("[Appointments/Batch] Error:", error.message, error.stack);
+      return c.json({ error: "Erro ao criar a série de agendamentos", details: error.message }, 500);
+    }
+  },
+);
+
+/**
+ * Rotas de SÉRIE — operam sobre todas as sessões que dividem o mesmo
+ * `recurrence_group_id`. Precisam vir antes de `/:id`, senão o Hono casa
+ * "series" como se fosse um id.
+ *
+ * `scope`: "all" atinge a série inteira; "future" (padrão) só de `fromDate`
+ * para frente, que é o que se espera ao mudar o horário a partir de amanhã.
+ */
+const seriesScopeFilter = (groupId: string, scope: string, fromDate?: string) =>
+  scope === "all" || !fromDate
+    ? eq(appointments.recurrenceGroupId, groupId)
+    : and(eq(appointments.recurrenceGroupId, groupId), gte(appointments.date, fromDate));
+
+app.get("/series/:groupId", requireAuth, async (c) => {
+  const user = c.get("user");
+  const db = createDb(c.env, "read");
+  const groupId = c.req.param("groupId");
+  if (!isUuid(groupId)) return c.json({ error: "groupId inválido" }, 400);
+
+  try {
+    const rows = await db
+      .select()
+      .from(appointments)
+      .where(
+        and(
+          withTenant(
+            appointments,
+            user.organizationId,
+            eq(appointments.recurrenceGroupId, groupId),
+          ),
+          isNull(appointments.deletedAt),
+        ),
+      )
+      .orderBy(appointments.date, appointments.startTime);
+
+    return c.json({ data: rows.map((row: any) => normalizeAppointmentRow(row)) });
+  } catch (error: any) {
+    console.error("[Appointments/Series/Get] Error:", error.message);
+    return c.json({ error: "Erro ao buscar a série", details: error.message }, 500);
+  }
+});
+
+app.patch("/series/:groupId", requireAuth, async (c) => {
+  const user = c.get("user");
+  const db = createDb(c.env, "write");
+  const organizationId = user.organizationId;
+  const groupId = c.req.param("groupId");
+  if (!isUuid(groupId)) return c.json({ error: "groupId inválido" }, 400);
+
+  try {
+    const body = sanitizeInput(await c.req.json());
+    const scope = body.scope === "all" ? "all" : "future";
+    const fromDate =
+      typeof body.fromDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.fromDate)
+        ? body.fromDate
+        : new Date().toISOString().slice(0, 10);
+
+    const updatePayload: any = { updatedAt: new Date() };
+
+    if (body.status !== undefined) updatePayload.status = normalizeStatus(body.status);
+    if (body.notes !== undefined) updatePayload.notes = body.notes;
+    if (body.duration !== undefined || body.duration_minutes !== undefined) {
+      updatePayload.durationMinutes = toPositiveInteger(body.duration ?? body.duration_minutes, 60);
+    }
+    if (body.therapist_id !== undefined || body.therapistId !== undefined) {
+      const raw = body.therapist_id ?? body.therapistId;
+      const ownProfileIds = [user.profileId, user.uid].filter(Boolean).map(String);
+      if (raw && ownProfileIds.includes(String(raw).trim())) {
+        updatePayload.therapistId = String(raw).trim();
+      } else {
+        const resolved = await resolveTherapistId(db, organizationId, raw);
+        if ("error" in resolved) return c.json({ error: resolved.error }, 400);
+        updatePayload.therapistId = resolved.value;
+      }
+    }
+    if (body.intern_id !== undefined || body.internId !== undefined) {
+      const resolved = await resolveInternId(db, organizationId, body.intern_id ?? body.internId);
+      if ("error" in resolved) return c.json({ error: resolved.error }, 400);
+      updatePayload.internId = resolved.value;
+    }
+    if (body.room !== undefined || body.room_id !== undefined) {
+      const raw = body.room ?? body.room_id;
+      updatePayload.roomId = isUuid(raw) ? String(raw) : null;
+    }
+
+    // Pagamento fica de fora de propósito: cada sessão da série tem a sua
+    // própria cobrança, e propagar "paga" para 10 sessões de uma vez é
+    // exatamente o erro que o /batch evita.
+    if (Object.keys(updatePayload).length === 1) {
+      return c.json({ error: "Nenhum campo para atualizar na série." }, 400);
+    }
+
+    const rows = await db
+      .update(appointments)
+      .set(updatePayload)
+      .where(
+        and(
+          withTenant(appointments, organizationId, seriesScopeFilter(groupId, scope, fromDate)),
+          isNull(appointments.deletedAt),
+        ),
+      )
+      .returning({ id: appointments.id });
+
+    if (rows.length === 0) return c.json({ error: "Série não encontrada" }, 404);
+
+    c.executionCtx.waitUntil(
+      (async () => {
+        try {
+          await broadcastToOrg(c.env, organizationId, {
+            type: "APPOINTMENT_UPDATED",
+            payload: {
+              recurrenceGroupId: groupId,
+              action: "series_updated",
+              timestamp: new Date().toISOString(),
+            },
+          });
+          for (const row of rows) {
+            const rem = await loadReminderInput(c.env, organizationId, row.id);
+            if (rem) await rescheduleReminder(c.env, rem.input, rem.rcfg);
+          }
+        } catch (err) {
+          console.error("[Appointments/Series/Patch] Background error:", err);
+        }
+      })(),
+    );
+
+    return c.json({ data: { updated: rows.length, scope } });
+  } catch (error: any) {
+    console.error("[Appointments/Series/Patch] Error:", error.message);
+    return c.json({ error: "Erro ao atualizar a série", details: error.message }, 500);
+  }
+});
+
+app.delete("/series/:groupId", requireAuth, async (c) => {
+  const user = c.get("user");
+  const db = createDb(c.env, "write");
+  const organizationId = user.organizationId;
+  const groupId = c.req.param("groupId");
+  if (!isUuid(groupId)) return c.json({ error: "groupId inválido" }, 400);
+
+  try {
+    const scope = c.req.query("scope") === "all" ? "all" : "future";
+    const fromDateParam = c.req.query("fromDate");
+    const fromDate =
+      fromDateParam && /^\d{4}-\d{2}-\d{2}$/.test(fromDateParam)
+        ? fromDateParam
+        : new Date().toISOString().slice(0, 10);
+
+    const alvos = await db
+      .select({
+        id: appointments.id,
+        patientId: appointments.patientId,
+        date: appointments.date,
+      })
+      .from(appointments)
+      .where(
+        and(
+          withTenant(appointments, organizationId, seriesScopeFilter(groupId, scope, fromDate)),
+          isNull(appointments.deletedAt),
+        ),
+      );
+
+    if (alvos.length === 0) return c.json({ error: "Série não encontrada" }, 404);
+
+    await db
+      .update(appointments)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          withTenant(appointments, organizationId, seriesScopeFilter(groupId, scope, fromDate)),
+          isNull(appointments.deletedAt),
+        ),
+      );
+
+    // Cada sessão apagada precisa devolver o que gerou: receita fora do caixa e
+    // sessão de volta ao saldo do pacote.
+    for (const alvo of alvos) {
+      await applyPaymentSideEffects(db, {
+        organizationId,
+        appointmentId: String(alvo.id),
+        patientId: String(alvo.patientId ?? ""),
+        packageId: null,
+        paymentStatus: "pending",
+        paymentAmount: null,
+        paymentMethod: null,
+        installments: 1,
+        status: "cancelado",
+        date: String(alvo.date ?? "").substring(0, 10),
+        userId: user.uid,
+      });
+    }
+
+    c.executionCtx.waitUntil(
+      (async () => {
+        try {
+          await broadcastToOrg(c.env, organizationId, {
+            type: "APPOINTMENT_UPDATED",
+            payload: {
+              recurrenceGroupId: groupId,
+              action: "series_deleted",
+              timestamp: new Date().toISOString(),
+            },
+          });
+          for (const alvo of alvos) await cancelReminder(c.env, String(alvo.id));
+        } catch (err) {
+          console.error("[Appointments/Series/Delete] Background error:", err);
+        }
+      })(),
+    );
+
+    return c.json({ data: { deleted: alvos.length, scope } });
+  } catch (error: any) {
+    console.error("[Appointments/Series/Delete] Error:", error.message);
+    return c.json({ error: "Erro ao excluir a série", details: error.message }, 500);
+  }
+});
+
 /**
  * POST /appointments/reminders/backfill — (admin) cria os workflows de lembrete
  * para todos os agendamentos FUTUROS ativos da org. Idempotente pelo id
@@ -596,6 +1117,11 @@ app.get("/:id", requireAuth, async (c) => {
         paymentMethod: appointments.paymentMethod,
         installments: appointments.installments,
         paymentLegacy: appointments.paymentLegacy,
+        packageId: appointments.packageId,
+        roomId: appointments.roomId,
+        isRecurring: appointments.isRecurring,
+        recurrenceGroupId: appointments.recurrenceGroupId,
+        recurrencePattern: appointments.recurrencePattern,
         createdAt: appointments.createdAt,
         updatedAt: appointments.updatedAt,
         isGroup: appointments.isGroup,
@@ -646,6 +1172,7 @@ const updateAppointmentHandler: MiddlewareHandler<{
         .select({
           id: appointments.id,
           patientId: appointments.patientId,
+          therapistId: appointments.therapistId,
           date: appointments.date,
           startTime: appointments.startTime,
           endTime: appointments.endTime,
@@ -738,7 +1265,19 @@ const updateAppointmentHandler: MiddlewareHandler<{
       if (finalEndTime !== undefined) updatePayload.endTime = finalEndTime;
       if (status !== undefined) updatePayload.status = normalizedStatus;
       if (notes !== undefined) updatePayload.notes = notes;
-      if (therapistIdInput !== undefined) updatePayload.therapistId = therapistIdInput || null;
+      if (therapistIdInput !== undefined) {
+        // Reenviar o responsável que já está gravado sempre passa: fisioterapeuta
+        // desligado continua na lista para EXIBIR atendimentos antigos, e barrá-lo
+        // impediria de editar a observação de um atendimento do ano passado.
+        const unchanged =
+          String(therapistIdInput || "") === String(current.therapistId ?? "") ||
+          (!therapistIdInput && !current.therapistId);
+        if (!unchanged) {
+          const resolved = await resolveTherapistId(tx, organizationId, therapistIdInput);
+          if ("error" in resolved) return { status: 400, data: { error: resolved.error } };
+          updatePayload.therapistId = resolved.value;
+        }
+      }
       if (internIdInput !== undefined) {
         const resolved = await resolveInternId(tx, organizationId, internIdInput);
         if ("error" in resolved) return { status: 400, data: { error: resolved.error } };
@@ -764,6 +1303,18 @@ const updateAppointmentHandler: MiddlewareHandler<{
         updatePayload.installments = normalizeInstallments(body.installments, "credito");
       }
       if (packageId !== undefined) updatePayload.packageId = packageId;
+
+      // Recusa cobrar de um pacote sem saldo ANTES de gravar — antes disso o
+      // débito só não acontecia, em silêncio, e a sessão sumia do caixa.
+      const saldoError = await validarSaldoDoPacote(tx, {
+        organizationId,
+        packageId: packageId === undefined ? null : packageId,
+        paymentStatus,
+        status: normalizedStatus,
+        appointmentId: id as string,
+      });
+      if (saldoError) return { status: 400, data: saldoError };
+
       if (body.isGroup !== undefined || body.is_group !== undefined)
         updatePayload.isGroup = body.isGroup ?? body.is_group;
       if (body.isUnlimited !== undefined || body.is_unlimited !== undefined)

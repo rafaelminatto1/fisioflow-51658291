@@ -17,6 +17,7 @@ interface __BaseEnv_Env {
   IMAGES?: ImagesBinding;
   STREAM: StreamBinding;
   AI_SEARCH: AiSearchInstance;
+  PAPER_EMBEDDINGS: Vectorize;
   ENVIRONMENT: "production" | "staging";
   MONITOR_HEALTH_URL:
     | "https://api-pro.moocafisio.com.br/api/health"

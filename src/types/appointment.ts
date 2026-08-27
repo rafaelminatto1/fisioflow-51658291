@@ -35,7 +35,9 @@ export interface AppointmentBase {
   session_package_id?: string;
   risk_of_no_show?: boolean;
   is_recurring?: boolean;
-  recurring_until?: Date;
+  /** Liga as sessões criadas juntas por `POST /appointments/batch`. */
+  recurrence_group_id?: string | null;
+  recurrence_pattern?: string | null;
   isOverbooked?: boolean;
   createdAt: Date;
   updatedAt: Date;

@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Trash2, Play, Edit } from "lucide-react";
+import { Check, Trash2, Play, Edit, MessageCircle, PhoneOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomModalFooter } from "@/components/ui/custom-modal";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,14 @@ interface AppointmentModalFooterActionsProps {
   onScheduleOnly: () => void;
   isMobile: boolean;
   hasAppointment: boolean;
+  /** Sessão de uma recorrência: excluir e salvar perguntam o escopo antes. */
+  isSeries?: boolean;
+  /**
+   * Estado real da confirmação por WhatsApp desta sessão. `null` some com o
+   * aviso — é o que vale enquanto as configurações ainda estão carregando ou
+   * quando não é uma criação.
+   */
+  whatsappConfirmation?: "sera-enviada" | "sem-telefone" | "desligada" | null;
 }
 
 export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActionsProps> = ({
@@ -30,6 +38,8 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
   onScheduleOnly,
   isMobile,
   hasAppointment,
+  isSeries,
+  whatsappConfirmation,
 }) => {
   const isLoading = isCreating || isUpdating;
 
@@ -38,9 +48,9 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
       isMobile={isMobile}
       className="items-stretch flex-col-reverse gap-2 bg-white border-t border-slate-100 px-5 sm:px-6 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
-      {/* Lado esquerdo: ação destrutiva */}
-      <div className="flex justify-center sm:justify-start w-full sm:w-auto">
-        {currentMode === "edit" && hasAppointment && (
+      {/* Lado esquerdo: ação destrutiva ou aviso de confirmação */}
+      <div className="flex w-full justify-center sm:w-auto sm:justify-start">
+        {currentMode === "edit" && hasAppointment ? (
           <Button
             type="button"
             variant="ghost"
@@ -48,9 +58,24 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
             className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 sm:w-auto font-medium text-sm"
           >
             <Trash2 className="w-4 h-4 mr-2" />
-            Excluir
+            {isSeries ? "Excluir…" : "Excluir"}
           </Button>
-        )}
+        ) : whatsappConfirmation === "sera-enviada" ? (
+          <span className="flex items-center gap-1.5 text-[11.5px] font-bold text-slate-500">
+            <MessageCircle className="h-3.5 w-3.5" />
+            Confirmação por WhatsApp será enviada ao paciente
+          </span>
+        ) : whatsappConfirmation === "sem-telefone" ? (
+          <span className="flex items-center gap-1.5 text-[11.5px] font-bold text-amber-600">
+            <PhoneOff className="h-3.5 w-3.5" />
+            Paciente sem telefone — não haverá confirmação por WhatsApp
+          </span>
+        ) : whatsappConfirmation === "desligada" ? (
+          <span className="flex items-center gap-1.5 text-[11.5px] font-bold text-slate-400">
+            <PhoneOff className="h-3.5 w-3.5" />
+            Confirmação por WhatsApp desligada nas configurações
+          </span>
+        ) : null}
       </div>
 
       {/* Lado direito: ações primárias */}
@@ -123,7 +148,7 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
                   ? "Iniciar Avaliação"
                   : currentMode === "edit"
                     ? "Salvar Alterações"
-                    : "Criar Agendamento"}
+                    : "Confirmar Agendamento"}
               </span>
             )}
           </Button>

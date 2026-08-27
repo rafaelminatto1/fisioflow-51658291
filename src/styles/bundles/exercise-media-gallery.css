@@ -20,7 +20,10 @@
 .media-grid.selection-mode { @apply bg-gray-50; }
 .media-grid-row { @apply absolute left-0; }
 .media-grid-item {
-  @apply relative group cursor-zoom-in rounded-lg overflow-hidden bg-gray-100 transition-all duration-200 ease-out;
+  /* `group` fora do @apply de proposito: e um marcador para `group-hover:`
+     nos filhos, nao gera CSS, e o Tailwind v4 recusa aplica-lo. Nada aqui
+     nem no MediaGrid usa group-hover, entao remover nao muda nada. */
+  @apply relative cursor-zoom-in rounded-lg overflow-hidden bg-gray-100 transition-all duration-200 ease-out;
   transform-origin: center;
 }
 .media-grid-item:hover { @apply ring-2 ring-clinical-blue ring-offset-2; transform: scale(1.02); }

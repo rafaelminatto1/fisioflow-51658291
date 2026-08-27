@@ -35,9 +35,7 @@ import {
 import { ClinicalTestMetricsBuilder, MetricField } from "./ClinicalTestMetricsBuilder";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { MediaLibrarySelectorModal } from "./MediaLibrarySelectorModal";
-import { ExerciseVideoUpload } from "@/components/exercises/ExerciseVideoUpload";
-import { ExerciseMedia } from "@/services/exerciseVideos";
+import { ClinicalTestMediaPicker } from "./ClinicalTestMediaPicker";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { UploadCloud, FolderOpen } from "lucide-react";
 import { WikiPageCombobox } from "@/components/ui/WikiPageCombobox";
@@ -118,7 +116,6 @@ export function ClinicalTestFormModal({
     "image_url" | "initial_position_image_url" | "final_position_image_url" | "media_urls" | null
   >(null);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
 
   const handleOpenGallery = (
     field: "image_url" | "initial_position_image_url" | "final_position_image_url" | "media_urls",
@@ -127,40 +124,14 @@ export function ClinicalTestFormModal({
     setIsGalleryOpen(true);
   };
 
-  const handleOpenUpload = (
-    field: "image_url" | "initial_position_image_url" | "final_position_image_url" | "media_urls",
-  ) => {
-    setActiveMediaField(field);
-    setIsUploadOpen(true);
-  };
 
   const handleMediaSelected = (url: string) => {
-    if (!activeMediaField) return;
-
+    if (!activeMediaField || !url) return;
     if (activeMediaField === "media_urls") {
       const currentUrls = formData.media_urls || [];
-      if (!currentUrls.includes(url)) {
-        setFormData({ ...formData, media_urls: [...currentUrls, url] });
-      }
-    } else {
-      setFormData({ ...formData, [activeMediaField]: url });
-    }
+      if (!currentUrls.includes(url)) setFormData({ ...formData, media_urls: [...currentUrls, url] });
+    } else setFormData({ ...formData, [activeMediaField]: url });
     setIsGalleryOpen(false);
-  };
-
-  const handleUploadSuccess = (media: ExerciseMedia) => {
-    const url = media.video_url;
-    if (!activeMediaField) return;
-
-    if (activeMediaField === "media_urls") {
-      const currentUrls = formData.media_urls || [];
-      if (!currentUrls.includes(url)) {
-        setFormData({ ...formData, media_urls: [...currentUrls, url] });
-      }
-    } else {
-      setFormData({ ...formData, [activeMediaField]: url });
-    }
-    setIsUploadOpen(false);
   };
 
   useEffect(() => {
@@ -672,7 +643,7 @@ export function ClinicalTestFormModal({
                             <FolderOpen className="h-4 w-4 text-teal-600" />
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>Galeria de Vídeos</TooltipContent>
+                        <TooltipContent>Selecionar mídia clínica</TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
                     <TooltipProvider>
@@ -683,12 +654,12 @@ export function ClinicalTestFormModal({
                             variant="outline"
                             size="icon"
                             className="h-10 w-10 rounded-xl bg-card border-white/40 hover:bg-white hover:border-teal-500/50 transition-all"
-                            onClick={() => handleOpenUpload("media_urls")}
+                            onClick={() => handleOpenGallery("media_urls")}
                           >
                             <UploadCloud className="h-4 w-4 text-teal-600" />
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>Upload de Vídeo</TooltipContent>
+                        <TooltipContent>Adicionar mídia clínica</TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
                   </div>
@@ -728,7 +699,7 @@ export function ClinicalTestFormModal({
                           <FolderOpen className="h-5 w-5 text-teal-600" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>Escolher da Galeria</TooltipContent>
+                      <TooltipContent>Selecionar mídia clínica</TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                   <TooltipProvider>
@@ -739,12 +710,12 @@ export function ClinicalTestFormModal({
                           variant="outline"
                           size="icon"
                           className="h-12 w-12 rounded-xl bg-card border-white/40 hover:bg-white hover:border-teal-500/50 transition-all shrink-0"
-                          onClick={() => handleOpenUpload("image_url")}
+                          onClick={() => handleOpenGallery("image_url")}
                         >
                           <UploadCloud className="h-5 w-5 text-teal-600" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>Fazer Upload</TooltipContent>
+                      <TooltipContent>Adicionar mídia clínica</TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </div>
@@ -790,7 +761,7 @@ export function ClinicalTestFormModal({
                       variant="outline"
                       size="icon"
                       className="h-12 w-12 rounded-xl bg-card border-white/40 shrink-0"
-                      onClick={() => handleOpenUpload("initial_position_image_url")}
+                      onClick={() => handleOpenGallery("initial_position_image_url")}
                     >
                       <UploadCloud className="h-4 w-4 text-teal-600" />
                     </Button>
@@ -831,7 +802,7 @@ export function ClinicalTestFormModal({
                       variant="outline"
                       size="icon"
                       className="h-12 w-12 rounded-xl bg-card border-white/40 shrink-0"
-                      onClick={() => handleOpenUpload("final_position_image_url")}
+                      onClick={() => handleOpenGallery("final_position_image_url")}
                     >
                       <UploadCloud className="h-4 w-4 text-teal-600" />
                     </Button>
@@ -868,25 +839,11 @@ export function ClinicalTestFormModal({
       </CustomModalFooter>
 
       {/* Media Picker Modals */}
-      <MediaLibrarySelectorModal
+      <ClinicalTestMediaPicker
         open={isGalleryOpen}
         onOpenChange={setIsGalleryOpen}
+        targetField={activeMediaField}
         onSelect={handleMediaSelected}
-        title={
-          activeMediaField === "media_urls"
-            ? "Selecionar Vídeo da Galeria"
-            : "Selecionar Imagem da Galeria"
-        }
-      />
-
-      <ExerciseVideoUpload
-        open={isUploadOpen}
-        onOpenChange={setIsUploadOpen}
-        onSuccess={handleUploadSuccess}
-        defaultValues={{
-          title: `Mídia para ${formData.name}`,
-          category: formData.category || "mobilidade",
-        }}
       />
     </CustomModal>
   );

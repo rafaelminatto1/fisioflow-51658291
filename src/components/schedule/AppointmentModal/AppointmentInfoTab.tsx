@@ -1,4 +1,15 @@
 import React from "react";
+import { parseISO } from "date-fns";
+import {
+  CheckCircle2,
+  Clock,
+  NotebookPen,
+  Pencil,
+  Repeat,
+  Stethoscope,
+  User,
+  Wallet,
+} from "lucide-react";
 import { UseFormReturn } from "react-hook-form";
 import {
   Select,
@@ -8,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MagicTextarea } from "@/components/ai/MagicTextarea";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { useStatusConfig } from "@/hooks/useStatusConfig";
 import {
   formatTherapistLabel,
@@ -17,10 +28,16 @@ import {
 } from "@/hooks/useTherapists";
 import { useInterns, INTERN_SELECT_NONE, INTERN_PLACEHOLDER } from "@/hooks/useInterns";
 import { type Patient } from "@/types";
-import { type AppointmentFormData } from "@/types/appointment";
+import { type AppointmentFormData, type RecurringConfig } from "@/types/appointment";
 import { AppointmentDateTimeSection } from "../AppointmentDateTimeSection";
 import { AppointmentPatientSelectionSection } from "../AppointmentPatientSelectionSection";
-import { AppointmentPaymentTab } from "../AppointmentPaymentTab";
+import {
+  AppointmentPaymentDialog,
+  PAYMENT_METHOD_LABELS,
+  type PaymentDraft,
+} from "./AppointmentPaymentDialog";
+import { useClinicPricing } from "@/hooks/useClinicPricing";
+import { AppointmentRecurrenceDialog, describeRecurrence } from "./AppointmentRecurrenceDialog";
 
 interface AppointmentInfoTabProps {
   methods: UseFormReturn<AppointmentFormData>;
@@ -42,34 +59,42 @@ interface AppointmentInfoTabProps {
   onAutoSchedule: () => void;
   therapists: any[];
   therapistsLoading: boolean;
-  isNotesExpanded: boolean;
-  setIsNotesExpanded: (expanded: boolean) => void;
+  recurringConfig: RecurringConfig;
+  setRecurringConfig: (config: RecurringConfig) => void;
+  /** Presente quando a sessão aberta nasceu de uma recorrência já criada. */
+  recurrenceGroupId?: string | null;
 }
 
-/** Bloco de conteúdo com título discreto — superfície sólida, sem transparências. */
-const Section = ({
-  title,
-  action,
+/** Rótulo de seção — versalete discreto com ícone, sem caixa em volta. */
+const SectionLabel = ({
+  icon: Icon,
   children,
-  className,
 }: {
-  title: string;
-  action?: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
-  className?: string;
 }) => (
-  <section className={cn("rounded-xl border border-slate-200 bg-white p-4", className)}>
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</h3>
-      {action}
-    </div>
+  <div className="flex items-center gap-1.5 text-[9.5px] font-extrabold tracking-[0.12em] text-slate-500">
+    <Icon className="h-3.5 w-3.5" />
     {children}
-  </section>
+  </div>
 );
 
 const FieldLabel = ({ children }: { children: React.ReactNode }) => (
-  <span className="mb-1.5 block text-xs font-medium text-slate-500">{children}</span>
+  <span className="mb-1.5 block text-[10.5px] font-extrabold tracking-[0.06em] text-slate-500">
+    {children}
+  </span>
 );
+
+/** Status que nunca geram cobrança — o pagamento é zerado ao cair neles. */
+const NON_CHARGING_STATUSES = [
+  "cancelado",
+  "faltou",
+  "faltou_com_aviso",
+  "faltou_sem_aviso",
+  "nao_atendido",
+  "nao_atendido_sem_cobranca",
+  "remarcar",
+];
 
 export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   methods,
@@ -90,28 +115,102 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   therapists,
   therapistsLoading,
   paymentLegacy,
+  recurringConfig,
+  setRecurringConfig,
+  recurrenceGroupId,
 }) => {
   const { statusConfig, allStatuses } = useStatusConfig();
   const { interns, isLoading: internsLoading } = useInterns();
   const { setValue, watch } = methods;
+
+  const [payOpen, setPayOpen] = React.useState(false);
+  const [recOpen, setRecOpen] = React.useState(false);
 
   const watchedPatientId = watch("patient_id");
   const watchedDateStr = watch("appointment_date");
   const watchedTime = watch("appointment_time");
   const watchedDuration = watch("duration");
   const watchedStatus = watch("status") || "agendado";
+  const isRecurring = Boolean(watch("is_recurring"));
 
-  const watchPaymentStatus = watch("payment_status");
-  const watchPaymentMethod = watch("payment_method");
-  const watchPaymentAmount = watch("payment_amount");
+  const paymentStatus = watch("payment_status") || "pending";
+  const paymentMethod = watch("payment_method") || "";
+  const paymentAmount = Number(watch("payment_amount")) || 0;
+  const installments = Number(watch("installments")) || 1;
+  const packageId = watch("session_package_id") || null;
 
   const isViewMode = currentMode === "view";
+  const isPaid = paymentStatus !== "pending";
+  const isParcial = paymentStatus === "partial";
+
+  const { precos } = useClinicPricing();
+  const selectedPatient = patients?.find((p) => p.id === watchedPatientId);
+  const sessionValue =
+    selectedPatient?.session_value ?? (selectedPatient as any)?.sessionValue ?? precos.avulsa;
+
+  /** Status sem cobrança limpa o pagamento — mesma regra do fluxo anterior. */
+  React.useEffect(() => {
+    if (!watchedStatus || !NON_CHARGING_STATUSES.includes(watchedStatus.toLowerCase())) return;
+    if (paymentStatus === "pending") return;
+    setValue("payment_status", "pending");
+    setValue("payment_amount", 0);
+    setValue("payment_method", "");
+    setValue("installments", 1);
+    setValue("session_package_id", null);
+  }, [watchedStatus, paymentStatus, setValue]);
+
+  const applyPayment = (draft: PaymentDraft) => {
+    setValue("payment_status", draft.status);
+    setValue("payment_amount", draft.amount);
+    setValue("payment_method", draft.status === "paid_package" ? "" : draft.method);
+    setValue("installments", draft.method === "credito" ? draft.installments : 1);
+    setValue("session_package_id", draft.status === "paid_package" ? draft.packageId : null);
+  };
+
+  const clearPayment = () => {
+    setValue("payment_status", "pending");
+    setValue("payment_amount", 0);
+    setValue("payment_method", "");
+    setValue("installments", 1);
+    setValue("session_package_id", null);
+  };
+
+  const startDate = React.useMemo(() => {
+    if (!watchedDateStr) return new Date();
+    try {
+      return parseISO(watchedDateStr);
+    } catch {
+      return new Date();
+    }
+  }, [watchedDateStr]);
+
+  const payDescription = isParcial
+    ? `Falta ${formatCurrency(Math.max(0, sessionValue - paymentAmount))}${
+        paymentMethod ? ` · ${PAYMENT_METHOD_LABELS[paymentMethod]}` : ""
+      }`
+    : isPaid
+    ? [
+        paymentStatus === "paid_package"
+          ? "Debitado do pacote"
+          : paymentMethod
+            ? PAYMENT_METHOD_LABELS[paymentMethod]
+            : "Forma não informada",
+        paymentMethod === "credito" && installments > 1
+          ? `${installments}× de ${formatCurrency(paymentAmount / installments)}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : paymentLegacy
+      ? "Anterior ao registro de pagamento — sem informação"
+      : `Valor padrão do paciente · ${formatCurrency(sessionValue)}`;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {/* ── Coluna esquerda: quem e quando ── */}
-      <div className="space-y-4">
-        <Section title="Paciente">
+    <>
+      <div className="grid grid-cols-1 items-stretch gap-x-6 gap-y-3 lg:grid-cols-2">
+        {/* ── Coluna esquerda: quem, quando e o que anotar ── */}
+        <div className="flex min-w-0 flex-col gap-3">
+          <SectionLabel icon={User}>PACIENTE</SectionLabel>
           <AppointmentPatientSelectionSection
             patients={patients}
             isLoading={patientsLoading}
@@ -129,9 +228,8 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               lastCreatedPatient?.id === watchedPatientId ? "Recém-cadastrado" : undefined
             }
           />
-        </Section>
 
-        <Section title="Agendamento">
+          <SectionLabel icon={Clock}>DATA E HORA</SectionLabel>
           <AppointmentDateTimeSection
             disabled={isViewMode}
             timeSlots={timeSlots}
@@ -145,9 +243,89 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
             onAutoSchedule={onAutoSchedule}
           />
 
-          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <SectionLabel icon={NotebookPen}>OBSERVAÇÕES</SectionLabel>
+          <MagicTextarea
+            value={watch("notes") || ""}
+            onValueChange={(val) => setValue("notes", val)}
+            placeholder="Notas para a equipe, restrições, materiais necessários..."
+            rows={3}
+            disabled={isViewMode}
+            className="min-h-[84px] flex-1 resize-none rounded-[10px] border-slate-200 bg-white text-sm leading-relaxed placeholder:text-slate-400 focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500/20"
+          />
+        </div>
+
+        {/* ── Coluna direita: status, recorrência, equipe e pagamento ── */}
+        <div className="flex min-w-0 flex-col gap-3">
+          <div>
+            <FieldLabel>STATUS DO AGENDAMENTO</FieldLabel>
+            <Select
+              value={watchedStatus}
+              onValueChange={(value) => setValue("status", value as AppointmentFormData["status"])}
+              disabled={isViewMode}
+            >
+              <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                <SelectValue placeholder="Selecione o status" />
+              </SelectTrigger>
+              <SelectContent className="max-h-[280px] rounded-lg border-slate-200">
+                {allStatuses.map((key) => {
+                  const config = statusConfig[key] || statusConfig.agendado;
+                  return (
+                    <SelectItem key={key} value={key} className="text-sm">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: (config as any).color }}
+                        />
+                        <span className="text-slate-700">{config.label}</span>
+                      </div>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <button
+            type="button"
+            disabled={isViewMode || Boolean(recurrenceGroupId)}
+            onClick={() => setRecOpen(true)}
+            className={cn(
+              "flex items-center gap-2.5 rounded-[11px] border px-3 py-2 text-left transition-colors",
+              isRecurring
+                ? "border-blue-300 bg-blue-50"
+                : "border-slate-200 bg-white hover:border-blue-300",
+              isViewMode && "cursor-not-allowed opacity-60",
+            )}
+          >
+            <Repeat
+              className={cn(
+                "h-4 w-4 shrink-0",
+                isRecurring || recurrenceGroupId ? "text-blue-600" : "text-slate-400",
+              )}
+            />
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="whitespace-nowrap text-xs font-extrabold text-slate-800">
+                {recurrenceGroupId ? "Faz parte de uma série" : "Agendamento recorrente"}
+              </span>
+              <span className="truncate text-[11px] font-bold text-slate-500">
+                {recurrenceGroupId
+                  ? "Salvar ou excluir pergunta o escopo"
+                  : isRecurring
+                    ? describeRecurrence(recurringConfig)
+                    : "Sessão única — sem repetição"}
+              </span>
+            </span>
+            {!recurrenceGroupId && (
+              <span className="ml-auto shrink-0 text-[10.5px] font-extrabold tracking-[0.06em] text-blue-600">
+                {isRecurring ? "EDITAR" : "DEFINIR"}
+              </span>
+            )}
+          </button>
+
+          <SectionLabel icon={Stethoscope}>EQUIPE</SectionLabel>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <FieldLabel>Profissional</FieldLabel>
+              <FieldLabel>PROFISSIONAL RESPONSÁVEL</FieldLabel>
               <Select
                 value={watch("therapist_id") || THERAPIST_SELECT_NONE}
                 onValueChange={(value) =>
@@ -155,7 +333,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                 }
                 disabled={isViewMode || therapistsLoading}
               >
-                <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-white text-sm text-slate-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
                   <SelectValue
                     placeholder={therapistsLoading ? "Carregando..." : THERAPIST_PLACEHOLDER}
                   />
@@ -179,7 +357,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
             </div>
 
             <div>
-              <FieldLabel>Estagiário</FieldLabel>
+              <FieldLabel>ESTAGIÁRIO(A)</FieldLabel>
               <Select
                 value={watch("intern_id") || INTERN_SELECT_NONE}
                 onValueChange={(value) =>
@@ -187,7 +365,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                 }
                 disabled={isViewMode || internsLoading}
               >
-                <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-white text-sm text-slate-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
                   <SelectValue placeholder={internsLoading ? "Carregando..." : INTERN_PLACEHOLDER} />
                 </SelectTrigger>
                 <SelectContent className="rounded-lg border-slate-200">
@@ -207,71 +385,109 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                 </SelectContent>
               </Select>
             </div>
-
-            <div>
-              <FieldLabel>Status</FieldLabel>
-              <Select
-                value={watchedStatus}
-                onValueChange={(value) => setValue("status", value as AppointmentFormData["status"])}
-                disabled={isViewMode}
-              >
-                <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-white text-sm text-slate-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                  <SelectValue placeholder="Selecione o status" />
-                </SelectTrigger>
-                <SelectContent className="max-h-[280px] rounded-lg border-slate-200">
-                  {allStatuses.map((key) => {
-                    const config = statusConfig[key] || statusConfig.agendado;
-                    return (
-                      <SelectItem key={key} value={key} className="text-sm">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ backgroundColor: (config as any).color }}
-                          />
-                          <span className="text-slate-700">{config.label}</span>
-                        </div>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
-        </Section>
+
+          {/* Rótulo e card andam juntos: com o `mt-auto` só no card, o rótulo
+              ficava órfão no topo e abria um vazio no meio da coluna. */}
+          <div className="mt-auto flex flex-col gap-3">
+          <SectionLabel icon={Wallet}>PAGAMENTO DESTA SESSÃO</SectionLabel>
+          <div
+            className={cn(
+              "flex items-center gap-3.5 rounded-[14px] border px-4 py-3",
+              isParcial
+                ? "border-amber-200 bg-amber-50"
+                : isPaid
+                  ? "border-emerald-200 bg-emerald-50"
+                  : "border-slate-200 bg-slate-50",
+            )}
+          >
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-[0.09em]",
+                  isParcial
+                    ? "bg-amber-100 text-amber-700"
+                    : isPaid
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-amber-100 text-amber-700",
+                )}
+              >
+                {isPaid && !isParcial ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : (
+                  <Clock className="h-3 w-3" />
+                )}
+                {isParcial ? "PARCIAL" : isPaid ? "PAGA" : "NÃO PAGA"}
+              </span>
+              <span className="text-[19px] font-extrabold tabular-nums tracking-tight text-slate-800">
+                {formatCurrency(isPaid ? paymentAmount : sessionValue)}
+                <span className="ml-1.5 text-[11.5px] font-bold tracking-normal text-slate-500">
+                  {paymentStatus === "paid_package"
+                    ? "pacote"
+                    : isParcial
+                      ? `recebido de ${formatCurrency(sessionValue)}`
+                      : "sessão avulsa"}
+                </span>
+              </span>
+              <span className="truncate text-[11px] font-bold text-slate-500">{payDescription}</span>
+            </div>
+            <button
+              type="button"
+              disabled={isViewMode}
+              onClick={() => setPayOpen(true)}
+              className={cn(
+                "ml-auto inline-flex shrink-0 items-center gap-2 rounded-[11px] bg-blue-600 px-4 py-2.5 text-[13px] font-extrabold tracking-wide text-white transition-colors hover:bg-blue-700",
+                isViewMode && "cursor-not-allowed opacity-60",
+              )}
+            >
+              {isPaid ? <Pencil className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
+              {isPaid ? "EDITAR" : "PAGAR"}
+            </button>
+          </div>
+          </div>
+        </div>
       </div>
 
-      {/* ── Coluna direita: financeiro e observações ── */}
-      <div className="space-y-4">
-        <Section title="Financeiro">
-          <AppointmentPaymentTab
-            disabled={isViewMode}
-            watchPaymentStatus={watchPaymentStatus || "pending"}
-            watchPaymentMethod={watchPaymentMethod || ""}
-            watchPaymentAmount={watchPaymentAmount || 0}
-            patientId={watchedPatientId}
-            patientName={selectedPatientName}
-            paymentLegacy={paymentLegacy}
-          />
-        </Section>
+      <AppointmentPaymentDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        disabled={isViewMode}
+        value={{
+          status: paymentStatus,
+          amount: paymentAmount,
+          method: paymentMethod,
+          installments,
+          packageId,
+        }}
+        onConfirm={applyPayment}
+        onClear={clearPayment}
+        patientId={watchedPatientId}
+        patientName={selectedPatientName || normalizedAppointmentPatientName}
+        sessionValue={sessionValue}
+        subtitle={
+          watchedTime && watchedDateStr
+            ? `sessão de ${watchedDateStr.slice(8, 10)}/${watchedDateStr.slice(5, 7)} às ${watchedTime}`
+            : undefined
+        }
+      />
 
-        <Section
-          title="Observações"
-          action={
-            <span className="text-[11px] text-slate-400">
-              {watch("notes")?.length || 0} caracteres
-            </span>
-          }
-        >
-          <MagicTextarea
-            value={watch("notes") || ""}
-            onValueChange={(val) => setValue("notes", val)}
-            placeholder="Detalhes importantes, queixas ou condutas..."
-            rows={3}
-            disabled={isViewMode}
-            className="min-h-[84px] resize-none rounded-lg border-slate-200 bg-white text-sm leading-relaxed placeholder:text-slate-400 focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500/20"
-          />
-        </Section>
-      </div>
-    </div>
+      <AppointmentRecurrenceDialog
+        open={recOpen}
+        onOpenChange={setRecOpen}
+        disabled={isViewMode}
+        config={recurringConfig}
+        isRecurring={isRecurring}
+        startDate={startDate}
+        defaultTime={watchedTime || "09:00"}
+        duration={watchedDuration || 60}
+        status={watchedStatus}
+        patientName={selectedPatientName || normalizedAppointmentPatientName}
+        onApply={(config) => {
+          setRecurringConfig(config);
+          setValue("is_recurring", true);
+        }}
+        onRemove={() => setValue("is_recurring", false)}
+      />
+    </>
   );
 };

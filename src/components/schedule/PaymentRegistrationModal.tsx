@@ -36,10 +36,7 @@ import { useUpdateAppointment } from "@/hooks/useAppointments";
 import type { Appointment } from "@/types/appointment";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-const AVULSA_PRICE = 180;
-const PACOTE_10_PRICE = 1700;
-const PACOTE_10_PIX_PRICE = 1600;
-const PACOTE_5_PRICE = 900;
+import { AVULSA_PRICE, PACOTE_10_PRICE } from "@/config/pricing";
 
 const paymentSchema = z.object({
   type: z.enum(["single_session", "package"]),

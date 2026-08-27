@@ -5,13 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BookOpenCheck,
-  Layers3,
-  Plus,
-  ScrollText,
-  Activity,
-} from 'lucide-react';
+import { AlertCircle, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { ClinicalTestDeleteDialog } from '@/components/clinical/ClinicalTestDeleteDialog';
@@ -32,21 +26,19 @@ import {
   type ClinicalTestCatalogRecord,
 } from '@/data/clinicalTestsCatalog';
 import { expandSearchQuery, normalizeForSearch } from '@/lib/utils/bilingualSearch';
-import { diagnosticClusters } from '@/data/clinicalClusters';
 
 type ClinicalTest = ClinicalTestCatalogRecord;
 
 export default function ClinicalTestsLibrary() {
   const queryClient = useQueryClient();
   const [activeFilter, setActiveFilter] = useState('Todos');
-  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [visibleCount, setVisibleCount] = useState(12);
   const [selectedTest, setSelectedTest] = useState<ClinicalTest | null>(null);
 
   useEffect(() => {
     setVisibleCount(12);
-  }, [searchTerm, activeFilter, selectedClusterId]);
+  }, [searchTerm, activeFilter]);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -130,6 +122,8 @@ export default function ClinicalTestsLibrary() {
         test.target_joint,
         test.category,
         test.purpose,
+        ...(test.aliases_pt ?? []),
+        ...(test.aliases_en ?? []),
         ...(test.tags ?? []),
       ];
 
@@ -153,27 +147,19 @@ export default function ClinicalTestsLibrary() {
       }
 
       if (!matchesSearch) return false;
-      if (selectedClusterId) return test.cluster_id === selectedClusterId;
       if (activeFilter === 'Todos') return true;
       if (categorySet.has(activeFilter)) return test.category === activeFilter;
       return test.target_joint === activeFilter;
     });
-  }, [activeFilter, searchTerm, selectedClusterId, tests]);
+  }, [activeFilter, searchTerm, tests]);
 
   const handleStructuredFilterChange = (filter: string) => {
-    setSelectedClusterId(null);
     setActiveFilter(filter);
-  };
-
-  const handleClusterChange = (clusterId: string) => {
-    setActiveFilter('Todos');
-    setSelectedClusterId((current) => (current === clusterId ? null : clusterId));
   };
 
   const clearAllFilters = () => {
     setSearchTerm('');
     setActiveFilter('Todos');
-    setSelectedClusterId(null);
   };
 
   const deleteMutation = useMutation({
@@ -293,7 +279,7 @@ export default function ClinicalTestsLibrary() {
               <ClinicalTestsFilter
                 searchTerm={searchTerm}
                 onSearchChange={setSearchTerm}
-                activeFilter={selectedClusterId ? '' : activeFilter}
+                activeFilter={activeFilter}
                 onFilterChange={handleStructuredFilterChange}
                 categories={clinicalTestCategoryOptions}
                 joints={clinicalTestJointOptions}
@@ -301,80 +287,6 @@ export default function ClinicalTestsLibrary() {
                 filteredCount={filteredTests.length}
                 inputRef={searchInputRef}
               />
-
-              <section aria-labelledby="clusters-title" className="my-2">
-                <div className="flex overflow-x-auto pb-2 -mx-2 px-2 sm:mx-0 sm:px-0 gap-2 no-scrollbar items-center">
-                  <div className="flex items-center gap-1.5 pr-2 mr-2 border-r border-slate-200 shrink-0 text-slate-400">
-                    <Layers3 className="h-4 w-4 text-primary" />
-                    <span
-                      id="clusters-title"
-                      className="text-xs font-bold uppercase tracking-wider text-slate-500"
-                    >
-                      Clusters
-                    </span>
-                  </div>
-                  {diagnosticClusters.map((cluster) => {
-                    const active = selectedClusterId === cluster.id;
-                    const rule =
-                      cluster.logic === 'min_count' && cluster.min_count_required
-                        ? `positivo com ${cluster.min_count_required}+`
-                        : cluster.logic === 'all'
-                          ? 'todos positivos'
-                          : 'qualquer positivo';
-
-                    return (
-                      <button
-                        key={cluster.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => handleClusterChange(cluster.id)}
-                        className={`group relative flex shrink-0 items-center gap-2.5 overflow-hidden rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
-                          active
-                            ? 'border-primary bg-primary text-primary-foreground font-bold'
-                            : 'border-slate-200/80 bg-white text-slate-600 font-medium hover:border-primary/30 hover:bg-primary/[0.03]'
-                        }`}
-                      >
-                        <Activity
-                          className={`h-4 w-4 relative z-10 ${active ? 'text-primary-foreground' : 'text-primary'}`}
-                        />
-                        <span className="relative z-10">{cluster.name}</span>
-                        <span
-                          className={`relative z-10 text-[10px] px-2 py-0.5 rounded-full font-bold tracking-wide transition-colors ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'}`}
-                          title={`Critério diagnóstico: ${rule}`}
-                        >
-                          {cluster.tests.length} • {rule}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <section className="grid gap-2.5 lg:grid-cols-[1fr_auto]">
-                <div className="rounded-xl border border-slate-200/80 bg-white px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] text-emerald-700">
-                      <BookOpenCheck className="h-3.5 w-3.5" />
-                      Curadoria clínica
-                    </div>
-                    <p className="text-xs font-semibold text-slate-500">
-                      Evidência, imagens e materiais de apoio no ponto de uso.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center rounded-xl border border-slate-200/80 bg-white px-4 py-3">
-                  <div className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-bold text-slate-500">
-                    <ScrollText className="h-4 w-4 text-sky-600" />
-                    Mostrando{' '}
-                    <b className="font-black tabular-nums text-slate-900">
-                      {Math.min(visibleCount, filteredTests.length)}
-                    </b>{' '}
-                    de{' '}
-                    <b className="font-black tabular-nums text-slate-900">{filteredTests.length}</b>
-                  </div>
-                </div>
-              </section>
 
               <ClinicalTestsGrid
                 isLoading={isLoading}

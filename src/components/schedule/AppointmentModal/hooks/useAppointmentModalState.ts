@@ -10,7 +10,6 @@ interface AppointmentModalStateOptions {
 
 export const useAppointmentModalState = ({ initialMode }: AppointmentModalStateOptions) => {
   const [currentMode, setCurrentMode] = useState<"create" | "edit" | "view">(initialMode);
-  const [activeTab, setActiveTab] = useState("info");
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [recurringConfig, setRecurringConfig] = useState<RecurringConfig>({
     days: [],
@@ -39,13 +38,10 @@ export const useAppointmentModalState = ({ initialMode }: AppointmentModalStateO
   const [capacityDialogOpen, setCapacityDialogOpen] = useState(false);
   const [pendingFormData, setPendingFormData] = useState<AppointmentFormData | null>(null);
   const [waitlistQuickAddOpen, setWaitlistQuickAddOpen] = useState(false);
-  const [isNotesExpanded, setIsNotesExpanded] = useState(true);
 
   return {
     currentMode,
     setCurrentMode,
-    activeTab,
-    setActiveTab,
     isCalendarOpen,
     setIsCalendarOpen,
     recurringConfig,
@@ -70,7 +66,5 @@ export const useAppointmentModalState = ({ initialMode }: AppointmentModalStateO
     setPendingFormData,
     waitlistQuickAddOpen,
     setWaitlistQuickAddOpen,
-    isNotesExpanded,
-    setIsNotesExpanded,
   };
 };

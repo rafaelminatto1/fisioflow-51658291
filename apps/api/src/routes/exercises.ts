@@ -15,6 +15,7 @@ import { removeExerciseFromIndex, syncExerciseToIndex } from "../lib/contentInde
 import { generateEmbedding1024, generateTurboSketch, runAi, readAiText } from "../lib/ai-native";
 import { withAIRetry } from "../lib/ai/retry";
 import { WORKERS_AI_MODELS } from "../lib/workersAi";
+import { normalizeCatalogAliases } from "../lib/catalogAliases";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -316,6 +317,8 @@ function normalizeExercisePayload(
 ): Record<string, any> {
   const mapping: Record<string, string> = {
     name_en: "nameEn",
+    aliases_pt: "aliasesPt",
+    aliases_en: "aliasesEn",
     image_url: "imageUrl",
     thumbnail_url: "thumbnailUrl",
     video_url: "videoUrl",
@@ -356,8 +359,9 @@ function normalizeExercisePayload(
   // Drop unknown form-only fields that have no column.
   delete out.precaution_level;
   delete out.precaution_notes;
-  delete out.aliases_pt;
-  delete out.aliases_en;
+
+  if (out.aliasesPt !== undefined) out.aliasesPt = normalizeCatalogAliases(out.aliasesPt);
+  if (out.aliasesEn !== undefined) out.aliasesEn = normalizeCatalogAliases(out.aliasesEn);
 
   // Sincroniza imageUrl/videoUrl com a primeira mídia da galeria.
   if (Array.isArray(media)) {
@@ -458,9 +462,12 @@ app.get("/", requireAuth, async (c) => {
       whereParts.push(
         `to_tsvector('portuguese',
          e.name || ' ' ||
+         COALESCE(e.name_en, '') || ' ' ||
          COALESCE(e.description, '') || ' ' ||
          array_to_string(COALESCE(e.tags, '{}'::text[]), ' ') || ' ' ||
-         array_to_string(COALESCE(e.body_parts, '{}'::text[]), ' ')
+         array_to_string(COALESCE(e.body_parts, '{}'::text[]), ' ') || ' ' ||
+         array_to_string(COALESCE(e.aliases_pt, '{}'::text[]), ' ') || ' ' ||
+         array_to_string(COALESCE(e.aliases_en, '{}'::text[]), ' ')
        ) @@ websearch_to_tsquery('portuguese', ${qParam})`,
       );
     }
@@ -515,6 +522,9 @@ app.get("/", requireAuth, async (c) => {
         `SELECT e.id,
               e.slug,
               e.name,
+              e.name_en AS "nameEn",
+              COALESCE(e.aliases_pt, '{}'::text[]) AS "aliasesPt",
+              COALESCE(e.aliases_en, '{}'::text[]) AS "aliasesEn",
               e.category_id AS "categoryId",
               ec.name AS "categoryName",
               e.difficulty,

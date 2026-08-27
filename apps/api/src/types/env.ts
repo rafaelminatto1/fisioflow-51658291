@@ -218,6 +218,11 @@ export interface Env {
   // Instância isolada do assistente do paciente — só conteúdo patient_visible.
   AI_SEARCH_PATIENT?: AiSearchBinding;
 
+  // Vectorize index para embeddings de artigos científicos (1024d, cosine similarity).
+  // Declaranted via [[vectorize]] binding = "PAPER_EMBEDDINGS" no wrangler.toml.
+  // Usado para busca semântica específica de papers (PAPER_EMBEDDINGS.cosine similarity).
+  PAPER_EMBEDDINGS: Vectorize;
+
   // Agent Memory (private beta). Namespace: fisioflow-memory.
   AGENT_MEMORY?: {
     getProfile(profileId: string): Promise<any>;

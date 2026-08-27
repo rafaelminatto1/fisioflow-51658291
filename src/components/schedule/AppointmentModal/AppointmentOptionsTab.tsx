@@ -14,6 +14,7 @@ interface AppointmentOptionsTabProps {
   reminders: AppointmentReminderData[];
   setReminders: (reminders: AppointmentReminderData[]) => void;
   onDuplicate: () => void;
+  showRecurring?: boolean;
 }
 
 export const AppointmentOptionsTab: React.FC<AppointmentOptionsTabProps> = ({
@@ -26,6 +27,7 @@ export const AppointmentOptionsTab: React.FC<AppointmentOptionsTabProps> = ({
   reminders,
   setReminders,
   onDuplicate,
+  showRecurring = true,
 }) => {
   return (
     <div className="mt-0 space-y-3 sm:space-y-4">
@@ -39,6 +41,7 @@ export const AppointmentOptionsTab: React.FC<AppointmentOptionsTabProps> = ({
         reminders={reminders}
         setReminders={setReminders}
         onDuplicate={onDuplicate}
+        showRecurring={showRecurring}
       />
     </div>
   );

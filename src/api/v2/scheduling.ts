@@ -168,6 +168,18 @@ export interface RecurringSeries {
   updated_at?: string;
 }
 
+/** Preços padrão da clínica, em reais (o banco guarda centavos). */
+export interface ClinicPricing {
+  avulsa: number;
+  pacote: number;
+  pix: number;
+  pacote10: number;
+  pacote10Pix: number;
+  pacote5: number;
+  maxParcelas: number;
+  updatedAt?: string | null;
+}
+
 export const schedulingApi = {
   capacity: {
     list: () => request<{ data: ScheduleCapacityConfig[] }>("/api/scheduling/capacity-config"),
@@ -247,6 +259,16 @@ export const schedulingApi = {
             body: JSON.stringify(data),
           },
         ),
+    },
+    /** Tabela de preços da clínica. `null` = usar os defaults do código. */
+    pricing: {
+      get: () =>
+        request<{ data: ClinicPricing | null }>("/api/scheduling/settings/pricing"),
+      upsert: (data: Partial<ClinicPricing>) =>
+        request<{ data: ClinicPricing }>("/api/scheduling/settings/pricing", {
+          method: "PUT",
+          body: JSON.stringify(data),
+        }),
     },
     blockedTimes: {
       list: () =>

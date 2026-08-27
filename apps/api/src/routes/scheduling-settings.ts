@@ -33,7 +33,8 @@ type ScheduleCacheResource =
   | "appointment-statuses"
   | "booking-window"
   | "slot-config"
-  | "no-show-policy";
+  | "no-show-policy"
+  | "pricing";
 
 const SCHEDULE_CACHE_VERSION = "v1";
 const BUSINESS_HOURS_TTL_SECONDS = 15 * 60;
@@ -884,5 +885,126 @@ app.get("/settings/no-show-policy", requireAuth, async (c) => {
 
 app.post("/settings/no-show-policy", requireAuth, handleUpsertNoShowPolicy);
 app.put("/settings/no-show-policy", requireAuth, handleUpsertNoShowPolicy);
+
+
+/**
+ * Tabela de preços da clínica.
+ *
+ * Guardado em centavos no banco; a API fala em reais porque é assim que a tela
+ * e o modal de pagamento raciocinam. Sem linha, devolve `null` e o cliente cai
+ * nos defaults de `src/config/pricing.ts` — nenhuma clínica precisa configurar
+ * nada para continuar funcionando.
+ */
+const CAMPOS_PRECO = [
+  ["avulsa", "avulsa_cents"],
+  ["pacote", "pacote_cents"],
+  ["pix", "pix_cents"],
+  ["pacote10", "pacote_10_cents"],
+  ["pacote10Pix", "pacote_10_pix_cents"],
+  ["pacote5", "pacote_5_cents"],
+] as const;
+
+function mapPricingRow(row: any) {
+  const saida: Record<string, number> = {};
+  for (const [chave, coluna] of CAMPOS_PRECO) {
+    saida[chave] = Number(row[coluna] ?? 0) / 100;
+  }
+  return {
+    ...saida,
+    maxParcelas: Number(row.max_parcelas ?? 6),
+    updatedAt: row.updated_at ? String(row.updated_at) : null,
+  };
+}
+
+/** Reais → centavos, recusando lixo em vez de gravar NaN. */
+function paraCentavos(valor: unknown): number | null {
+  if (valor === undefined || valor === null || valor === "") return null;
+  const numero = Number(valor);
+  if (!Number.isFinite(numero) || numero < 0) return null;
+  return Math.round(numero * 100);
+}
+
+app.get("/settings/pricing", requireAuth, async (c) => {
+  const user = c.get("user");
+  try {
+    const data = await readThroughScheduleCache(c.env, user.organizationId, "pricing", async () => {
+      const pool = await createPool(c.env);
+      const result = await pool.query(
+        "SELECT * FROM clinic_pricing WHERE organization_id = $1 LIMIT 1",
+        [user.organizationId],
+      );
+      return result.rows[0] ? mapPricingRow(result.rows[0]) : null;
+    });
+    return c.json({ data });
+  } catch {
+    return c.json(emptyObject());
+  }
+});
+
+const handleUpsertPricing = async (c: any) => {
+  const user = c.get("user");
+  try {
+    const body = await c.req.json();
+
+    const valores: Record<string, number | null> = {};
+    for (const [chave, coluna] of CAMPOS_PRECO) {
+      valores[coluna] = paraCentavos(body[chave]);
+    }
+    if (Object.values(valores).every((v) => v === null) && body.maxParcelas === undefined) {
+      return c.json({ error: "Nenhum valor válido informado." }, 400);
+    }
+
+    const maxParcelas = Number(body.maxParcelas);
+    const parcelas =
+      Number.isFinite(maxParcelas) && maxParcelas >= 1 && maxParcelas <= 12
+        ? Math.round(maxParcelas)
+        : 6;
+
+    const pool = await createPool(c.env);
+    // COALESCE no EXCLUDED: mandar só um campo não zera os outros.
+    const result = await pool.query(
+      `INSERT INTO clinic_pricing (
+         organization_id, avulsa_cents, pacote_cents, pix_cents,
+         pacote_10_cents, pacote_10_pix_cents, pacote_5_cents,
+         max_parcelas, updated_at, updated_by
+       )
+       VALUES ($1,
+               COALESCE($2, 18000), COALESCE($3, 17000), COALESCE($4, 16000),
+               COALESCE($5, 170000), COALESCE($6, 160000), COALESCE($7, 90000),
+               $8, NOW(), $9)
+       ON CONFLICT (organization_id) DO UPDATE SET
+         avulsa_cents = COALESCE(EXCLUDED.avulsa_cents, clinic_pricing.avulsa_cents),
+         pacote_cents = COALESCE(EXCLUDED.pacote_cents, clinic_pricing.pacote_cents),
+         pix_cents = COALESCE(EXCLUDED.pix_cents, clinic_pricing.pix_cents),
+         pacote_10_cents = COALESCE(EXCLUDED.pacote_10_cents, clinic_pricing.pacote_10_cents),
+         pacote_10_pix_cents = COALESCE(EXCLUDED.pacote_10_pix_cents, clinic_pricing.pacote_10_pix_cents),
+         pacote_5_cents = COALESCE(EXCLUDED.pacote_5_cents, clinic_pricing.pacote_5_cents),
+         max_parcelas = EXCLUDED.max_parcelas,
+         updated_at = NOW(),
+         updated_by = EXCLUDED.updated_by
+       RETURNING *`,
+      [
+        user.organizationId,
+        valores.avulsa_cents,
+        valores.pacote_cents,
+        valores.pix_cents,
+        valores.pacote_10_cents,
+        valores.pacote_10_pix_cents,
+        valores.pacote_5_cents,
+        parcelas,
+        user.uid ?? null,
+      ],
+    );
+
+    await invalidateScheduleCache(c.env, user.organizationId, "pricing");
+    return c.json({ data: result.rows[0] ? mapPricingRow(result.rows[0]) : null });
+  } catch (error: any) {
+    console.error("[Scheduling/Pricing] upsert error:", error?.message ?? error);
+    return c.json({ error: "Erro ao salvar a tabela de precos" }, 500);
+  }
+};
+
+app.post("/settings/pricing", requireAuth, handleUpsertPricing);
+app.put("/settings/pricing", requireAuth, handleUpsertPricing);
 
 export { app as settingsRoutes };
