@@ -27,7 +27,43 @@ describe("resolveInvitedRole", () => {
       role: "admin",
       roles: ["admin"],
       organizationId: "00000000-0000-0000-0000-000000000001",
+      profileId: null,
     });
+  });
+
+  it("devolve o profileId do convite — é o que evita perfil órfão no signup", async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          role: "fisioterapeuta",
+          organization_id: "00000000-0000-0000-0000-000000000001",
+          profile_id: "d8c30826-9823-431d-9436-f791caf776cf",
+        },
+      ],
+    });
+
+    const result = await resolveInvitedRole(pool, "amanda.notoya@moocafisio.com.br");
+
+    expect(result?.profileId).toBe("d8c30826-9823-431d-9436-f791caf776cf");
+  });
+
+  it("convite sem perfil vinculado devolve profileId null (fluxo antigo)", async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          role: "estagiario",
+          organization_id: "00000000-0000-0000-0000-000000000001",
+          profile_id: null,
+        },
+      ],
+    });
+
+    const result = await resolveInvitedRole(pool, "novo@example.com");
+
+    expect(result?.profileId).toBeNull();
+    expect(result?.role).toBe("estagiario");
   });
 
   it("casa e-mail ignorando caixa e espaços", async () => {

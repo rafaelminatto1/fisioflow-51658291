@@ -21,6 +21,7 @@ import { Loader2, Copy, Check, UserPlus, Mail, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { invitationsApi } from "@/api/v2";
 import { emailSchema } from "@/lib/validations/auth";
+import { useUnlinkedProfiles } from "@/hooks/useUnlinkedProfiles";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -30,6 +31,11 @@ interface InviteUserModalProps {
 }
 
 type AppRole = "fisioterapeuta" | "estagiario" | "recepcionista" | "admin";
+
+/** Valor do Select quando o convite e para alguem que ainda nao esta na clinica. */
+const SEM_VINCULO = "__novo__";
+
+const ROLE_VALIDA = new Set(["fisioterapeuta", "estagiario", "recepcionista", "admin"]);
 
 export function InviteUserModal({ open, onOpenChange }: InviteUserModalProps) {
   const isMobile = useIsMobile();
@@ -41,6 +47,10 @@ export function InviteUserModal({ open, onOpenChange }: InviteUserModalProps) {
   const [inviteLink, setInviteLink] = useState("");
   const [emailSent, setEmailSent] = useState(true);
   const [copied, setCopied] = useState(false);
+  // Perfil existente que este convite reivindica. Sem isso o signup cria um
+  // perfil novo e vazio, e o historico do profissional fica orfao (migration 0195).
+  const [profileId, setProfileId] = useState<string>(SEM_VINCULO);
+  const { profiles: unlinked, isLoading: loadingProfiles } = useUnlinkedProfiles(open);
 
   const handleCreateInvite = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -59,6 +69,7 @@ export function InviteUserModal({ open, onOpenChange }: InviteUserModalProps) {
       const { data, email_sent } = await invitationsApi.create({
         email,
         role,
+        profile_id: profileId === SEM_VINCULO ? null : profileId,
       });
 
       if (!data) {
@@ -141,6 +152,47 @@ export function InviteUserModal({ open, onOpenChange }: InviteUserModalProps) {
               </p>
 
               <form id="invite-form" onSubmit={handleCreateInvite} className="space-y-4">
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="invite-profile"
+                    className="font-bold text-xs uppercase tracking-wider text-slate-500"
+                  >
+                    Vincular a quem já está na clínica
+                  </Label>
+                  <Select
+                    value={profileId}
+                    onValueChange={(value) => {
+                      setProfileId(value);
+                      const alvo = unlinked.find((u) => u.id === value);
+                      if (alvo) {
+                        if (alvo.email) setEmail(alvo.email);
+                        if (alvo.role && ROLE_VALIDA.has(alvo.role)) setRole(alvo.role as AppRole);
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="invite-profile" className="rounded-xl border-slate-200 h-11">
+                      <SelectValue
+                        placeholder={loadingProfiles ? "Carregando..." : "Pessoa nova na clínica"}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SEM_VINCULO}>Pessoa nova na clínica</SelectItem>
+                      {unlinked.map((u) => (
+                        <SelectItem key={u.id} value={u.id} disabled={u.hasPendingInvite}>
+                          {u.name}
+                          {!u.isActive && " — inativo"}
+                          {u.hasPendingInvite && " — convite pendente"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] leading-snug text-slate-500">
+                    {profileId === SEM_VINCULO
+                      ? "Cria um perfil novo no cadastro."
+                      : "A conta será ligada a este perfil, preservando o histórico de atendimentos. A pessoa pode se cadastrar com qualquer e-mail — quem identifica é o link do convite."}
+                  </p>
+                </div>
+
                 <div className="space-y-2">
                   <Label
                     htmlFor="invite-email"

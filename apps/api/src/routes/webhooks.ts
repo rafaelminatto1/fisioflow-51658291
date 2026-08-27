@@ -155,12 +155,41 @@ app.post("/neon-auth", async (c) => {
       const roles = invited?.roles ?? ["pending"];
       const organizationId = invited?.organizationId ?? "00000000-0000-0000-0000-000000000001";
 
-      await pool.query(
-        `INSERT INTO profiles (id, user_id, full_name, email, role, roles, organization_id, created_at, updated_at)
-         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, NOW(), NOW())
-         ON CONFLICT (user_id) DO NOTHING`,
-        [user.id, userName, user.email, role, roles, organizationId],
-      );
+      // Convite amarrado a um perfil existente: LIGA a conta a ele em vez de
+      // criar outro. Sem isso, um profissional ja cadastrado (com todo o
+      // historico de atendimentos) cairia num perfil novo e vazio no primeiro
+      // login, porque `auth_resolve_perfil` casa por `user_id` antes do e-mail.
+      // Ver migration 0195.
+      let vinculado = false;
+      if (invited?.profileId) {
+        const link = await pool.query(
+          `UPDATE profiles
+              SET user_id = $1,
+                  role = $2,
+                  roles = $3,
+                  updated_at = NOW()
+            WHERE id = $4
+              AND organization_id = $5
+              AND (user_id IS NULL OR user_id NOT IN (SELECT id::text FROM neon_auth."user"))
+            RETURNING id`,
+          [user.id, role, roles, invited.profileId, organizationId],
+        );
+        vinculado = (link.rowCount ?? 0) > 0;
+        if (!vinculado) {
+          console.warn(
+            `[Webhook] Convite ${invited.invitationId} aponta para o perfil ${invited.profileId}, mas ele ja tem conta ligada ou nao e da org. Caindo no fluxo de perfil novo.`,
+          );
+        }
+      }
+
+      if (!vinculado) {
+        await pool.query(
+          `INSERT INTO profiles (id, user_id, full_name, email, role, roles, organization_id, created_at, updated_at)
+           VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, NOW(), NOW())
+           ON CONFLICT (user_id) DO NOTHING`,
+          [user.id, userName, user.email, role, roles, organizationId],
+        );
+      }
 
       if (invited) {
         await markInvitationUsed(pool, invited.invitationId);

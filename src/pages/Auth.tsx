@@ -32,6 +32,8 @@ export default function Auth() {
   const [invitationData, setInvitationData] = useState<{
     email: string;
     role: string;
+    /** Nome do perfil que o convite reivindica (migration 0195). */
+    profileName?: string | null;
   } | null>(null);
 
   // Use lazy initial state to avoid reading searchParams during render
@@ -122,11 +124,14 @@ export default function Auth() {
         setInvitationData({
           email: invitation.email,
           role: invitation.role || "fisioterapeuta",
+          profileName: invitation.profile_name ?? null,
         });
         setEmail(invitation.email);
         toast({
           title: "Convite válido!",
-          description: `Você foi convidado como ${invitation.role || "fisioterapeuta"}`,
+          description: invitation.profile_name
+            ? `Você está entrando como ${invitation.profile_name}`
+            : `Você foi convidado como ${invitation.role || "fisioterapeuta"}`,
         });
       } catch (err) {
         logger.error("Erro ao verificar convite", err, "Auth");

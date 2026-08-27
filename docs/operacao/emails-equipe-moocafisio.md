@@ -160,6 +160,29 @@ convites chegam nessa caixa** — quem conclui o cadastro e define a senha de ca
 pessoa é o Rafael. Para devolver a conta a cada um, criar a regra por pessoa
 (seção acima) e reenviar o convite.
 
+### O convite precisa apontar para o profissional (migration 0195)
+
+Antes da `0195`, mandar os convites teria **quebrado o histórico em silêncio**.
+
+O webhook `user.created` sempre inseria um perfil NOVO; o convite só resolvia o
+papel, por e-mail. No primeiro cadastro da Amanda, o webhook criaria outro perfil
+com o mesmo endereço, e `auth_resolve_perfil` casaria por `user_id` — que tem
+precedência sobre o e-mail — entregando justamente o perfil vazio. Os 5.874
+atendimentos dela ficariam órfãos no perfil antigo, sem nenhum aviso.
+
+Agora o convite carrega `profile_id`. No modal, o campo **"Vincular a quem já
+está na clínica"** lista quem ainda não tem conta; escolher a pessoa preenche
+e-mail e papel, e o cadastro **liga** a conta ao perfil existente.
+
+Consequência prática — e é o que você pediu: **a identidade passa a vir do link
+do convite, não do e-mail**. Cada um pode se cadastrar com o e-mail que preferir,
+pessoal ou `@moocafisio.com.br`, e continua caindo no próprio perfil. Trocar de
+e-mail depois também deixa de ser arriscado, porque o vínculo é por `user_id`.
+
+Casar por **nome** seria a versão insegura da mesma ideia: nome de fisioterapeuta
+é público (site da clínica, registro no conselho), e qualquer um se cadastraria
+como "Amanda Notoya". O token é emitido por você e não se adivinha.
+
 ## Rollback
 
 O `UPDATE` inverte com a mesma troca ao contrário. As regras do Cloudflare são

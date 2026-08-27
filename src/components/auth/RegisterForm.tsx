@@ -18,7 +18,7 @@ interface RegisterFormProps {
   loading: boolean;
   error: string;
   validationErrors: Record<string, string>;
-  invitationData: { email: string; role: string } | null;
+  invitationData: { email: string; role: string; profileName?: string | null } | null;
   passwordRequirements: { label: string; met: boolean }[];
   activeTab: "login" | "register";
 }
@@ -49,11 +49,20 @@ export function RegisterForm({
           </div>
           <div className="text-xs leading-relaxed">
             <p className="font-bold mb-0.5">Convite Validado!</p>
-            <p>
-              Você está se juntando à clínica como{" "}
-              <span className="font-bold uppercase tracking-tight">{invitationData.role}</span>.
-              Complete seu perfil abaixo.
-            </p>
+            {invitationData.profileName ? (
+              <p>
+                Você está entrando como{" "}
+                <span className="font-bold">{invitationData.profileName}</span>, com o papel{" "}
+                <span className="font-bold uppercase tracking-tight">{invitationData.role}</span>.
+                Seu histórico de atendimentos continua no seu perfil.
+              </p>
+            ) : (
+              <p>
+                Você está se juntando à clínica como{" "}
+                <span className="font-bold uppercase tracking-tight">{invitationData.role}</span>.
+                Complete seu perfil abaixo.
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -28,6 +28,12 @@ export interface InvitedRole {
   role: string;
   roles: string[];
   organizationId: string;
+  /**
+   * Perfil que este convite reivindica. Quando presente, o signup deve LIGAR a
+   * conta a ele (UPDATE user_id) em vez de inserir um perfil novo — senao o
+   * historico do profissional fica orfao no perfil antigo. Ver migration 0195.
+   */
+  profileId: string | null;
 }
 
 export async function resolveInvitedRole(
@@ -41,7 +47,7 @@ export async function resolveInvitedRole(
 
   try {
     const res = await pool.query(
-      `SELECT id, role, organization_id
+      `SELECT id, role, organization_id, profile_id
          FROM user_invitations
         WHERE lower(email) = $1
           AND used_at IS NULL
@@ -67,6 +73,7 @@ export async function resolveInvitedRole(
       role,
       roles: [role],
       organizationId: row.organization_id ?? DEFAULT_ORGANIZATION_ID,
+      profileId: row.profile_id ? String(row.profile_id) : null,
     };
   } catch (err: any) {
     // Falha aqui não deve impedir o signup — o perfil cai no fluxo 'pending'.

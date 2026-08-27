@@ -89,6 +89,36 @@ app.post("/", requireAuth, requireAdmin, async (c) => {
 
   const db = await createPool(c.env);
 
+  // Convite pode reivindicar um perfil que ja existe (o profissional importado,
+  // com todo o historico). Sem isso o signup cria um perfil novo e vazio e o
+  // historico fica orfao — ver migration 0195.
+  let profileId: string | null = null;
+  if (body?.profile_id) {
+    const candidate = String(body.profile_id).trim();
+    const perfil = await db.query(
+      `SELECT id, full_name,
+              (user_id IS NOT NULL AND user_id IN (SELECT id::text FROM neon_auth."user")) AS ja_tem_conta
+         FROM profiles
+        WHERE id = $1::uuid AND organization_id = $2`,
+      [candidate, user.organizationId],
+    );
+    const row = perfil.rows?.[0];
+    if (!row) return c.json({ error: "profile_id nao pertence a esta clinica" }, 400);
+    if (row.ja_tem_conta) {
+      return c.json({ error: `${row.full_name} ja tem conta vinculada` }, 409);
+    }
+    profileId = String(row.id);
+
+    const jaConvidado = await db.query(
+      `SELECT id FROM user_invitations
+        WHERE profile_id = $1::uuid AND used_at IS NULL AND expires_at > NOW()`,
+      [profileId],
+    );
+    if (jaConvidado.rowCount && jaConvidado.rowCount > 0) {
+      return c.json({ error: "Ja existe um convite pendente para este profissional" }, 409);
+    }
+  }
+
   // Check for pending invitation with same email
   const existing = await db.query(
     `SELECT id FROM user_invitations WHERE organization_id = $1 AND email = $2 AND used_at IS NULL AND expires_at > NOW()`,
@@ -103,9 +133,9 @@ app.post("/", requireAuth, requireAdmin, async (c) => {
   expiresAt.setDate(expiresAt.getDate() + 7);
 
   const result = await db.query(
-    `INSERT INTO user_invitations (organization_id, email, role, token, invited_by, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-    [user.organizationId, email, role, token, user.uid, expiresAt.toISOString()],
+    `INSERT INTO user_invitations (organization_id, email, role, token, invited_by, expires_at, profile_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [user.organizationId, email, role, token, user.uid, expiresAt.toISOString(), profileId],
   );
 
   const invitation = result.rows[0];
@@ -180,7 +210,10 @@ app.get("/validate/:token", async (c) => {
   const token = c.req.param("token");
   const db = await createPool(c.env);
   const result = await db.query(
-    `SELECT * FROM user_invitations WHERE token = $1 AND used_at IS NULL AND expires_at > NOW()`,
+    `SELECT i.*, p.full_name AS profile_name
+       FROM user_invitations i
+       LEFT JOIN profiles p ON p.id = i.profile_id
+      WHERE i.token = $1 AND i.used_at IS NULL AND i.expires_at > NOW()`,
     [token],
   );
   if (!result.rowCount) return c.json({ error: "Token inválido ou expirado" }, 404);

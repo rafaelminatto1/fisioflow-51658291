@@ -252,6 +252,46 @@ app.get("/therapists", requireAuth, async (c) => {
   }
 });
 
+app.get("/unlinked", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = createPool(c.env);
+  try {
+    // Perfis da clinica que ainda NAO tem conta de autenticacao. Sao os que o
+    // convite pode reivindicar (migration 0195): ligar a conta nova a um perfil
+    // que ja carrega historico, em vez de criar outro vazio.
+    //
+    // `user_id` sozinho nao serve como criterio: os perfis importados tem
+    // `user_id` preenchido com um valor que nao corresponde a conta nenhuma.
+    const result = await pool.query(
+      `SELECT p.id,
+              COALESCE(NULLIF(p.full_name,''), NULLIF(p.name,''), 'Sem nome') AS name,
+              p.email, p.role, p.is_active,
+              EXISTS (SELECT 1 FROM user_invitations i
+                       WHERE i.profile_id = p.id AND i.used_at IS NULL AND i.expires_at > NOW()
+                     ) AS convite_pendente
+         FROM profiles p
+        WHERE p.organization_id = $1
+          AND (p.user_id IS NULL OR p.user_id NOT IN (SELECT id::text FROM neon_auth."user"))
+        ORDER BY p.is_active DESC, name ASC`,
+      [user.organizationId],
+    );
+
+    return c.json({
+      data: result.rows.map((r: any) => ({
+        id: String(r.id),
+        name: String(r.name),
+        email: r.email ?? null,
+        role: r.role ?? null,
+        isActive: r.is_active !== false,
+        hasPendingInvite: r.convite_pendente === true,
+      })),
+    });
+  } catch (error) {
+    console.error("[Profile/Unlinked] error:", error);
+    return c.json({ data: [] });
+  }
+});
+
 app.get("/interns", requireAuth, async (c) => {
   const user = c.get("user");
   const pool = createPool(c.env);

@@ -252,7 +252,7 @@ export const organizationMembersApi = {
 
 export const invitationsApi = {
   list: () => request<{ data: any[] }>("/api/invitations"),
-  create: (data: { email: string; role: string }) =>
+  create: (data: { email: string; role: string; profile_id?: string | null }) =>
     request<{ data: any; email_sent?: boolean }>("/api/invitations", {
       method: "POST",
       body: JSON.stringify(data),
@@ -268,7 +268,9 @@ export const invitationsApi = {
     }),
   delete: (id: string) => request<{ ok: boolean }>(`/api/invitations/${id}`, { method: "DELETE" }),
   validate: (token: string) =>
-    requestPublic<{ data: { email: string; role: string } }>(`/api/invitations/validate/${token}`),
+    requestPublic<{ data: { email: string; role: string; profile_name?: string | null } }>(
+      `/api/invitations/validate/${token}`,
+    ),
   use: (token: string) =>
     request<{ success: boolean }>(`/api/invitations/use/${token}`, {
       method: "POST",
@@ -283,6 +285,7 @@ export const profileApi = {
   me: () => request<{ data: Partial<Profile> }>("/api/profile/me"),
   listTherapists: () => request<{ data: TherapistSummary[] }>("/api/profile/therapists"),
   listInterns: () => request<{ data: TherapistSummary[] }>("/api/profile/interns"),
+  listUnlinked: () => request<{ data: any[] }>("/api/profile/unlinked"),
   updateMe: (data: Record<string, unknown>) =>
     request<{ data: Record<string, unknown> }>("/api/profile/me", {
       method: "PUT",
