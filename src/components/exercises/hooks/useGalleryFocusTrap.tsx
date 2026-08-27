@@ -1,5 +1,12 @@
 import { useEffect, useRef, useCallback } from "react";
-import FocusTrap from "focus-trap-react";
+
+// `focus-trap-react` NAO esta instalado nem declarado no package.json, e o
+// `FocusTrapWrapper` que dependia dele nunca foi consumido: o unico usuario
+// deste hook (ExerciseMediaGalleryModal) desestrutura apenas `announceMessage`.
+// O import quebrava o build inteiro da web por causa de codigo morto, entao o
+// wrapper saiu. Para ativar focus trap de verdade: instalar a lib, restaurar o
+// wrapper (veja o historico deste arquivo) e ENVOLVER o conteudo do modal com
+// ele -- sem esse ultimo passo, nada muda.
 
 interface UseGalleryFocusTrapOptions {
   isActive: boolean;
@@ -63,29 +70,7 @@ export function useGalleryFocusTrap({
     };
   }, []);
 
-  const FocusTrapWrapper = useCallback(
-    ({ children }: { children: React.ReactNode }) => {
-      if (!isActive) return <>{children}</>;
-
-      return (
-        <FocusTrap
-          focusTrapOptions={{
-            onActivate: handleActivate,
-            onDeactivate: handleDeactivate,
-            clickOutsideDeactivates: false,
-            escapeDeactivates: false,
-            returnFocusOnDeactivate: true,
-          }}
-        >
-          {children}
-        </FocusTrap>
-      );
-    },
-    [isActive, handleActivate, handleDeactivate]
-  );
-
   return {
-    FocusTrapWrapper,
     announceMessage,
     previousActiveElement: previousActiveElement.current,
   };
