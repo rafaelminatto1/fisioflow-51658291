@@ -9,9 +9,9 @@ Reduzir o espaço vertical e o ruído visual da Biblioteca de Testes, permitindo
 A área de filtros será organizada como um painel compacto de duas linhas em telas largas (a partir de 1280 px):
 
 1. título e total do acervo à esquerda; busca e seletor de visualização à direita;
-2. categorias e regiões anatômicas em uma única faixa de chips compactos.
+2. categorias em chips compactos e regiões anatômicas em um único seletor `Região`, que exibe a seleção atual.
 
-Entre 768 e 1279 px, a faixa pode ocupar no máximo duas linhas. Abaixo de 768 px, categorias e regiões serão dois grupos horizontais roláveis, com rótulos de grupo visíveis, para impedir uma pilha alta de chips. Nenhum rótulo de chip será truncado.
+O conjunto cabe em uma faixa sem rolagem horizontal: as quatro categorias permanecem visíveis e o seletor concentra a lista maior de regiões. Entre 768 e 1279 px, os controles podem quebrar em no máximo duas linhas. Abaixo de 768 px, busca e filtros ocupam a largura disponível, mantendo cada grupo em sua própria linha curta. Nenhum rótulo clínico será truncado.
 
 O cabeçalho terá somente um indicador textual: sem filtros, `86 testes`; com filtros ativos, `12 de 86 testes`. Ele permanecerá junto ao título e substituirá qualquer contador isolado.
 
@@ -34,7 +34,9 @@ O cabeçalho terá somente um indicador textual: sem filtros, `86 testes`; com f
 
 ## Direção visual
 
-Interface clínica utilitária, clara e densa, com superfícies sólidas. Chips terão no mínimo 30 px de altura no desktop e 40 px no mobile, espaçamento suficiente entre alvos, seleção em azul sólido e estados de foco visíveis. O grid ficará imediatamente abaixo dos filtros, sem faixas intermediárias.
+Interface clínica utilitária, clara e densa, com superfícies sólidas. Chips e controles terão 30 px de altura no desktop e 40 px no mobile, espaçamento de 4 px entre alvos, seleção em azul sólido e estados de foco visíveis. O grid ficará imediatamente abaixo dos filtros, sem faixas intermediárias.
+
+O grupo terá o rótulo visual e semântico `Categorias`; o seletor terá o rótulo acessível `Região anatômica`. A opção `Todas as regiões` representa ausência de filtro, e a região selecionada aparece no gatilho do seletor.
 
 ## Responsividade e acessibilidade
 
@@ -49,4 +51,4 @@ Interface clínica utilitária, clara e densa, com superfícies sólidas. Chips 
 - teste da filtragem, busca, limpeza e troca de visualização;
 - confirmar que criar, abrir, editar e excluir continuam acessíveis;
 - confirmar por teclado e leitor de tela os rótulos, foco e estados `aria-pressed`;
-- inspeção visual em 1440 px, 1024 px e 390 px: duas linhas no desktop largo, no máximo duas linhas de chips em tablet e dois grupos roláveis sem truncamento no mobile.
+- inspeção visual em 1440 px, 1280 px, 1279 px, 1024 px e 390 px: duas linhas no desktop largo, no máximo duas linhas de controles em tablet e grupos curtos sem truncamento ou rolagem lateral no mobile.
