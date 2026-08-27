@@ -108,6 +108,22 @@ describe("media routes", () => {
     expect(mockGetSignedUrl).toHaveBeenCalledTimes(1);
   });
 
+  it("POST /api/media/upload-url accepts image/avif", async () => {
+    const app = await buildApp();
+    const res = await app.fetch(
+      makeRequest("POST", "/api/media/upload-url", {
+        contentType: "image/avif",
+        folder: "clinical-tests",
+      }),
+      BASE_ENV as any,
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as any;
+    expect(json.data.key).toContain(".avif");
+    expect(mockGetSignedUrl).toHaveBeenCalledTimes(1);
+  });
+
   it("POST /api/media/upload-url sanitizes folder and returns signed upload metadata", async () => {
     const app = await buildApp();
     const res = await app.fetch(

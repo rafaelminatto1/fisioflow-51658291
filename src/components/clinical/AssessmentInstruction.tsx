@@ -101,6 +101,9 @@ export const AssessmentInstruction: React.FC<InstructionProps> = ({
                       src={imageUrl}
                       alt={title}
                       className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                      }}
                     />
                   ) : (
                     <div className="w-full h-full bg-muted/50 flex flex-col items-center justify-center gap-3">
