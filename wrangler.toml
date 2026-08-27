@@ -5,25 +5,18 @@ main = "apps/web/src/asset-worker.ts"
 compatibility_date = "2026-06-06"
 assets = { directory = "./apps/web/dist", binding = "ASSETS" }
 
-# Custom domain routes — ensures the Worker handles all traffic for moocafisio.com.br
-routes = [
-  { pattern = "www.moocafisio.com.br", custom_domain = true },
-  { pattern = "moocafisio.com.br", custom_domain = true },
-]
+# NAO declarar `routes` aqui no topo. `routes` e uma chave HERDAVEL: todo
+# ambiente nomeado que nao define a sua propria herda estas, e era isso que
+# fazia `wrangler deploy --env staging` publicar o worker de staging nos
+# dominios de producao. As rotas vivem so em [env.production] agora.
 
 [observability]
 enabled = true
 
 # Staging Environment
-# ATENCAO: apesar do nome, este ambiente PUBLICA EM PRODUCAO.
-# Os custom domains moocafisio.com.br e www.moocafisio.com.br estao ligados ao
-# worker `fisioflow-web-staging` na conta Cloudflare (nao por este arquivo --
-# nao ha `routes` aqui -- mas por atribuicao previa no dashboard). O wrangler
-# mantem essas rotas a cada deploy, entao `pnpm deploy:web:staging` troca o que
-# o usuario final ve. Confirmado em 27/08/2026: o deploy imprimiu
-# "Deployed fisioflow-web-staging triggers: www.moocafisio.com.br, moocafisio.com.br".
-# Para ter um staging de verdade, desatribua esses dominios deste worker e
-# aponte-os para `fisioflow-web` (env.production), que hoje nao recebe trafego.
+# Sem `routes` proprias e sem herdar do topo, este ambiente fica isolado dos
+# dominios de producao. Ate 27/08/2026 ele os herdava e `deploy:web:staging`
+# trocava o que o usuario final via em moocafisio.com.br.
 [env.staging]
 name = "fisioflow-web-staging"
 assets = { directory = "./apps/web/dist", binding = "ASSETS" }
