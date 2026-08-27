@@ -81,6 +81,7 @@ export function PaperViewer({ paperId, pdfUrl, notes = [], onNoteAdd, onNoteDele
       <div className="h-96 p-6 text-red-600">
         <p>Erro ao carregar PDF: {error}</p>
         <button
+          type="button"
           onClick={() => router.back()}
           className="mt-4 btn btn-primary"
         >
@@ -162,6 +163,7 @@ export function PaperViewer({ paperId, pdfUrl, notes = [], onNoteAdd, onNoteDele
           </span>
 
           <button
+            type="button"
             onClick={() => setScale((s) => Math.min(3, s + 0.25))}
             disabled={scale >= 3}
             className="p-2 rounded-md hover:bg-primary/10 transition-colors"

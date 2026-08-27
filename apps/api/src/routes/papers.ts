@@ -5,7 +5,7 @@ import { requireAuth } from "../lib/auth";
 import { getRawSql } from "../lib/db";
 import { searchPubmed } from "../lib/evidence/sources/pubmed";
 import { upsertArticles } from "../lib/evidence/cache";
-import { generateText } from "../lib/ai-native";
+import { readAiText, runAi } from "../lib/ai-native";
 
 const app = new Hono<{
   Bindings: Env;
@@ -460,14 +460,13 @@ Forneça:
 3. Implicações para fisioterapia
 4. Palavras-chave`;
 
-    const llmResult = await generateText(
+    const llmResult = await runAi(
+      c.env,
       "@cf/meta/llama-3.1-8b-instruct-fast",
-      [{ role: "user", content: summaryPrompt }]
+      { messages: [{ role: "user", content: summaryPrompt }] },
+      { cache: false },
     );
-
-    const summary = typeof llmResult === "object" && llmResult.result
-      ? (llmResult.result as string)
-      : String(llmResult);
+    const summary = readAiText(llmResult);
 
     return c.json({
       title: paper[0].title,
