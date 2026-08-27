@@ -883,9 +883,6 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
   const [tags, setTags] = useState(source?.tags?.join(', ') || '');
   const [isPublished, setIsPublished] = useState(source?.is_published ?? true);
   const [patientVisible, setPatientVisible] = useState(source?.patient_visible ?? false);
-  const [clinicalMetadata, setClinicalMetadata] = useState<WikiPage['clinical_metadata']>(
-    source?.clinical_metadata || {}
-  );
   const [showPreview, setShowPreview] = useState(false);
   const [blocks, setBlocks] = useState<WikiBlock[]>(() => buildBlocksFromSource(source));
   const [slashInput, setSlashInput] = useState('');
@@ -929,7 +926,6 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
     setCategory(nextSource?.category || '');
     setTags(nextSource?.tags?.join(', ') || '');
     setIsPublished(nextSource?.is_published ?? true);
-    setClinicalMetadata(nextSource?.clinical_metadata || {});
     setBlocks(buildBlocksFromSource(nextSource));
     setSlashInput('');
     setInsertAfterBlockId(null);
@@ -1142,7 +1138,6 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
         : [],
       is_published: isPublished,
       patient_visible: patientVisible,
-      clinical_metadata: clinicalMetadata,
       organization_id: organizationId || 'org-1',
       created_by: user?.uid || 'user-1',
       updated_by: user?.uid || 'user-1',
@@ -1258,12 +1253,10 @@ export function WikiEditor({ page, draft, onCancel, onSave }: WikiEditorProps) {
           category={category}
           tags={tags}
           page={page}
-          clinicalMetadata={clinicalMetadata}
           onPublishedChange={setIsPublished}
           onPatientVisibleChange={setPatientVisible}
           onCategoryChange={setCategory}
           onTagsChange={setTags}
-          onClinicalMetadataChange={setClinicalMetadata}
         />
       </div>
     </div>

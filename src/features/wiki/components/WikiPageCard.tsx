@@ -80,7 +80,6 @@ export function WikiPageCard({
     .replace(/[-#*_`>[\]()!]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const evidenceLevel = page.clinical_metadata?.evidence_level;
   const updatedAt = (() => {
     const value = page.updated_at as unknown as {
       toDate?: () => Date;
@@ -121,10 +120,6 @@ export function WikiPageCard({
         aria-hidden="true"
         className={cn(
           "w-1 shrink-0 bg-primary",
-          evidenceLevel === "A" && "bg-emerald-500",
-          evidenceLevel === "B" && "bg-sky-500",
-          evidenceLevel === "C" && "bg-amber-500",
-          evidenceLevel === "D" && "bg-violet-500",
         )}
       />
 
@@ -137,11 +132,6 @@ export function WikiPageCard({
               {page.category ? (
                 <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-primary">
                   {page.category}
-                </span>
-              ) : null}
-              {evidenceLevel ? (
-                <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                  Evidência {evidenceLevel}
                 </span>
               ) : null}
             </div>

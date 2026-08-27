@@ -42,7 +42,7 @@ app.get("/search", async (c) => {
     return c.json(
       {
         answer:
-          "FisioBrain ainda não está configurado. Crie a instância 'fisioflow-knowledge' no Cloudflare Dashboard > AI > AI Search e configure o binding AI_SEARCH.",
+          "FisioBrain ainda não está configurado. Crie a instância 'fisioflow-rag' no Cloudflare Dashboard > AI > AI Search e configure o binding AI_SEARCH.",
         sources: [],
         configured: false,
       },
@@ -61,6 +61,7 @@ app.get("/search", async (c) => {
     }
 
     const result = await chatAiSearch(c.env, {
+      organizationId: c.get("user").organizationId,
       messages: [
         {
           role: "system",
@@ -88,8 +89,19 @@ app.get("/search", async (c) => {
       };
     });
 
+    // A resposta e redigida pelo proprio AI Search a partir dos chunks que ele
+    // recuperou — inclusive os que o filtro de org descartou depois. Se algum
+    // veio de outra clinica, o texto pode carregar aquele conteudo, entao ele e
+    // descartado e sobram as fontes permitidas.
+    const contaminada = result.fontesDeOutraOrg > 0;
+    if (contaminada) {
+      console.warn(
+        `[fisiobrain/search] resposta descartada: ${result.fontesDeOutraOrg} fonte(s) de outra org`,
+      );
+    }
+
     return c.json({
-      answer: result.answer,
+      answer: contaminada ? "" : result.answer,
       sources,
       configured: true,
     } satisfies FisioBrainResult & { configured: boolean });

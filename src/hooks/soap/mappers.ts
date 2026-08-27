@@ -31,6 +31,7 @@ export const toEvolutionRecord = (record: Record<string, unknown>): EvolutionRec
   finalized_by: record.finalized_by ? String(record.finalized_by) : undefined,
   record_date: String(record.record_date ?? new Date().toISOString().slice(0, 10)),
   created_by: typeof record.created_by === "string" ? record.created_by : "Desconhecido",
+  intern_id: record.intern_id ? String(record.intern_id) : undefined,
   created_at: String(record.created_at ?? new Date().toISOString()),
   updated_at: String(record.updated_at ?? new Date().toISOString()),
   signed_at: record.signed_at ? String(record.signed_at) : undefined,

@@ -24,6 +24,8 @@ export interface AppointmentBase {
   status: AppointmentStatus;
   notes?: string;
   therapistId?: string;
+  /** Estagiario que executa o atendimento (opcional). */
+  internId?: string;
   payment_status?: string;
   payment_legacy?: boolean;
   payment_amount?: number;
@@ -363,6 +365,8 @@ export type AppointmentFormData = {
   status: AppointmentStatus;
   notes?: string | null;
   therapist_id?: string | null;
+  /** Estagiario que executa o atendimento (opcional). */
+  intern_id?: string | null;
   room?: string | null;
   payment_status?: string | null;
   payment_legacy?: boolean | null;

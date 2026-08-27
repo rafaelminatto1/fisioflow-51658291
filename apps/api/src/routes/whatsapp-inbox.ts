@@ -831,7 +831,7 @@ app.post("/conversations/:id/ai/suggest-reply", requireAuth, async (c) => {
     const query = lastInboundText(history);
     if (c.env.AI_SEARCH && query.length >= 3) {
       try {
-        const { sources } = await searchAiSearch(c.env, { query, maxNumResults: 4 });
+        const { sources } = await searchAiSearch(c.env, { organizationId: c.get("user").organizationId, query, maxNumResults: 4 });
         const block = buildKbContextBlock(sources.map((s) => String(s.content ?? "").slice(0, 500)));
         if (block) system = `${SUGGEST_KB_SYSTEM_PROMPT}\n\n${block}`;
       } catch {

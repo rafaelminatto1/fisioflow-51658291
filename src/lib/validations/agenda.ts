@@ -289,6 +289,7 @@ export const appointmentFormSchema = z
     status: sessionStatusSchema,
     notes: z.string().optional().nullable(),
     therapist_id: z.string().optional().nullable(),
+    intern_id: z.string().optional().nullable(),
     room: z.string().optional().nullable(),
     payment_status: z.string().optional().nullable(),
     payment_amount: z.number().optional().nullable(),

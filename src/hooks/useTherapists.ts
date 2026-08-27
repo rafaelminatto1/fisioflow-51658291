@@ -10,6 +10,14 @@ export interface TherapistOption {
   id: string;
   name: string;
   crefito?: string;
+  /**
+   * `false` quando o profissional nao pode receber atendimento novo (desligado,
+   * ou papel que nao e fisioterapeuta) mas ainda e responsavel por registros
+   * antigos. A lista precisa devolve-lo para o <Select> conseguir EXIBIR o
+   * responsavel; a UI marca como "(inativo)" e desabilita a escolha.
+   * Ausente na resposta = selecionavel, para nao quebrar consumidores antigos.
+   */
+  selectable?: boolean;
 }
 
 /** Valor do Select quando nenhum fisioterapeuta está selecionado */
@@ -28,8 +36,14 @@ async function fetchTherapists(): Promise<TherapistOption[]> {
       id: String(t.id),
       name: String(t.name ?? "Sem nome").trim(),
       crefito: t.crefito ? String(t.crefito).trim() : undefined,
+      selectable: t.selectable !== false,
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    .sort((a, b) => {
+      // Quem pode receber atendimento novo primeiro; inativos ficam no fim,
+      // presentes so para exibir o responsavel de registros antigos.
+      if (a.selectable !== b.selectable) return a.selectable ? -1 : 1;
+      return a.name.localeCompare(b.name, "pt-BR");
+    });
 }
 
 export function useTherapists() {
@@ -49,8 +63,13 @@ export function useTherapists() {
 
 /** Formata label do fisioterapeuta para dropdown (nome + CREFITO se houver) */
 export function formatTherapistLabel(t: TherapistOption): string {
-  if (t.crefito) return `${t.name} (${t.crefito})`;
-  return t.name;
+  const base = t.crefito ? `${t.name} (${t.crefito})` : t.name;
+  return t.selectable === false ? `${base} — inativo` : base;
+}
+
+/** `true` quando o profissional so pode ser exibido, nao escolhido. */
+export function isTherapistInactive(t: TherapistOption): boolean {
+  return t.selectable === false;
 }
 
 /** Retorna o fisioterapeuta da lista pelo id, ou undefined */

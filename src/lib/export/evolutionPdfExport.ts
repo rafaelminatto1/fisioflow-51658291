@@ -17,6 +17,8 @@ interface SessionData {
   mobilityScore: number;
   observations: string;
   therapist: string;
+  /** CREFITO do fisioterapeuta responsável — identifica quem assina. */
+  therapistCrefito?: string;
   duration: number;
   observacao?: string;
   painScale?: number | null;
@@ -204,26 +206,34 @@ export const generateEvolutionPDF = (
           .map((e) => [e.name, e.prescription].filter(Boolean).join(" "))
           .join(", ")}`
       : "";
+    // Relatório entregue a paciente e médico: identifica o fisioterapeuta
+    // responsável e seu registro. Estagiário NÃO aparece aqui — quem assina o
+    // documento é o profissional inscrito no conselho.
+    const responsavel = [s.therapist || "—", s.therapistCrefito && `CREFITO ${s.therapistCrefito}`]
+      .filter(Boolean)
+      .join("\n");
     return [
       `#${sessions.length - i}`,
       format(new Date(s.date), "dd/MM/yyyy"),
       (s.painScale ?? s.painLevel ?? "—").toString(),
       `${obsText}${procText}${exText}`.trim() || "—",
+      responsavel,
     ];
   });
 
   autoTable(doc, {
     startY: yPos,
-    head: [["Nº", "Data", "EVA", "Observação / Conduta"]],
+    head: [["Nº", "Data", "EVA", "Observação / Conduta", "Responsável"]],
     body: sessionTableData,
     theme: "grid",
     headStyles: { fillColor: primaryColor, textColor: 255, fontSize: 10 },
     styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
     columnStyles: {
       0: { cellWidth: 10 },
-      1: { cellWidth: 25 },
-      2: { cellWidth: 15 },
+      1: { cellWidth: 22 },
+      2: { cellWidth: 12 },
       3: { cellWidth: "auto" },
+      4: { cellWidth: 38, fontSize: 7 },
     },
     margin: { left: 20, right: 20 },
   });

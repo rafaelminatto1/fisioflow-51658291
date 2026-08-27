@@ -13,11 +13,14 @@ import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { TherapistSummary } from "@/types/workers";
+import { useInterns } from "@/hooks/useInterns";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface FilterOptions {
   status: string[];
   types: string[];
   therapists: string[];
+  interns?: string[];
 }
 
 interface AdvancedFiltersProps {
@@ -105,8 +108,23 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
 }) => {
   const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = useState(false);
+  const { interns } = useInterns();
+  const { profile } = useAuth();
+  const selectedInterns = filters.interns ?? [];
+
+  // "Só os meus": o estagiário filtra pela coluna intern_id, o fisioterapeuta
+  // pela therapist_id. Quem não é nenhum dos dois não vê o atalho.
+  const myFilterCategory: "interns" | "therapists" | null =
+    profile?.role === "estagiario" || profile?.roles?.includes("estagiario")
+      ? "interns"
+      : profile?.role === "fisioterapeuta" || profile?.roles?.includes("fisioterapeuta")
+        ? "therapists"
+        : null;
+  const myId = profile?.id ?? "";
+  const isMineActive =
+    !!myFilterCategory && !!myId && (filters[myFilterCategory] ?? []).includes(myId);
   const activeFiltersCount =
-    filters.status.length + filters.types.length + filters.therapists.length;
+    filters.status.length + filters.types.length + filters.therapists.length + selectedInterns.length;
 
   const sortedTherapists = useMemo(
     () => [...therapists].sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "")),
@@ -114,12 +132,17 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
   );
 
   const toggleFilter = (category: keyof FilterOptions, value: string) => {
-    const current = filters[category];
+    const current = filters[category] ?? [];
     const updated = current.includes(value)
       ? current.filter((v) => v !== value)
       : [...current, value];
 
     onChange({ ...filters, [category]: updated });
+  };
+
+  const toggleMine = () => {
+    if (!myFilterCategory || !myId) return;
+    onChange({ ...filters, [myFilterCategory]: isMineActive ? [] : [myId] });
   };
 
   return (
@@ -183,6 +206,23 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
         <CustomModalBody className="p-0 sm:p-0">
           <ScrollArea className="h-full">
             <div className="p-6 space-y-8">
+              {/* Atalho: só os atendimentos do profissional logado */}
+              {myFilterCategory && myId && (
+                <button
+                  onClick={toggleMine}
+                  className={cn(
+                    "w-full px-4 py-3 rounded-xl text-sm font-bold transition-all border text-left",
+                    isMineActive
+                      ? "bg-slate-900 text-white border-transparent shadow-md"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300",
+                  )}
+                >
+                  {myFilterCategory === "interns"
+                    ? "Só os atendimentos que eu executo"
+                    : "Só os meus atendimentos"}
+                </button>
+              )}
+
               {/* Date Range Filters */}
               {dateRange && onDateRangeChange && (
                 <div className="space-y-4">
@@ -317,6 +357,36 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Estagiários */}
+              {interns.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                    <ChevronRight className="h-3.5 w-3.5" />
+                    Estagiários
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {interns.map((intern) => {
+                      const isActive = selectedInterns.includes(intern.id);
+                      return (
+                        <button
+                          key={intern.id}
+                          onClick={() => toggleFilter("interns", intern.id)}
+                          className={cn(
+                            "px-3 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-2",
+                            isActive
+                              ? "bg-slate-900 text-white border-transparent shadow-md scale-105"
+                              : "bg-white border-slate-200 text-slate-600 hover:border-slate-300",
+                          )}
+                        >
+                          {intern.name}
+                          {isActive && <X className="h-3 w-3 ml-1 opacity-70" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </ScrollArea>
         </CustomModalBody>

@@ -53,6 +53,8 @@ export const sessions = pgTable(
       onDelete: "set null",
     }),
     therapistId: uuid("therapist_id").notNull(),
+    // Estagiario que executou a sessao (opcional).
+    internId: uuid("intern_id"),
     organizationId: uuid("organization_id"),
     contactId: uuid("contact_id"),
 
@@ -203,6 +205,7 @@ export const sessions = pgTable(
     index("idx_sessions_patient_id").on(table.patientId),
     index("idx_sessions_appointment_id").on(table.appointmentId),
     index("idx_sessions_therapist_id").on(table.therapistId),
+    index("idx_sessions_intern_id").on(table.internId),
     index("idx_sessions_org_date").on(table.organizationId, table.date),
     withOrganizationPolicy("sessions", table.organizationId),
   ],

@@ -7,7 +7,7 @@
  */
 import { WorkflowEntrypoint, WorkflowStep, WorkflowEvent } from "cloudflare:workers";
 import type { Env } from "../types/env";
-import { neon } from "@neondatabase/serverless";
+import { createPool } from "../lib/db";
 
 export type KnowledgeSyncParams = {
   triggerType: "cron" | "manual";
@@ -25,16 +25,15 @@ export class KnowledgeSyncWorkflow extends WorkflowEntrypoint<Env, KnowledgeSync
       return { synced: 0 };
     }
 
-    const url = this.env.NEON_URL || this.env.HYPERDRIVE?.connectionString;
-    if (!url) return { synced: 0 };
-
     let totalSynced = 0;
 
     // 1. Sincronizar Protocolos
     if (effectiveSyncTarget === "all" || effectiveSyncTarget === "protocols") {
       const protocols = (await step.do("fetch-protocols", async (): Promise<any[]> => {
-        const sql = neon(url);
-        const rows = await sql`
+        // Hyperdrive expoe um endereco de proxy que so o driver TCP entende; o
+        // neon() e HTTP e morria com 530/1016 em toda execucao agendada.
+        const pool = createPool(this.env);
+        const res = await pool.query(`
           SELECT ep.id, ep.name, ep.description, ep.condition_name, ep.protocol_type,
                  ep.evidence_level, ep.weeks_total, ep.objectives, ep.contraindications,
                  json_agg(
@@ -54,8 +53,8 @@ export class KnowledgeSyncWorkflow extends WorkflowEntrypoint<Env, KnowledgeSync
           WHERE ep.is_active = true
           GROUP BY ep.id
           LIMIT 200
-        `;
-        return rows as any[];
+        `);
+        return res.rows;
       })) as any[];
 
       const docs = protocols.map((protocol): KnowledgeDocument => {
@@ -105,8 +104,10 @@ export class KnowledgeSyncWorkflow extends WorkflowEntrypoint<Env, KnowledgeSync
     // 2. Sincronizar Exercícios
     if (effectiveSyncTarget === "all" || effectiveSyncTarget === "exercises") {
       const exercises = (await step.do("fetch-exercises", async (): Promise<any[]> => {
-        const sql = neon(url);
-        const rows = await sql`
+        // Hyperdrive expoe um endereco de proxy que so o driver TCP entende; o
+        // neon() e HTTP e morria com 530/1016 em toda execucao agendada.
+        const pool = createPool(this.env);
+        const res = await pool.query(`
           SELECT e.id, e.name, e.description, e.instructions, e.category_id,
                  ec.name AS category_name, e.difficulty, e.muscles_primary,
                  e.muscles_secondary, e.body_parts, e.equipment, e.precautions
@@ -114,8 +115,8 @@ export class KnowledgeSyncWorkflow extends WorkflowEntrypoint<Env, KnowledgeSync
           LEFT JOIN exercise_categories ec ON ec.id = e.category_id
           WHERE e.is_active = true
           LIMIT 300
-        `;
-        return rows as any[];
+        `);
+        return res.rows;
       })) as any[];
 
       const docs = exercises.map((exercise): KnowledgeDocument => {

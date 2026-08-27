@@ -34,7 +34,7 @@ export const useAppointmentQuickViewLogic = ({
   const [showNoShowConfirmDialog, setShowNoShowConfirmDialog] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [pendingAppointmentField, setPendingAppointmentField] = useState<
-    "therapist" | "payment" | null
+    "therapist" | "intern" | "payment" | null
   >(null);
 
   // Local state for optimistic updates
@@ -43,6 +43,7 @@ export const useAppointmentQuickViewLogic = ({
     ((appointment.payment_status ?? "pending") as string).toLowerCase(),
   );
   const [localTherapistId, setLocalTherapistId] = useState(appointment.therapistId ?? "");
+  const [localInternId, setLocalInternId] = useState(appointment.internId ?? "");
   const [localNotes, setLocalNotes] = useState(appointment.notes || "");
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [isSavingNotes, setIsSavingNotes] = useState(false);
@@ -53,6 +54,7 @@ export const useAppointmentQuickViewLogic = ({
   const pendingStatusChangeRef = useRef<string | null>(null);
   const pendingPaymentStatusChangeRef = useRef<string | null>(null);
   const pendingTherapistChangeRef = useRef<string | null>(null);
+  const pendingInternChangeRef = useRef<string | null>(null);
 
   // When the status mutation finishes (success or error), clear the status lock.
   useEffect(() => {
@@ -66,6 +68,7 @@ export const useAppointmentQuickViewLogic = ({
     if (!isUpdatingAppointment) {
       pendingPaymentStatusChangeRef.current = null;
       pendingTherapistChangeRef.current = null;
+      pendingInternChangeRef.current = null;
     }
   }, [isUpdatingAppointment]);
 
@@ -84,8 +87,17 @@ export const useAppointmentQuickViewLogic = ({
     if (pendingTherapistChangeRef.current === null) {
       setLocalTherapistId(serverTherapistId);
     }
+    if (pendingInternChangeRef.current === null) {
+      setLocalInternId(appointment.internId ?? "");
+    }
     setLocalNotes(appointment.notes || "");
-  }, [appointment.status, appointment.payment_status, appointment.therapistId, appointment.notes]);
+  }, [
+    appointment.status,
+    appointment.payment_status,
+    appointment.therapistId,
+    appointment.internId,
+    appointment.notes,
+  ]);
 
   const handleSaveNotes = useCallback(async (newNotes: string) => {
     setIsSavingNotes(true);
@@ -246,6 +258,29 @@ export const useAppointmentQuickViewLogic = ({
     [localTherapistId, appointment, updateAppointment],
   );
 
+  const handleInternChange = useCallback(
+    async (internId: string) => {
+      if (internId === localInternId) return;
+      pendingInternChangeRef.current = internId;
+      setPendingAppointmentField("intern");
+      setLocalInternId(internId);
+      try {
+        await updateAppointment({
+          appointmentId: appointment.id,
+          updates: { intern_id: internId || null },
+        });
+      } catch {
+        setLocalInternId(appointment.internId ?? "");
+        toast.error("Não foi possível atualizar o estagiário", {
+          description: "A alteração foi desfeita. Tente novamente.",
+        });
+      } finally {
+        setPendingAppointmentField(null);
+      }
+    },
+    [localInternId, appointment, updateAppointment],
+  );
+
   const handlePaymentStatusChange = useCallback(
     async (value: string) => {
       const newStatus = value === "paid" ? "paid" : "pending";
@@ -282,6 +317,8 @@ export const useAppointmentQuickViewLogic = ({
     localStatus,
     localPaymentStatus,
     localTherapistId,
+    localInternId,
+    handleInternChange,
     appointmentDate,
     showWaitlistQuickAdd,
     setShowWaitlistQuickAdd,

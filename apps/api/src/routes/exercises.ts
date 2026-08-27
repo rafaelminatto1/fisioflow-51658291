@@ -1052,6 +1052,7 @@ app.get("/search/semantic", async (c) => {
   if (c.env.AI_SEARCH) {
     try {
       const { sources } = await searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "You are a physiotherapy exercise search assistant." },
           { role: "user", content: q },

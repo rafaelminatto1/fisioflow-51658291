@@ -15,6 +15,8 @@ import {
   Sparkles,
   Mic,
   FileText,
+  GraduationCap,
+  UserCog,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +27,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { type InternOption, INTERN_SELECT_NONE, INTERN_PLACEHOLDER } from "@/hooks/useInterns";
+import {
+  type TherapistOption,
+  formatTherapistLabel,
+  THERAPIST_SELECT_NONE,
+  THERAPIST_PLACEHOLDER,
+} from "@/hooks/useTherapists";
 import { PatientHelpers } from "@/types";
 import type { Patient, Appointment } from "@/types";
 
@@ -60,6 +76,14 @@ interface EvolutionHeaderV3Props {
   onOpenHistoryDrawer?: () => void;
   onShowAISummary?: () => void;
   onCreatePreparationNote?: () => void;
+  /** Fisioterapeutas da clínica; sem `onTherapistChange` o seletor não aparece. */
+  therapists?: TherapistOption[];
+  selectedTherapistId?: string;
+  onTherapistChange?: (therapistId: string) => void;
+  /** Estagiários da clínica; sem `onInternChange` o seletor não aparece. */
+  interns?: InternOption[];
+  selectedInternId?: string;
+  onInternChange?: (internId: string) => void;
 }
 
 function getPatientInitials(patient: Patient): string {
@@ -87,6 +111,12 @@ export const EvolutionHeaderV3 = memo(
     sessionNumber = 1,
     onShowAISummary,
     onCreatePreparationNote,
+    therapists = [],
+    selectedTherapistId = "",
+    onTherapistChange,
+    interns = [],
+    selectedInternId = "",
+    onInternChange,
   }: EvolutionHeaderV3Props) => {
     const navigate = useNavigate();
 
@@ -153,6 +183,67 @@ export const EvolutionHeaderV3 = memo(
 
         {/* Ações da Direita */}
         <div className="ml-auto flex items-center gap-2.5">
+          {/* Fisioterapeuta responsável — quem assina a conduta */}
+          {onTherapistChange && (
+            <Select
+              value={selectedTherapistId || THERAPIST_SELECT_NONE}
+              onValueChange={(v) => onTherapistChange(v === THERAPIST_SELECT_NONE ? "" : v)}
+            >
+              <SelectTrigger
+                aria-label="Selecionar fisioterapeuta responsável"
+                className="h-[30px] w-[190px] rounded-[14px] border-border bg-card text-[12px] font-semibold text-slate-600 shadow-none"
+              >
+                <div className="flex items-center gap-1.5 truncate">
+                  <UserCog className="h-3.5 w-3.5 text-brand-blue shrink-0" />
+                  <SelectValue placeholder={THERAPIST_PLACEHOLDER} />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={THERAPIST_SELECT_NONE}>{THERAPIST_PLACEHOLDER}</SelectItem>
+                {therapists.map((t) => (
+                  <SelectItem
+                    key={t.id}
+                    value={t.id}
+                    disabled={t.selectable === false}
+                    className="text-[12px] font-medium"
+                  >
+                    {formatTherapistLabel(t)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {/* Estagiário que executa o atendimento */}
+          {onInternChange && (
+            <Select
+              value={selectedInternId || INTERN_SELECT_NONE}
+              onValueChange={(v) => onInternChange(v === INTERN_SELECT_NONE ? "" : v)}
+            >
+              <SelectTrigger
+                aria-label="Selecionar estagiário"
+                className="h-[30px] w-[170px] rounded-[14px] border-border bg-card text-[12px] font-semibold text-slate-600 shadow-none"
+              >
+                <div className="flex items-center gap-1.5 truncate">
+                  <GraduationCap className="h-3.5 w-3.5 text-brand-blue shrink-0" />
+                  <SelectValue placeholder={INTERN_PLACEHOLDER} />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
+                {interns.map((i) => (
+                  <SelectItem
+                    key={i.id}
+                    value={i.id}
+                    disabled={i.selectable === false}
+                    className="text-[12px] font-medium"
+                  >
+                    {i.selectable === false ? `${i.name} — inativo` : i.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Button
             onClick={onShowAIScribe}
             variant="outline"

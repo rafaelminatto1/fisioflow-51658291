@@ -62,6 +62,7 @@ import {
   getTherapistById,
   THERAPIST_SELECT_NONE,
 } from "@/hooks/useTherapists";
+import { useInterns, INTERN_SELECT_NONE, INTERN_PLACEHOLDER } from "@/hooks/useInterns";
 import { WaitlistQuickAdd } from "./WaitlistQuickAdd";
 import { PaymentRegistrationModal } from "./PaymentRegistrationModal";
 import { Appointment } from "@/types/appointment";
@@ -89,6 +90,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
 }) => {
   const isMobile = useIsMobile();
   const { therapists = [] } = useTherapists();
+  const { interns = [] } = useInterns();
   const [taskModalOpen, setTaskModalOpen] = useState(false);
 
   const logic = useAppointmentQuickViewLogic({
@@ -101,6 +103,8 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
     localStatus,
     localPaymentStatus,
     localTherapistId,
+    localInternId,
+    handleInternChange,
     appointmentDate,
     showWaitlistQuickAdd,
     setShowWaitlistQuickAdd,
@@ -293,13 +297,48 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
               <SelectContent>
                 <SelectItem value={THERAPIST_SELECT_NONE}>Activity Fisioterapia</SelectItem>
                 {therapists.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
+                  <SelectItem key={t.id} value={t.id} disabled={t.selectable === false}>
                     {formatTherapistLabel(t)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
+
+          {interns.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                  <Users className="h-3 w-3" />
+                  Estagiário
+                </div>
+                {pendingAppointmentField === "intern" && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                    Atualizando...
+                  </span>
+                )}
+              </div>
+              <Select
+                value={localInternId || INTERN_SELECT_NONE}
+                onValueChange={(v) => handleInternChange(v === INTERN_SELECT_NONE ? "" : v)}
+                disabled={isUpdatingAppointment}
+              >
+                <SelectTrigger className="h-9 w-full bg-slate-50/50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors text-sm">
+                  <SelectValue>
+                    {interns.find((i) => i.id === localInternId)?.name ?? INTERN_PLACEHOLDER}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
+                  {interns.map((i) => (
+                    <SelectItem key={i.id} value={i.id} disabled={i.selectable === false}>
+                      {i.selectable === false ? `${i.name} — inativo` : i.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">

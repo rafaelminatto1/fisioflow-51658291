@@ -1,4 +1,5 @@
 import { createPool } from "../lib/db";
+import { EM_ACOMPANHAMENTO } from "../lib/patientStatus";
 import { Env } from "../types/env";
 
 export interface RTMAlert {
@@ -75,8 +76,8 @@ export class RTMAlertsService {
 
     // 3. AI Anomaly Detection (Predictive Clinical Guard)
     const activePatients = await db.query(
-      `SELECT id, full_name FROM patients WHERE organization_id = $1 AND status = 'ativo'`,
-      [organizationId],
+      `SELECT id, full_name FROM patients WHERE organization_id = $1 AND status = ANY($2::text[])`,
+      [organizationId, EM_ACOMPANHAMENTO],
     );
 
     for (const patient of activePatients.rows) {

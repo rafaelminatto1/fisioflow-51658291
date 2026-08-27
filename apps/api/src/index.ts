@@ -48,6 +48,7 @@ import { auditRoutes } from "./routes/auditRoutes";
 import { analyticsRoutes } from "./routes/analytics";
 import analyticsOperationalRoutes from "./routes/analytics/operational";
 import analyticsRecordQualityRoutes from "./routes/analytics/recordQuality";
+import analyticsInternsRoutes from "./routes/analytics/interns";
 import analyticsClinicalPatternsRoutes from "./routes/analytics/clinicalPatterns";
 import eventsLakeRoutes from "./routes/eventsLake";
 import { evolutionRoutes } from "./routes/evolution";
@@ -406,6 +407,7 @@ const apiRoutes = [
   ["/api/analytics", analyticsRoutes],
   ["/api/analytics", analyticsOperationalRoutes],
   ["/api/analytics", analyticsRecordQualityRoutes],
+  ["/api/analytics", analyticsInternsRoutes],
   ["/api/analytics", analyticsClinicalPatternsRoutes],
   ["/api/events-lake", eventsLakeRoutes],
   ["/api/insights", analyticsRoutes],

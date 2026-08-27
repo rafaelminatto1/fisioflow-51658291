@@ -12,6 +12,9 @@ node_modules/
 # === Build outputs ===
 dist/
 dist-ssr/
+# Backups de build (dist.bak-*) — 38k avisos de JS minificado estouravam o
+# --max-warnings do lint e travavam TODO commit do repo.
+dist.bak-*/
 build/
 .turbo/
 *.local

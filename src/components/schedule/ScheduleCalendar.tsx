@@ -595,6 +595,11 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     };
 
     const kind = props._kind;
+    // Declarado aqui, antes do primeiro uso: a guarda logo abaixo lia `original`
+    // e a declaracao vinha 12 linhas depois. Em dev o React nem chegava la, mas
+    // no build o FullCalendar chama renderEventContent e estourava
+    // "Cannot access 'original' before initialization" — a /agenda inteira caia.
+    const original = props.original;
     if (kind === "blocked") return undefined;
 
     if (kind === "task") {
@@ -624,7 +629,6 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     const isGroup = !!props.isGroup;
     const groupCount = props.groupCount || 0;
 
-    const original = props.original;
     const durationLabel = original?.duration ? `${original.duration}min` : undefined;
     const typeLabel =
       (original?.appointment_type_name as string | undefined) ||

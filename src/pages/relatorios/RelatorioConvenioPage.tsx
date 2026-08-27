@@ -29,6 +29,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/hooks/useUserProfile";
+import { ResponsibleTherapistSelect } from "@/components/reports/ResponsibleTherapistSelect";
 import { useOrganizations } from "@/hooks/useOrganizations";
 import { LazyPdfDownloadButton } from "@/components/pdf/LazyPdfDownloadButton";
 import { Activity } from "lucide-react";
@@ -109,6 +110,24 @@ function RelatorioEditor({
   return (
     <ScrollArea className="h-[70vh] pr-4">
       <div className="space-y-6">
+        <ResponsibleTherapistSelect
+          value={{
+            nome: data.profissional?.nome ?? "",
+            registro: data.profissional?.registro_profissional ?? "",
+          }}
+          onChange={(signer) =>
+            onChange({
+              ...data,
+              profissional: {
+                ...data.profissional,
+                nome: signer.nome,
+                registro_profissional: signer.registro,
+              },
+            })
+          }
+          description="Quem assina a guia"
+        />
+
         {/* Dados do Paciente */}
         <Card>
           <CardHeader>
@@ -563,6 +582,9 @@ export default function RelatorioConvenioPage() {
     // Buscar dados do profissional
     if (!user) return;
     const profissional = profile;
+    const profissionalEhFisio =
+      profissional?.role === "fisioterapeuta" ||
+      (profissional?.roles?.includes("fisioterapeuta") ?? false);
 
     // Buscar dados da clínica
     const org = orgData;
@@ -588,10 +610,13 @@ export default function RelatorioConvenioPage() {
         email: paciente.email || "",
         numero_convenio: "",
       },
+      // Guia de convênio é assinada por profissional inscrito no conselho.
+      // Estagiário/recepção geram o rascunho com o campo em branco, para ser
+      // preenchido com o fisioterapeuta responsável antes de enviar.
       profissional: {
-        nome: profissional?.full_name || "",
-        cpf: profissional?.cpf || "",
-        registro_profissional: profissional?.crefito || "",
+        nome: profissionalEhFisio ? profissional?.full_name || "" : "",
+        cpf: profissionalEhFisio ? profissional?.cpf || "" : "",
+        registro_profissional: profissionalEhFisio ? profissional?.crefito || "" : "",
         uf_registro: "",
       },
       convenio: {

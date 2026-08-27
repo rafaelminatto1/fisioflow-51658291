@@ -3,7 +3,7 @@
 
 # Hyperdrive — direct Neon connection for `wrangler dev`
 # Password: read from root .env (DATABASE_URL) — do not duplicate here in plaintext.
-WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgresql://neondb_owner:<PASSWORD>@ep-wandering-bonus-acj4zwvo-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require"
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgresql://neondb_owner:<PASSWORD>@ep-wandering-bonus-acj4zwvo-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require"
 
 # Neon Auth — JWT verification (public endpoints, safe to commit as placeholders)
 NEON_AUTH_JWKS_URL="https://ep-wandering-bonus-acj4zwvo.neonauth.sa-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json"

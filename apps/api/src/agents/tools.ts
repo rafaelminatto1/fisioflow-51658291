@@ -64,6 +64,7 @@ export function buildRegistry(): CopilotTool[] {
         if (ctx.env.AI_SEARCH) {
           try {
             const res = await searchAiSearch(ctx.env, {
+              organizationId: ctx.user.organizationId,
               query: queryTerm,
               maxNumResults: limit,
             });

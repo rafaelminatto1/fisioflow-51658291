@@ -14,6 +14,7 @@ import {
   Keyboard,
   CheckCircle2,
   UserCog,
+  GraduationCap,
   MoreVertical,
   Loader2,
   Brain,
@@ -44,6 +45,11 @@ import {
   THERAPIST_PLACEHOLDER,
   getTherapistById,
 } from "@/hooks/useTherapists";
+import {
+  type InternOption,
+  INTERN_SELECT_NONE,
+  INTERN_PLACEHOLDER,
+} from "@/hooks/useInterns";
 import { EvolutionVersionHistoryTrigger } from "@/components/evolution/EvolutionVersionHistory";
 import { PatientHelpers } from "@/types";
 import { parseResponseDate } from "@/utils/dateUtils";
@@ -100,6 +106,9 @@ interface EvolutionHeaderProps {
   therapists?: TherapistOption[];
   selectedTherapistId?: string;
   onTherapistChange?: (therapistId: string) => void;
+  interns?: InternOption[];
+  selectedInternId?: string;
+  onInternChange?: (internId: string) => void;
   previousEvolutionsCount?: number;
   sessionNumber?: number;
   // Props das abas
@@ -241,6 +250,9 @@ export const EvolutionHeader = memo(
     therapists = [],
     selectedTherapistId = "",
     onTherapistChange,
+    interns = [],
+    selectedInternId = "",
+    onInternChange,
     previousEvolutionsCount = 0,
     sessionNumber: propSessionNumber,
     tabsConfig = [],
@@ -495,6 +507,34 @@ export const EvolutionHeader = memo(
                   {therapists.map((t) => (
                     <SelectItem key={t.id} value={t.id} className="text-xs font-medium">
                       {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Estagiário que executa o atendimento */}
+          {onInternChange && (
+            <div className="flex items-center gap-2 shrink-0">
+              <Select
+                value={selectedInternId || INTERN_SELECT_NONE}
+                onValueChange={(v) => onInternChange(v === INTERN_SELECT_NONE ? "" : v)}
+              >
+                <SelectTrigger
+                  aria-label="Selecionar estagiário"
+                  className="h-9 w-[180px] text-xs font-bold bg-card border-slate-200 shadow-none hover:border-primary/30 transition-all text-slate-600"
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <GraduationCap className="h-3.5 w-3.5 text-primary/60 shrink-0" />
+                    <SelectValue placeholder={INTERN_PLACEHOLDER} />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
+                  {interns.map((i) => (
+                    <SelectItem key={i.id} value={i.id} className="text-xs font-medium">
+                      {i.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

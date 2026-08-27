@@ -62,6 +62,7 @@ export class ResourceSearchService {
     if (this.env.AI_SEARCH) {
       try {
         const aiResults = await searchAiSearch(this.env, {
+          organizationId: organizationId,
           messages: [
             {
               role: "system",

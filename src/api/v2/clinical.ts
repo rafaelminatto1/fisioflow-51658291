@@ -211,6 +211,8 @@ export const evolutionApi = {
       patient_id: string;
       appointment_id: string;
       therapist_id?: string;
+      /** Estagiário que executou a sessão; `null` limpa a designação. */
+      intern_id?: string | null;
       subjective?: string;
       objective?: Record<string, unknown> | string;
       assessment?: string;

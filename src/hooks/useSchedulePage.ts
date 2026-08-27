@@ -38,6 +38,7 @@ export interface ScheduleFilters {
   status: string[];
   types: string[];
   therapists: string[];
+  interns?: string[];
   patient?: string;
 }
 
@@ -90,6 +91,7 @@ const mapAppointmentRowToCalendarAppointment = (row: ScheduleAppointmentRow): Ap
   status: normalizeStatus(String(row.status || "agendado")) as Appointment["status"],
   notes: row.notes || "",
   therapistId: row.therapist_id,
+  internId: row.intern_id ?? undefined,
   payment_status: row.payment_status || undefined,
   payment_amount:
     typeof row.payment_amount === "string"
@@ -117,6 +119,14 @@ const matchesScheduleFilters = (appointment: Appointment, filters?: ScheduleFilt
   if (
     filters.therapists.length > 0 &&
     (!appointment.therapistId || !filters.therapists.includes(String(appointment.therapistId)))
+  ) {
+    return false;
+  }
+
+  const internFilters = filters.interns ?? [];
+  if (
+    internFilters.length > 0 &&
+    (!appointment.internId || !internFilters.includes(String(appointment.internId)))
   ) {
     return false;
   }

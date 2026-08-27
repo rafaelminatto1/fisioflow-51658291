@@ -15,6 +15,7 @@ import {
   THERAPIST_SELECT_NONE,
   THERAPIST_PLACEHOLDER,
 } from "@/hooks/useTherapists";
+import { useInterns, INTERN_SELECT_NONE, INTERN_PLACEHOLDER } from "@/hooks/useInterns";
 import { type Patient } from "@/types";
 import { type AppointmentFormData } from "@/types/appointment";
 import { AppointmentDateTimeSection } from "../AppointmentDateTimeSection";
@@ -91,6 +92,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   paymentLegacy,
 }) => {
   const { statusConfig, allStatuses } = useStatusConfig();
+  const { interns, isLoading: internsLoading } = useInterns();
   const { setValue, watch } = methods;
 
   const watchedPatientId = watch("patient_id");
@@ -163,8 +165,43 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                     {THERAPIST_PLACEHOLDER}
                   </SelectItem>
                   {therapists.map((t) => (
-                    <SelectItem key={t.id} value={t.id} className="text-sm">
+                    <SelectItem
+                      key={t.id}
+                      value={t.id}
+                      disabled={t.selectable === false}
+                      className="text-sm"
+                    >
                       {formatTherapistLabel(t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <FieldLabel>Estagiário</FieldLabel>
+              <Select
+                value={watch("intern_id") || INTERN_SELECT_NONE}
+                onValueChange={(value) =>
+                  setValue("intern_id", value === INTERN_SELECT_NONE ? "" : value)
+                }
+                disabled={isViewMode || internsLoading}
+              >
+                <SelectTrigger className="h-9 rounded-lg border-slate-200 bg-white text-sm text-slate-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
+                  <SelectValue placeholder={internsLoading ? "Carregando..." : INTERN_PLACEHOLDER} />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border-slate-200">
+                  <SelectItem value={INTERN_SELECT_NONE} className="text-sm">
+                    {INTERN_PLACEHOLDER}
+                  </SelectItem>
+                  {interns.map((i) => (
+                    <SelectItem
+                      key={i.id}
+                      value={i.id}
+                      disabled={i.selectable === false}
+                      className="text-sm"
+                    >
+                      {i.selectable === false ? `${i.name} — inativo` : i.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

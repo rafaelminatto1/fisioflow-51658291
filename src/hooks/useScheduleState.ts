@@ -9,6 +9,8 @@ export interface ScheduleFilters {
   status: string[];
   types: string[];
   therapists: string[];
+  /** IDs de estagiários; opcional para compatibilidade com filtros persistidos. */
+  interns?: string[];
 }
 
 export function useScheduleState() {

@@ -28,6 +28,8 @@ export interface AppointmentFilters {
   types?: string[];
   /** Filter by therapist ID */
   therapists?: string[];
+  /** Filter by intern ID */
+  interns?: string[];
   /** Filter by patient name (debounced) */
   patientName?: string | null;
 }
@@ -40,6 +42,7 @@ function hasActiveFilters(filters: AppointmentFilters): boolean {
     (filters.status && filters.status.length > 0) ||
     (filters.types && filters.types.length > 0) ||
     (filters.therapists && filters.therapists.length > 0) ||
+    (filters.interns && filters.interns.length > 0) ||
     (filters.patientName && filters.patientName.trim().length > 0),
   );
 }
@@ -78,6 +81,13 @@ function applyFilters(
     // Filter by therapist
     if (filters.therapists && filters.therapists.length > 0) {
       if (!apt.therapistId || !filters.therapists.includes(apt.therapistId)) {
+        return false;
+      }
+    }
+
+    // Filter by intern
+    if (filters.interns && filters.interns.length > 0) {
+      if (!apt.internId || !filters.interns.includes(apt.internId)) {
         return false;
       }
     }
@@ -124,9 +134,10 @@ export function useFilteredAppointments(
       status: filters.status,
       types: filters.types,
       therapists: filters.therapists,
+      interns: filters.interns,
       patientName: debouncedPatientName || null,
     }),
-    [filters.status, filters.types, filters.therapists, debouncedPatientName],
+    [filters.status, filters.types, filters.therapists, filters.interns, debouncedPatientName],
   );
 
   // Check if filters are active

@@ -1,4 +1,5 @@
 import type { BriefingAppointment, BriefingRaw } from "./buildBriefing";
+import { EM_ACOMPANHAMENTO } from "../patientStatus";
 
 type Sql = (q: string, params?: unknown[]) => Promise<{ rows: any[] }>;
 
@@ -21,13 +22,13 @@ export async function gatherBriefingData(sql: Sql, orgId: string): Promise<Brief
     `SELECT count(*)::int AS n
        FROM patients p
       WHERE p.organization_id = $1
-        AND (p.status = 'ativo' OR p.status IS NULL)
+        AND (p.status = ANY($2::text[]) OR p.status IS NULL)
         AND NOT EXISTS (
           SELECT 1 FROM sessions s
            WHERE s.patient_id = p.id
              AND s.date > now() - INTERVAL '30 days'
         )`,
-    [orgId],
+    [orgId, EM_ACOMPANHAMENTO],
   );
 
   const appointmentsToday: BriefingAppointment[] = (today.rows ?? []).map((r) => ({

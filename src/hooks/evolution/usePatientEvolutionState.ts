@@ -3,7 +3,8 @@ import { useParams, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { appointmentsApi } from "@/api/v2";
 import { useAuth } from "@/hooks/useAuth";
-import { useTherapists } from "@/hooks/useTherapists";
+import { useTherapists, getTherapistById } from "@/hooks/useTherapists";
+import { useInterns } from "@/hooks/useInterns";
 import { useEvolutionTemplates } from "@/hooks/useEvolutionTemplates";
 import { useAppointmentData } from "@/hooks/useAppointmentData";
 import {
@@ -52,6 +53,7 @@ export function usePatientEvolutionState() {
   } | null;
   const { user } = useAuth();
   const { therapists } = useTherapists();
+  const { interns } = useInterns();
   const { data: evolutionTemplates = [] } = useEvolutionTemplates();
 
   // ========== UI STATE ==========
@@ -67,6 +69,7 @@ export function usePatientEvolutionState() {
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const [showAIScribe, setShowAIScribe] = useState(false);
   const [selectedTherapistId, setSelectedTherapistId] = useState("");
+  const [selectedInternId, setSelectedInternId] = useState("");
 
   // ========== DATA STATE ==========
   const [currentSoapRecordId, setCurrentSoapRecordId] = useState<string | undefined>();
@@ -211,6 +214,11 @@ export function usePatientEvolutionState() {
       if (draftTherapistId) {
         setSelectedTherapistId(draftTherapistId);
       }
+
+      const draftInternId = (draftByAppointment as { intern_id?: string }).intern_id;
+      if (draftInternId) {
+        setSelectedInternId(draftInternId);
+      }
     }
   }, [draftByAppointment, currentSoapRecordId]);
 
@@ -228,6 +236,20 @@ export function usePatientEvolutionState() {
     }
   }, [appointment, selectedTherapistId, draftByAppointment]);
 
+  // O estagiário designado no agendamento entra pré-selecionado na evolução.
+  useEffect(() => {
+    if (appointment && !selectedInternId && !draftByAppointment) {
+      const normalizedAppointment = appointment as {
+        intern_id?: string | null;
+        internId?: string | null;
+      };
+      const apptInternId = normalizedAppointment.intern_id ?? normalizedAppointment.internId;
+      if (apptInternId) {
+        setSelectedInternId(String(apptInternId));
+      }
+    }
+  }, [appointment, selectedInternId, draftByAppointment]);
+
   useEffect(() => {
     if (
       lastSession?.exercises_performed &&
@@ -244,6 +266,12 @@ export function usePatientEvolutionState() {
     new Date(draftByAppointment.updated_at).getTime() -
       new Date(draftByAppointment.created_at).getTime() >
       60000; // More than 1 minute difference
+
+  // O fisioterapeuta escolhido no header alimenta nome/CREFITO da evolução —
+  // é o que assina o registro e sai nos relatórios.
+  const selectedTherapist = selectedTherapistId
+    ? getTherapistById(therapists, selectedTherapistId)
+    : undefined;
 
   // P2.3: evolutionV2Data DERIVADO do canonical (fonte única da verdade).
   // unifiedItems é computado a partir de procedures + exercises com discriminator `type`.
@@ -291,8 +319,8 @@ export function usePatientEvolutionState() {
       evolutionData.painScale,
     );
     return {
-      therapistName: "",
-      therapistCrefito: "",
+      therapistName: selectedTherapist?.name ?? "",
+      therapistCrefito: selectedTherapist?.crefito ?? "",
       sessionDate: appointment?.date
         ? new Date(appointment.date).toISOString()
         : new Date().toISOString(),
@@ -312,7 +340,7 @@ export function usePatientEvolutionState() {
       unifiedItems: unifiedItems.length > 0 ? unifiedItems : undefined,
       homeCareExercises: homeCareExercisesJson,
     } as EvolutionV2Data;
-  }, [evolutionData, appointment?.date]);
+  }, [evolutionData, appointment?.date, selectedTherapist]);
 
   // P2.3: setter V2 traduz para canonical (fonte única). NotionEvolutionPanel
   // chama onChange com shape V2; aqui convertemos e setamos no canonical.
@@ -324,8 +352,8 @@ export function usePatientEvolutionState() {
           current.painScale,
         );
         const prevV2: EvolutionV2Data = {
-          therapistName: "",
-          therapistCrefito: "",
+          therapistName: selectedTherapist?.name ?? "",
+          therapistCrefito: selectedTherapist?.crefito ?? "",
           sessionDate: new Date().toISOString(),
           patientReport: "",
           evolutionText: current.observacao ?? "",
@@ -505,6 +533,8 @@ export function usePatientEvolutionState() {
     setShowAIScribe,
     selectedTherapistId,
     setSelectedTherapistId,
+    selectedInternId,
+    setSelectedInternId,
     // Canonical evolution model
     evolutionData,
     setEvolutionData,
@@ -532,6 +562,7 @@ export function usePatientEvolutionState() {
     lastSession,
     suggestExerciseChanges,
     therapists,
+    interns,
     evolutionTemplates,
     user,
     isEdited,

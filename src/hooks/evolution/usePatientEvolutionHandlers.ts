@@ -32,6 +32,7 @@ export function usePatientEvolutionHandlers({
   goals: _goals,
   user,
   selectedTherapistId,
+  selectedInternId,
 }: any) {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -164,6 +165,7 @@ export function usePatientEvolutionHandlers({
         appointment_id: appointmentId,
         recordId: currentSoapRecordId,
         ...(selectedTherapistId ? { therapist_id: selectedTherapistId } : {}),
+        intern_id: selectedInternId || null,
         observacao: current.observacao,
         pain_scale: current.painScale,
         procedures: current.procedures,
@@ -195,6 +197,7 @@ export function usePatientEvolutionHandlers({
           .upsert({
             patient_id: patientId,
             therapist_id: String(therapistId),
+            intern_id: selectedInternId || null,
             appointment_id: appointmentId,
             session_date: new Date().toISOString(),
             observations: stripHtml(current.observacao || ""),

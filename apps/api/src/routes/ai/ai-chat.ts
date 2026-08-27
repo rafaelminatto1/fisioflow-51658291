@@ -120,6 +120,7 @@ app.post("/service", async (c) => {
       try {
         const retrieval = c.env.AI_SEARCH
           ? await searchAiSearch(c.env, {
+            organizationId: c.get("user").organizationId,
               query: `${message}\nContexto clínico: ${JSON.stringify(context)}`.slice(0, 6000),
               maxNumResults: 8,
               matchThreshold: 0.2,
@@ -789,6 +790,7 @@ app.post("/vector-search", async (c) => {
     // Tenta usar o AI Search (RAG gerenciado)
     if (c.env.AI_SEARCH) {
       const searchRes = await searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "You are a physiotherapy knowledge assistant." },
           { role: "user", content: query },

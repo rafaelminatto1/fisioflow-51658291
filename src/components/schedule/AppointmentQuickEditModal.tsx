@@ -15,6 +15,7 @@ import {
   Trash2,
   User,
   UserCog,
+  GraduationCap,
   X,
 } from "lucide-react";
 import type React from "react";
@@ -60,6 +61,7 @@ import { useUpdateAppointment } from "@/hooks/useAppointments";
 import { useScheduleSettings } from "@/hooks/useScheduleSettings";
 import { useStatusConfig } from "@/hooks/useStatusConfig";
 import { formatTherapistLabel, THERAPIST_PLACEHOLDER, useTherapists } from "@/hooks/useTherapists";
+import { useInterns, INTERN_SELECT_NONE, INTERN_PLACEHOLDER } from "@/hooks/useInterns";
 import { cn } from "@/lib/utils";
 import { PatientService } from "@/services/patientService";
 import type { Appointment, AppointmentBase, AppointmentStatus } from "@/types/appointment";
@@ -102,6 +104,7 @@ interface FormData {
   status: AppointmentStatus;
   notes: string;
   therapist_id: string;
+  intern_id: string;
 }
 
 export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps> = ({
@@ -123,6 +126,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [patientDetails, setPatientDetails] = useState<PatientDetails | null>(null);
   const { therapists } = useTherapists();
+  const { interns } = useInterns();
   const [formData, setFormData] = useState<FormData>({
     appointment_date: "",
     appointment_time: "",
@@ -130,6 +134,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
     status: "agendado",
     notes: "",
     therapist_id: "",
+    intern_id: "",
   });
 
   const prevAppointmentIdRef = useRef<string | null>(null);
@@ -242,6 +247,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
 
         const aptWithTherapist = appointment as Appointment & {
           therapist_id?: string;
+          intern_id?: string;
         };
 
         setFormData({
@@ -251,6 +257,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
           status: appointment.status as AppointmentStatus,
           notes: appointment.notes || "",
           therapist_id: aptWithTherapist.therapist_id || "",
+          intern_id: aptWithTherapist.intern_id || appointment.internId || "",
         });
 
         if (isDifferentAppointment) {
@@ -410,6 +417,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
           status: formData.status,
           notes: formData.notes,
           therapist_id: formData.therapist_id || null,
+          intern_id: formData.intern_id || null,
         },
       });
       setIsEditing(false);
@@ -519,6 +527,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
         : String(appointment.date);
     const aptWithTherapist = appointment as Appointment & {
       therapist_id?: string;
+      intern_id?: string;
     };
 
     setFormData({
@@ -528,6 +537,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
       status: appointment.status as AppointmentStatus,
       notes: appointment.notes || "",
       therapist_id: aptWithTherapist.therapist_id || "",
+      intern_id: aptWithTherapist.intern_id || appointment.internId || "",
     });
     setConflictError(null);
     setIsEditing(false);
@@ -686,7 +696,7 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
                       </SelectTrigger>
                       <SelectContent>
                         {therapists.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
+                          <SelectItem key={t.id} value={t.id} disabled={t.selectable === false}>
                             {formatTherapistLabel(t)}
                           </SelectItem>
                         ))}
@@ -700,6 +710,38 @@ export const AppointmentQuickEditModal: React.FC<AppointmentQuickEditModalProps>
                             return t ? formatTherapistLabel(t) : "Não atribuído";
                           })()
                         : THERAPIST_PLACEHOLDER}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    Estagiário
+                  </Label>
+                  {isEditing ? (
+                    <Select
+                      value={formData.intern_id || INTERN_SELECT_NONE}
+                      onValueChange={(value) =>
+                        updateFormField("intern_id", value === INTERN_SELECT_NONE ? "" : value)
+                      }
+                    >
+                      <SelectTrigger className="h-9" aria-label={INTERN_PLACEHOLDER}>
+                        <SelectValue placeholder={INTERN_PLACEHOLDER} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
+                        {interns.map((i) => (
+                          <SelectItem key={i.id} value={i.id} disabled={i.selectable === false}>
+                            {i.selectable === false ? `${i.name} — inativo` : i.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="text-sm font-medium py-2">
+                      {interns.find((i) => i.id === formData.intern_id)?.name ??
+                        INTERN_PLACEHOLDER}
                     </p>
                   )}
                 </div>

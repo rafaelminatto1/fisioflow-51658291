@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env } from "../types/env";
 import { requireAuth, type AuthVariables } from "../lib/auth";
 import { createPool } from "../lib/db";
+import { resolveInternId } from "../lib/interns";
 import { jsonSerialize } from "../lib/utils";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
@@ -32,6 +33,7 @@ const mapTreatmentSession = (row: Record<string, unknown>) => ({
   id: row.id,
   patient_id: row.patient_id,
   therapist_id: row.therapist_id,
+  intern_id: row.intern_id ?? null,
   appointment_id: row.appointment_id,
   session_date: row.session_date,
   observacao: row.observacao ?? "",
@@ -226,6 +228,9 @@ app.post("/treatment-sessions", requireAuth, async (c) => {
   const measurements = Array.isArray(body.measurements) ? body.measurements : [];
   const homeExercises = Array.isArray(body.home_exercises) ? body.home_exercises : [];
 
+  const internResolved = await resolveInternId(pool, user.organizationId, body.intern_id);
+  if ("error" in internResolved) return c.json({ error: internResolved.error }, 400);
+
   let result;
 
   const values = [
@@ -264,11 +269,12 @@ app.post("/treatment-sessions", requireAuth, async (c) => {
           measurements    = $9::jsonb,
           home_exercises  = $10::jsonb,
           status          = $12,
+          intern_id       = $13,
           updated_at      = NOW()
-        WHERE id = $13
+        WHERE id = $14
         RETURNING *
       `,
-      [...values, existing.rows[0].id],
+      [...values, internResolved.value, existing.rows[0].id],
     );
   } else {
     result = await pool.query(
@@ -276,11 +282,11 @@ app.post("/treatment-sessions", requireAuth, async (c) => {
         INSERT INTO sessions (
           patient_id, therapist_id, appointment_id, date,
           observacao, pain_scale, procedures, exercises, measurements, home_exercises,
-          organization_id, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12)
+          organization_id, status, intern_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11, $12, $13)
         RETURNING *
       `,
-      values,
+      [...values, internResolved.value],
     );
 
     // --- AUTOMATION: Create Medical Report Task ---

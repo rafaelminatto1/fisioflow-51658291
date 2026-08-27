@@ -71,6 +71,8 @@ export const appointments = pgTable(
       .notNull()
       .references(() => patients.id, { onDelete: "cascade" }),
     therapistId: uuid("therapist_id").notNull(), // FK to auth.users or therapists table
+    // Estagiario que executa o atendimento; therapistId segue como responsavel.
+    internId: uuid("intern_id"),
 
     // Organization (multi-tenant)
     organizationId: uuid("organization_id"),
@@ -143,6 +145,7 @@ export const appointments = pgTable(
     index("idx_appointments_org_patient").on(table.organizationId, table.patientId),
     index("idx_appointments_org_date").on(table.organizationId, table.date),
     index("idx_appointments_org_therapist_date").on(table.organizationId, table.therapistId, table.date),
+    index("idx_appointments_org_intern_date").on(table.organizationId, table.internId, table.date),
     index("idx_appointments_org_status").on(table.organizationId, table.status),
     index("idx_appointments_org_room").on(table.organizationId, table.roomId),
     index("idx_appointments_org_patient_date_time").on(
