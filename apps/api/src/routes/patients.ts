@@ -33,6 +33,9 @@ const app = new Hono<{ Bindings: Env; Variables: AuthVariables & CustomVariables
 
 const createPatientProtocolSchema = z.object({
   protocolId: z.string().uuid(),
+  // Qual patologia do paciente este protocolo trata. Opcional: nem toda
+  // atribuição nasce de um diagnóstico registrado.
+  pathologyId: z.string().uuid().optional().nullable(),
   startDate: z.string().date().optional(),
   currentPhase: z.string().trim().max(250).optional().nullable(),
   notes: z.string().trim().max(5000).optional().nullable(),
@@ -43,6 +46,7 @@ const updatePatientProtocolSchema = z
     status: z.enum(['active', 'paused', 'completed', 'cancelled']).optional(),
     progress: z.number().int().min(0).max(100).optional(),
     currentPhase: z.string().trim().max(250).optional().nullable(),
+    pathologyId: z.string().uuid().optional().nullable(),
     notes: z.string().trim().max(5000).optional().nullable(),
     endDate: z.string().date().optional().nullable(),
   })
@@ -537,6 +541,10 @@ function normalizePatientDirectoryRow(row: DbRow) {
     row.activePathologyNames ?? row.active_pathology_names
   );
   const pathologyStatuses = normalizeTextArray(row.pathologyStatuses ?? row.pathology_statuses);
+  const activeProtocolName =
+    trimmedString((row.activeProtocolName ?? row.active_protocol_name) as string) ?? null;
+  const activeProtocolPhase =
+    trimmedString((row.activeProtocolPhase ?? row.active_protocol_phase) as string) ?? null;
   const careProfiles = normalizeTextArray(row.careProfiles ?? row.care_profiles);
   const sportsPracticed = normalizeTextArray(row.sportsPracticed ?? row.sports_practiced);
   const therapyFocuses = normalizeTextArray(row.therapyFocuses ?? row.therapy_focuses);
@@ -574,6 +582,10 @@ function normalizePatientDirectoryRow(row: DbRow) {
     activePathologyNames,
     pathology_statuses: pathologyStatuses,
     pathologyStatuses,
+    active_protocol_name: activeProtocolName,
+    activeProtocolName,
+    active_protocol_phase: activeProtocolPhase,
+    activeProtocolPhase,
     care_profiles: careProfiles,
     careProfiles,
     sports_practiced: sportsPracticed,
@@ -710,12 +722,38 @@ app.get('/', async (c) => {
 					BOOL_OR(LOWER(COALESCE(pp.status::text, '')) IN ('ativo', 'active', 'em_tratamento', 'em tratamento')) AS has_active_pathology,
 					BOOL_OR(LOWER(COALESCE(pp.status::text, '')) IN ('monitoramento', 'monitoring', 'cronico', 'crônico')) AS has_monitor_pathology,
 					BOOL_OR(LOWER(COALESCE(pp.status::text, '')) IN ('resolvido', 'treated', 'tratada', 'tratado', 'alta')) AS has_treated_pathology,
-					MIN(pp.name) FILTER (
-						WHERE LOWER(COALESCE(pp.status::text, '')) IN ('ativo', 'active', 'em_tratamento', 'em tratamento')
+					-- A patologia principal é a que o fisio marcou como primária.
+					-- O fallback alfabético só existe para a base anterior à 0200,
+					-- que nunca marcou nenhuma: sem ele esses pacientes ficariam
+					-- com a coluna vazia.
+					COALESCE(
+						MIN(pp.name) FILTER (
+							WHERE pp.is_primary IS TRUE
+								AND LOWER(COALESCE(pp.status::text, '')) IN ('ativo', 'active', 'em_tratamento', 'em tratamento')
+						),
+						MIN(pp.name) FILTER (
+							WHERE LOWER(COALESCE(pp.status::text, '')) IN ('ativo', 'active', 'em_tratamento', 'em tratamento')
+						)
 					) AS primary_pathology
 				FROM patient_pathologies pp
 				WHERE pp.organization_id = $1::uuid
+					AND pp.deleted_at IS NULL
 				GROUP BY pp.patient_id
+			),
+			-- Protocolo em curso. Vários ativos são permitidos (um paciente pode
+			-- tratar ombro e lombar ao mesmo tempo); a lista mostra o mais
+			-- recente, e o prontuário tem todos.
+			protocol_agg AS (
+				SELECT DISTINCT ON (pt.patient_id)
+					pt.patient_id,
+					ep.name AS active_protocol_name,
+					NULLIF(TRIM(COALESCE(pt.current_phase, '')), '') AS active_protocol_phase
+				FROM patient_protocols pt
+				JOIN exercise_protocols ep ON ep.id = pt.protocol_id
+				WHERE pt.organization_id = $1::uuid
+					AND pt.status = 'active'
+					AND pt.deleted_at IS NULL
+				ORDER BY pt.patient_id, pt.start_date DESC, pt.created_at DESC
 			),
 			surgery_agg AS (
 				SELECT
@@ -775,6 +813,8 @@ app.get('/', async (c) => {
 					COALESCE(pathology_agg.has_active_pathology, FALSE) AS "hasActivePathology",
 					COALESCE(pathology_agg.has_monitor_pathology, FALSE) AS "hasMonitorPathology",
 					COALESCE(pathology_agg.has_treated_pathology, FALSE) AS "hasTreatedPathology",
+					protocol_agg.active_protocol_name AS "activeProtocolName",
+					protocol_agg.active_protocol_phase AS "activeProtocolPhase",
 					COALESCE(p.care_profiles, ARRAY[]::text[]) AS "careProfiles",
 					COALESCE(p.sports_practiced, ARRAY[]::text[]) AS "sportsPracticed",
 					COALESCE(p.therapy_focuses, ARRAY[]::text[]) AS "therapyFocuses",
@@ -817,6 +857,7 @@ app.get('/', async (c) => {
 					END AS classification
 				FROM patients p
 				LEFT JOIN pathology_agg ON pathology_agg.patient_id = p.id
+				LEFT JOIN protocol_agg ON protocol_agg.patient_id = p.id
 				LEFT JOIN surgery_agg ON surgery_agg.patient_id = p.id
 				WHERE p.organization_id = $1::uuid
 					AND COALESCE(p.archived, FALSE) = FALSE
@@ -1941,6 +1982,7 @@ app.get('/:patientId/protocols', requireAuth, async (c) => {
       organizationId: patientProtocols.organizationId,
       patientId: patientProtocols.patientId,
       protocolId: patientProtocols.protocolId,
+      pathologyId: patientProtocols.pathologyId,
       professionalId: patientProtocols.professionalId,
       startDate: patientProtocols.startDate,
       endDate: patientProtocols.endDate,
@@ -2020,6 +2062,7 @@ app.post('/:patientId/protocols', requireAuth, async (c) => {
         professionalId: user.uid,
         startDate: parsed.data.startDate,
         currentPhase: parsed.data.currentPhase ?? protocol.phases?.[0]?.name ?? null,
+        pathologyId: parsed.data.pathologyId ?? null,
         notes: parsed.data.notes ?? null,
       })
       .returning();
@@ -2027,6 +2070,11 @@ app.post('/:patientId/protocols', requireAuth, async (c) => {
   } catch (error) {
     if ((error as { code?: string }).code === '23505') {
       return c.json({ error: 'Este protocolo já está ativo para o paciente' }, 409);
+    }
+    // 23514 vem do trigger que impede apontar para a patologia de outro
+    // paciente. É erro de quem chamou, não falha do servidor.
+    if ((error as { code?: string }).code === '23514') {
+      return c.json({ error: 'A patologia informada não é deste paciente' }, 400);
     }
     console.error('[Patients/Protocols] create failed', {
       patientId,
@@ -2061,18 +2109,32 @@ app.on(['PATCH', 'PUT'], '/:patientId/protocols/:assignmentId', requireAuth, asy
   };
 
   const db = createDb(c.env);
-  const [updated] = await db
-    .update(patientProtocols)
-    .set(update)
-    .where(
-      withTenant(
-        patientProtocols,
-        user.organizationId,
-        eq(patientProtocols.id, assignmentId),
-        eq(patientProtocols.patientId, patientId)
+  let updated;
+  try {
+    [updated] = await db
+      .update(patientProtocols)
+      .set(update)
+      .where(
+        withTenant(
+          patientProtocols,
+          user.organizationId,
+          eq(patientProtocols.id, assignmentId),
+          eq(patientProtocols.patientId, patientId)
+        )
       )
-    )
-    .returning();
+      .returning();
+  } catch (error) {
+    if ((error as { code?: string }).code === '23514') {
+      return c.json({ error: 'A patologia informada não é deste paciente' }, 400);
+    }
+    console.error('[Patients/Protocols] update failed', {
+      patientId,
+      assignmentId,
+      organizationId: user.organizationId,
+      error,
+    });
+    return c.json({ error: 'Não foi possível atualizar o protocolo' }, 500);
+  }
 
   if (!updated) return c.json({ error: 'Atribuição não encontrada' }, 404);
   return c.json({ data: updated });

@@ -24,6 +24,7 @@ import {
   customType,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
+import { patientPathologies } from './clinical';
 import { patients } from './patients';
 import { withOrganizationPolicy } from './rls_helper';
 
@@ -210,6 +211,13 @@ export const patientProtocols = pgTable(
     protocolId: uuid('protocol_id')
       .notNull()
       .references(() => exerciseProtocols.id),
+    // Qual patologia este protocolo trata. Opcional: atribuições anteriores à
+    // 0200 não têm o vínculo, e o paciente pode ter várias patologias no
+    // histórico enquanto trata só uma. Um trigger no banco rejeita apontar para
+    // a patologia de outro paciente — a FK sozinha não garante isso.
+    pathologyId: uuid('pathology_id').references(() => patientPathologies.id, {
+      onDelete: 'set null',
+    }),
     professionalId: text('professional_id').notNull(),
     startDate: date('start_date')
       .default(sql`CURRENT_DATE`)

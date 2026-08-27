@@ -480,6 +480,12 @@ export interface PatientRow {
   pathologyNames?: string[] | null;
   active_pathology_names?: string[] | null;
   activePathologyNames?: string[] | null;
+  /** Protocolo em curso (o mais recente, quando há mais de um ativo). */
+  active_protocol_name?: string | null;
+  activeProtocolName?: string | null;
+  /** Fase do protocolo em curso; nulo quando o protocolo não define fases. */
+  active_protocol_phase?: string | null;
+  activeProtocolPhase?: string | null;
   primary_pathology?: string | null;
   primaryPathology?: string | null;
   pathology_statuses?: string[] | null;
@@ -812,8 +818,27 @@ export interface PrecadastroToken {
   campos_obrigatorios: string[];
   campos_opcionais: string[];
   ui_style?: Record<string, any>;
+  /** Termos vigentes, enviados pelo backend para o formulário exibir o texto exato que será registrado. */
+  consent_terms?: ConsentTerm[];
   created_at: string;
   updated_at?: string;
+}
+
+export type ConsentType =
+  | "dados_pessoais"
+  | "dados_sensiveis"
+  | "comunicacao_marketing"
+  | "uso_imagem";
+
+export type ConsentCaptureContext = "link_paciente" | "quiosque_clinica" | "assistido_equipe";
+
+export interface ConsentTerm {
+  type: ConsentType;
+  version: string;
+  label: string;
+  text: string;
+  /** Sem este aceite não há base legal para atender — bloqueia o envio. */
+  required: boolean;
 }
 
 export interface EvolutionMeasurementRecord {

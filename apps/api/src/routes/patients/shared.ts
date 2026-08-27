@@ -182,6 +182,10 @@ export function normalizePathologyRow(row: DbRow) {
     icd_code: trimmedString(row.icd_code ?? row.cid_code) ?? null,
     cid_code: trimmedString(row.cid_code ?? row.icd_code) ?? null,
     status: trimmedString(row.status) ?? "ativo",
+    // Qual patologia o paciente está tratando agora. O banco garante no máximo
+    // uma por paciente (0200); aqui só normalizamos o nulo para falso.
+    is_primary: row.is_primary === true,
+    isPrimary: row.is_primary === true,
     diagnosed_at:
       (row.diagnosis_date ?? row.diagnosed_at)
         ? String(row.diagnosis_date ?? row.diagnosed_at)

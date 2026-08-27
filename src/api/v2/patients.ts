@@ -24,6 +24,8 @@ export interface PatientPathologyInput {
   severity?: string;
   notes?: string;
   diagnosed_at?: string;
+  /** Marca esta como a patologia em tratamento; o banco desmarca a anterior. */
+  is_primary?: boolean;
 }
 
 export interface MedicalReturn {
@@ -309,6 +311,7 @@ export const patientsApi = {
         name: string;
         status: string;
         severity?: string;
+        is_primary?: boolean;
       }>;
     }>(`/api/patients/${encodeURIComponent(patientId)}/pathologies`),
   createPathology: (patientId: string, data: PatientPathologyInput) =>

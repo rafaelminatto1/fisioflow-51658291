@@ -612,6 +612,7 @@ export function registerPatientClinicalDetailRoutes(app: PatientRouteApp) {
           status,
           treated_at,
           notes,
+          is_primary,
           created_by,
           created_at,
           updated_at
@@ -627,7 +628,8 @@ export function registerPatientClinicalDetailRoutes(app: PatientRouteApp) {
           COALESCE($8, 'ativo'),
           $9::date,
           $10,
-          $11,
+          COALESCE($11::boolean, FALSE),
+          $12,
           NOW(),
           NOW()
         )
@@ -644,6 +646,7 @@ export function registerPatientClinicalDetailRoutes(app: PatientRouteApp) {
         nullableString(body.status),
         nullableString(body.treated_at),
         nullableString(body.notes),
+        typeof body.is_primary === "boolean" ? body.is_primary : null,
         user.uid,
       ],
     );
@@ -669,10 +672,11 @@ export function registerPatientClinicalDetailRoutes(app: PatientRouteApp) {
           status = COALESCE($6, status),
           treated_at = COALESCE($7::date, treated_at),
           notes = COALESCE($8, notes),
+          is_primary = COALESCE($9::boolean, is_primary),
           updated_at = NOW()
-        WHERE id = $9::uuid
-          AND patient_id = $10::uuid
-          AND organization_id = $11::uuid
+        WHERE id = $10::uuid
+          AND patient_id = $11::uuid
+          AND organization_id = $12::uuid
         RETURNING *
       `,
       [
@@ -684,6 +688,9 @@ export function registerPatientClinicalDetailRoutes(app: PatientRouteApp) {
         nullableString(body.status),
         nullableString(body.treated_at),
         nullableString(body.notes),
+        // Marcar aqui basta: o trigger da 0200 desmarca a anterior na mesma
+        // transação, então não há janela com duas primárias.
+        typeof body.is_primary === "boolean" ? body.is_primary : null,
         pathologyId,
         id,
         user.organizationId,

@@ -204,7 +204,14 @@ export const patientProtocolsApi = {
     ),
   create: (
     patientId: string,
-    data: { protocolId: string; startDate?: string; currentPhase?: string; notes?: string }
+    data: {
+      protocolId: string;
+      /** Patologia do paciente que este protocolo trata; o backend rejeita a de outro. */
+      pathologyId?: string;
+      startDate?: string;
+      currentPhase?: string;
+      notes?: string;
+    }
   ) =>
     request<{ data: PatientProtocolAssignment }>(
       `/api/patients/${encodeURIComponent(patientId)}/protocols`,
