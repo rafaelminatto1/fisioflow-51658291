@@ -1,7 +1,17 @@
 import '@/styles/bundles/evolution.css';
-import { Cake, Filter, Users, Plus, Download, LayoutDashboard, Handshake } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  Cake,
+  Download,
+  Filter,
+  Handshake,
+  LayoutDashboard,
+  Plus,
+  Users,
+} from 'lucide-react';
 import { PartnershipsTab } from '@/components/patient/PartnershipsTab';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LazyComponent } from '@/components/common/LazyComponent';
 import { IncompleteRegistrationAlert } from '@/components/dashboard/IncompleteRegistrationAlert';
@@ -17,22 +27,20 @@ import {
   type HeaderFilterChip,
 } from '@/components/patient';
 import { PatientBirthdaysBanner } from '@/components/patient/PatientBirthdaysBanner';
-import { PatientListItem } from '@/components/patient/PatientListItem';
+import { PatientPeekPanel } from '@/components/patient/PatientPeekPanel';
+import { PatientsKpiRow } from '@/components/patient/PatientsKpiRow';
+import { PatientsTable } from '@/components/patient/PatientsTable';
+import { PatientsTableFooter } from '@/components/patient/PatientsTableFooter';
+import { getAdherence, getAverageAdherence } from '@/components/patient/patientListMetrics';
 import { EmptyState } from '@/components/ui';
 import { Button } from '@/components/ui/button';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePatientsPageData } from '@/hooks/usePatientsPage';
 import { usePatientPendingFilters } from '@/hooks/patients/usePatientPendingFilters';
 import {
   PATIENT_CARE_PROFILE_LABELS,
+  PATIENT_DIRECTORY_CLASSIFICATIONS,
   PATIENT_CLASSIFICATION_LABELS,
   PATIENT_FINANCIAL_STATUS_LABELS,
   PATIENT_ORIGIN_LABELS,
@@ -64,12 +72,44 @@ const Patients = () => {
 
   const { data, isLoading } = usePatientsPageData(filters);
   const { patients, totalCount, summary, facets } = data;
+  const [peekPatientId, setPeekPatientId] = useState<string | null>(null);
+  const peekPatient = patients.find((patient) => patient.id === peekPatientId) ?? null;
+
+  const averageAdherence = useMemo(() => getAverageAdherence(patients), [patients]);
+  const adherenceSampleSize = useMemo(
+    () => patients.filter((patient) => getAdherence(patient) !== null).length,
+    [patients]
+  );
+
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const openProfile = (patient: (typeof patients)[number]) => {
+    if (patient.id && UUID_REGEX.test(patient.id)) navigate(patientRoutes.profile(patient.id));
+  };
   const { exportPatients } = usePatientsExport();
   // Só para rotular o chip e a linha de ajuda. O número exibido continua vindo
   // do total da listagem — os dois saem do mesmo predicado no backend.
   const { data: pendingCounts } = usePatientPendingFilters();
   const activePending =
     pendingCounts?.data.find((item) => item.key === filtersState.pending) ?? null;
+
+  // Linha de contexto do cabeçalho: os três números que a recepção olha antes
+  // de qualquer filtro. Vêm do mesmo `summary` dos KPIs, sem recontagem local.
+  const headerSummaryLine = [
+    `${summary.total} cadastrados`,
+    `${summary.active} ativos`,
+    `${summary.newPatients} novos`,
+  ].join(' · ');
+
+  // "Sem retorno agendado" é uma pendência do backend (`ativoSemProximaSessao`),
+  // não um cálculo daqui — clicar no aviso aplica exatamente esse filtro.
+  const withoutNextSession =
+    pendingCounts?.data.find((item) => item.key === 'ativoSemProximaSessao') ?? null;
+
+  // KPI "aguardando avaliação": mesma origem das outras pendências, para o
+  // número do tile e o da listagem filtrada nunca divergirem.
+  const awaitingEvaluation =
+    pendingCounts?.data.find((item) => item.key === 'semAvaliacaoEmReabilitacao') ?? null;
+  const isWithoutNextSessionActive = filtersState.pending === 'ativoSemProximaSessao';
 
   const pagination = useMemo(
     () => ({
@@ -94,19 +134,8 @@ const Patients = () => {
   });
 
   const headerStats = {
-    totalCount,
-    currentPage: pagination.currentPage,
-    totalPages: pagination.totalPages,
-    activeCount: summary.active,
-    newCount: summary.newPatients,
-    atRiskCount: summary.atRisk,
-    completedCount: summary.completed,
-    inactive7: summary.inactive7,
-    inactive30: summary.inactive30,
-    inactive60: summary.inactive60,
     noShowRisk: summary.noShowRisk,
     hasUnpaid: summary.hasUnpaid,
-    pendingEvaluation: 0, // Placeholder
   };
 
   const hasActiveFilters =
@@ -125,12 +154,6 @@ const Patients = () => {
     filtersState.careProfiles.length > 0 ||
     filtersState.sports.length > 0 ||
     filtersState.therapyFocuses.length > 0;
-
-  const handleClassificationToggle = (value: string) => {
-    updateSearchParams({
-      classification: filtersState.classification === value ? 'all' : value,
-    });
-  };
 
   const activeFilterChips = useMemo<HeaderFilterChip[]>(() => {
     const chips: HeaderFilterChip[] = [];
@@ -236,42 +259,129 @@ const Patients = () => {
     <PageLayout>
       <PageContainer className="pt-0 pb-20" data-testid="patients-page">
         <PageHeader
-          title="Gestão de Pacientes"
-          subtitle="Visualize e gerencie a base clínica e operacional"
+          title="Pacientes"
+          subtitle={headerSummaryLine}
           icon={Users}
           className="mb-3 pb-2.5"
           actions={
             <div className="flex items-center gap-2">
+              {/*
+                O botão de análises vivia num cabeçalho alternativo que nunca
+                era renderizado, então o painel só abria por URL. Fica aqui,
+                junto das outras ações da página.
+              */}
+              <Button
+                variant={showAnalytics ? 'secondary' : 'ghost'}
+                onClick={() =>
+                  updateSearchParams({ analytics: showAnalytics ? undefined : 'true' })
+                }
+                className="h-10 rounded-xl"
+              >
+                <BarChart3 className="mr-2 h-4 w-4" />
+                {showAnalytics ? 'Ocultar análises' : 'Análises'}
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => exportPatients(patients, {})}
-                className="h-11 rounded-xl border-slate-200 dark:border-slate-800 font-black uppercase tracking-wider text-[10px]"
+                className="h-10 rounded-xl"
               >
                 <Download className="mr-2 h-4 w-4" />
                 Exportar
               </Button>
               <Button
                 onClick={() => updateSearchParams({ modal: 'create' })}
-                className="h-11 rounded-xl bg-primary text-primary-foreground font-black uppercase tracking-wider text-[10px]"
+                className="h-10 rounded-xl"
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Novo Paciente
+                Novo paciente
               </Button>
             </div>
           }
-        />
+        >
+          {withoutNextSession && withoutNextSession.count > 0 ? (
+            <button
+              type="button"
+              onClick={() =>
+                updateSearchParams({
+                  pending: isWithoutNextSessionActive ? undefined : 'ativoSemProximaSessao',
+                })
+              }
+              title={withoutNextSession.criterio}
+              aria-pressed={isWithoutNextSessionActive}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors',
+                isWithoutNextSessionActive
+                  ? 'border-amber-500 bg-amber-500 text-white'
+                  : 'border-amber-500/30 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
+              )}
+              data-testid="patients-without-next-session-alert"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {withoutNextSession.count}{' '}
+              {withoutNextSession.count === 1 ? 'paciente' : 'pacientes'} sem retorno agendado
+            </button>
+          ) : null}
+        </PageHeader>
 
         <div className="space-y-6 mt-6">
-          <PatientsPageHeader
-            stats={headerStats}
-            onNewPatient={() => updateSearchParams({ modal: 'create' })}
-            onExport={() => exportPatients(patients, {})}
-            onToggleAnalytics={() =>
+          <PatientsKpiRow
+            summary={summary}
+            averageAdherence={averageAdherence}
+            adherenceSampleSize={adherenceSampleSize}
+            awaitingEvaluation={awaitingEvaluation}
+            activeClassification={filtersState.classification}
+            activePending={filtersState.pending}
+            onSelectClassification={(value) =>
               updateSearchParams({
-                analytics: showAnalytics ? undefined : 'true',
+                classification: filtersState.classification === value ? 'all' : value,
               })
             }
-            showAnalytics={showAnalytics}
+            onSelectPending={(key) => updateSearchParams({ pending: key ?? undefined })}
+          />
+
+          {/*
+            Chips de classificação: o mesmo filtro que já existia no seletor
+            avançado, agora no caminho curto — é por aqui que a recepção alterna
+            entre ativos, novos e em risco dezenas de vezes por dia.
+          */}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { value: 'all', label: 'Todos', count: summary.total },
+              ...PATIENT_DIRECTORY_CLASSIFICATIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+                count:
+                  option.value === 'active'
+                    ? summary.active
+                    : option.value === 'new_patient'
+                      ? summary.newPatients
+                      : option.value === 'at_risk'
+                        ? summary.atRisk
+                        : summary.completed,
+              })),
+            ].map((chip) => {
+              const isOn = filtersState.classification === chip.value;
+              return (
+                <button
+                  key={chip.value}
+                  type="button"
+                  onClick={() => updateSearchParams({ classification: chip.value })}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11.5px] font-bold tracking-[0.03em] transition-colors',
+                    isOn
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary'
+                  )}
+                >
+                  {chip.label}
+                  <span className="tabular-nums opacity-70">{chip.count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <PatientsPageHeader
+            stats={headerStats}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
             statusFilter={filtersState.status}
@@ -292,15 +402,9 @@ const Patients = () => {
             sortBy={filtersState.sortBy}
             onSortByChange={(value) => updateSearchParams({ sortBy: value })}
             activeAdvancedFiltersCount={activeAdvancedFiltersCount}
-            totalFilteredLabel={
-              hasActiveFilters ? `${totalCount} paciente(s) encontrados` : undefined
-            }
             onClearAllFilters={handleClearAllFilters}
             hasActiveFilters={hasActiveFilters}
-            classificationFilter={filtersState.classification}
-            onClassificationFilterChange={handleClassificationToggle}
             activeFilterChips={activeFilterChips}
-            isSimplified
           >
             <Popover>
               <PopoverTrigger asChild>
@@ -308,7 +412,7 @@ const Patients = () => {
                   variant="outline"
                   size="icon"
                   className={cn(
-                    'h-12 w-12 rounded-xl border-border bg-card',
+                    'h-11 w-11 rounded-xl border-border bg-card',
                     activeAdvancedFiltersCount > 0 && 'border-primary text-primary bg-primary/5'
                   )}
                 >
@@ -373,36 +477,40 @@ const Patients = () => {
             onValueChange={(value) => updateSearchParams({ tab: value })}
             className="w-full"
           >
-            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="premium-glass p-1.5 rounded-2xl border-primary/10">
-                <TabsList className="h-12 bg-transparent p-0 gap-1">
-                  <TabsTrigger
-                    value="list"
-                    className="rounded-xl px-6 text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <LayoutDashboard className="mr-2 h-3.5 w-3.5" />
-                    Cockpit Clínico
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="birthdays"
-                    className="rounded-xl px-6 text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <Cake className="mr-2 h-3.5 w-3.5" />
-                    Aniversariantes
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="parcerias"
-                    className="rounded-xl px-6 text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <Handshake className="mr-2 h-3.5 w-3.5" />
-                    Parcerias & Convênios
-                  </TabsTrigger>
-                </TabsList>
-              </div>
+            <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
+              {/*
+                As três abas somam ~530px e não quebram linha: em 375px elas
+                empurravam a PÁGINA inteira para o scroll horizontal. Agora a
+                própria barra rola, e o resto do layout fica dentro da viewport.
+              */}
+              <TabsList className="h-11 max-w-full justify-start gap-1 overflow-x-auto rounded-2xl bg-muted p-1">
+                <TabsTrigger
+                  value="list"
+                  className="rounded-xl px-5 text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"
+                >
+                  <LayoutDashboard className="mr-2 h-4 w-4" />
+                  Cockpit clínico
+                </TabsTrigger>
+                <TabsTrigger
+                  value="birthdays"
+                  className="rounded-xl px-5 text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"
+                >
+                  <Cake className="mr-2 h-4 w-4" />
+                  Aniversariantes
+                </TabsTrigger>
+                <TabsTrigger
+                  value="parcerias"
+                  className="rounded-xl px-5 text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground"
+                >
+                  <Handshake className="mr-2 h-4 w-4" />
+                  Parcerias & convênios
+                </TabsTrigger>
+              </TabsList>
 
-              <div className="px-5 py-2.5 rounded-2xl premium-glass border-primary/5 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                <span className="text-primary font-black">{totalCount}</span> pacientes encontrados
-              </div>
+              <p className="text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{totalCount}</span>{' '}
+                {totalCount === 1 ? 'paciente encontrado' : 'pacientes encontrados'}
+              </p>
             </div>
 
             <TabsContent value="list" className="mt-6 space-y-6">
@@ -435,12 +543,9 @@ const Patients = () => {
               <IncompleteRegistrationAlert />
 
               {isLoading && patients.length === 0 ? (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="h-64 animate-pulse rounded-3xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-                    />
+                <div className="space-y-1.5 rounded-2xl border border-border bg-card p-3">
+                  {Array.from({ length: 10 }).map((_, index) => (
+                    <div key={index} className="h-12 animate-pulse rounded-xl bg-muted" />
                   ))}
                 </div>
               ) : patients.length === 0 ? (
@@ -471,67 +576,26 @@ const Patients = () => {
                   />
                 </div>
               ) : (
-                <div className="space-y-8">
-                  <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                    {patients.map((patient) => (
-                      <PatientListItem
-                        key={patient.id}
-                        patient={patient}
-                        onClick={() => {
-                          const UUID_REGEX =
-                            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                          if (patient.id && UUID_REGEX.test(patient.id)) {
-                            navigate(patientRoutes.profile(patient.id));
-                          }
-                        }}
-                      />
-                    ))}
-                  </div>
-
-                  {pagination.totalPages > 1 && (
-                    <div className="flex flex-col items-center justify-between gap-4 py-6 border-t border-slate-200 dark:border-slate-800 sm:flex-row">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                        Página {pagination.currentPage} de {pagination.totalPages}
-                      </p>
-                      <Pagination className="mx-0 w-auto">
-                        <PaginationContent className="gap-2">
-                          <PaginationItem>
-                            <PaginationPrevious
-                              onClick={() =>
-                                updateSearchParams({
-                                  page: String(pagination.currentPage - 1),
-                                })
-                              }
-                              className={cn(
-                                'rounded-xl border-slate-200 dark:border-slate-800',
-                                pagination.currentPage <= 1 && 'pointer-events-none opacity-40'
-                              )}
-                            />
-                          </PaginationItem>
-                          <PaginationItem>
-                            <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-2 text-xs font-black text-primary">
-                              {pagination.currentPage}
-                            </div>
-                          </PaginationItem>
-                          <PaginationItem>
-                            <PaginationNext
-                              onClick={() =>
-                                updateSearchParams({
-                                  page: String(pagination.currentPage + 1),
-                                })
-                              }
-                              className={cn(
-                                'rounded-xl border-slate-200 dark:border-slate-800',
-                                pagination.currentPage >= pagination.totalPages &&
-                                  'pointer-events-none opacity-40'
-                              )}
-                            />
-                          </PaginationItem>
-                        </PaginationContent>
-                      </Pagination>
-                    </div>
-                  )}
-                </div>
+                <PatientsTable
+                  patients={patients}
+                  selectedId={peekPatientId}
+                  onSelect={(patient) =>
+                    setPeekPatientId((current) => (current === patient.id ? null : patient.id))
+                  }
+                  onOpenProfile={openProfile}
+                  footer={
+                    <PatientsTableFooter
+                      rangeStart={(pagination.currentPage - 1) * pagination.pageSize + 1}
+                      rangeEnd={
+                        (pagination.currentPage - 1) * pagination.pageSize + patients.length
+                      }
+                      totalCount={totalCount}
+                      currentPage={pagination.currentPage}
+                      totalPages={pagination.totalPages}
+                      onPageChange={(page) => updateSearchParams({ page: String(page) })}
+                    />
+                  }
+                />
               )}
             </TabsContent>
 
@@ -546,6 +610,12 @@ const Patients = () => {
             </TabsContent>
           </Tabs>
         </div>
+
+        <PatientPeekPanel
+          patient={peekPatient}
+          onClose={() => setPeekPatientId(null)}
+          onOpenProfile={openProfile}
+        />
 
         <PatientCreateModal
           open={isNewPatientModalOpen}
