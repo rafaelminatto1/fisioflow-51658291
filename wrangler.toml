@@ -15,6 +15,15 @@ routes = [
 enabled = true
 
 # Staging Environment
+# ATENCAO: apesar do nome, este ambiente PUBLICA EM PRODUCAO.
+# Os custom domains moocafisio.com.br e www.moocafisio.com.br estao ligados ao
+# worker `fisioflow-web-staging` na conta Cloudflare (nao por este arquivo --
+# nao ha `routes` aqui -- mas por atribuicao previa no dashboard). O wrangler
+# mantem essas rotas a cada deploy, entao `pnpm deploy:web:staging` troca o que
+# o usuario final ve. Confirmado em 27/08/2026: o deploy imprimiu
+# "Deployed fisioflow-web-staging triggers: www.moocafisio.com.br, moocafisio.com.br".
+# Para ter um staging de verdade, desatribua esses dominios deste worker e
+# aponte-os para `fisioflow-web` (env.production), que hoje nao recebe trafego.
 [env.staging]
 name = "fisioflow-web-staging"
 assets = { directory = "./apps/web/dist", binding = "ASSETS" }

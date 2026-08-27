@@ -12,7 +12,7 @@ import {
   RefreshCw,
   Trash2,
   Eye,
-  FolderDownload,
+  FolderDown,
   Link,
   Mail,
 } from "lucide-react";
@@ -187,7 +187,7 @@ export function ScientificPaperCard({
               className="h-6 w-6 rounded-xl text-muted-foreground hover:bg-muted"
               onClick={() => onView(paper.id)}
             >
-              <FolderDownload className="h-3 w-3" />
+              <FolderDown className="h-3 w-3" />
             </Button>
           )}
         </div>
