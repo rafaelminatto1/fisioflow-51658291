@@ -1261,9 +1261,10 @@ export function NewExerciseModal({
                       size="sm"
                       className="h-8 text-[11px]"
                       onClick={() => setIsGalleryOpen(true)}
+                      aria-label="Abrir galeria de mídia para selecionar fotos e vídeos"
                     >
-                      <Plus className="h-3 w-3 mr-1" />
-                      Galeria
+                      <ImageIcon className="h-3 w-3 mr-1" />
+                      Galeria de Mídia
                     </Button>
                     <Button
                       type="button"

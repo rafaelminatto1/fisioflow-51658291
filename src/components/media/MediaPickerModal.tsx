@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Search, Folder, Plus, Image as ImageIcon, Video as VideoIcon, Trash2 } from "lucide-react";
+import { Search, Folder, Plus, Image as ImageIcon, Video as VideoIcon, Trash2, Upload } from "lucide-react";
 import { CustomModal, CustomModalHeader, CustomModalTitle } from "../ui/custom-modal";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -216,9 +216,22 @@ export function MediaPickerModal({
                       ))}
                     </div>
                   ) : (
-                    <div className="flex h-64 flex-col items-center justify-center text-slate-400">
-                      <ImageIcon className="mb-2 h-10 w-10 opacity-20" />
-                      <p>Nenhuma mídia encontrada</p>
+                    <div className="flex h-64 flex-col items-center justify-center text-slate-400 p-8">
+                      <Upload className="mb-4 h-12 w-12 text-slate-300" />
+                      <p className="text-center mb-4">
+                        Nenhuma mídia na pasta <strong className="text-slate-600">{activeFolder}</strong>
+                      </p>
+                      <Button 
+                        variant="outline" 
+                        onClick={() => setActiveTab('upload')}
+                        className="gap-2"
+                      >
+                        <Upload className="h-4 w-4" />
+                        Fazer Upload
+                      </Button>
+                      <p className="mt-4 text-sm text-slate-500 text-center">
+                        Ou mude para a aba <strong>YouTube</strong> para indexar vídeos
+                      </p>
                     </div>
                   )}
                 </ScrollArea>

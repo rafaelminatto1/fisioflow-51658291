@@ -24,10 +24,11 @@ import {
   AlertTriangle,
   Printer,
   X,
-   CheckCircle2,
+  CheckCircle2,
   ChevronRight,
   Play,
   Maximize2,
+  Maximize,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useExerciseFavorites } from "@/hooks/useExerciseFavorites";
@@ -36,6 +37,7 @@ import type { Exercise } from "@/hooks/useExercises";
 import { ExerciseDifficultyBadge } from "./ExerciseDifficultyBadge";
 import { getBestImageUrl, getImageUrlCandidates, isYouTubeUrl, getYouTubeThumbnailUrl } from "@/lib/imageUtils";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
+import { YouTubeIframe, getYouTubeId } from "./media/YouTubeIframe";
 import { ShareExerciseToWhatsAppModal } from "./ShareExerciseToWhatsAppModal";
 import { ExerciseMediaGalleryModal } from "./ExerciseMediaGalleryModal";
 import "@/styles/print.css";
@@ -286,6 +288,36 @@ export function ExerciseViewModal({
                     </Button>
                   </>
                 )}
+                {mediaList.length > 0 && (
+                  <>
+                    <Separator orientation="vertical" className="h-4" />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={cn(
+                        "h-8 w-8 text-muted-foreground hover:text-primary transition-colors",
+                        mediaList.length === 1 && "opacity-60 cursor-not-allowed"
+                      )}
+                      onClick={() => {
+                        const idx = mediaList.findIndex((m) => m.id === activeMediaId);
+                        setGalleryInitialIndex(idx >= 0 ? idx : 0);
+                        setIsGalleryModalOpen(true);
+                      }}
+                      disabled={mediaList.length === 1}
+                      title={
+                        mediaList.length === 1
+                          ? "Galeria requer múltiplas mídias para navegação. Use o player acima."
+                          : "Abrir Galeria de Mídia"
+                      }
+                    >
+                      {mediaList.length === 1 ? (
+                        <Maximize className="h-4 w-4" />
+                      ) : (
+                        <Maximize2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </>
+                )}
               </div>
               <DialogClose asChild>
                 <Button
@@ -320,24 +352,25 @@ export function ExerciseViewModal({
                           style={{ objectFit: "contain" }}
                           fallbackSrcs={getImageUrlCandidates(exercise)}
                         />
-                      ) : (
-                        (() => {
-                          const embedUrl = getEmbedUrl(activeMedia.url);
-                          const isDirectVideo = embedUrl?.match(/\.(mp4|webm|ogg)$/i);
-                          if (embedUrl) {
-                            return isDirectVideo ? (
-                              <video controls className="w-full h-full object-contain" src={embedUrl}>
-                                Seu navegador não suporta vídeos.
-                              </video>
-                            ) : (
-                              <iframe
-                                src={embedUrl}
-                                className="w-full h-full border-none"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowFullScreen
-                              />
-                            );
-                          } else {
+) : (
+                              (() => {
+                                const embedUrl = getEmbedUrl(activeMedia.url);
+                                const isDirectVideo = embedUrl?.match(/\.(mp4|webm|ogg)$/i);
+                                if (embedUrl) {
+                                  return isDirectVideo ? (
+                                    <video controls className="w-full h-full object-contain" src={embedUrl}>
+                                      Seu navegador não suporta vídeos.
+                                    </video>
+                                  ) : (
+                                    <YouTubeIframe
+                                      videoId={getYouTubeId(activeMedia.url) || ""}
+                                      title={activeMedia.caption || exercise.name || "YouTube video"}
+                                      thumbnailUrl={activeMedia.thumbnailUrl || undefined}
+                                      className="w-full h-full border-none"
+                                      allowFullScreen
+                                    />
+                                  );
+                                } else {
                             return (
                               <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-4">
                                 <AlertTriangle className="h-12 w-12 opacity-50" />
