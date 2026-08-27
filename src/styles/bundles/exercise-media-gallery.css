@@ -1,0 +1,67 @@
+@reference "../../index.css";
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "../../components/exercises/MediaGrid.tsx";
+@source "../../components/exercises/MediaThumbnailStrip.tsx";
+
+:root {
+  --clinical-blue: #2563eb;
+  --clinical-blue-hover: #1d4ed8;
+  --clinical-green: #059669;
+  --warning-amber: #d97706;
+}
+
+.media-grid {
+  @apply relative overflow-auto overscroll-contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.media-grid::-webkit-scrollbar { display: none; }
+.media-grid.selection-mode { @apply bg-gray-50; }
+.media-grid-row { @apply absolute left-0; }
+.media-grid-item {
+  @apply relative group cursor-zoom-in rounded-lg overflow-hidden bg-gray-100 transition-all duration-200 ease-out;
+  transform-origin: center;
+}
+.media-grid-item:hover { @apply ring-2 ring-clinical-blue ring-offset-2; transform: scale(1.02); }
+.media-grid-item.selected { @apply ring-2 ring-clinical-blue; box-shadow: 0 0 0 2px var(--clinical-blue); }
+.media-grid-item-image { @apply w-full h-full object-cover transition-transform duration-300; object-position: center; }
+.media-grid-item:hover .media-grid-item-image { transform: scale(1.05); }
+.media-grid-item-video { @apply relative; }
+.media-grid-item-overlay { @apply absolute bottom-2 right-2 bg-black/60 rounded-full p-2 flex items-center justify-center; }
+.media-grid-item-checkbox { @apply absolute top-1 left-1 bg-white rounded-full p-0.5 shadow-md; }
+.media-grid-item-checkbox input { @apply w-4 h-4 text-clinical-blue focus:ring-clinical-blue; }
+.media-grid-item-overlay-selection { @apply absolute inset-0 bg-clinical-blue/20 rounded-lg transition-opacity duration-200; }
+.media-grid-loading { @apply flex items-center justify-center h-full py-12; }
+.media-grid-loading-skeleton { @apply w-32 h-32 border-4 border-clinical-blue border-t-transparent rounded-full animate-spin; }
+.media-grid-empty { @apply flex flex-col items-center justify-center py-12 text-gray-500; }
+.media-grid-select-all { @apply absolute bottom-4 right-4 px-4 py-2 bg-clinical-blue text-white rounded-lg hover:bg-clinical-blue-hover transition-colors shadow-lg; }
+
+.media-thumbnail-strip {
+  @apply flex items-center gap-2 p-2 bg-white border-t border-gray-200 overflow-x-auto;
+  -webkit-overflow-scrolling: touch;
+}
+.media-thumbnail-strip-container { @apply flex items-center gap-2; }
+.media-thumbnail-strip-arrow { @apply flex items-center justify-center w-8 h-8 rounded-full bg-white border border-gray-300 hover:bg-gray-100 transition-colors shadow-md; }
+.media-thumbnail-strip-arrow:hover { @apply bg-clinical-blue text-white border-clinical-blue; }
+.media-thumbnail-item { @apply relative transition-all duration-200; }
+.media-thumbnail-item.active { box-shadow: 0 0 0 2px var(--clinical-blue); }
+.media-thumbnail-placeholder { @apply flex items-center justify-center w-full h-full text-gray-400 text-xs; }
+.media-thumbnail-strip-view-toggle { @apply ml-2 px-3 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium; }
+
+.detail-view-container { @apply flex items-center justify-center bg-black h-full; }
+.detail-view-image { @apply max-w-full max-h-full object-contain; }
+.detail-view-info { @apply absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white p-4; }
+
+@media (max-width: 768px) {
+  .media-grid-item { @apply ring-1 ring-gray-200; }
+  .media-thumbnail-strip { @apply p-1; }
+  .media-thumbnail-strip-arrow { @apply w-7 h-7; }
+}
+@media (max-width: 640px) {
+  .media-grid-item { @apply shadow-lg; }
+  .media-grid-item:hover { @apply shadow-xl; }
+  .media-thumbnail-item { @apply w-16 h-16; }
+}
+
+.exercise-media-gallery-bundle-force { display: none; }

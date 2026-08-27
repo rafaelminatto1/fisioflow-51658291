@@ -70,6 +70,25 @@ instance_name = "fisioflow-rag"
 binding = "AI_SEARCH_PATIENT"
 instance_name = "fisioflow-rag-paciente"
 
+# ===== VECTORIZE =====
+[[vectorize]]
+binding = "PAPER_EMBEDDINGS"
+# `index_name` e o unico campo do binding. `dims` e `metric` sao parametros de
+# CRIACAO do indice (wrangler vectorize create) e o wrangler recusa o deploy se
+# aparecerem aqui.
+index_name = "fisioflow-paper-embeddings"
+
+# ===== VECTORIZE (production) =====
+[[env.production.vectorize]]
+binding = "PAPER_EMBEDDINGS"
+index_name = "fisioflow-paper-embeddings"
+
+# vectorize nao e herdado do topo pelos ambientes: sem este bloco o staging
+# sobe sem o binding e qualquer uso de PAPER_EMBEDDINGS estoura em runtime.
+[[env.staging.vectorize]]
+binding = "PAPER_EMBEDDINGS"
+index_name = "fisioflow-paper-embeddings"
+
 # ===== AGENT MEMORY (PRIVATE BETA) =====
 # Conta ainda nao liberada no beta: wrangler retorna Not allowed [10018].
 # Quando a Cloudflare habilitar, criar `fisioflow-memory` e descomentar.
