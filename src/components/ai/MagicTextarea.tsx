@@ -13,12 +13,15 @@ interface MagicTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaEl
   value: string;
   onValueChange: (value: string) => void;
   showMic?: boolean;
+  /** Barra de ações (microfone, refinar com IA, dicionário clínico). */
+  showToolbar?: boolean;
 }
 
 export function MagicTextarea({
   value,
   onValueChange,
   showMic = true,
+  showToolbar = true,
   className,
   ...props
 }: MagicTextareaProps) {
@@ -149,6 +152,7 @@ export function MagicTextarea({
         {...props}
       />
 
+      {showToolbar && (
       <div className="absolute bottom-2 right-2 flex gap-1.5 p-1 rounded-full bg-card border border-slate-200/50 shadow-sm transition-all duration-300">
         <TooltipProvider>
           {/* Botão de Microfone */}
@@ -237,6 +241,7 @@ export function MagicTextarea({
           onSelect={handleSearchSelect}
         />
       </div>
+      )}
     </div>
   );
 }
