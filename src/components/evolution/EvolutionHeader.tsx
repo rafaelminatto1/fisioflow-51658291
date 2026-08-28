@@ -44,6 +44,7 @@ import {
   THERAPIST_SELECT_NONE,
   THERAPIST_PLACEHOLDER,
   getTherapistById,
+  formatTherapistLabel,
 } from "@/hooks/useTherapists";
 import {
   type InternOption,
@@ -272,6 +273,17 @@ export const EvolutionHeader = memo(
       ? getTherapistById(therapists, selectedTherapistId)
       : null;
     const _sessionStartDate = getSessionStartDate(appointment);
+
+    // Oculta fisioterapeutas inativos do dropdown, mantendo o responsavel
+    // atual caso seja inativo (edicao de evolucao antiga).
+    const visibleTherapists = React.useMemo(() => {
+      const active = therapists.filter((t) => t.selectable !== false);
+      const selected = therapists.find((t) => t.id === selectedTherapistId);
+      if (selected && selected.selectable === false && !active.includes(selected)) {
+        return [...active, selected];
+      }
+      return active;
+    }, [therapists, selectedTherapistId]);
 
     const sessionNumber = propSessionNumber ?? evolutionStats.totalEvolutions + 1;
     const patientAvatar = (patient as Patient & { avatar_url?: string })?.avatar_url;
@@ -504,9 +516,14 @@ export const EvolutionHeader = memo(
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={THERAPIST_SELECT_NONE}>{THERAPIST_PLACEHOLDER}</SelectItem>
-                  {therapists.map((t) => (
-                    <SelectItem key={t.id} value={t.id} className="text-xs font-medium">
-                      {t.name}
+                  {visibleTherapists.map((t) => (
+                    <SelectItem
+                      key={t.id}
+                      value={t.id}
+                      disabled={t.selectable === false}
+                      className="text-xs font-medium"
+                    >
+                      {formatTherapistLabel(t)}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -120,6 +120,17 @@ export const EvolutionHeaderV3 = memo(
   }: EvolutionHeaderV3Props) => {
     const navigate = useNavigate();
 
+    // Oculta fisioterapeutas inativos do dropdown, mantendo o responsavel
+    // atual caso seja inativo (edicao de evolucao antiga).
+    const visibleTherapists = React.useMemo(() => {
+      const active = therapists.filter((t) => t.selectable !== false);
+      const selected = therapists.find((t) => t.id === selectedTherapistId);
+      if (selected && selected.selectable === false && !active.includes(selected)) {
+        return [...active, selected];
+      }
+      return active;
+    }, [therapists, selectedTherapistId]);
+
     // Data e horário do agendamento desta sessão.
     const sessionWhen = (() => {
       const a = appointment as any;
@@ -199,8 +210,8 @@ export const EvolutionHeaderV3 = memo(
                 </div>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={THERAPIST_SELECT_NONE}>{THERAPIST_PLACEHOLDER}</SelectItem>
-                {therapists.map((t) => (
+                  <SelectItem value={THERAPIST_SELECT_NONE}>{THERAPIST_PLACEHOLDER}</SelectItem>
+                {visibleTherapists.map((t) => (
                   <SelectItem
                     key={t.id}
                     value={t.id}

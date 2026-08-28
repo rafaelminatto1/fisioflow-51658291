@@ -165,7 +165,7 @@ export function AppointmentDateTimeSection({
             disabled={disabled}
           >
             <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-              <SelectValue placeholder="Horário" />
+              <SelectValue>{resolvedTime || "Horário"}</SelectValue>
             </SelectTrigger>
             <SelectContent className="max-h-60 rounded-lg border-slate-200">
               {timeSlots.map((slot) => (
@@ -189,7 +189,9 @@ export function AppointmentDateTimeSection({
             disabled={disabled}
           >
             <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-              <SelectValue />
+              <SelectValue>
+                {resolvedDuration ? `${resolvedDuration} min` : "Duração"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent className="rounded-lg border-slate-200">
               <SelectItem value="30" className="text-sm">30 min</SelectItem>

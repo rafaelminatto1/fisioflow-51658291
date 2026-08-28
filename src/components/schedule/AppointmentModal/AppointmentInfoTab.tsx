@@ -126,6 +126,15 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   const [payOpen, setPayOpen] = React.useState(false);
   const [recOpen, setRecOpen] = React.useState(false);
 
+  /** Rótulos calculados para o <SelectValue>: o Radix so injeta o texto do item
+   *  quando o valor e ""/undefined; com valor sentinela ("__none__") e sem
+   *  children o gatilho fica em branco no React 19. Computar o label garante
+   *  a exibicao da selecao. */
+  const watchedTherapistId = watch("therapist_id");
+  const watchedInternId = watch("intern_id");
+  const selectedTherapist = therapists.find((t) => t.id === watchedTherapistId);
+  const selectedIntern = interns.find((i) => i.id === watchedInternId);
+
   const watchedPatientId = watch("patient_id");
   const watchedDateStr = watch("appointment_date");
   const watchedTime = watch("appointment_time");
@@ -264,7 +273,9 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               disabled={isViewMode}
             >
               <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                <SelectValue placeholder="Selecione o status" />
+                <SelectValue>
+                  {(statusConfig[watchedStatus] || statusConfig.agendado).label}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent className="max-h-[280px] rounded-lg border-slate-200">
                 {allStatuses.map((key) => {
@@ -334,9 +345,13 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                 disabled={isViewMode || therapistsLoading}
               >
                 <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                  <SelectValue
-                    placeholder={therapistsLoading ? "Carregando..." : THERAPIST_PLACEHOLDER}
-                  />
+                  <SelectValue>
+                    {selectedTherapist
+                      ? formatTherapistLabel(selectedTherapist)
+                      : therapistsLoading
+                        ? "Carregando..."
+                        : THERAPIST_PLACEHOLDER}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="rounded-lg border-slate-200">
                   <SelectItem value={THERAPIST_SELECT_NONE} className="text-sm">
@@ -366,7 +381,15 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                 disabled={isViewMode || internsLoading}
               >
                 <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                  <SelectValue placeholder={internsLoading ? "Carregando..." : INTERN_PLACEHOLDER} />
+                  <SelectValue>
+                    {selectedIntern
+                      ? selectedIntern.selectable === false
+                        ? `${selectedIntern.name} — inativo`
+                        : selectedIntern.name
+                      : internsLoading
+                        ? "Carregando..."
+                        : INTERN_PLACEHOLDER}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="rounded-lg border-slate-200">
                   <SelectItem value={INTERN_SELECT_NONE} className="text-sm">
