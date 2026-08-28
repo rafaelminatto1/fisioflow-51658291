@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # Valida a branch pelo ID antes de pedir uma URL autenticada. A branch
       # default (produção) é recusada explicitamente.
