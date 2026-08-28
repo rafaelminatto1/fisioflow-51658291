@@ -246,3 +246,43 @@ describe("role helpers", () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 });
+
+/**
+ * Regressao: a troca de createRemoteJWKSet por um key set LOCAL fez o cache do
+ * JWKS nunca se atualizar. Quando o provedor rotaciona a chave de assinatura, o
+ * key set em memoria fica velho e toda verificacao passa a falhar — 401 para
+ * todo mundo — ate a isolate do Worker reciclar. Nao e falha de seguranca
+ * (assinatura, issuer e audience seguem verificados), e sim de disponibilidade.
+ */
+describe("rotacao da chave de assinatura (JWKS)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.query.mockReset();
+    mocks.getCookie.mockReturnValue(undefined);
+  });
+
+  it("rebusca o JWKS e revalida quando a chave muda", async () => {
+    const buscas = vi.fn(async () => new Response(JSON.stringify(JWKS_BODY), { status: 200 }));
+    vi.stubGlobal("fetch", buscas);
+
+    // Primeira verificacao falha como se a chave em cache fosse a antiga;
+    // depois da rebusca, a mesma token valida.
+    mocks.jwtVerify
+      .mockRejectedValueOnce(new Error("no applicable key found in the JSON Web Key Set"))
+      .mockResolvedValueOnce({ payload: { sub: "u-rot", email: "rot@x.com", orgId: "org-1" } });
+    mocks.query.mockResolvedValue({ rows: [] });
+
+    const user = await verifyToken(makeContext(makeFakeJwt("u-rot", "rot@x.com")) as any, env);
+
+    expect(user?.uid).toBe("u-rot");
+    expect(mocks.jwtVerify).toHaveBeenCalledTimes(2);
+    // O cache do JWKS e de modulo e ja vem quente dos testes acima, entao a
+    // primeira chamada nao busca; a rebusca forcada e que gera este fetch.
+    expect(buscas).toHaveBeenCalled();
+  });
+});
+
