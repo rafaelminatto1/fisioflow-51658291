@@ -83,8 +83,8 @@ CREATE TABLE articles (
   technical_status TEXT NOT NULL DEFAULT 'not_started' CHECK (technical_status IN (
     'not_started','queued','processing','indexed','failed'
   )),
-  approved_version_id  UUID,
-  published_version_id UUID,
+  approved_version_id  UUID REFERENCES articles_versions(id) ON DELETE SET NULL,
+  published_version_id UUID REFERENCES articles_versions(id) ON DELETE SET NULL,
 
   version         INT NOT NULL DEFAULT 1,
   row_version     INT NOT NULL DEFAULT 1,

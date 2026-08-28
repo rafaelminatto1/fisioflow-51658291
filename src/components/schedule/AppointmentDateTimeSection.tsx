@@ -148,16 +148,6 @@ export function AppointmentDateTimeSection({
             <Label className="text-[10.5px] font-extrabold tracking-[0.06em] text-slate-500">
               HORA
             </Label>
-            {onAutoSchedule && !disabled && (
-              <button
-                type="button"
-                className="flex h-4 items-center gap-1 rounded-md px-1.5 text-[10px] font-bold leading-none text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-700"
-                onClick={onAutoSchedule}
-              >
-                <Wand2 className="h-3 w-3" />
-                Sugerir
-              </button>
-            )}
           </div>
           <Select
             value={resolvedTime}
