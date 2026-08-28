@@ -322,7 +322,7 @@ export function Sidebar() {
 
     if (item.children) {
       return (
-        <div>
+        <div key={item.href}>
           <Link
             key={item.href}
             to={item.href}

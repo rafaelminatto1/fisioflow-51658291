@@ -6,6 +6,8 @@ import type { CustomVariables } from "./middleware/requestId";
 import { errorHandler } from "./middleware/errorHandler";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { exercisesRoutes } from "./routes/exercises";
+import { proceduresRoutes } from "./routes/procedures";
+import { exerciseCatalogRoutes } from "./routes/exerciseCatalog";
 import { protocolsRoutes } from "./routes/protocols";
 import { wikiRoutes } from "./routes/wiki";
 import { wikiCurationRoutes } from "./routes/wikiCuration";
@@ -323,6 +325,8 @@ const apiRoutes = [
   ["/api/admin/cloudflare-control", cloudflareControlRoutes],
   ["/api/ai-clinical-search", aiClinicalSearchRoutes],
   ["/api/exercises", exercisesRoutes],
+  ["/api/procedures", proceduresRoutes],
+  ["/api/exercise-catalog", exerciseCatalogRoutes],
   ["/api/protocols", protocolsRoutes],
   ["/api/wiki-curation", wikiCurationRoutes],
   ["/api/wiki", wikiRoutes],

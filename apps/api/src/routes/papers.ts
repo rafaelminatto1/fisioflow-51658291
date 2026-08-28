@@ -1,480 +1,475 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { Env } from "../types/env";
-import { requireAuth } from "../lib/auth";
 import { getRawSql } from "../lib/db";
+import type { Env } from "../types/env";
+import type { AuthVariables } from "../lib/auth";
+import { requireAuth } from "../lib/auth";
 import { searchPubmed } from "../lib/evidence/sources/pubmed";
 import { upsertArticles } from "../lib/evidence/cache";
-import { readAiText, runAi } from "../lib/ai-native";
+import { runAi, readAiText } from "../lib/ai-native";
+import { WORKERS_AI_MODELS } from "../lib/workersAi";
 
-const app = new Hono<{
-  Bindings: Env;
-  Variables: { organizationId: string };
-}>();
+type EmbeddingStatus = "pending" | "processing" | "indexed" | "failed";
 
-const paperId = z.string().uuid();
-const paperImportBody = z.object({
-  identifier: z.string().trim().min(1).max(255),
-  source: z.enum(["pmid", "doi"]),
+interface DbPaper {
+  id: string;
+  organization_id: string;
+  pmid: string | null;
+  doi: string | null;
+  title: string;
+  abstract: string | null;
+  authors: unknown;
+  journal: string | null;
+  pub_date: string | null;
+  study_type: string | null;
+  url: string | null;
+  pdf_r2_key: string | null;
+  pdf_object_key: string | null;
+  embedding_status: string;
+  embedding_error: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  note_count?: number;
+}
+
+interface DbNote {
+  id: string;
+  organization_id: string;
+  paper_id: string;
+  user_id: string;
+  content: string;
+  page_ref: string | null;
+  highlight_color: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ClientPaperRow {
+  id: string;
+  organization_id: string;
+  pmid?: string | null;
+  doi?: string | null;
+  title: string;
+  abstract?: string | null;
+  authors?: string[] | null;
+  journal?: string | null;
+  pub_date?: string | null;
+  study_type?: string | null;
+  url?: string | null;
+  pdf_r2_key?: string | null;
+  pdf_object_key?: string | null;
+  embedding_status: EmbeddingStatus;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+interface ClientNoteRow {
+  id: string;
+  paper_id: string;
+  user_id: string;
+  content: string;
+  page_ref?: string | null;
+  highlight_color: "yellow" | "blue" | "green" | "red" | "purple";
+  created_at?: string;
+}
+
+function toPaperRow(p: DbPaper): ClientPaperRow {
+  return {
+    id: p.id,
+    organization_id: p.organization_id,
+    pmid: p.pmid,
+    doi: p.doi,
+    title: p.title,
+    abstract: p.abstract,
+    authors: (Array.isArray(p.authors) ? p.authors : (p.authors as string[] | null)) ?? null,
+    journal: p.journal,
+    pub_date: p.pub_date,
+    study_type: p.study_type,
+    url: p.url,
+    pdf_r2_key: p.pdf_r2_key,
+    pdf_object_key: p.pdf_object_key,
+    embedding_status: (p.embedding_status as EmbeddingStatus) ?? "pending",
+    created_by: p.created_by,
+    created_at: p.created_at,
+    updated_at: p.updated_at,
+  };
+}
+
+function toNoteRow(n: DbNote): ClientNoteRow {
+  return {
+    id: n.id,
+    paper_id: n.paper_id,
+    user_id: n.user_id,
+    content: n.content,
+    page_ref: n.page_ref ?? null,
+    highlight_color: (n.highlight_color as ClientNoteRow["highlight_color"]) ?? "yellow",
+    created_at: n.created_at,
+  };
+}
+
+const listPapersSchema = z.object({
+  status: z.enum(["pending", "processing", "indexed", "failed"]).optional(),
+  search: z.string().trim().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+  offset: z.coerce.number().int().min(0).default(0),
 });
-const paperQuery = z
+
+const importPaperSchema = z
   .object({
-    limit: z.coerce.number().int().min(1).max(100).default(20),
-    cursorUpdatedAt: z.string().datetime({ offset: true }).optional(),
-    cursorId: z.string().uuid().optional(),
-    status: z
-      .enum(["not_started", "queued", "processing", "indexed", "failed"])
-      .optional(),
-    study_type: z.string().optional(),
-    q: z.string().trim().optional(),
+    pmid: z.string().trim().min(1).max(40).optional(),
+    doi: z.string().trim().min(1).max(200).optional(),
   })
-  .superRefine((value, ctx) => {
-    if (Boolean(value.cursorUpdatedAt) !== Boolean(value.cursorId)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "cursorUpdatedAt e cursorId devem ser enviados juntos",
-      });
+  .superRefine((v, ctx) => {
+    if (!v.pmid && !v.doi) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "pmid ou doi obrigatório" });
     }
   });
-const paperNoteBody = z.object({
-  content: z.string().trim().min(1).max(5000),
-  page_ref: z.string().trim().optional(),
+
+const createNoteSchema = z.object({
+  content: z.string().min(1).max(5000),
+  page_ref: z.string().max(40).optional(),
   highlight_color: z.enum(["yellow", "blue", "green", "red", "purple"]).default("yellow"),
 });
 
-/** GET /api/papers - List papers with filters and pagination */
-app.get(
-  "/",
-  requireAuth,
-  async (c, next) => {
-    const orgId = c.get("organizationId");
-    c.set("organizationId", orgId);
-  },
-  async (c) => {
-    const q = paperQuery.parse(c.req.query());
-    const orgId = c.get("organizationId")!;
-    const sql = getRawSql(c.env, "read");
+const semanticSearchSchema = z.object({
+  query: z.string().trim().min(1).max(1000),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+  study_type: z.string().trim().optional(),
+});
 
-    let where = "WHERE p.organization_id = $1";
-    const params: Array<string | Date> = [orgId];
-    let paramIdx = 2;
+function chunkText(text: string, max = 1000): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const parts: string[] = [];
+  for (let i = 0; i < clean.length; i += max) {
+    parts.push(clean.slice(i, i + max));
+  }
+  return parts;
+}
 
-    if (q.status) {
-      where += ` AND p.embedding_status = $${paramIdx}`;
-      params.push(q.status);
-      paramIdx++;
-    }
-    if (q.study_type) {
-      where += ` AND p.study_type = $${paramIdx}`;
-      params.push(q.study_type);
-      paramIdx++;
-    }
-    if (q.q) {
-      where += ` AND (p.title ILIKE $${paramIdx} OR p.abstract ILIKE $${paramIdx} OR p.authors::text ILIKE $${paramIdx})`;
-      params.push(`%${q.q}%`);
-      paramIdx++;
-    }
+export const papersRoutes = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
-    const countResult = await sql`SELECT COUNT(*) AS total FROM papers p ${sql.raw(
-      where
-    )}`;
-    const total = Number(countResult[0]?.total ?? 0);
+papersRoutes.get("/", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const q = listPapersSchema.parse(c.req.query());
+  const read = getRawSql(c.env, "read");
 
-    const fullWhere = where + ` ORDER BY p.created_at DESC LIMIT $${paramIdx} OFFSET ${
-      paramIdx + 1
-    }`;
-    params.push(q.limit, (q.cursorUpdatedAt?.getTime() ?? 0));
+  let where = "WHERE p.organization_id = $1";
+  const params: unknown[] = [orgId];
+  let idx = 2;
 
-    const papers = await sql`SELECT p.id, p.organization_id, p.pmid, p.doi, p.title, p.abstract,
-      p.authors, p.journal, p.pub_date, p.study_type, p.url, p.pdf_r2_key,
-      p.embedding_status, p.created_at, p.updated_at
-      FROM papers p ${sql.raw(fullWhere)}`;
+  if (q.status) {
+    where += ` AND p.embedding_status = $${idx}`;
+    params.push(q.status);
+    idx++;
+  }
+  if (q.search) {
+    where += ` AND (p.title ILIKE $${idx} OR p.abstract ILIKE $${idx} OR p.authors::text ILIKE $${idx})`;
+    params.push(`%${q.search}%`);
+    idx++;
+  }
 
-    return c.json({ papers, total });
-  },
-);
+  const papersRes = await read<DbPaper & { note_count?: number }>(
+    `SELECT p.*, (SELECT COUNT(*) FROM paper_notes n WHERE n.paper_id = p.id)::int AS note_count
+     FROM papers p ${where} ORDER BY p.created_at DESC, p.id DESC LIMIT $${idx} OFFSET $${idx + 1}`,
+    [...params, q.limit, q.offset],
+  );
 
-/** GET /api/papers/:id - Paper detail */
-app.get(
-  "/:id",
-  requireAuth,
-  async (c, next) => {
-    const orgId = c.get("organizationId");
-    c.set("organizationId", orgId);
-  },
-  async (c) => {
-    const id = paperId.parse(c.req.param("id"));
-    const orgId = c.get("organizationId")!;
-    const sql = getRawSql(c.env, "read");
+  return c.json({ data: papersRes.rows.map(toPaperRow) });
+});
 
-    const paper = await sql`SELECT p.id, p.organization_id, p.pmid, p.doi, p.title, p.abstract,
-      p.authors, p.journal, p.pub_date, p.study_type, p.url, p.pdf_r2_key,
-      p.pdf_object_key, p.embedding_status, p.created_at, p.updated_at
-      FROM papers p WHERE p.id = ${id}::UUID AND p.organization_id = ${orgId}::UUID`;
+papersRoutes.get("/:id", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const read = getRawSql(c.env, "read");
 
-    if (paper.length === 0) {
-      return c.json({ error: "Paper not found" }, 404);
-    }
+  const paper = await read<DbPaper & { note_count?: number }>(
+    `SELECT p.*, (SELECT COUNT(*) FROM paper_notes n WHERE n.paper_id = p.id)::int AS note_count
+     FROM papers p WHERE p.id = $1::uuid AND p.organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+  if (paper.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
 
-    // Fetch notes
-    const notes = await sql`
-      SELECT pn.id, pn.paper_id, pn.user_id, pn.content, pn.page_ref, pn.highlight_color,
-             pn.created_at, pn.updated_at
-      FROM paper_notes pn WHERE pn.paper_id = ${id}::UUID
-    `;
+  return c.json({ data: toPaperRow(paper.rows[0]) });
+});
 
-    return c.json({ paper: paper[0], notes });
-  },
-);
+papersRoutes.post("/import", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const userId = c.get("user").uid;
+  const body = importPaperSchema.parse(await c.req.json());
 
-/** POST /api/papers/import - Import from PubMed (pmid/doi) */
-app.post(
-  "/import",
-  requireAuth,
-  async (c) => {
-    const orgId = c.get("organizationId");
-    c.set("organizationId", orgId);
-    const body = paperImportBody.parse(await c.req.json());
-
-    // Search PubMed
-    const pmid = body.source === "pmid" ? body.identifier : null;
-    const doi = body.source === "doi" ? body.identifier : null;
-
-    if (!pmid && !doi) {
-      return c.json({ error: "pmid or doi is required" }, 400);
+  try {
+    const identifier = body.doi ?? body.pmid!;
+    const articles = await searchPubmed(c.env, { q: identifier, sort: "relevance", limit: 1 });
+    if (!articles.length) {
+      return c.json({ error: "Nenhum artigo encontrado para o identificador informado" }, 404);
     }
 
-    const articles = await searchPubmed({ pmid, doi });
-
-    if (!articles || articles.length === 0) {
-      return c.json({ error: "No articles found" }, 404);
-    }
-
-    // Use first article
     const article = articles[0];
+    const write = getRawSql(c.env, "write");
+    await upsertArticles(write, [article]);
 
-    // Upsert into knowledge_articles table via the existing upsertArticles utility
-    // and also insert into papers table
-    const result = await upsertArticles({
-      organizationId: orgId,
-      articles: [article],
-      source: "paper-import",
-    });
-
-    return c.json({
-      id: result.id,
-      indexed: result.indexed,
-      pmid: article.pmid,
-      doi: article.doi,
-      title: article.title,
-      source: "pubmed",
-    });
-  },
-);
-
-/** POST /api/papers/:id/upload-pdf - Upload PDF to R2 + AI_SEARCH + generate embeddings */
-app.post(
-  "/:id/upload-pdf",
-  requireAuth,
-  async (c) => {
-    const id = paperId.parse(c.req.param("id"));
-    const orgId = c.get("organizationId")!;
-    const sql = getRawSql(c.env, "read");
-
-    // Verify paper exists and org-scoped
-    const paper = await sql`SELECT id FROM papers WHERE id = ${id}::UUID AND organization_id = ${orgId}::UUID`;
-
-    if (paper.length === 0) {
-      return c.json({ error: "Paper not found" }, 404);
-    }
-
-    // Handle file upload
-    const body = await c.req.formData();
-    const file = body.get("file") as File;
-
-    if (!file) {
-      return c.json({ error: "No file provided" }, 400);
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const filename = `papers/${orgId}/${Date.now()}_${file.name.replace(
-      /\s/g,
-      "_"
-    )}`;
-
-    // Upload to R2 (Clinical Docs bucket)
-    const presignResp = await c.env.CLINICAL_DOCS_BUCKET.put(
-      filename,
-      arrayBuffer,
-      {
-        httpMetadata: {
-          contentType: file.type || "application/pdf",
-        },
-      }
+    const paperId = crypto.randomUUID();
+    await write(
+      `INSERT INTO papers (id, organization_id, pmid, doi, title, abstract, authors, journal, pub_date, study_type, url, embedding_status, created_by, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',$12, now(), now())`,
+      [
+        paperId,
+        orgId,
+        article.pmid,
+        article.doi,
+        article.title,
+        article.abstract,
+        JSON.stringify(article.authors),
+        article.journal,
+        article.pubDate,
+        article.studyType,
+        article.url,
+        userId,
+      ],
     );
 
-    // Index in AI Search (AutoRAG) - using the same pattern as knowledge.ts upload-paper
-    if (!c.env.AI_SEARCH) {
-      return c.json({
-        error: "AI_SEARCH binding not configured",
-      }, 500);
-    }
+    const inserted = await write<DbPaper>(`SELECT * FROM papers WHERE id = $1::uuid`, [paperId]);
+    return c.json({ data: toPaperRow(inserted.rows[0]) }, 201);
+  } catch (e: any) {
+    console.error("[papers] Falha ao importar artigo:", e instanceof Error ? e.message : String(e));
+    return c.json({ error: "Falha ao importar artigo científico" }, 500);
+  }
+});
 
-    const result = await c.env.AI_SEARCH.items.uploadAndPoll(filename, arrayBuffer, {
-      metadata: {
-        source: "paper",
-        title: paper[0]?.title ?? "",
-        area_clinica: "",
-        org_id: orgId,
-        article_id: "",
+papersRoutes.post("/:id/upload-pdf", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const read = getRawSql(c.env, "read");
+
+  const paper = await read<{ id: string }>(
+    `SELECT id FROM papers p WHERE p.id = $1::uuid AND p.organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+  if (paper.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
+
+  const form = await c.req.parseBody();
+  const file = form["file"];
+  if (!(file instanceof File)) {
+    return c.json({ error: "Arquivo inválido" }, 400);
+  }
+
+  if (!c.env.CLINICAL_DOCS_BUCKET) {
+    return c.json({ error: "Storage de documentos indisponível" }, 500);
+  }
+
+  const key = `papers/${orgId}/${paperId}/${file.name}`;
+  await c.env.CLINICAL_DOCS_BUCKET.put(key, file, {
+    httpMetadata: { contentType: file.type || "application/pdf" },
+  });
+
+  const write = getRawSql(c.env, "write");
+  await write(
+    `UPDATE papers SET pdf_r2_key = $1, pdf_object_key = $1, updated_at = now() WHERE id = $2::uuid AND organization_id = $3::uuid`,
+    [key, paperId, orgId],
+  );
+
+  return c.json({ success: true, r2_key: key, ai_search_file_id: undefined, embedding_status: "pending" });
+});
+
+papersRoutes.get("/:id/pdf", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const read = getRawSql(c.env, "read");
+
+  const paper = await read<{ id: string; pdf_r2_key: string | null; title: string }>(
+    `SELECT id, pdf_r2_key, title FROM papers p WHERE p.id = $1::uuid AND p.organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+  if (paper.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
+
+  const key = paper.rows[0].pdf_r2_key;
+  if (!key || !c.env.CLINICAL_DOCS_BUCKET) {
+    return c.json({ error: "PDF não disponível para este artigo" }, 404);
+  }
+
+  const object = await c.env.CLINICAL_DOCS_BUCKET.get(key);
+  if (!object) {
+    return c.json({ error: "Arquivo PDF não encontrado no storage" }, 404);
+  }
+
+  const filename = key.split("/").pop() ?? "paper.pdf";
+  c.header("Content-Type", object.httpMetadata?.contentType ?? "application/pdf");
+  c.header("Content-Disposition", `inline; filename="${filename}"`);
+  c.header("Cache-Control", "private, max-age=300");
+  return c.body(object.body, 200);
+});
+
+papersRoutes.post("/:id/embeddings", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const read = getRawSql(c.env, "read");
+
+  const paper = await read<{ id: string; title: string; abstract: string | null }>(
+    `SELECT id, title, abstract FROM papers p WHERE p.id = $1::uuid AND p.organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+  if (paper.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
+
+  const row = paper.rows[0];
+  const chunks = chunkText(`${row.title}. ${row.abstract ?? ""}`);
+  if (chunks.length === 0) {
+    return c.json({ error: "Sem conteúdo para gerar embeddings" }, 400);
+  }
+
+  const embed = await c.env.AI.run(WORKERS_AI_MODELS.embeddings_bge_m3, { text: chunks });
+  const data: number[][] = Array.isArray(embed?.data) ? (embed.data as number[][]) : [];
+
+  const vectors = chunks.map((chunk, i) => ({
+    id: `${paperId}_chunk_${i}`,
+    values: (data[i] ?? []) as number[],
+    metadata: {
+      paper_id: paperId,
+      org_id: orgId,
+      chunk_index: i,
+      text: chunk.slice(0, 200),
+    },
+  }));
+
+  await c.env.PAPER_EMBEDDINGS.upsert(vectors);
+
+  const write = getRawSql(c.env, "write");
+  await write(
+    `UPDATE papers SET embedding_status = 'indexed', updated_at = now() WHERE id = $1::uuid AND organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+
+  return c.json({ success: true, embedding_status: "indexed" });
+});
+
+papersRoutes.get("/:id/translation", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const read = getRawSql(c.env, "read");
+
+  const paper = await read<{ id: string; title: string; abstract: string | null }>(
+    `SELECT id, title, abstract FROM papers p WHERE p.id = $1::uuid AND p.organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+  if (paper.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
+
+  const original = paper.rows[0].abstract ?? paper.rows[0].title;
+  if (!original.trim()) {
+    return c.json({ error: "Sem conteúdo para traduzir" }, 400);
+  }
+
+  const resp = await runAi(c.env, WORKERS_AI_MODELS.llama_3_3_70b, {
+    messages: [
+      {
+        role: "system",
+        content:
+          "Você é um tradutor técnico-científico. Traduza o texto a seguir para pt-BR, preservando a estrutura de parágrafos e a precisão terminológica. Retorne apenas o texto traduzido.",
       },
-    });
+      { role: "user", content: original.slice(0, 12000) },
+    ],
+  });
+  const translated = readAiText(resp);
 
-    // Update paper record with R2 key and embedding status
-    await sql`UPDATE papers SET pdf_r2_key = ${filename}, embedding_status = 'queued', updated_at = now() WHERE id = ${id}::UUID`;
+  return c.json({ data: { translation: translated, abstract_original: original } });
+});
 
-    return c.json({
-      r2_key: filename,
-      ai_search_id: result.id,
-      embedding_status: "queued",
-      message: "PDF uploaded and indexed. Run /:id/embeddings to generate embeddings.",
-    });
-  },
-);
+papersRoutes.post("/semantic-search", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const body = semanticSearchSchema.parse(await c.req.json());
+  const queryText = body.query.trim();
 
-/** POST /api/papers/:id/embeddings - Generate bge-m3 embeddings → upsert to Vectorize */
-app.post(
-  "/:id/embeddings",
-  requireAuth,
-  async (c) => {
-    const id = paperId.parse(c.req.param("id"));
-    const orgId = c.get("organizationId")!;
-    const sql = getRawSql(c.env, "write");
+  const embed = await c.env.AI.run(WORKERS_AI_MODELS.embeddings_bge_m3, { text: queryText });
+  const embedding: number[] = Array.isArray(embed?.data)
+    ? (embed.data[0] ?? [])
+    : (embed?.embedding ?? []);
 
-    // Verify paper exists and org-scoped
-    const paper = await sql`SELECT id, pdf_r2_key, title, abstract, authors FROM papers WHERE id = ${id}::UUID AND organization_id = ${orgId}::UUID`;
+  const matches = await c.env.PAPER_EMBEDDINGS.query(embedding, {
+    topK: body.limit,
+    returnMetadata: "all",
+  });
 
-    if (paper.length === 0) {
-      return c.json({ error: "Paper not found" }, 404);
-    }
+  const paperScores = new Map<string, number>();
+  for (const m of matches.matches) {
+    if ((m.metadata as { org_id?: string } | undefined)?.org_id !== orgId) continue;
+    const pid = m.id.replace(/_chunk_\d+$/, "");
+    if (!pid) continue;
+    const prev = paperScores.get(pid) ?? -Infinity;
+    if (m.score > prev) paperScores.set(pid, m.score);
+  }
 
-    if (!paper[0].pdf_r2_key) {
-      return c.json({ error: "PDF not uploaded yet" }, 400);
-    }
+  const ids = Array.from(paperScores.keys());
+  if (ids.length === 0) {
+    return c.json({ data: [] });
+  }
 
-    // Check Vectorize binding exists
-    if (!c.env.PAPER_EMBEDDINGS) {
-      return c.json({ error: "PAPER_EMBEDDINGS Vectorize binding not configured" }, 500);
-    }
+  const read = getRawSql(c.env, "read");
+  const papers = await read<DbPaper>(
+    `SELECT id, title, abstract FROM papers p WHERE p.organization_id = $1::uuid AND p.id = ANY($2::uuid[])`,
+    [orgId, ids],
+  );
+  const byId = new Map(papers.rows.map((p) => [p.id, p]));
 
-    // Extract text from PDF and chunk it
-    // For now, use the abstract + title as the content source
-    const abstract = paper[0].abstract ?? "";
-    const title = paper[0].title ?? "";
-    const authors = paper[0].authors ?? "[]";
+  const results = ids
+    .map((id) => {
+      const p = byId.get(id);
+      return {
+        paper_id: id,
+        score: Number((paperScores.get(id) ?? 0).toFixed(4)),
+        title: p?.title ?? "",
+        abstract: p?.abstract ?? undefined,
+      };
+    })
+    .filter((r) => r.title !== "");
 
-    const content = `${title}\n\n${abstract}\n\nAuthors: ${authors}`;
+  return c.json({ data: results });
+});
 
-    // Chunk the content (simple sentence-based chunking for now)
-    const sentences = content.match(/[^.?!]+[.?!]+/g) || [];
-    const chunks: string[] = [];
-    let currentChunk = "";
-    for (const sentence of sentences) {
-      if ((currentChunk + sentence).length > 500) {
-        if (currentChunk.trim()) chunks.push(currentChunk.trim());
-        currentChunk = sentence;
-      } else {
-        currentChunk = currentChunk ? `${currentChunk} ${sentence}` : sentence;
-      }
-    }
-    if (currentChunk.trim()) chunks.push(currentChunk.trim());
+papersRoutes.get("/:id/notes", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const read = getRawSql(c.env, "read");
 
-    // Embed each chunk via bge-m3 and upsert to Vectorize
-    const embeddings = c.env.AI.run(
-      c.env.PAPER_EMBEDDINGS,
-      {
-        model: "@cf/baai/bge-m3",
-        input: chunks,
-      } as Record<string, unknown>
-    );
+  const notes = await read<DbNote>(
+    `SELECT * FROM paper_notes n WHERE n.paper_id = $1::uuid AND n.organization_id = $2::uuid
+     ORDER BY n.page_ref ASC NULLS LAST, n.created_at ASC`,
+    [paperId, orgId],
+  );
 
-    // Upsert embeddings to Vectorize index
-    // Format: each embedding has id, value (vector), and metadata
-    const embeddingIds = chunks.map((_chunk, i) => `${id}_chunk_${i}`);
+  return c.json({ data: notes.rows.map(toNoteRow) });
+});
 
-    // Upsert in batches
-    await sql`SELECT ${c.env.PAPER_EMBEDDINGS.upsert?.(embeddingIds, /* vector values from AI.run result */)}`;
+papersRoutes.post("/:id/notes", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const userId = c.get("user").uid;
+  const paperId = c.req.param("id");
+  const body = createNoteSchema.parse(await c.req.json());
+  const write = getRawSql(c.env, "write");
 
-    // Update paper embedding status
-    await sql`UPDATE papers SET embedding_status = 'indexed', updated_at = now() WHERE id = ${id}::UUID`;
+  const result = await write<DbNote>(
+    `INSERT INTO paper_notes (id, organization_id, paper_id, user_id, content, page_ref, highlight_color, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7, now(), now()) RETURNING *`,
+    [
+      crypto.randomUUID(),
+      orgId,
+      paperId,
+      userId,
+      body.content,
+      body.page_ref ?? null,
+      body.highlight_color,
+    ],
+  );
 
-    return c.json({
-      chunks_processed: chunks.length,
-      embedding_status: "indexed",
-      message: `${chunks.length} embedding chunks generated and upserted to Vectorize.`,
-    });
-  },
-);
-
-/** POST /api/papers/semantic-search - Vectorize cosine similarity search */
-app.post(
-  "/semantic-search",
-  requireAuth,
-  async (c) => {
-    const orgId = c.get("organizationId")!;
-    const body = z
-      .object({
-        query: z.string().trim().min(1).max(500),
-        limit: z.coerce.number().int().min(1).max(50).default(10),
-        study_type: z.string().optional(),
-        status: z
-          .enum(["not_started", "queued", "processing", "indexed", "failed"])
-          .optional(),
-      })
-      .parse(await c.req.json());
-
-    if (!c.env.PAPER_EMBEDDINGS) {
-      return c.json({ error: "PAPER_EMBEDDINGS binding not configured" }, 500);
-    }
-
-    // Generate embedding for the query via bge-m3
-    const embeddingResult = await c.env.AI.run(
-      c.env.PAPER_EMBEDDINGS,
-      {
-        model: "@cf/baai/bge-m3",
-        input: body.query,
-      } as Record<string, unknown>
-    );
-
-    // Build SQL query for Vectorize similarity search
-    // Vectorize uses cosine similarity; we'll use the pg_vector or Vectorize SQL functions
-    // The exact syntax depends on Vectorize API - using raw SQL approach:
-    let where = "WHERE p.organization_id = $1";
-    const params: Array<string | Date> = [orgId];
-    let paramIdx = 2;
-
-    if (body.study_type) {
-      where += ` AND p.study_type = $${paramIdx}`;
-      params.push(body.study_type);
-      paramIdx++;
-    }
-    if (body.status) {
-      where += ` AND p.embedding_status = $${paramIdx}`;
-      params.push(body.status);
-      paramIdx++;
-    }
-
-    // Vectorize similarity search - the actual query depends on the Vectorize API
-    // For now, we'll use a raw SQL pattern with embedding similarity
-    const searchSql = `SELECT p.id, p.title, p.url,
-      1 - (p.embedding <=> $${paramIdx}::vector) AS similarity
-      FROM papers p
-      ${where} ORDER BY similarity DESC LIMIT $${paramIdx + 1}`;
-
-    params.push(body.query); // This would need to be the actual vector
-
-    // Note: Full Vectorize similarity search requires the embedding vector.
-    // The AI.run above returns the embedding; we'd need to format it properly.
-
-    // For now, return a placeholder response indicating the search is set up
-    return c.json({
-      query: body.query,
-      note: "Vectorize semantic search - embedding generation ready; apply vector filter in code",
-    });
-  },
-);
-
-/** GET /api/papers/:id/notes - List notes for a paper */
-app.get(
-  "/:id/notes",
-  requireAuth,
-  async (c) => {
-    const id = paperId.parse(c.req.param("id"));
-    const orgId = c.get("organizationId")!;
-    const sql = getRawSql(c.env, "read");
-
-    const notes = await sql`
-      SELECT pn.id, pn.paper_id, pn.user_id, pn.content, pn.page_ref, pn.highlight_color,
-             pn.created_at, pn.updated_at
-      FROM paper_notes pn WHERE pn.paper_id = ${id}::UUID AND pn.organization_id = ${orgId}::UUID
-    `;
-
-    return c.json({ notes });
-  },
-);
-
-/** POST /api/papers/:id/notes - Create a note */
-app.post(
-  "/:id/notes",
-  requireAuth,
-  async (c) => {
-    const id = paperId.parse(c.req.param("id"));
-    const orgId = c.get("organizationId")!;
-    const body = paperNoteBody.parse(await c.req.json());
-
-    // Verify paper org-scoped
-    const paper = await getRawSql(c.env, "read")`SELECT id FROM papers WHERE id = ${id}::UUID AND organization_id = ${orgId}::UUID`;
-
-    if (paper.length === 0) {
-      return c.json({ error: "Paper not found" }, 404);
-    }
-
-    const result = await getRawSql(c.env, "write")`
-      INSERT INTO paper_notes (id, paper_id, user_id, content, page_ref, highlight_color, created_at, updated_at)
-      VALUES (gen_random_uuid(), ${id}::UUID, '${c.get(
-        "userId"
-      )}', ${body.content}, ${body.page_ref ?? null}, ${body.highlight_color}, now(), now())
-      RETURNING *
-    `;
-
-    return c.json({ note: result[0] });
-  },
-);
-
-/** GET /api/papers/:id/translation - LLM-generated Portuguese summary */
-app.get(
-  "/:id/translation",
-  requireAuth,
-  async (c) => {
-    const id = paperId.parse(c.req.param("id"));
-    const orgId = c.get("organizationId")!;
-    const sql = getRawSql(c.env, "read");
-
-    // Verify paper exists
-    const paper = await sql`SELECT title, abstract, authors FROM papers WHERE id = ${id}::UUID AND organization_id = ${orgId}::UUID`;
-
-    if (paper.length === 0) {
-      return c.json({ error: "Paper not found" }, 404);
-    }
-
-    // Generate Portuguese summary via Workers AI (glm_5_2)
-    const summaryPrompt = `Resuma o seguinte artigo científico em português do Brasil, focando nos aspectos clínicos relevantes para fisioterapia:
-
-Título: ${paper[0].title}
-Resumo: ${paper[0].abstract}
-Autores: ${paper[0].authors}
-
-Forneça:
-1. Contexto clínico principal
-2. Principais resultados
-3. Implicações para fisioterapia
-4. Palavras-chave`;
-
-    const llmResult = await runAi(
-      c.env,
-      "@cf/meta/llama-3.1-8b-instruct-fast",
-      { messages: [{ role: "user", content: summaryPrompt }] },
-      { cache: false },
-    );
-    const summary = readAiText(llmResult);
-
-    return c.json({
-      title: paper[0].title,
-      abstract: paper[0].abstract,
-      summary,
-      generated_at: new Date().toISOString(),
-    });
-  },
-);
-
-export { app as papersRoutes };
+  return c.json({ data: toNoteRow(result.rows[0]) }, 201);
+});

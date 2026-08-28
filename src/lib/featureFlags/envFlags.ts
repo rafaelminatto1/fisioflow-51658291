@@ -25,6 +25,7 @@ export interface FeatureFlags {
   google_calendar_sync: boolean;
   maintenance_mode: boolean;
   beta_features: boolean;
+  clinical_standardization: boolean;
 }
 
 const getEnv = (key: string) => {
@@ -75,6 +76,7 @@ export function getFeatureFlagsFromEnv(): Partial<FeatureFlags> {
     // System
     maintenance_mode: getEnv("VITE_FEATURE_MAINTENANCE_MODE") === "true",
     beta_features: getEnv("VITE_FEATURE_BETA_FEATURES") === "true",
+    clinical_standardization: getEnv("VITE_FEATURE_CLINICAL_STANDARDIZATION") === "true",
   };
 }
 

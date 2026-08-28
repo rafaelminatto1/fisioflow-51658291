@@ -52,6 +52,11 @@ export interface UseAgendaAppearancePersistenceResult extends UseAgendaAppearanc
   isOffline: boolean;
   lastSyncedAt: Date | null;
   syncError: Error | null;
+  save: () => Promise<void>;
+}
+
+export interface AgendaAppearancePersistenceOptions {
+  autoSave?: boolean;
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -146,6 +151,7 @@ async function putAppearance(state: AgendaAppearanceState): Promise<PutAppearanc
  */
 export function useAgendaAppearancePersistence(
   view: AgendaView = "day",
+  { autoSave = true }: AgendaAppearancePersistenceOptions = {},
 ): UseAgendaAppearancePersistenceResult {
   const queryClient = useQueryClient();
   const baseHook = useAgendaAppearance(view);
@@ -239,7 +245,7 @@ export function useAgendaAppearancePersistence(
         queryClient.setQueryData(AGENDA_APPEARANCE_QUERY_KEY, context.previousState);
 
         // Restore localStorage to previous state so the UI reverts
-        if (context.previousState) {
+        if (autoSave && context.previousState) {
           applyStateViaStorage(context.previousState);
         }
       }
@@ -283,119 +289,136 @@ export function useAgendaAppearancePersistence(
   const setCardSize = useCallback(
     (cardSize: Parameters<UseAgendaAppearanceResult["setCardSize"]>[0]) => {
       baseHook.setCardSize(cardSize);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setHeightScale = useCallback(
     (scale: number) => {
       baseHook.setHeightScale(scale);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setFontScale = useCallback(
     (scale: number) => {
       baseHook.setFontScale(scale);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setOpacity = useCallback(
     (value: number) => {
       baseHook.setOpacity(value);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setTimeFontScale = useCallback(
     (scale: number) => {
       baseHook.setTimeFontScale?.(scale);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setTypeFontScale = useCallback(
     (scale: number) => {
       baseHook.setTypeFontScale?.(scale);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setPaddingScale = useCallback(
     (scale: number) => {
       baseHook.setPaddingScale?.(scale);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setColorTheme = useCallback(
     (theme: any) => {
       baseHook.setColorTheme?.(theme);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setBorderRadius = useCallback(
     (radius: any) => {
       baseHook.setBorderRadius?.(radius);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const setBorderStyle = useCallback(
     (style: any) => {
       baseHook.setBorderStyle?.(style);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
-  const save = useCallback(() => {
-    debouncedSave.flush();
-  }, [debouncedSave]);
+  const setFontWeight = useCallback(
+    (weight: AgendaViewAppearance["fontWeight"]) => {
+      baseHook.setFontWeight(weight);
+      if (autoSave) debouncedSave();
+    },
+    [autoSave, baseHook, debouncedSave],
+  );
+
+  const replaceState = useCallback(
+    (newState: AgendaAppearanceState) => {
+      baseHook.replaceState(newState);
+      if (autoSave) debouncedSave();
+    },
+    [autoSave, baseHook, debouncedSave],
+  );
+
+  const save = useCallback(async () => {
+    debouncedSave.cancel();
+    await mutation.mutateAsync(rawRef.current);
+  }, [debouncedSave, mutation]);
 
   const setAll = useCallback(
     (next: Partial<AgendaViewAppearance>) => {
       baseHook.setAll(next);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const applyToAllViews = useCallback(
     (values: Partial<AgendaViewAppearance>) => {
       baseHook.applyToAllViews(values);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const resetView = useCallback(() => {
     baseHook.resetView();
-    debouncedSave();
-  }, [baseHook, debouncedSave]);
+    if (autoSave) debouncedSave();
+  }, [autoSave, baseHook, debouncedSave]);
 
   const resetAll = useCallback(() => {
     baseHook.resetAll();
-    debouncedSave();
-  }, [baseHook, debouncedSave]);
+    if (autoSave) debouncedSave();
+  }, [autoSave, baseHook, debouncedSave]);
 
   const setDisplay = useCallback(
     (patch: Parameters<UseAgendaAppearanceResult["setDisplay"]>[0]) => {
       baseHook.setDisplay(patch);
-      debouncedSave();
+      if (autoSave) debouncedSave();
     },
-    [baseHook, debouncedSave],
+    [autoSave, baseHook, debouncedSave],
   );
 
   const isSyncing = isQueryLoading || mutation.isPending;
@@ -421,6 +444,8 @@ export function useAgendaAppearancePersistence(
     setColorTheme,
     setBorderRadius,
     setBorderStyle,
+    setFontWeight,
+    replaceState,
     save,
     setAll,
     applyToAllViews,

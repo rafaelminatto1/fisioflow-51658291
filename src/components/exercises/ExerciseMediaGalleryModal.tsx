@@ -61,6 +61,7 @@ export function ExerciseMediaGalleryModal({
   onMediaSelect,
   onMediaDownload,
 }: ExerciseMediaGalleryModalProps) {
+  console.log('[ExerciseMediaGalleryModal] Render called:', { open, initialMediaLength: initialMedia?.length });
   const [containerWidth, setContainerWidth] = useState(800);
   const containerRef = useRef<HTMLDivElement>(null);
   const announcementRef = useRef<HTMLDivElement>(null);
@@ -274,7 +275,12 @@ export function ExerciseMediaGalleryModal({
     }
   };
 
-  if (!open) return null;
+  if (!open) {
+    console.log('[ExerciseMediaGalleryModal] Returning null because open is false');
+    return null;
+  }
+
+  console.log('[ExerciseMediaGalleryModal] Rendering modal with open=true');
 
   return (
     <>

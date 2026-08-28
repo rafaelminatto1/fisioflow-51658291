@@ -13,6 +13,15 @@ const base = {
 };
 
 describe("ScheduleEventContent — conteúdo condicional", () => {
+  it("usa a variável configurável de peso no nome do paciente", () => {
+    render(<ScheduleEventContent {...base} />);
+    // Conferimos a declaração inline, não `toHaveStyle`: este jsdom devolve
+    // `undefined` em getComputedStyle para `font-weight: var(...)`, então a
+    // asserção por estilo computado reprovava um componente correto.
+    const nome = screen.getByText("Ana Júlia") as HTMLElement;
+    expect(nome.style.fontWeight).toBe("var(--agenda-font-weight, 800)");
+  });
+
   it("mostra telefone quando show.phone e phone presentes", () => {
     render(
       <ScheduleEventContent

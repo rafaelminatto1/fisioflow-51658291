@@ -35,7 +35,7 @@ const STATUS_BADGES: Record<string, string> = {
   failed: "Falhou",
 };
 
-function StatusBadge(status: string) {
+function StatusBadge({ status }: { status: string }) {
   const label = STATUS_BADGES[status] ?? status;
   const bg = {
     not_started: "bg-gray-100 text-gray-800",
@@ -48,7 +48,7 @@ function StatusBadge(status: string) {
   return <Badge variant="outline" className={bg}>{label}</Badge>;
 }
 
-function StudyTypeBadge(studyType?: string) {
+function StudyTypeBadge({ studyType }: { studyType?: string }) {
   const map: Record<string, [string, string]> = {
     randomized_controlled: ["RCT", "bg-blue-100 text-blue-800/90"],
     observational: ["Observacional", "bg-purple-100 text-purple-800/90"],
@@ -68,8 +68,6 @@ export function ScientificPaperCard({
   onTranslate,
   onFavorite,
 }: ScientificPaperCardProps) {
-  const status = StatusBadge(paper.embedding_status);
-  const studyType = StudyTypeBadge(paper.study_type);
   const authors = Array.isArray(paper.authors)
     ? paper.authors.slice(0, 3).join(", ") + (paper.authors.length > 3 ? ` +${paper.authors.length - 3} mais` : "")
     : paper.authors ?? "";

@@ -29,6 +29,7 @@ const DEFAULT_GLOBAL: AgendaViewAppearance = {
   colorTheme: "status",
   borderRadius: "lg",
   borderStyle: "left",
+  fontWeight: "extrabold",
 };
 
 const VIEW_DEFAULT_OVERRIDES: Record<AgendaView, Partial<AgendaViewAppearance>> = {
@@ -111,6 +112,16 @@ export function useAgendaAppearance(view: AgendaView) {
       "--agenda-border-width": effectiveForView.borderStyle === "none" ? "0" : effectiveForView.borderStyle === "full" ? "1px" : "0",
       "--agenda-border-left-width": effectiveForView.borderStyle === "left" || effectiveForView.borderStyle === "full" ? "4px" : "0",
       "--agenda-color-theme": effectiveForView.colorTheme ?? "status",
+      "--agenda-font-weight":
+        effectiveForView.fontWeight === "normal"
+          ? "400"
+          : effectiveForView.fontWeight === "medium"
+            ? "500"
+            : effectiveForView.fontWeight === "semibold"
+              ? "600"
+              : effectiveForView.fontWeight === "bold"
+                ? "700"
+                : "800",
     } as React.CSSProperties,
     display,
     setDisplay: (patch: Partial<AgendaDisplayOptions>) =>
@@ -132,6 +143,8 @@ export function useAgendaAppearance(view: AgendaView) {
       save({ ...state, [view]: { ...state[view], borderRadius: val } }),
     setBorderStyle: (val: any) =>
       save({ ...state, [view]: { ...state[view], borderStyle: val } }),
+    setFontWeight: (val: AgendaViewAppearance["fontWeight"]) =>
+      save({ ...state, [view]: { ...state[view], fontWeight: val } }),
     setAll: (patch: any) => save({ ...state, [view]: { ...state[view], ...patch } }),
     applyToAllViews: (patch: any) =>
       save({
@@ -142,6 +155,7 @@ export function useAgendaAppearance(view: AgendaView) {
       }),
     resetView: () => save({ ...state, [view]: {} }),
     resetAll: () => save({ global: DEFAULT_GLOBAL, day: {}, week: {}, month: {} }),
+    replaceState: (newState: AgendaAppearanceState) => save(newState),
     hasOverrideForView: !!state[view] && Object.keys(state[view] || {}).length > 0,
   };
 }

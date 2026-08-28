@@ -1,0 +1,57 @@
+[
+  {
+    "data": [
+      {
+        "id": "849a84b0-1c9d-481a-9e04-bcaed20ca87a",
+        "organization_id": "00000000-0000-0000-0000-000000000001",
+        "pmid": "36983201",
+        "doi": "10.3390/jcm12062197",
+        "title": "Periodontal Disease in Young Adults as a Risk Factor for Subclinical Atherosclerosis: A Clinical, Biochemical and Immunological Study.",
+        "abstract": "Although a strong relationship between periodontal disease (PD) and atherosclerosis was shown in adults, little data are published in younger PD patients. Therefore, this study aimed to investigate and correlate clinical parameters of PD, pro- and immunoregulatory cytokines in gingival crevicular fluid (GCF) and serum, biochemical and hematological parameters associated with atherosclerosis risk, and carotid intima-media thickness (IMT) in our younger study participants (n = 78) (mean age 35.92 &#xb1; 3.36 years) who were divided into two equal groups: subjects with and without PD. PD patients had higher values of IMT, hs-CRP, triglycerides, total cholesterol, and LDL; most proinflammatory and Th1/Th17-associated cytokines in GCF; and IL-8, IL-12, IL-18, and IL-17A in serum compared to subjects without PD. These cytokines in GCF positively correlated with most clinical periodontal parameters. Clinical periodontal parameters, TNF-&#x3b1; and IL-8 in GCF and IL-17A, hs-CRP, and LDL in serum, had more significant predictive roles in developing subclinical atherosclerosis (IMT &#x2265; 0.75 mm) in comparison with other cytokines, fibrinogen, and other lipid status parameters. Hs-CRP correlated better with the proinflammatory cytokines than the parameters of lipid status. Except for serum IL-17A, there was no significant association of clinical and immunological PD parameters with lipid status. Overall, these results suggest that dyslipidemia and PD status seem to be independent risk factors for subclinical atherosclerosis in our younger PD population.",
+        "authors": [
+          "Cicmil S",
+          "Cicmil A",
+          "Pavlic V",
+          "Krunić J",
+          "Sladoje Puhalo D",
+          "Bokonjić D",
+          "Čolić M"
+        ],
+        "journal": "Journal of clinical medicine",
+        "pub_date": "2023 Mar 12",
+        "study_type": null,
+        "url": "https://pubmed.ncbi.nlm.nih.gov/36983201/",
+        "pdf_r2_key": null,
+        "pdf_object_key": null,
+        "embedding_status": "indexed",
+        "created_by": "4a383769-d85b-4613-bace-b1d4530bac03",
+        "created_at": "2026-08-28T13:37:40.458Z",
+        "updated_at": "2026-08-28T13:37:41.958Z"
+      },
+      {
+        "id": "bbf85d0c-da91-405e-accc-730f479f90c0",
+        "organization_id": "00000000-0000-0000-0000-000000000001",
+        "pmid": "42654431",
+        "doi": "10.3390/medicina62081534",
+        "title": "Effectiveness of Movement Representation Techniques in Chronic Non-Specific Spinal Pain: A Systematic Review and Meta-Analysis.",
+        "abstract": "Background and Objectives : Movement representation techniques (MRTs), including motor imagery and mirror therapy, have been investigated in several chronic pain conditions; however, their effectiveness in chronic non-specific spinal pain (CNSP) has not been specifically synthesized using meta-analytic methods. This systematic review and meta-analysis aimed to evaluate the effects of MRTs on pain intensity, disability, and kinesiophobia in adults with CNSP. Materials and Methods : A systematic search was conducted in PubMed, CINAHL, Scopus, Cochrane Library, and PEDro, supplemented by grey literature sources. Randomized and non-randomized controlled trials investigating MRTs as a standalone or adjunct intervention in adults with CNSP were eligible. Methodological quality was assessed using the PEDro scale, risk of bias was evaluated using the RoB 2 tool, and certainty of evidence was evaluated using the GRADE approach. Effect sizes were calculated as Hedges' g using a random-effects model. The review was registered in PROSPERO (CRD42023488671). Results : Nine studies involving 411 participants were included in the systematic review, of which eight randomized trials (337 participants) contributed to the meta-analyses. MRTs showed a large and statistically significant effect on pain intensity (Hedges' g = -1.63; 95% CI: -2.56 to -0.70; p = 0.001) and a moderate statistically significant effect on disability (Hedges' g = -0.64; 95% CI: -1.03 to -0.26; p = 0.001). The effect on kinesiophobia was large but not statistically significant (Hedges' g = -1.55; 95% CI: -3.25 to 0.16; p = 0.075). In analyses restricted to motor imagery, significant effects were observed for pain intensity (Hedges' g = -1.87; 95% CI: -2.95 to -0.79) and disability (Hedges' g = -0.75; 95% CI: -1.15 to -0.35), consistent in direction with the primary analyses. Heterogeneity was substantial for pain intensity and kinesiophobia; all pooled trials were judged to be at high risk of bias or to raise some concerns, and the certainty of evidence was very low for all three outcomes. Conclusions : Very low-certainty evidence suggests that MRTs may reduce pain intensity and improve disability in adults with CNSP. Given the high risk of bias and substantial heterogeneity, these estimates are exploratory and do not support firm clinical recommendations. Further well-designed randomized controlled trials with standardized MRT protocols and long-term follow-up are needed.",
+        "authors": [
+          "Alaca N",
+          "Acar AÖ",
+          "Öztürk S",
+          "Arslan DÇ"
+        ],
+        "journal": "Medicina (Kaunas, Lithuania)",
+        "pub_date": "2026 Aug 9",
+        "study_type": null,
+        "url": "https://pubmed.ncbi.nlm.nih.gov/42654431/",
+        "pdf_r2_key": "papers/00000000-0000-0000-0000-000000000001/bbf85d0c-da91-405e-accc-730f479f90c0/test.pdf",
+        "pdf_object_key": "papers/00000000-0000-0000-0000-000000000001/bbf85d0c-da91-405e-accc-730f479f90c0/test.pdf",
+        "embedding_status": "indexed",
+        "created_by": "4a383769-d85b-4613-bace-b1d4530bac03",
+        "created_at": "2026-08-28T07:31:39.781Z",
+        "updated_at": "2026-08-28T07:55:50.943Z"
+      }
+    ]
+  }
+]

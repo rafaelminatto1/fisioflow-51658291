@@ -1,5 +1,5 @@
 export const getWorkersApiUrl = (): string => {
-  const fallbackUrl = "https://fisioflow-api.rafalegollas.workers.dev/".replace(/\/$/, "");
+  const fallbackUrl = "https://api-pro.moocafisio.com.br/".replace(/\/$/, "");
 
   if (typeof window !== "undefined") {
     const hostname = window.location.hostname;

@@ -353,3 +353,76 @@
   visibility: hidden !important;
 }
 
+
+/* ================================================================
+ * 17. Modo compacto — cards espremidos (vários no mesmo horário
+ *     e/ou blocos curtos de horário quebrado, ex.: 18:30–19:00)
+ *
+ * Quando a coluna é dividida entre 3+ agendamentos, sobram ~60–90px
+ * de largura por card. Nessa faixa a faixa lateral colorida e o padding
+ * padrão consomem quase metade do espaço útil do nome do paciente.
+ * As container queries abaixo removem a faixa, encolhem as margens e
+ * cortam a linha de meta assim que o card fica pequeno demais.
+ * ================================================================ */
+.fc .fc-timegrid-event .fc-event-main {
+  container-type: size;
+  container-name: fc-card;
+}
+
+/* Estreito: sem faixa lateral, margens mínimas, nome em 2 linhas */
+@container fc-card (max-width: 118px) {
+  .fc-event-main > div {
+    border-left-width: 0 !important;
+    padding: 2px 3px 2px 4px !important;
+    border-radius: 6px !important;
+  }
+
+  .fc-event-patient-name {
+    -webkit-line-clamp: 2 !important;
+    letter-spacing: -0.01em !important;
+  }
+
+  /* Pendências e nome deixam de disputar a mesma linha com folga */
+  .fc-event-main > div > div:first-child {
+    gap: 2px !important;
+  }
+}
+
+/* Muito estreito: some com duração/tipo, mantém só nome + status */
+@container fc-card (max-width: 84px) {
+  .fc-event-main > div {
+    padding: 1px 2px 1px 3px !important;
+  }
+
+  .fc-event-meta-extra {
+    display: none !important;
+  }
+
+  .fc-event-pendencies {
+    padding: 0 1px !important;
+  }
+}
+
+/* Baixo (blocos de 30min ou menos): linha de meta sai, nome ocupa tudo */
+@container fc-card (max-height: 40px) {
+  .fc-event-main > div {
+    justify-content: center !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .fc-event-main .mt-auto {
+    display: none !important;
+  }
+
+  .fc-event-patient-name {
+    -webkit-line-clamp: 2 !important;
+  }
+}
+
+/* Muito baixo: uma linha só */
+@container fc-card (max-height: 24px) {
+  .fc-event-patient-name {
+    -webkit-line-clamp: 1 !important;
+  }
+}

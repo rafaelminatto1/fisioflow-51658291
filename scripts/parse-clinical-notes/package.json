@@ -1,0 +1,30 @@
+{
+  "name": "parse-clinical-notes",
+  "version": "1.0.0",
+  "description": "Parser determinístico para extrair procedures e exercises de observações clínicas FisioFlow",
+  "main": "dist/cli.js",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/cli.ts",
+    "dry-run": "tsx src/cli.ts dry-run",
+    "test": "vitest run --config vitest.config.ts",
+    "report": "tsx src/cli.ts report",
+    "batch": "tsx src/cli.ts batch --size 500",
+    "migrate": "tsx src/cli.ts migrate"
+  },
+  "dependencies": {
+    "chalk": "^5.4.0",
+    "cli-table3": "^0.6.3",
+    "commander": "^12.0.0",
+    "fast-csv": "^5.2.5",
+    "pg": "^8.11.3",
+    "yaml": "^2.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "@types/pg": "^8.10.9",
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.4.0"
+  }
+}

@@ -15,9 +15,6 @@ startup_timeout_sec = 30
 [mcp_servers.github]
 url = "https://server.smithery.ai/github/mcp"
 
-[mcp_servers.consensus]
-enabled = false
-
 [mcp_servers.cloudflare-api]
 enabled = true
 type = "http"

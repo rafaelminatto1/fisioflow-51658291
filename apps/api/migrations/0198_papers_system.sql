@@ -10,13 +10,13 @@ CREATE TABLE IF NOT EXISTS papers (
   abstract TEXT,
   authors JSONB NOT NULL DEFAULT '[]'::jsonb,
   journal TEXT,
-  pub_date TIMESTAMPTZ,
+  pub_date TEXT,
   study_type TEXT CHECK (study_type IN ('randomized_controlled','observational','case_series','review','meta_analysis','other')),
   url TEXT,
   pdf_r2_key TEXT,
   pdf_object_key TEXT,
-  embedding_status TEXT NOT NULL DEFAULT 'not_started'
-    CHECK (embedding_status IN ('not_started','queued','processing','indexed','failed')),
+  embedding_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (embedding_status IN ('pending','processing','indexed','failed')),
   embedding_error TEXT,
   created_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -31,6 +31,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_papers_doi ON papers (doi) WHERE doi IS NOT
 CREATE TABLE IF NOT EXISTS paper_notes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   paper_id UUID NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL,
   content TEXT NOT NULL,
   page_ref TEXT,

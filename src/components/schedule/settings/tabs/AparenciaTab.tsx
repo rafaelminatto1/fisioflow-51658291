@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SlidersHorizontal, RotateCcw, Globe, Check, Calendar, Layout, Maximize2, Minimize2, Palette, Settings2, MonitorSmartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useAgendaAppearancePersistence } from "@/hooks/useAgendaAppearancePersistence";
 import { useRegisterTabHandle } from "../useRegisterTabHandle";
 import type { TabComponentProps } from "../types";
-import type { AgendaView } from "@/types/agenda";
+import type { AgendaFontWeight, AgendaView } from "@/types/agenda";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 type CardSize = "extra_small" | "small" | "medium" | "large";
@@ -104,6 +104,7 @@ function ViewControls({
   onTheme,
   onBorderRadius,
   onBorderStyle,
+  onFontWeight,
   onApplyToAll,
   onResetView,
 }: {
@@ -116,10 +117,13 @@ function ViewControls({
   onTheme: (val: string) => void;
   onBorderRadius: (val: string) => void;
   onBorderStyle: (val: string) => void;
+  onFontWeight: (val: AgendaFontWeight) => void;
   onApplyToAll: () => void;
   onResetView: () => void;
 }) {
-  const { appearance, hasOverrideForView } = useAgendaAppearancePersistence(view);
+  const { appearance, hasOverrideForView } = useAgendaAppearancePersistence(view, {
+    autoSave: false,
+  });
   const cardSize = (appearance.cardSize ?? "medium") as CardSize;
   const heightScale = appearance.heightScale ?? 5;
   const fontScale = appearance.fontScale ?? 5;
@@ -128,6 +132,7 @@ function ViewControls({
   const colorTheme = appearance.colorTheme ?? "status";
   const borderRadius = appearance.borderRadius ?? "lg";
   const borderStyle = appearance.borderStyle ?? "left";
+  const fontWeight = appearance.fontWeight ?? "extrabold";
 
   return (
     <div className="space-y-6">
@@ -254,6 +259,23 @@ function ViewControls({
                 </div>
               }
             />
+            <SimpleFieldRow
+              label="Peso da Fonte"
+              control={
+                <select
+                  aria-label="Peso da Fonte"
+                  value={fontWeight}
+                  onChange={(e) => onFontWeight(e.target.value as AgendaFontWeight)}
+                  className="w-32 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <option value="normal">Normal</option>
+                  <option value="medium">Média</option>
+                  <option value="semibold">Semibold</option>
+                  <option value="bold">Negrito</option>
+                  <option value="extrabold">Extra Negrito</option>
+                </select>
+              }
+            />
           </div>
           <div className="space-y-3">
             <SimpleFieldRow
@@ -320,27 +342,33 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
     return localStorage.getItem(AUTO_ADJUST_KEY) !== "false";
   });
 
-  const {
-    appearance: weekAppearance,
-    applyToAllViews,
-    resetAll,
-    isSyncing,
-    lastSyncedAt,
-    display,
-    setDisplay,
-  } = useAgendaAppearancePersistence("week");
+  const activeHook = useAgendaAppearancePersistence(activeView, { autoSave: false });
+  const [baseline, setBaseline] = useState<string | null>(null);
 
-  const activeHook = useAgendaAppearancePersistence(activeView);
+  useEffect(() => {
+    if (!activeHook.isSyncing && baseline === null) {
+      setBaseline(JSON.stringify(activeHook.raw));
+    }
+  }, [activeHook.isSyncing, activeHook.raw, baseline]);
+
+  const isDirty = baseline !== null && JSON.stringify(activeHook.raw) !== baseline;
 
   useRegisterTabHandle(registerHandle, {
-    isDirty: false,
-    isSaving: isSyncing,
-    lastSavedAt: lastSyncedAt,
-    save: () => {},
-    discard: () => {},
+    isDirty,
+    isSaving: activeHook.isSyncing,
+    lastSavedAt: activeHook.lastSyncedAt,
+    save: async () => {
+      await activeHook.save();
+      setBaseline(JSON.stringify(activeHook.raw));
+    },
+    discard: () => {
+      if (baseline === null) return;
+      activeHook.replaceState(JSON.parse(baseline));
+    },
   });
 
-  const heightScale = weekAppearance.heightScale ?? 5;
+  const { applyToAllViews, resetAll, display, setDisplay } = activeHook;
+  const heightScale = activeHook.appearance.heightScale ?? 5;
 
   const handleAutoAdjust = (checked: boolean) => {
     setAutoAdjust(checked);
@@ -381,6 +409,7 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
       colorTheme: curr.colorTheme,
       borderRadius: curr.borderRadius,
       borderStyle: curr.borderStyle,
+      fontWeight: curr.fontWeight,
     });
   };
 
@@ -398,7 +427,7 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
       description="Personalize o visual, a densidade e o comportamento dos cards na sua agenda."
       action={
         <div className="flex items-center gap-4">
-          <SaveIndicator isSaving={isSyncing} lastSavedAt={lastSyncedAt} />
+          <SaveIndicator isSaving={activeHook.isSyncing} lastSavedAt={activeHook.lastSyncedAt} />
           <Button variant="outline" size="sm" onClick={handleReset} className="text-xs">
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Restaurar Padrões
@@ -495,6 +524,7 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
                 onTheme={(v) => activeHook.setColorTheme(v)}
                 onBorderRadius={(v) => activeHook.setBorderRadius(v)}
                 onBorderStyle={(v) => activeHook.setBorderStyle(v)}
+                onFontWeight={activeHook.setFontWeight}
                 onApplyToAll={handleApplyToAll}
                 onResetView={() => activeHook.resetView()}
               />
@@ -595,9 +625,19 @@ export function AparenciaTab({ registerHandle }: TabComponentProps) {
                       borderLeftWidth: activeBorderStyle === "left" || activeBorderStyle === "full" ? "4px" : "0",
                       borderLeftColor: activeBorderStyle === "left" ? "rgb(59 130 246)" : undefined,
                       borderRadius: activeBorderRadius === "none" ? "0" : activeBorderRadius === "sm" ? "2px" : activeBorderRadius === "lg" ? "8px" : activeBorderRadius === "full" ? "9999px" : "4px",
+                      fontWeight:
+                        activeHook.appearance.fontWeight === "normal"
+                          ? 400
+                          : activeHook.appearance.fontWeight === "medium"
+                            ? 500
+                            : activeHook.appearance.fontWeight === "semibold"
+                              ? 600
+                              : activeHook.appearance.fontWeight === "bold"
+                                ? 700
+                                : 800,
                     }}
                   >
-                    <span className="truncate font-bold tracking-tight z-10">{c.name}</span>
+                    <span className="z-10 truncate tracking-tight">{c.name}</span>
                     <div className="flex items-center gap-1.5 opacity-80 z-10 mt-0.5" style={{ fontSize: preview.fontSize - 1 }}>
                       <span className="font-medium">{c.time}</span>
                       {display.showType && <span className="opacity-70 truncate">• Retorno</span>}

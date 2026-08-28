@@ -5,6 +5,19 @@ import { useAgendaAppearance } from "@/hooks/useAgendaAppearance";
 beforeEach(() => localStorage.clear());
 
 describe("useAgendaAppearance — display", () => {
+  it("usa Extra Negrito como fallback e expõe a variável CSS", () => {
+    const { result } = renderHook(() => useAgendaAppearance("week"));
+    expect(result.current.appearance.fontWeight).toBe("extrabold");
+    expect(result.current.cssVariables).toHaveProperty("--agenda-font-weight", "800");
+  });
+
+  it("persiste o peso por visão", () => {
+    const { result } = renderHook(() => useAgendaAppearance("week"));
+    act(() => result.current.setFontWeight("semibold"));
+    expect(result.current.appearance.fontWeight).toBe("semibold");
+    expect(result.current.cssVariables).toHaveProperty("--agenda-font-weight", "600");
+  });
+
   it("usa DEFAULT_DISPLAY quando não há nada salvo", () => {
     const { result } = renderHook(() => useAgendaAppearance("week"));
     expect(result.current.display).toEqual({

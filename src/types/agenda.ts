@@ -155,6 +155,7 @@ export type CardSize = "extra_small" | "small" | "medium" | "large";
 export type AgendaColorTheme = "status" | "pastel" | "vibrant" | "monochrome";
 export type AgendaBorderRadius = "none" | "sm" | "md" | "lg" | "full";
 export type AgendaBorderStyle = "none" | "left" | "full";
+export type AgendaFontWeight = "normal" | "medium" | "semibold" | "bold" | "extrabold";
 
 // Card size configuration
 export interface CardSizeConfig {
@@ -198,6 +199,7 @@ export interface AgendaViewAppearance {
   colorTheme?: AgendaColorTheme;
   borderRadius?: AgendaBorderRadius;
   borderStyle?: AgendaBorderStyle;
+  fontWeight?: AgendaFontWeight;
 }
 
 export interface AgendaDisplayOptions {

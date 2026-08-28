@@ -299,9 +299,13 @@ export function ExerciseViewModal({
                         mediaList.length === 1 && "opacity-60 cursor-not-allowed"
                       )}
                       onClick={() => {
+                        console.log('[ExerciseViewModal] Gallery button clicked');
                         const idx = mediaList.findIndex((m) => m.id === activeMediaId);
+                        console.log('[ExerciseViewModal] Found index:', idx);
                         setGalleryInitialIndex(idx >= 0 ? idx : 0);
+                        console.log('[ExerciseViewModal] Setting galleryInitialIndex');
                         setIsGalleryModalOpen(true);
+                        console.log('[ExerciseViewModal] Setting isGalleryModalOpen to true');
                       }}
                       disabled={mediaList.length === 1}
                       title={

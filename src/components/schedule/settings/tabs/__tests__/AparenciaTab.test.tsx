@@ -20,15 +20,26 @@ describe("AparenciaTab — ajustes finos", () => {
   it("expande 'Ajustes finos' e mostra os sliders de Fonte/Espaçamento/Opacidade", () => {
     renderTab();
     fireEvent.click(screen.getByText(/Ajustes finos/i));
-    expect(screen.getByLabelText(/Fonte/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Fonte", { exact: true })).toBeInTheDocument();
     expect(screen.getByLabelText(/Espaçamento/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Opacidade/i)).toBeInTheDocument();
+  });
+
+  it("permite escolher o peso da fonte e atualiza o rascunho local", () => {
+    renderTab();
+    fireEvent.change(screen.getByLabelText("Peso da Fonte"), {
+      target: { value: "semibold" },
+    });
+    const saved = JSON.parse(localStorage.getItem("agenda_appearance_v2")!);
+    expect(saved.week.fontWeight).toBe("semibold");
   });
 
   it("mover o slider de Fonte persiste fontScale na visão ativa", () => {
     renderTab();
     fireEvent.click(screen.getByText(/Ajustes finos/i));
-    fireEvent.change(screen.getByLabelText(/Fonte/i), { target: { value: "8" } });
+    fireEvent.change(screen.getByLabelText("Fonte", { exact: true }), {
+      target: { value: "8" },
+    });
     const saved = JSON.parse(localStorage.getItem("agenda_appearance_v2")!);
     expect(saved.week.fontScale).toBe(8);
   });

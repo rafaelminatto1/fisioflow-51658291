@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from "react";
+import React, { useMemo, useState, useRef, useEffect } from "react";
 import {
   ArrowLeft,
   Bot,
@@ -14,60 +14,164 @@ import {
   HelpCircle,
   Copy,
   Grid3X3,
+  Languages,
+  Loader2,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { KnowledgeArtifact } from "@/features/wiki/types/knowledge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import type { KnowledgeArtifact, StudyModePaper } from "@/features/wiki/types/knowledge";
 import { aiService } from "@/features/wiki/services/aiService";
 import { toast } from "sonner";
-import { ScientificPaperCard } from "@/features/wiki/components/ScientificPaperCard";
-import type { StudyModePaper } from "@/features/wiki/types/knowledge";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { papersService } from "@/services/papers";
+import type { PaperRow, TranslationResponse } from "@/api/v2/papers";
+import { ScientificPaperCard } from "@/features/wiki/components/ScientificPaperCard";
 
 interface StudyModeProps {
   artifact?: KnowledgeArtifact | null;
-  papers?: StudyModePaper[];
   onClose?: () => void;
   mode?: "detail" | "gallery";
+  paper?: StudyModePaper | null;
 }
 
-function StudyModeGallery() {
-  const { data: papers = [] } = useQuery({
+function StudyModeGallery({ onSelectPaper }: { onSelectPaper: (paper: PaperRow) => void }) {
+  const { data: papersData } = useQuery({
     queryKey: ["papers-gallery", "workspace"],
     queryFn: () => papersService.list({ status: "indexed", limit: 50 }),
   });
 
-  const [selectedPaper, setSelectedPaper] = useState<StudyModePaper | null>(null);
+  const papers: PaperRow[] = papersData?.data ?? [];
+  const queryClient = useQueryClient();
+  const [importOpen, setImportOpen] = useState(false);
+  const [importValue, setImportValue] = useState("");
+  const [importType, setImportType] = useState<"doi" | "pmid">("doi");
+  const [importing, setImporting] = useState(false);
 
-  if (selectedPaper) {
-    return <StudyModeDetail paper={selectedPaper} onClose={() => setSelectedPaper(null)} />;
-  }
-
-  if (!papers.length) {
-    return (
-      <div className="flex h-[600px] items-center justify-center text-center">
-        <div>
-          <Grid3X3 className="mx-auto h-10 w-10 text-muted-foreground/40 mb-3" />
-          <h3 className="font-semibold">Nenhum artigo científico na biblioteca</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Publique artigos usando a API /api/papers/import ou clique em "Upload PDF".
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const handleImport = async () => {
+    const value = importValue.trim();
+    if (!value) return;
+    setImporting(true);
+    try {
+      const res = await papersService.importPaper(
+        importType === "doi" ? { doi: value } : { pmid: value },
+      );
+      const id = res.data.id;
+      await papersService.generateEmbeddings(id);
+      await queryClient.invalidateQueries({ queryKey: ["papers-gallery", "workspace"] });
+      setImportOpen(false);
+      setImportValue("");
+      toast.success("Artigo importado e indexado com sucesso!");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao importar artigo.";
+      toast.error(message);
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
-      {papers.map((paper) => (
-        <ScientificPaperCard
-          key={paper.id}
-          paper={paper}
-          onClick={() => setSelectedPaper(paper)}
-        />
-      ))}
+    <div className="p-4 md:p-6">
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-bold">Artigos Científicos</h2>
+          <p className="text-sm text-muted-foreground">
+            Biblioteca de artigos publicados e indexados
+          </p>
+        </div>
+        <Button variant="default" className="gap-2" onClick={() => setImportOpen(true)}>
+          <Plus className="h-4 w-4" />
+          Importar DOI/PMID
+        </Button>
+      </div>
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Importar artigo científico</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={importType === "doi" ? "default" : "outline"}
+                onClick={() => setImportType("doi")}
+              >
+                DOI
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={importType === "pmid" ? "default" : "outline"}
+                onClick={() => setImportType("pmid")}
+              >
+                PMID
+              </Button>
+            </div>
+            <Input
+              placeholder={importType === "doi" ? "ex: 10.3390/medicina62081534" : "ex: 42654431"}
+              value={importValue}
+              onChange={(e) => setImportValue(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleImport()}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              O artigo será buscado, salvo e indexado para busca semântica.
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild>
+              <Button variant="outline" size="sm">Cancelar</Button>
+            </DialogClose>
+            <Button size="sm" onClick={handleImport} disabled={importing || !importValue.trim()}>
+              {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {importing ? "Importando..." : "Importar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {papers.length === 0 ? (
+        <div className="flex h-60 items-center justify-center text-center text-muted-foreground">
+          <div>
+            <Grid3X3 className="mx-auto h-8 w-8 opacity-30 mb-2" />
+            <p>Nenhum artigo na biblioteca</p>
+            <p className="text-xs mt-1">Importe artigos usando o botão acima.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {papers.map((paper) => (
+            <ScientificPaperCard
+              key={paper.id}
+              paper={{
+                id: paper.id,
+                title: paper.title,
+                abstract: paper.abstract,
+                authors: paper.authors,
+                journal: paper.journal,
+                pub_date: paper.pub_date,
+                study_type: paper.study_type,
+                pmid: paper.pmid,
+                doi: paper.doi,
+                pdf_r2_key: paper.pdf_r2_key,
+                embedding_status: paper.embedding_status,
+                url: paper.url,
+              }}
+              onView={() => onSelectPaper(paper)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -87,6 +191,80 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
   const [scale, setScale] = useState(1.2);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
+  const [noteContent, setNoteContent] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [translation, setTranslation] = useState<TranslationResponse | null>(null);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [translating, setTranslating] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setNoteContent("");
+    papersService
+      .listNotes(paper.id)
+      .then((res) => {
+        if (!cancelled && res.data.length > 0) setNoteContent(res.data[0].content);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [paper.id]);
+
+  const handleSaveNote = async () => {
+    if (!noteContent.trim()) return;
+    setSavingNote(true);
+    try {
+      await papersService.addNote(paper.id, { content: noteContent });
+      toast.success("Nota salva com sucesso!");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao salvar nota.";
+      toast.error(message);
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleTranslate = async () => {
+    setTranslating(true);
+    try {
+      const res = await papersService.getTranslation(paper.id);
+      setTranslation(res.data);
+      setShowTranslation(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao traduzir.";
+      toast.error(message);
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  const artifactHostname = useMemo(() => {
+    if (!paper.url) return "";
+    try {
+      return new URL(paper.url).hostname;
+    } catch {
+      return "";
+    }
+  }, [paper]);
+
+  const isBlockedDomain = useMemo(() => {
+    if (!artifactHostname) return false;
+    const blockedDomains = [
+      "pubmed.ncbi.nlm.nih.gov",
+      "bjsm.bmj.com",
+      "bmj.com",
+      "apta.org",
+      "doi.org",
+      "nature.com",
+      "sciencedirect.com",
+      "nejm.org",
+      "thelancet.com",
+      "jamanetwork.com",
+      "cochranelibrary.com",
+    ];
+    return blockedDomains.some((domain) => artifactHostname.includes(domain));
+  }, [artifactHostname]);
 
   const isLikelyPdf = useMemo(() => {
     if (!paper.url) return false;
@@ -96,11 +274,13 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
 
   const browserPdfUrl = useMemo(() => {
     if (!paper.url) return "";
+    if (isBlockedDomain && !isLikelyPdf) return paper.url;
+
     const hash = `page=${pageNumber}&zoom=${Math.round(scale * 100)}`;
     const baseUrl = typeof paper.url === "string" ? paper.url.split("#")[0] : "";
     if (!baseUrl) return "";
     return `${baseUrl}#${hash}`;
-  }, [paper, pageNumber, scale]);
+  }, [paper, pageNumber, scale, isBlockedDomain, isLikelyPdf]);
 
   const handleSendMessage = async (textOverride?: string) => {
     const userMsg = textOverride || query;
@@ -116,7 +296,7 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
       setMessages((prev) => [...prev, { role: "assistant", content: response.answer }]);
     } catch {
       setTimeout(() => {
-        const response = "**Resposta:**\nO backend de IA não está acessível no momento.";
+        const response = "O backend de IA não está acessível no momento.";
         setMessages((prev) => [...prev, { role: "assistant", content: response }]);
       }, 1000);
     } finally {
@@ -127,8 +307,7 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
   const handleMagicAction = (type: "faq" | "flashcards" | "viva") => {
     const prompts = {
       faq: "Gere uma lista de 5 Perguntas Frequentes (FAQ) com respostas baseadas exclusivamente neste documento.",
-      flashcards:
-        "Crie 5 flashcards de estudo (frente e verso) cobrindo os conceitos mais importantes deste artigo.",
+      flashcards: "Crie 5 flashcards de estudo (frente e verso) cobrindo os conceitos mais importantes deste artigo.",
       viva: "Atue como um examinador clínico sênior. Faça-me 3 perguntas desafiadoras sobre este documento para testar meu conhecimento prático.",
     };
     handleSendMessage(prompts[type]);
@@ -161,7 +340,8 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
               {paper.title}
             </h1>
             <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-2 uppercase tracking-widest">
-              {paper.studyType || "Artigo"} • {paper.year} • {paper.journal || "Journal N/A"}
+              {paper.studyType || "Artigo"} • {paper.year} •{" "}
+              {paper.journal || "Journal N/A"}
             </span>
           </div>
         </div>
@@ -169,6 +349,20 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
           <Button variant="outline" size="sm" className="hidden md:flex gap-2" onClick={handleFocusNotes}>
             <Highlighter className="h-4 w-4 text-orange-500" />
             Anotar
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="hidden md:flex gap-2"
+            onClick={handleTranslate}
+            disabled={translating}
+          >
+            {translating ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Languages className="h-4 w-4" />
+            )}
+            Traduzir
           </Button>
           <Button
             variant="default"
@@ -233,12 +427,7 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
               </>
             )}
             {paper.url && (
-              <Button
-                variant="outline"
-                size="sm"
-                asChild
-                className="h-7 px-3 text-[11px] font-bold uppercase tracking-tight"
-              >
+              <Button variant="outline" size="sm" asChild className="h-7 px-3 text-[11px] font-bold uppercase tracking-tight">
                 <a href={paper.url} target="_blank" rel="noreferrer">
                   <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                   {isLikelyPdf ? "Abrir PDF" : "Fonte Externa"}
@@ -271,6 +460,7 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
         <div className="w-full md:w-[400px] lg:w-[450px] flex flex-col bg-background border-l shadow-2xl z-10 shrink-0">
           <div className="flex border-b bg-muted">
             <button
+              type="button"
               onClick={() => setActiveTab("chat")}
               className={`flex-1 py-4 text-xs font-bold uppercase tracking-widest border-b-2 transition-all ${
                 activeTab === "chat"
@@ -284,6 +474,7 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
               </div>
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab("notes")}
               className={`flex-1 py-4 text-xs font-bold uppercase tracking-widest border-b-2 transition-all ${
                 activeTab === "notes"
@@ -330,11 +521,13 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
 
                 <ScrollArea className="flex-1 p-4 bg-muted">
                   <div className="space-y-6">
-                    {messages.map((msg, idx) => (
+                    {messages.map((msg) => (
                       <div
-                        key={idx}
+                        key={`${msg.role}-${msg.content.slice(0, 30)}`}
                         className={`flex ${
-                          msg.role === "user" ? "justify-end" : "justify-start animate-in slide-in-from-left-2 duration-300"
+                          msg.role === "user"
+                            ? "justify-end"
+                            : "justify-start animate-in slide-in-from-left-2 duration-300"
                         }`}
                       >
                         <div
@@ -355,7 +548,9 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
                                 {msg.role === "assistant" ? "FisioBrain IA" : "Você"}
                               </span>
                             </div>
-                            <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                            <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                              {msg.content}
+                            </p>
                             {msg.role === "assistant" && (
                               <div className="flex justify-end mt-2 pt-2 border-t border-slate-100">
                                 <Button
@@ -421,12 +616,16 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
                     variant="ghost"
                     size="sm"
                     className="h-7 text-[10px] font-bold uppercase tracking-tight"
+                    onClick={handleSaveNote}
+                    disabled={savingNote}
                   >
-                    Salvar
+                    {savingNote ? <Loader2 className="h-3 w-3 animate-spin" /> : "Salvar"}
                   </Button>
                 </div>
                 <textarea
                   ref={notesRef}
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
                   className="flex-1 w-full resize-none bg-transparent border-none focus:ring-0 text-sm p-6 placeholder:text-slate-300 leading-loose"
                   placeholder="Comece a digitar suas anotações, insights clínicos e reflexões sobre este artigo..."
                 />
@@ -439,50 +638,78 @@ function StudyModeDetail({ paper, onClose }: { paper: StudyModePaper; onClose: (
             )}
           </div>
         </div>
+        <Dialog open={showTranslation} onOpenChange={setShowTranslation}>
+          <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Tradução do Abstract (PT-BR)</DialogTitle>
+            </DialogHeader>
+            {translation && (
+              <div className="space-y-4 text-sm">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1">
+                    Original (EN)
+                  </p>
+                  <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">
+                    {translation.abstract_original}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-blue-600 mb-1">
+                    Tradução (PT-BR)
+                  </p>
+                  <p className="text-slate-800 leading-relaxed whitespace-pre-wrap">
+                    {translation.translation}
+                  </p>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
 }
 
-export function StudyMode({ artifact, onClose, mode = "detail" }: StudyModeProps) {
-  const [selectedPaper, setSelectedPaper] = useState<StudyModePaper | null>(null);
+export function StudyMode({ artifact, onClose, mode = "detail", paper }: StudyModeProps) {
+  const [selectedPaper, setSelectedPaper] = useState<PaperRow | null>(null);
 
-  useEffect(() => {
-    if (artifact && !selectedPaper) {
-      setSelectedPaper({
-        id: artifact.id,
-        title: artifact.title,
-        authors: artifact.authors || [],
-        journal: artifact.metadata?.journal,
-        year: artifact.metadata?.year,
-        studyType: artifact.studyType,
-        url: artifact.url,
-        pmid: artifact.pmid,
-        doi: artifact.doi,
-      });
-    }
-  }, [artifact, selectedPaper]);
+  const artifactToStudyModePaper = (artifact: KnowledgeArtifact): StudyModePaper => ({
+    id: artifact.id,
+    title: artifact.title,
+    authors: artifact.metadata?.authors?.map((a) => a.name) ?? [],
+    journal: artifact.metadata?.journal,
+    year: artifact.metadata?.year,
+    studyType: artifact.type,
+    url: artifact.url,
+    doi: artifact.metadata?.doi,
+  });
 
   if (mode === "gallery") {
     if (selectedPaper) {
-      return <StudyModeDetail paper={selectedPaper} onClose={() => setSelectedPaper(null)} />;
+      const converted: StudyModePaper = {
+        id: selectedPaper.id,
+        title: selectedPaper.title,
+        authors: selectedPaper.authors ?? undefined,
+        journal: selectedPaper.journal ?? undefined,
+        year: selectedPaper.pub_date ? new Date(selectedPaper.pub_date).getFullYear() : undefined,
+        studyType: selectedPaper.study_type ?? undefined,
+        url: selectedPaper.url ?? undefined,
+        pmid: selectedPaper.pmid ?? undefined,
+        doi: selectedPaper.doi ?? undefined,
+        embeddingStatus: selectedPaper.embedding_status,
+        pdfUrl: selectedPaper.pdf_r2_key ? `/api/papers/${selectedPaper.id}/pdf` : undefined,
+      };
+      return <StudyModeDetail paper={converted} onClose={() => setSelectedPaper(null)} />;
     }
-    return <StudyModeGallery />;
+    return <StudyModeGallery onSelectPaper={setSelectedPaper} />;
+  }
+
+  if (paper) {
+    return <StudyModeDetail paper={paper} onClose={onClose || (() => {})} />;
   }
 
   if (artifact) {
-    const convertedPaper: StudyModePaper = {
-      id: artifact.id,
-      title: artifact.title,
-      authors: artifact.authors || [],
-      journal: artifact.metadata?.journal,
-      year: artifact.metadata?.year,
-      studyType: artifact.studyType,
-      url: artifact.url,
-      pmid: artifact.pmid,
-      doi: artifact.doi,
-    };
-    return <StudyModeDetail paper={convertedPaper} onClose={onClose || (() => {})} />;
+    return <StudyModeDetail paper={artifactToStudyModePaper(artifact)} onClose={onClose || (() => {})} />;
   }
 
   return null;

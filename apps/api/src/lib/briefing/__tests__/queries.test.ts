@@ -18,6 +18,6 @@ describe("gatherBriefingData", () => {
     expect(raw.inactivePatients).toBe(7);
     // all queries scoped to org — o org e sempre $1; consultas podem ter outros
     // parametros depois dele (a de inativos passa os status de acompanhamento).
-    for (const call of sql.mock.calls) expect(call[1][0]).toBe("org-1");
+    for (const call of sql.mock.calls) expect(call[1]?.[0]).toBe("org-1");
   });
 });

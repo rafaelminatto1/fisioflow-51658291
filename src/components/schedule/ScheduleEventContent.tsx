@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, CheckCircle, Clock, FileWarning, TrendingDown, XCircle, UserCheck } from "lucide-react";
+import { AlertTriangle, FileWarning, TrendingDown } from "lucide-react";
 import type { PendencyFlag } from "@/hooks/clinical/useAppointmentPendencies";
 
 export interface ScheduleEventColors {
@@ -94,6 +94,8 @@ export function ScheduleEventContent({
   }
 
   const startTime = timeText ? timeText.split(/[-–]/)[0].trim() : "";
+  // Só o horário de início: o fim é dedutível pela altura do card e ocupava
+  // metade da linha de meta nos cards estreitos.
   const baseLabel = isTask ? "Tarefa" : isGroup ? "Grupo" : startTime || "Consulta";
   const metaLabel = isGroup ? `${baseLabel} · ${groupCount}` : baseLabel;
 
@@ -123,11 +125,14 @@ export function ScheduleEventContent({
         borderLeftWidth: "var(--agenda-border-left-width, 4px)",
       } as React.CSSProperties}
     >
-      {/* Linha 1: nome dominante */}
+      {/* Linha 1: nome dominante (o horário fica só na linha de meta) */}
       <div className="flex items-start justify-between gap-1.5">
         <p
-          className="fc-event-patient-name min-w-0 font-extrabold leading-tight text-slate-900 dark:text-white"
-          style={{ fontFamily: "var(--font-display, Nunito, sans-serif)" }}
+          className="fc-event-patient-name min-w-0 leading-tight text-slate-900 dark:text-white line-clamp-2"
+          style={{
+            fontFamily: "var(--font-display, Nunito, sans-serif)",
+            fontWeight: "var(--agenda-font-weight, 800)",
+          }}
         >
           {title}
         </p>
@@ -137,7 +142,7 @@ export function ScheduleEventContent({
         {pendencyFlags && pendencyFlags.length > 0 && (
           <span
             className="fc-event-pendencies flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            title={pendencyTitle}
+            role="img"
             aria-label={pendencyTitle}
           >
             {pendencyFlags.map((flag) => {
@@ -148,35 +153,22 @@ export function ScheduleEventContent({
         )}
       </div>
 
-      {/* Linha 2: ícone de status + tipo + alerta de dor */}
+      {/* Linha 2: horário (alinhado à esquerda) + tipo + alertas */}
       <div className="mt-auto flex items-center gap-1.5 pt-1 text-[10px] font-semibold opacity-70">
-        <span
-          className="flex h-3 w-3 shrink-0 items-center justify-center rounded-full"
-          style={{ color: accentThemeColor }}
-          title={statusLabel}
-        >
-          {status === "CONFIRMED" ? (
-            <CheckCircle className="h-3 w-3" />
-          ) : status === "ATTENDED" ? (
-            <UserCheck className="h-3 w-3" />
-          ) : status === "CANCELLED" || status === "NO_SHOW" ? (
-            <XCircle className="h-3 w-3" />
-          ) : status === "PENDING" ? (
-            <Clock className="h-3 w-3" />
-          ) : (
-            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accentThemeColor }} />
-          )}
-          {statusLabel && <span className="sr-only">{statusLabel}</span>}
+        {/* O status já é comunicado pela cor do card e pela faixa lateral;
+            o marcador redondo só roubava espaço do horário. */}
+        {statusLabel && <span className="sr-only">{statusLabel}</span>}
+        <span className="min-w-0 truncate tabular-nums" title={statusLabel}>
+          {metaLabel}
         </span>
-        <span className="min-w-0 truncate">{metaLabel}</span>
         {show.duration && durationLabel && (
-          <span className="shrink-0 opacity-80">· {durationLabel}</span>
+          <span className="fc-event-meta-extra shrink-0 opacity-80">· {durationLabel}</span>
         )}
         {show.type && typeLabel && (
-          <span className="min-w-0 truncate opacity-80">· {typeLabel}</span>
+          <span className="fc-event-meta-extra min-w-0 truncate opacity-80">· {typeLabel}</span>
         )}
         {show.phone && phone && (
-          <span className="shrink-0 tabular-nums opacity-70">· {phone}</span>
+          <span className="fc-event-meta-extra shrink-0 tabular-nums opacity-70">· {phone}</span>
         )}
         {hasNoShowRisk && (
           <span

@@ -1,5 +1,5 @@
-import { ClinicalEvidenceWorkspace } from "@/features/wiki/components/ClinicalEvidenceWorkspace";
+import { StudyMode } from "@/features/wiki/components/StudyMode";
 
 export function ScientificPapersView() {
-  return <ClinicalEvidenceWorkspace />;
+  return <StudyMode mode="gallery" />;
 }

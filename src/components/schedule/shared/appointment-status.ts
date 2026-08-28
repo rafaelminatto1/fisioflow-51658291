@@ -396,3 +396,29 @@ export function getCalendarCardColors(status: string): {
   const text = accent;
   return { accent, background, text };
 }
+
+
+/**
+ * Status que NAO ocupam vaga no horario.
+ *
+ * Espelha `countsTowardCapacity()` de `apps/api/src/routes/appointmentHelpers.ts`.
+ * O front conferia so `cancelado`, entao um horario com faltas ou remarcacoes
+ * aparecia lotado e barrava o agendamento — enquanto o backend, com a lista
+ * completa, teria aceitado. As duas listas precisam andar juntas.
+ */
+export const STATUS_QUE_NAO_OCUPAM_CAPACIDADE = [
+  "cancelado",
+  "faltou",
+  "faltou_com_aviso",
+  "faltou_sem_aviso",
+  "nao_atendido",
+  "nao_atendido_sem_cobranca",
+  "remarcar",
+] as const;
+
+/** `true` quando o atendimento realmente ocupa a vaga do horario. */
+export function contaParaCapacidade(status: string | undefined | null): boolean {
+  if (!status) return true;
+  const normalizado = normalizeStatus(String(status));
+  return !(STATUS_QUE_NAO_OCUPAM_CAPACIDADE as readonly string[]).includes(normalizado);
+}

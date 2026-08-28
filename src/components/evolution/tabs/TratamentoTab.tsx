@@ -19,6 +19,9 @@ import type { SessionExercise } from "@/components/evolution/SessionExercisesPan
 import type { Goal, Pathology } from "@/types";
 import type { TreatmentCycle } from "@/components/evolution/TreatmentCycles";
 import type { CreateCycleInput } from "@/hooks/evolution/useTreatmentCycles";
+import type { ProcedureItem } from "@/types/evolution";
+import { SessionProceduresPanel, type SessionProcedure } from "@/components/evolution/SessionProceduresPanel";
+import { useFeatureFlag } from "@/lib/featureFlags/envFlags";
 
 // Lazy load heavy components
 const LazySessionExercisesPanel = lazy(() =>
@@ -30,6 +33,8 @@ const LazySessionExercisesPanel = lazy(() =>
 interface TratamentoTabProps {
   sessionExercises: SessionExercise[];
   onExercisesChange: (exercises: SessionExercise[]) => void;
+  procedures?: ProcedureItem[];
+  onProceduresChange?: (procedures: ProcedureItem[]) => void;
   goals: Goal[];
   pathologies: Pathology[];
   patientId?: string;
@@ -39,11 +44,43 @@ interface TratamentoTabProps {
 export function TratamentoTab({
   sessionExercises,
   onExercisesChange,
+  procedures = [],
+  onProceduresChange,
   goals,
   pathologies,
   patientId = "",
   currentSessionCount,
 }: TratamentoTabProps) {
+  const { enabled: clinicalStandardization } = useFeatureFlag("clinical_standardization");
+
+  // Converter SessionProcedure (UI) <-> ProcedureItem (form/DB)
+  const sessionProcedures: SessionProcedure[] = procedures.map((p) => ({
+    id: p.id,
+    code: p.category ?? p.id,
+    name: p.name,
+    category: p.category ?? "OUTROS",
+    side: null,
+    body_parts: [],
+    equipment: [],
+    prescription: p.notes ?? null,
+    notes: p.notes ?? null,
+    duration_minutes: p.durationMinutes ?? null,
+    completed: p.completed ?? false,
+  }));
+
+  const handleProceduresChange = (next: SessionProcedure[]) => {
+    if (!onProceduresChange) return;
+    onProceduresChange(
+      next.map((p) => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        completed: p.completed,
+        notes: p.notes ?? undefined,
+        durationMinutes: p.duration_minutes ?? undefined,
+      })),
+    );
+  };
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCycle, setEditingCycle] = useState<TreatmentCycle | null>(null);
 
@@ -85,6 +122,13 @@ export function TratamentoTab({
       <Suspense fallback={<LoadingSkeleton type="card" />}>
         <LazySessionExercisesPanel exercises={sessionExercises} onChange={onExercisesChange} />
       </Suspense>
+
+      {clinicalStandardization && onProceduresChange && (
+        <SessionProceduresPanel
+          procedures={sessionProcedures}
+          onChange={handleProceduresChange}
+        />
+      )}
 
       <GoalsTracker goals={goals} />
       <PathologyStatus pathologies={pathologies} />

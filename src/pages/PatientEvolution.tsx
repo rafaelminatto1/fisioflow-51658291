@@ -891,6 +891,13 @@ const PatientEvolution = () => {
                   <LazyTratamentoTab
                     sessionExercises={state.sessionExercises}
                     onExercisesChange={state.setSessionExercises}
+                    procedures={state.evolutionData.procedures}
+                    onProceduresChange={(next) =>
+                      state.setEvolutionData((prev) => ({
+                        ...prev,
+                        procedures: next,
+                      }))
+                    }
                     patientId={state.patientId!}
                     goals={state.goals}
                     pathologies={state.pathologies}

@@ -1,5 +1,6 @@
 import { AppointmentBase } from "@/types/appointment";
 import { parseISO, isSameDay } from "date-fns";
+import { contaParaCapacidade } from "@/components/schedule/shared/appointment-status";
 
 interface ConflictCheckParams {
   date: Date;
@@ -9,6 +10,12 @@ interface ConflictCheckParams {
   /** Quando informado, conta apenas conflitos deste terapeuta (alinhado com a regra do backend) */
   therapistId?: string;
   appointments: AppointmentBase[];
+  /**
+   * Sobrescreve quais status ocupam vaga. Existe para a tela passar a regra
+   * por organizacao (`appointment_status_settings.counts_toward_capacity`),
+   * que o backend tambem consulta; sem ela vale a lista canonica.
+   */
+  ocupaCapacidade?: (status: string | undefined | null) => boolean;
 }
 
 // Helper para converter horário em minutos
@@ -36,6 +43,7 @@ export function checkAppointmentConflict({
   excludeId,
   therapistId,
   appointments,
+  ocupaCapacidade = contaParaCapacidade,
 }: ConflictCheckParams): {
   hasConflict: boolean;
   conflictingAppointment?: AppointmentBase;
@@ -52,8 +60,9 @@ export function checkAppointmentConflict({
     // Skip self
     if (excludeId && String(apt.id) === String(excludeId)) return false;
 
-    // Skip cancelled
-    if (apt.status === "cancelado") return false;
+    // Falta, remarcacao e cancelamento nao ocupam a vaga — mesma regra do
+    // backend. Conferir so `cancelado` fazia horario vago parecer lotado.
+    if (!ocupaCapacidade(apt.status)) return false;
 
     // Validate Date
     const aptDate = typeof apt.date === "string" ? parseISO(apt.date) : apt.date;

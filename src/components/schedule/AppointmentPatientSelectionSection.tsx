@@ -1,11 +1,9 @@
-import { User, DollarSign, Handshake, ShieldAlert } from "lucide-react";
+import { useState } from "react";
+import { Handshake } from "lucide-react";
 import { useFormContext } from "react-hook-form";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { PatientCombobox } from "@/components/ui/patient-combobox";
 import type { Patient } from "@/types";
 import type { AppointmentFormData } from "@/types/appointment";
-import { formatCurrency } from "@/lib/utils";
 
 interface AppointmentPatientSelectionSectionProps {
   patients: Patient[];
@@ -15,6 +13,26 @@ interface AppointmentPatientSelectionSectionProps {
   fallbackPatientName?: string;
   fallbackDescription?: string;
   inline?: boolean;
+}
+
+/** Iniciais para o avatar — "Diego Costa" vira "DC". */
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return "?";
+  const primeira = partes[0][0] ?? "";
+  const ultima = partes.length > 1 ? (partes[partes.length - 1][0] ?? "") : "";
+  return (primeira + ultima).toUpperCase();
+}
+
+function idadeEmAnos(nascimento?: string | null): number | null {
+  if (!nascimento) return null;
+  const data = new Date(nascimento);
+  if (Number.isNaN(data.getTime())) return null;
+  const hoje = new Date();
+  let anos = hoje.getFullYear() - data.getFullYear();
+  const mes = hoje.getMonth() - data.getMonth();
+  if (mes < 0 || (mes === 0 && hoje.getDate() < data.getDate())) anos--;
+  return anos >= 0 && anos < 130 ? anos : null;
 }
 
 export function AppointmentPatientSelectionSection({
@@ -32,46 +50,94 @@ export function AppointmentPatientSelectionSection({
     formState: { errors },
   } = useFormContext<AppointmentFormData>();
 
+  /** Ligado pelo "TROCAR": mostra o combobox por cima do card. */
+  const [trocando, setTrocando] = useState(false);
+
   const selectedPatientId = watch("patient_id");
   const selectedPatient = patients?.find((p) => p.id === selectedPatientId);
 
-  const sessionValue =
-    selectedPatient?.session_value ?? (selectedPatient as any)?.sessionValue ?? 160.0;
+  const nome =
+    selectedPatient?.name ||
+    (selectedPatient as any)?.full_name ||
+    fallbackPatientName ||
+    "";
+
+  const idade = idadeEmAnos(
+    selectedPatient?.birthDate || (selectedPatient as any)?.birth_date,
+  );
+  const convenio =
+    selectedPatient?.insurancePlan || (selectedPatient as any)?.health_insurance || null;
+  const condicao = (selectedPatient as any)?.mainCondition || null;
 
   const partnershipName =
     selectedPatient?.partner_company_name || selectedPatient?.partnerCompanyName;
+  const isProfessor =
+    (selectedPatient?.partnership_role || selectedPatient?.partnershipRole) === "professor";
 
-  const partnershipRole =
-    selectedPatient?.partnership_role || selectedPatient?.partnershipRole;
+  // "34a · Unimed · Pós-cirúrgico LCA — Fase 3": só entra o que o cadastro tem.
+  const meta = [
+    idade != null ? `${idade}a` : null,
+    convenio,
+    condicao,
+    fallbackDescription,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-  const isProfessor = partnershipRole === "professor";
+  const combobox = (
+    <PatientCombobox
+      patients={patients}
+      value={selectedPatientId}
+      onValueChange={(value) => {
+        setValue("patient_id", value, {
+          shouldDirty: true,
+          shouldTouch: true,
+          shouldValidate: true,
+        });
+        setTrocando(false);
+      }}
+      onCreateNew={onCreateNew}
+      fallbackDisplayName={fallbackPatientName}
+      fallbackDescription={fallbackDescription}
+      disabled={disabled || isLoading}
+      inline={inline}
+      aria-invalid={!!errors.patient_id}
+      aria-describedby={errors.patient_id ? "patient-id-error" : undefined}
+    />
+  );
 
   return (
     <div className="space-y-2">
-      {!inline && (
-        <Label className="text-xs sm:text-sm font-medium flex items-center gap-1.5">
-          <User className="h-3.5 w-3.5 text-primary" />
-          Paciente *
-        </Label>
+      {/* Sem paciente escolhido (ou trocando) o combobox aparece; escolhido,
+          vira o card do design, que mostra quem é sem precisar abrir a lista. */}
+      {nome && !trocando ? (
+        <div className="flex items-center gap-3 rounded-xl border border-blue-300 bg-blue-50/60 px-3 py-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[12.5px] font-extrabold text-white">
+            {iniciais(nome)}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[13.5px] font-extrabold tracking-tight text-slate-800">
+              {nome}
+            </span>
+            {meta && (
+              <span className="block truncate text-[11px] font-bold tabular-nums text-slate-500">
+                {meta}
+              </span>
+            )}
+          </span>
+          {!disabled && (
+            <button
+              type="button"
+              onClick={() => setTrocando(true)}
+              className="ml-auto shrink-0 text-[11px] font-extrabold tracking-[0.04em] text-blue-600 transition-colors hover:text-blue-700"
+            >
+              TROCAR
+            </button>
+          )}
+        </div>
+      ) : (
+        combobox
       )}
-      <PatientCombobox
-        patients={patients}
-        value={selectedPatientId}
-        onValueChange={(value) =>
-          setValue("patient_id", value, {
-            shouldDirty: true,
-            shouldTouch: true,
-            shouldValidate: true,
-          })
-        }
-        onCreateNew={onCreateNew}
-        fallbackDisplayName={fallbackPatientName}
-        fallbackDescription={fallbackDescription}
-        disabled={disabled || isLoading}
-        inline={inline}
-        aria-invalid={!!errors.patient_id}
-        aria-describedby={errors.patient_id ? "patient-id-error" : undefined}
-      />
 
       {errors.patient_id && (
         <p id="patient-id-error" className="text-xs text-destructive">
@@ -79,46 +145,14 @@ export function AppointmentPatientSelectionSection({
         </p>
       )}
 
-      {selectedPatient && (
-        <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 flex items-center justify-between gap-3 text-xs mt-2 transition-all animate-in fade-in">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-              <DollarSign className="h-4 w-4" />
-            </div>
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-medium text-slate-600 dark:text-slate-300">
-                  Sessão Avulsa:
-                </span>
-                <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">
-                  {formatCurrency(sessionValue)}
-                </span>
-                {isProfessor && (
-                  <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-none text-[9px] font-black uppercase">
-                    Isento (Professor)
-                  </Badge>
-                )}
-              </div>
-              {partnershipName ? (
-                <p className="text-[11px] text-slate-500 truncate flex items-center gap-1">
-                  <Handshake className="h-3 w-3 text-primary shrink-0" />
-                  <span>
-                    Parceria: <strong className="text-slate-800 dark:text-slate-200">{partnershipName}</strong> (
-                    {isProfessor ? "Professor / Colaborador" : "Aluno / Cliente"})
-                  </span>
-                </p>
-              ) : (
-                <p className="text-[10px] text-slate-400 font-medium">
-                  Paciente Particular / Padrão da Clínica
-                </p>
-              )}
-            </div>
-          </div>
-
-          <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-[10px] font-black uppercase tracking-wider shrink-0">
-            {formatCurrency(sessionValue)}
-          </Badge>
-        </div>
+      {/* Parceria muda quem paga, então continua visível — o card de pagamento
+          mostra o valor, mas não diz que a conta é de um convênio/empresa. */}
+      {selectedPatient && partnershipName && !trocando && (
+        <p className="flex items-center gap-1.5 truncate text-[11px] font-bold text-slate-500">
+          <Handshake className="h-3 w-3 shrink-0 text-blue-600" />
+          Parceria: <strong className="text-slate-700">{partnershipName}</strong>
+          {isProfessor ? " (Professor — isento)" : " (Aluno)"}
+        </p>
       )}
     </div>
   );

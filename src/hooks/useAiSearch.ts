@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiClient } from "../lib/api/v2/client";
+import { getWorkersApiUrl } from "../lib/api/config";
 
 export interface AiSource {
   file_id: string;
@@ -25,8 +26,7 @@ export function useAiSearch() {
   const [error, setError] = useState<string | null>(null);
 
   const search = async (query: string): Promise<AiSearchResult | null> => {
-    const API_BASE =
-      import.meta.env.VITE_WORKERS_API_URL || "https://fisioflow-api.rafalegollas.workers.dev";
+    const API_BASE = getWorkersApiUrl();
 
     setLoading(true);
     setError(null);

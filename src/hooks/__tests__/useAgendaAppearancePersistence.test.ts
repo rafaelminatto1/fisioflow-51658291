@@ -14,10 +14,11 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as fc from "fast-check";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { mergeAppearanceState, useAgendaAppearancePersistence } from "@/hooks/useAgendaAppearancePersistence";
+import { request } from "@/api/v2/base";
 
 vi.mock("@/api/v2/base", () => ({
   request: vi.fn().mockResolvedValue({ data: null }),
@@ -394,5 +395,34 @@ describe("display round-trip via persistence hook", () => {
     const { result } = renderHook(() => useAgendaAppearancePersistence("week"), { wrapper });
     act(() => result.current.setDisplay({ showPhone: true }));
     expect(result.current.display.showPhone).toBe(true);
+  });
+});
+
+describe("salvamento manual", () => {
+  it("não envia durante a edição e faz PUT explícito ao salvar", async () => {
+    const requestMock = vi.mocked(request);
+    requestMock.mockImplementation(async (_url, options) =>
+      options?.method === "PUT"
+        ? ({ data: { updatedAt: "2026-08-27T12:00:00.000Z" } } as never)
+        : ({ data: null } as never),
+    );
+
+    const wrapper = createWrapper();
+    const { result } = renderHook(
+      () => useAgendaAppearancePersistence("week", { autoSave: false }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isSyncing).toBe(false));
+    act(() => result.current.setFontWeight("semibold"));
+    expect(requestMock.mock.calls.filter(([, options]) => options?.method === "PUT")).toHaveLength(0);
+
+    await act(async () => {
+      await result.current.save();
+    });
+
+    const putCalls = requestMock.mock.calls.filter(([, options]) => options?.method === "PUT");
+    expect(putCalls).toHaveLength(1);
+    expect(JSON.parse(String(putCalls[0][1]?.body)).week.fontWeight).toBe("semibold");
   });
 });
