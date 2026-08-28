@@ -1,16 +1,20 @@
 import { Hono } from "hono";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../types/env";
 
 const mocks = vi.hoisted(() => ({
   jwtVerify: vi.fn(),
-  createRemoteJWKSet: vi.fn(() => ({ jwks: true })),
+  // `auth.ts` busca o JWKS por fetch e monta um key set LOCAL, em vez de deixar
+  // a jose buscar sozinha. O mock precisa espelhar isso: mockar apenas
+  // `createRemoteJWKSet` deixava `createLocalJWKSet` indefinido, `getJwks`
+  // lançava e `verifyToken` devolvia null em todo teste.
+  createLocalJWKSet: vi.fn(() => ({ jwks: true })),
   query: vi.fn(),
   getCookie: vi.fn(() => undefined),
 }));
 
 vi.mock("jose", () => ({
-  createRemoteJWKSet: mocks.createRemoteJWKSet,
+  createLocalJWKSet: mocks.createLocalJWKSet,
   jwtVerify: mocks.jwtVerify,
 }));
 
@@ -36,6 +40,16 @@ const env = {
   ALLOWED_ORIGINS: "*",
   HYPERDRIVE: {} as any,
 } as Env;
+
+const JWKS_BODY = { keys: [{ kty: "OKP", crv: "Ed25519", x: "fake", kid: "fake" }] };
+
+/** Resposta do endpoint de JWKS. `auth.ts` exige `res.ok` e um array `keys`. */
+function stubJwksFetch() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(JWKS_BODY), { status: 200 })),
+  );
+}
 
 function makeFakeJwt(sub: string, email: string, extra: Record<string, unknown> = {}) {
   const header = Buffer.from(JSON.stringify({ alg: "EdDSA" })).toString("base64url");
@@ -72,8 +86,15 @@ beforeAll(async () => {
 });
 
 describe("verifyToken", () => {
+  // Sem restaurar o global, o fetch stubado vaza para os outros arquivos da
+  // suite e quebra testes que dependem do fetch real.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    stubJwksFetch();
     mocks.query.mockReset();
     mocks.getCookie.mockReturnValue(undefined);
   });
