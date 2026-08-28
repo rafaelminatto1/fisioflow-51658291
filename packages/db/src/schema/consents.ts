@@ -9,7 +9,7 @@ import { withOrganizationPolicy } from "./rls_helper";
  * anterior. O histórico completo é o que sustenta a prova; um registro mutável
  * não prova nada.
  *
- * Ver `apps/api/migrations/0196_consentimentos_eletronicos.sql` para a nota
+ * Ver `apps/api/migrations/0204_consentimentos_eletronicos.sql` para a nota
  * sobre RLS (ENABLE sem FORCE, para a rota anônima de pré-cadastro continuar
  * gravando).
  */

@@ -3,14 +3,18 @@
  *
  * O Worker valida JWTs do Neon Auth usando JWKS remoto.
  */
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createLocalJWKSet, jwtVerify } from "jose";
 import type { MiddlewareHandler, Context } from "hono";
 import { getCookie } from "hono/cookie";
 import type { Env } from "../types/env";
 import { runWithOrg, getRawSql } from "./db";
 import { withTimeout } from "./dbWrapper";
 
-const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+const jwksCache = new Map<string, { jwks: ReturnType<typeof createLocalJWKSet>; buscadoEm: number }>();
+/** Chave publica trocada pelo provedor invalida o cache; ver buscarJwks. */
+const JWKS_TTL_MS = 10 * 60_000;
+const JWKS_REFETCH_COOLDOWN_MS = 30_000;
+let ultimoRefetchJwks = 0;
 const verifiedTokenCache = new Map<string, { user: AuthUser; expiresAt: number }>();
 const authUserCacheByUid = new Map<string, { user: AuthUser; expiresAt: number }>();
 const authUserCacheByEmail = new Map<string, { user: AuthUser; expiresAt: number }>();
@@ -24,11 +28,40 @@ const DEFAULT_AUTH_ORIGIN = "https://moocafisio.com.br";
 /** ID da Organização Padrão (Clínica Única) */
 export const DEFAULT_ORG_ID = "04f4477c-7833-4f96-8571-33157940787e";
 
-function getJwks(url: string): ReturnType<typeof createRemoteJWKSet> {
+/**
+ * Busca o JWKS e monta um key set local.
+ *
+ * createRemoteJWKSet faria isso sozinho, inclusive rebuscando quando o provedor
+ * troca a chave de assinatura. Trocamos por fetch manual porque quando a URL do
+ * JWKS esta errada (placeholder nao substituido, pagina de erro em HTML) o jose
+ * falha com uma mensagem opaca e nao sobra rastro do que voltou — custou horas de
+ * depuracao neste projeto. Aqui o status e o inicio do corpo vao para o log.
+ *
+ * O preco de nao usar createRemoteJWKSet e perder a rotacao automatica: um key set
+ * local nunca se atualiza. Por isso o cache tem TTL e e invalidado quando uma
+ * verificacao falha, com cooldown para um lote de tokens invalidos nao virar
+ * enxurrada de requisicoes ao provedor.
+ */
+async function buscarJwks(url: string, forcar = false): Promise<ReturnType<typeof createLocalJWKSet>> {
+  const agora = Date.now();
   const cached = jwksCache.get(url);
-  if (cached) return cached;
-  const jwks = createRemoteJWKSet(new URL(url));
-  jwksCache.set(url, jwks);
+  if (!forcar && cached && agora - cached.buscadoEm < JWKS_TTL_MS) return cached.jwks;
+
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const txt = await res.text();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(txt);
+  } catch (pe) {
+    console.error("[Auth] JWKS parse falhou status=", res.status, "url=", url, "body=", txt.slice(0, 300));
+    throw pe;
+  }
+  if (!res.ok || !parsed || !Array.isArray((parsed as { keys?: unknown[] }).keys)) {
+    console.error("[Auth] JWKS invalido status=", res.status, "url=", url, "body=", txt.slice(0, 300));
+    throw new Error("JWKS invalido");
+  }
+  const jwks = createLocalJWKSet(parsed as Parameters<typeof createLocalJWKSet>[0]);
+  jwksCache.set(url, { jwks, buscadoEm: agora });
   return jwks;
 }
 
@@ -288,9 +321,17 @@ function getPreferredAuthOrigin(env: Env): string {
 
 export async function resolveJwtCandidate(env: Env, token: string): Promise<AuthUser | null> {
   const jwksUrl = env.NEON_AUTH_JWKS_URL;
-  if (!jwksUrl || !looksLikeJwt(token)) return null;
+  const normalizedToken = token.trim().replace(/^Bearer\s+/i, "");
+  if (!jwksUrl || !looksLikeJwt(normalizedToken)) return null;
 
-  const jwks = getJwks(jwksUrl);
+  let jwks: ReturnType<typeof createLocalJWKSet>;
+  try {
+    jwks = await buscarJwks(jwksUrl);
+  } catch (e) {
+    console.error("[Auth] Falha ao obter JWKS:", e instanceof Error ? e.message : String(e));
+    return null;
+  }
+
   const verifyOptions: Parameters<typeof jwtVerify>[2] = {
     clockTolerance: "2m",
   };
@@ -301,16 +342,38 @@ export async function resolveJwtCandidate(env: Env, token: string): Promise<Auth
     verifyOptions.audience = env.NEON_AUTH_AUDIENCE;
   }
 
-  const { payload } = await jwtVerify(token, jwks, verifyOptions);
-  const userId = (payload.sub as string) || (payload as any).userId || (payload as any).id;
-  if (!userId) return null;
+  const verificar = async (conjunto: ReturnType<typeof createLocalJWKSet>) =>
+    jwtVerify(normalizedToken, conjunto, verifyOptions);
 
-  return resolveAuthContext(env, {
-    uid: userId,
-    email: payload.email as string,
-    organizationId: (payload as any).orgId || (payload as any).organizationId || null,
-    role: (payload as any).role || null,
-  });
+  try {
+    let resultado;
+    try {
+      resultado = await verificar(jwks);
+    } catch (primeiraFalha) {
+      // Pode ser token invalido — ou a chave de assinatura ter sido trocada pelo
+      // provedor. Rebusca uma vez para descobrir, com cooldown para nao martelar
+      // o JWKS quando a causa e um lote de tokens ruins.
+      const agora = Date.now();
+      if (agora - ultimoRefetchJwks < JWKS_REFETCH_COOLDOWN_MS) throw primeiraFalha;
+      ultimoRefetchJwks = agora;
+      const renovado = await buscarJwks(jwksUrl, true);
+      resultado = await verificar(renovado);
+      console.warn("[Auth] JWKS rebuscado: a chave de assinatura mudou.");
+    }
+    const { payload } = resultado;
+    const userId = (payload.sub as string) || (payload as any).userId || (payload as any).id;
+    if (!userId) return null;
+
+    return resolveAuthContext(env, {
+      uid: userId,
+      email: payload.email as string,
+      organizationId: (payload as any).orgId || (payload as any).organizationId || null,
+      role: (payload as any).role || null,
+    });
+  } catch (e) {
+    console.error("[Auth] jwtVerify falhou (token pode ser opaco):", e instanceof Error ? e.message : String(e));
+    return null;
+  }
 }
 
 /**
@@ -393,13 +456,25 @@ export async function verifyToken<E extends { Bindings: Env }>(
             const authJwt = sessionRes.headers.get("set-auth-jwt");
             if (authJwt && looksLikeJwt(authJwt)) {
               console.log("[Auth] JWT materializado via /get-session");
-              const resolved = await resolveJwtCandidate(env, authJwt);
+              let resolved: AuthUser | null = null;
+              try {
+                resolved = await resolveJwtCandidate(env, authJwt);
+              } catch (rjcErr) {
+                console.error("[Auth] Falha ao resolver JWT do /get-session:", rjcErr instanceof Error ? rjcErr.message : String(rjcErr));
+                resolved = null;
+              }
               if (resolved) {
                 return cacheVerifiedToken(token, resolved);
               }
             }
 
-            const sessionData = (await sessionRes.json()) as any;
+            const rawTextA = await sessionRes.text();
+            let sessionData: any;
+            try {
+              sessionData = JSON.parse(rawTextA);
+              } catch (pe) {
+                throw new Error(`Falha ao interpretar resposta de /get-session (status ${sessionRes.status})`);
+              }
             const candidate = getSessionCandidate(sessionData);
             if (candidate) {
               console.log("[Auth] Sessao validada via /get-session");
@@ -491,7 +566,13 @@ export async function verifyToken<E extends { Bindings: Env }>(
             signal: fallbackController.signal,
           });
           if (sessionRes.ok) {
-            const sessionData = (await sessionRes.json()) as any;
+            const rawTextB = await sessionRes.text();
+            let sessionData: any;
+            try {
+              sessionData = JSON.parse(rawTextB);
+              } catch (pe) {
+                throw new Error(`Falha ao interpretar resposta de /get-session (status ${sessionRes.status})`);
+              }
             const candidate = getSessionCandidate(sessionData);
             if (candidate) {
               return cacheVerifiedToken(token, await resolveAuthContext(env, candidate));
@@ -515,7 +596,13 @@ export const requireAuth: MiddlewareHandler<{
   Bindings: Env;
   Variables: { user: AuthUser };
 }> = async (c, next) => {
-  const user = await verifyToken(c, c.env);
+  let user: AuthUser | null = null;
+  try {
+    user = await verifyToken(c, c.env);
+  } catch (verifyErr) {
+    console.error("[requireAuth] verifyToken falhou:", verifyErr instanceof Error ? verifyErr.message : String(verifyErr));
+    user = null;
+  }
   if (!user) {
     return c.json(
       {

@@ -1,16 +1,20 @@
 import { Hono } from "hono";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../types/env";
 
 const mocks = vi.hoisted(() => ({
   jwtVerify: vi.fn(),
-  createRemoteJWKSet: vi.fn(() => ({ jwks: true })),
+  // `auth.ts` busca o JWKS por fetch e monta um key set LOCAL, em vez de deixar
+  // a jose buscar sozinha. O mock precisa espelhar isso: mockar apenas
+  // `createRemoteJWKSet` deixava `createLocalJWKSet` indefinido, `getJwks`
+  // lançava e `verifyToken` devolvia null em todo teste.
+  createLocalJWKSet: vi.fn(() => ({ jwks: true })),
   query: vi.fn(),
   getCookie: vi.fn(() => undefined),
 }));
 
 vi.mock("jose", () => ({
-  createRemoteJWKSet: mocks.createRemoteJWKSet,
+  createLocalJWKSet: mocks.createLocalJWKSet,
   jwtVerify: mocks.jwtVerify,
 }));
 
@@ -36,6 +40,16 @@ const env = {
   ALLOWED_ORIGINS: "*",
   HYPERDRIVE: {} as any,
 } as Env;
+
+const JWKS_BODY = { keys: [{ kty: "OKP", crv: "Ed25519", x: "fake", kid: "fake" }] };
+
+/** Resposta do endpoint de JWKS. `auth.ts` exige `res.ok` e um array `keys`. */
+function stubJwksFetch() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(JWKS_BODY), { status: 200 })),
+  );
+}
 
 function makeFakeJwt(sub: string, email: string, extra: Record<string, unknown> = {}) {
   const header = Buffer.from(JSON.stringify({ alg: "EdDSA" })).toString("base64url");
@@ -72,8 +86,15 @@ beforeAll(async () => {
 });
 
 describe("verifyToken", () => {
+  // Sem restaurar o global, o fetch stubado vaza para os outros arquivos da
+  // suite e quebra testes que dependem do fetch real.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    stubJwksFetch();
     mocks.query.mockReset();
     mocks.getCookie.mockReturnValue(undefined);
   });
@@ -225,3 +246,43 @@ describe("role helpers", () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 });
+
+/**
+ * Regressao: a troca de createRemoteJWKSet por um key set LOCAL fez o cache do
+ * JWKS nunca se atualizar. Quando o provedor rotaciona a chave de assinatura, o
+ * key set em memoria fica velho e toda verificacao passa a falhar — 401 para
+ * todo mundo — ate a isolate do Worker reciclar. Nao e falha de seguranca
+ * (assinatura, issuer e audience seguem verificados), e sim de disponibilidade.
+ */
+describe("rotacao da chave de assinatura (JWKS)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.query.mockReset();
+    mocks.getCookie.mockReturnValue(undefined);
+  });
+
+  it("rebusca o JWKS e revalida quando a chave muda", async () => {
+    const buscas = vi.fn(async () => new Response(JSON.stringify(JWKS_BODY), { status: 200 }));
+    vi.stubGlobal("fetch", buscas);
+
+    // Primeira verificacao falha como se a chave em cache fosse a antiga;
+    // depois da rebusca, a mesma token valida.
+    mocks.jwtVerify
+      .mockRejectedValueOnce(new Error("no applicable key found in the JSON Web Key Set"))
+      .mockResolvedValueOnce({ payload: { sub: "u-rot", email: "rot@x.com", orgId: "org-1" } });
+    mocks.query.mockResolvedValue({ rows: [] });
+
+    const user = await verifyToken(makeContext(makeFakeJwt("u-rot", "rot@x.com")) as any, env);
+
+    expect(user?.uid).toBe("u-rot");
+    expect(mocks.jwtVerify).toHaveBeenCalledTimes(2);
+    // O cache do JWKS e de modulo e ja vem quente dos testes acima, entao a
+    // primeira chamada nao busca; a rebusca forcada e que gera este fetch.
+    expect(buscas).toHaveBeenCalled();
+  });
+});
+

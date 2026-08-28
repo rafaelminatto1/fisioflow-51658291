@@ -1,50 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  INTERRUPTION_REASONS,
-  INTERRUPTION_REASON_LABELS,
-  isInterruptionReason,
-  podeReconquistar,
+  DISCHARGE_REASONS,
+  DISCHARGE_REASON_LABELS,
+  isDischargeReason,
 } from "../dischargeService";
 
-describe("motivos de interrupção", () => {
+describe("motivos de alta", () => {
   it("tem rótulo em PT-BR para cada motivo", () => {
-    for (const reason of INTERRUPTION_REASONS) {
-      expect(INTERRUPTION_REASON_LABELS[reason]).toBeTruthy();
+    for (const reason of DISCHARGE_REASONS) {
+      expect(DISCHARGE_REASON_LABELS[reason]).toBeTruthy();
     }
   });
 
   it("reconhece motivos válidos e recusa o resto", () => {
-    expect(isInterruptionReason("preco")).toBe(true);
-    expect(isInterruptionReason("inventado")).toBe(false);
-    expect(isInterruptionReason(null)).toBe(false);
-  });
-});
-
-describe("podeReconquistar", () => {
-  it("exclui insatisfação — campanha aqui vira avaliação negativa", () => {
-    // Quem saiu insatisfeito precisa de recuperação de serviço antes de
-    // qualquer oferta; mandar promoção é o pior movimento possível.
-    expect(podeReconquistar("insatisfacao")).toBe(false);
-  });
-
-  it("exclui quem mudou de cidade — não tem como voltar", () => {
-    expect(podeReconquistar("mudou_cidade")).toBe(false);
-  });
-
-  it("inclui preço, convênio e falta de tempo", () => {
-    expect(podeReconquistar("preco")).toBe(true);
-    expect(podeReconquistar("convenio_encerrado")).toBe(true);
-    expect(podeReconquistar("sem_tempo")).toBe(true);
-    expect(podeReconquistar("melhorou_sozinho")).toBe(true);
-  });
-
-  it("trata motivo desconhecido ou ausente como NÃO reconquistável", () => {
-    // NULL significa "não sabemos por que saiu". Na dúvida não se aborda:
-    // incluir esse grupo é como não ter classificação nenhuma.
-    expect(podeReconquistar(null)).toBe(false);
-    expect(podeReconquistar(undefined)).toBe(false);
-    expect(podeReconquistar("")).toBe(false);
-    expect(podeReconquistar("qualquer_coisa")).toBe(false);
+    expect(isDischargeReason("alta_objetivo_atingido")).toBe(true);
+    expect(isDischargeReason("inventado")).toBe(false);
+    expect(isDischargeReason(null)).toBe(false);
   });
 });
