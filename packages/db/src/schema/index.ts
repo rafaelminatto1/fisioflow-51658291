@@ -26,6 +26,7 @@ export * from "./protocols";
 // Wiki / Knowledge Base
 export * from "./wiki";
 export * from "./knowledge-curation";
+export * from "./articles";
 
 // Gamification & Engagement
 export * from "./gamification";

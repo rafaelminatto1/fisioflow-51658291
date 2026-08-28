@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { AlertTriangle, Check, ChevronDown, Wand2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -23,7 +23,6 @@ interface AppointmentDateTimeSectionProps {
   setIsCalendarOpen: (open: boolean) => void;
   getMinCapacityForInterval: (day: number, time: string, duration: number) => number;
   conflictCount: number;
-  onAutoSchedule?: () => void;
   watchedDateStr?: string;
   watchedTime?: string;
   watchedDuration?: number;
@@ -36,7 +35,6 @@ export function AppointmentDateTimeSection({
   setIsCalendarOpen,
   getMinCapacityForInterval,
   conflictCount,
-  onAutoSchedule,
   watchedDateStr,
   watchedTime,
   watchedDuration,

@@ -113,6 +113,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       state.setConflictCheck(check);
       setCapacityDialogOpen(true);
     },
+    onConflictCheckChange: state.setConflictCheck,
     appointments,
     effectiveTherapistId,
   });

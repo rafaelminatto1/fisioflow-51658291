@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -66,7 +67,7 @@ export const articles = pgTable(
     contentMd: text("content_md"),
     contentHtml: text("content_html"),
 
-    metadata: jsonb("metadata").$type<ArticleMetadata>().notNull().default({}),
+    metadata: jsonb("metadata").$type<ArticleMetadata>().notNull().default(sql`'{}'::jsonb`),
 
     fileKey: text("file_key"),
     fileName: text("file_name"),
@@ -100,7 +101,7 @@ export const articles = pgTable(
     })("embedding"),
   },
   (table) => [
-    unique("articles_org_slug_unique").on(table.organizationId, table.slug).where(sql`${table.deletedAt} IS NULL`),
+    uniqueIndex("articles_org_slug_unique").on(table.organizationId, table.slug).where(sql`${table.deletedAt} IS NULL`),
 
     index("idx_articles_org_kind").on(table.organizationId, table.kind).where(sql`${table.deletedAt} IS NULL`),
     index("idx_articles_org_visibility").on(table.organizationId, table.visibility).where(sql`${table.deletedAt} IS NULL`),
@@ -134,7 +135,7 @@ export const articlesVersions = pgTable(
     versionNumber: integer("version_number").notNull(),
     title: text("title").notNull(),
     contentMd: text("content_md"),
-    metadata: jsonb("metadata").$type<ArticleMetadata>().notNull().default({}),
+    metadata: jsonb("metadata").$type<ArticleMetadata>().notNull().default(sql`'{}'::jsonb`),
     editorialStatus: editorialStatusEnum("editorial_status").notNull(),
     changeSummary: text("change_summary"),
 

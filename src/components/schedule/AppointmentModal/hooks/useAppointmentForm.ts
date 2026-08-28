@@ -104,40 +104,6 @@ export const useAppointmentForm = ({
   const appointmentsRef = useRef(appointments);
   appointmentsRef.current = appointments;
 
-  /**
-   * Verificacao de conflitos em tempo real. O banner de disponibilidade do
-   * modal so recebia o resultado do `checkAppointmentConflict` no momento do
-   * salvamento (via `onOpenCapacityDialog`), entao ficava verde ("Horario
-   * disponivel") mesmo quando o horario ja estava cheio. Aqui recomputamos a
-   * cada alteracao de data/horario/duracao/terapeuta e repassamos ao pai para
-   * atualizar o estado exibido.
-   */
-  const watchedFields = methods.watch([
-    "appointment_date",
-    "appointment_time",
-    "duration",
-    "therapist_id",
-  ]);
-  useEffect(() => {
-    if (!onConflictCheckChange) return;
-    const [dateStr, aptTime, durVal, terapeutaId] = watchedFields;
-    if (!dateStr || !aptTime) {
-      onConflictCheckChange(null);
-      return;
-    }
-    const selectedDate = parseISO(dateStr);
-    const selectedDuration = (durVal as number) || 60;
-    const freshConflictCheck = checkAppointmentConflict({
-      date: selectedDate,
-      time: aptTime as string,
-      duration: selectedDuration,
-      excludeId: appointment?.id,
-      therapistId: (terapeutaId as string) || effectiveTherapistId,
-      appointments: appointmentsRef.current,
-    });
-    onConflictCheckChange(freshConflictCheck);
-  }, [watchedFields, onConflictCheckChange, appointment?.id, effectiveTherapistId]);
-
   const getInitialFormData = useCallback(
     (
       apt: AppointmentBase | null | undefined,
@@ -219,6 +185,42 @@ export const useAppointmentForm = ({
       patientId: defaultPatientId,
     }),
   });
+
+  /**
+   * Verificacao de conflitos em tempo real. O banner de disponibilidade do
+   * modal so recebia o resultado do `checkAppointmentConflict` no momento do
+   * salvamento (via `onOpenCapacityDialog`), entao ficava verde ("Horario
+   * disponivel") mesmo quando o horario ja estava cheio. Aqui recomputamos a
+   * cada alteracao de data/horario/duracao/terapeuta e repassamos ao pai para
+   * atualizar o estado exibido.
+   */
+  const watchedDate = methods.watch("appointment_date");
+  const watchedTime = methods.watch("appointment_time");
+  const watchedDuration = methods.watch("duration");
+  const watchedTherapistId = methods.watch("therapist_id");
+
+  const onConflictCheckChangeRef = useRef(onConflictCheckChange);
+  onConflictCheckChangeRef.current = onConflictCheckChange;
+
+  useEffect(() => {
+    const cb = onConflictCheckChangeRef.current;
+    if (!cb) return;
+    if (!watchedDate || !watchedTime) {
+      cb(null);
+      return;
+    }
+    const selectedDate = parseISO(watchedDate);
+    const selectedDuration = (watchedDuration as number) || 60;
+    const freshConflictCheck = checkAppointmentConflict({
+      date: selectedDate,
+      time: watchedTime as string,
+      duration: selectedDuration,
+      excludeId: appointment?.id,
+      therapistId: (watchedTherapistId as string) || effectiveTherapistId,
+      appointments: appointmentsRef.current,
+    });
+    cb(freshConflictCheck);
+  }, [watchedDate, watchedTime, watchedDuration, watchedTherapistId, appointment?.id, effectiveTherapistId]);
 
   const buildRecurringDates = useCallback(
     (startDate: Date, config: RecurringConfig): { date: Date; time: string }[] => {

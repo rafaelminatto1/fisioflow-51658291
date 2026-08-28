@@ -308,6 +308,9 @@ export interface Env {
   /** WhatsApp Dead Letter Queue — stores failed messages for manual review */
   WHATSAPP_DLQ: Queue;
 
+  /** Article indexing queue — for RAG vector search indexing */
+  ARTICLE_INDEXING_QUEUE: Queue;
+
   // Cloudflare Stream Webhook Secret — para validar POST /api/exercise-videos/stream-webhook
   STREAM_WEBHOOK_SECRET?: string;
 
