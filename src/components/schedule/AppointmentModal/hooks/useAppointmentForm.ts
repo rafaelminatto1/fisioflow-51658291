@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format, parseISO, addDays, addWeeks, startOfDay, isBefore, isAfter } from "date-fns";
@@ -30,6 +30,8 @@ interface UseAppointmentFormProps {
   defaultPatientId?: string;
   onClose: () => void;
   onOpenCapacityDialog: (data: AppointmentFormData, check: any) => void;
+  /** Recebido do modal para expor a verificacao de conflitos em tempo real. */
+  onConflictCheckChange?: (check: ReturnType<typeof checkAppointmentConflict> | null) => void;
   appointments: AppointmentBase[];
   effectiveTherapistId: string;
 }
@@ -101,6 +103,40 @@ export const useAppointmentForm = ({
   const scheduleOnlyRef = useRef(false);
   const appointmentsRef = useRef(appointments);
   appointmentsRef.current = appointments;
+
+  /**
+   * Verificacao de conflitos em tempo real. O banner de disponibilidade do
+   * modal so recebia o resultado do `checkAppointmentConflict` no momento do
+   * salvamento (via `onOpenCapacityDialog`), entao ficava verde ("Horario
+   * disponivel") mesmo quando o horario ja estava cheio. Aqui recomputamos a
+   * cada alteracao de data/horario/duracao/terapeuta e repassamos ao pai para
+   * atualizar o estado exibido.
+   */
+  const watchedFields = methods.watch([
+    "appointment_date",
+    "appointment_time",
+    "duration",
+    "therapist_id",
+  ]);
+  useEffect(() => {
+    if (!onConflictCheckChange) return;
+    const [dateStr, aptTime, durVal, terapeutaId] = watchedFields;
+    if (!dateStr || !aptTime) {
+      onConflictCheckChange(null);
+      return;
+    }
+    const selectedDate = parseISO(dateStr);
+    const selectedDuration = (durVal as number) || 60;
+    const freshConflictCheck = checkAppointmentConflict({
+      date: selectedDate,
+      time: aptTime as string,
+      duration: selectedDuration,
+      excludeId: appointment?.id,
+      therapistId: (terapeutaId as string) || effectiveTherapistId,
+      appointments: appointmentsRef.current,
+    });
+    onConflictCheckChange(freshConflictCheck);
+  }, [watchedFields, onConflictCheckChange, appointment?.id, effectiveTherapistId]);
 
   const getInitialFormData = useCallback(
     (
