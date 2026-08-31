@@ -2,6 +2,12 @@ import { Hono } from "hono";
 import { createPool } from "../lib/db";
 import { requireAuth, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
+import {
+  getActiveConsentTerms,
+  isCaptureContext,
+  validateSubmittedConsents,
+  type CaptureContext,
+} from "../lib/clinical/consentTerms";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -122,7 +128,10 @@ app.get("/public/:token", async (c) => {
     return c.json({ error: "Este link expirou" }, 400);
   }
 
-  return c.json({ data: normalized });
+  // Os termos vão junto para o formulário renderizar exatamente o texto que
+  // será congelado no registro — o que a pessoa lê e o que fica gravado têm de
+  // ser a mesma coisa.
+  return c.json({ data: { ...normalized, consent_terms: getActiveConsentTerms() } });
 });
 
 app.post("/public/:token/submissions", async (c) => {
@@ -171,6 +180,37 @@ app.post("/public/:token/submissions", async (c) => {
     }
   }
 
+  // Consentimento é pré-requisito do cadastro, não um detalhe do formulário:
+  // valida ANTES de gravar qualquer dado pessoal.
+  const consents = validateSubmittedConsents(body.consents);
+  if (!consents.ok) {
+    return c.json(
+      {
+        error:
+          "É necessário aceitar o tratamento dos dados pessoais e de saúde para concluir o cadastro",
+        missing: consents.missing,
+      },
+      400,
+    );
+  }
+
+  const captureContext: CaptureContext = isCaptureContext(body.capture_context)
+    ? body.capture_context
+    : "link_paciente";
+
+  // `witnessed_by` só faz sentido no atendimento presencial. Num link aberto na
+  // internet o campo é auto-declarado e não vale como testemunha.
+  const witnessedBy =
+    captureContext !== "link_paciente" && typeof body.witnessed_by === "string"
+      ? body.witnessed_by.slice(0, 200)
+      : null;
+
+  const ipAddress =
+    c.req.header("CF-Connecting-IP") ??
+    c.req.header("X-Forwarded-For")?.split(",")[0]?.trim() ??
+    null;
+  const userAgent = c.req.header("User-Agent")?.slice(0, 500) ?? null;
+
   const additionalData: Record<string, unknown> = {};
   if (body.cpf) additionalData.cpf = body.cpf;
   if (body.health_insurance ?? body.convenio)
@@ -202,6 +242,34 @@ app.post("/public/:token/submissions", async (c) => {
         Object.keys(additionalData).length > 0 ? JSON.stringify(additionalData) : null,
       ],
     );
+
+    // Uma linha por consentimento, dentro da MESMA transação do cadastro: ou
+    // existem os dois, ou não existe nenhum. Cadastro sem prova do aceite é
+    // exatamente o problema que esta mudança veio corrigir.
+    const preRegistrationId = (insertResult.rows[0] as Record<string, unknown>).id;
+    for (const consent of consents.resolved) {
+      await pool.query(
+        `
+          INSERT INTO consent_records (
+            organization_id, pre_registration_id, consent_type, granted,
+            terms_version, terms_text, ip_address, user_agent,
+            capture_context, witnessed_by
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        `,
+        [
+          normalizedToken.organization_id,
+          preRegistrationId,
+          consent.type,
+          consent.granted,
+          consent.version,
+          consent.text,
+          ipAddress,
+          userAgent,
+          captureContext,
+          witnessedBy,
+        ],
+      );
+    }
 
     await pool.query(
       `
@@ -435,6 +503,132 @@ app.put("/submissions/:id", requireAuth, async (c) => {
 
   if (!result.rows.length) return c.json({ error: "Pré-cadastro não encontrado" }, 404);
   return c.json({ data: normalizePrecadastro(result.rows[0] as Record<string, unknown>) });
+});
+
+/**
+ * Converte um pré-cadastro em paciente.
+ *
+ * A lista já mostrava o status "Convertido", mas nada no sistema o produzia —
+ * não existia rota de conversão. Além de criar o paciente, esta rota transfere
+ * os consentimentos para ele: a evidência foi coletada quando ainda não havia
+ * `patient_id`, e sem essa transferência a prova ficaria órfã.
+ */
+app.post("/submissions/:id/convert", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = await createPool(c.env);
+  const { id } = c.req.param();
+
+  if (!(await hasTable(pool, "pre_registrations"))) {
+    return c.json({ error: "Pré-cadastro não disponível" }, 501);
+  }
+
+  const found = await pool.query(
+    `SELECT * FROM pre_registrations WHERE id = $1 AND organization_id = $2 LIMIT 1`,
+    [id, user.organizationId],
+  );
+  const pre = found.rows[0] as Record<string, unknown> | undefined;
+  if (!pre) return c.json({ error: "Pré-cadastro não encontrado" }, 404);
+
+  if (pre.patient_id) {
+    return c.json({ error: "Este pré-cadastro já foi convertido", patientId: pre.patient_id }, 409);
+  }
+
+  const additional = (pre.additional_data ?? {}) as Record<string, unknown>;
+
+  // `health_insurance` não é coluna: o convênio mora no JSONB `insurance`
+  // (a listagem lê `insurance->>'provider'`).
+  const convenio = additional.health_insurance
+    ? JSON.stringify({ provider: String(additional.health_insurance) })
+    : null;
+
+  await pool.query("BEGIN");
+  try {
+    // Marcado como cadastro incompleto de propósito: o pré-cadastro traz o
+    // essencial, e a recepção completa o resto na primeira visita.
+    const patientResult = await pool.query(
+      `
+        INSERT INTO patients (
+          organization_id, full_name, email, phone, cpf,
+          insurance, observations, origin, incomplete_registration,
+          is_active, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,'pre_cadastro',true,true,NOW(),NOW())
+        RETURNING id
+      `,
+      [
+        user.organizationId,
+        String(pre.name ?? ""),
+        pre.email ?? null,
+        pre.phone ?? null,
+        additional.cpf ?? null,
+        convenio,
+        pre.notes ?? null,
+      ],
+    );
+    const patientId = (patientResult.rows[0] as Record<string, unknown>).id as string;
+
+    // A evidência do aceite passa a apontar para o paciente. Sem UPDATE em
+    // granted/terms/accepted_at — só a amarração do titular.
+    await pool.query(
+      `UPDATE consent_records
+          SET patient_id = $1
+        WHERE pre_registration_id = $2 AND organization_id = $3`,
+      [patientId, id, user.organizationId],
+    );
+
+    // Espelha o aceite de imagem em marketing_consents para as telas que já
+    // existem continuarem lendo do lugar de sempre. consent_records segue
+    // sendo a fonte de verdade do ato de consentir.
+    const imagem = await pool.query(
+      `SELECT granted, accepted_at, ip_address
+         FROM consent_records
+        WHERE pre_registration_id = $1
+          AND organization_id = $2
+          AND consent_type = 'uso_imagem'
+        ORDER BY accepted_at DESC
+        LIMIT 1`,
+      [id, user.organizationId],
+    );
+    const imagemRow = imagem.rows[0] as Record<string, unknown> | undefined;
+    if (imagemRow?.granted === true) {
+      await pool.query(
+        `
+          INSERT INTO marketing_consents (
+            patient_id, organization_id, social_media, educational_material, website,
+            signed_at, signed_by, signature_ip, is_active
+          ) VALUES ($1,$2,true,true,true,$3,$4,$5,true)
+          ON CONFLICT (patient_id) DO UPDATE SET
+            social_media = true, educational_material = true, website = true,
+            signed_at = EXCLUDED.signed_at, signed_by = EXCLUDED.signed_by,
+            signature_ip = EXCLUDED.signature_ip, is_active = true,
+            revoked_at = NULL, updated_at = NOW()
+        `,
+        [
+          patientId,
+          user.organizationId,
+          imagemRow.accepted_at,
+          String(pre.name ?? ""),
+          imagemRow.ip_address ?? null,
+        ],
+      );
+    }
+
+    const updated = await pool.query(
+      `UPDATE pre_registrations
+          SET patient_id = $1, status = 'convertido', converted_at = NOW(), updated_at = NOW()
+        WHERE id = $2 AND organization_id = $3
+        RETURNING *`,
+      [patientId, id, user.organizationId],
+    );
+
+    await pool.query("COMMIT");
+    return c.json({
+      data: normalizePrecadastro(updated.rows[0] as Record<string, unknown>),
+      patientId,
+    });
+  } catch (error) {
+    await pool.query("ROLLBACK");
+    throw error;
+  }
 });
 
 export const precadastroRoutes = app;

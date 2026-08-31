@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,9 +19,21 @@ import {
 } from "lucide-react";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { precadastroApi, type PrecadastroToken } from "@/api/v2";
+import type { ConsentCaptureContext, ConsentTerm } from "@/types/workers";
 
 const PreCadastro = () => {
   const { token } = useParams<{ token: string }>();
+  const [searchParams] = useSearchParams();
+
+  // Modo quiosque: o tablet da recepção fica nesta tela o dia todo. Some a
+  // navegação e o formulário se limpa sozinho depois do envio, para o próximo
+  // paciente não ver os dados de quem acabou de sair.
+  const isQuiosque = searchParams.get("modo") === "quiosque";
+  const captureContext: ConsentCaptureContext = isQuiosque
+    ? "quiosque_clinica"
+    : searchParams.get("modo") === "assistido"
+      ? "assistido_equipe"
+      : "link_paciente";
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -40,9 +52,17 @@ const PreCadastro = () => {
     historico_doencas: "",
     medicamentos: "",
     cirurgias: "",
-    aceite_lgpd: false,
     observacoes: "",
   });
+
+  // Um mapa por tipo em vez de um booleano único: o aceite precisa ser
+  // destacável — quem recusa marketing continua podendo ser atendido.
+  const [consents, setConsents] = useState<Record<string, boolean>>({});
+
+  const consentTerms: ConsentTerm[] = tokenData?.consent_terms ?? [];
+  const requiredTerms = consentTerms.filter((term) => term.required);
+  const canSubmitConsents =
+    consentTerms.length > 0 && requiredTerms.every((term) => consents[term.type] === true);
 
   useEffect(() => {
     const validateToken = async () => {
@@ -70,8 +90,8 @@ const PreCadastro = () => {
     e.preventDefault();
     if (!token || !tokenData) return;
 
-    if (!formData.aceite_lgpd) {
-      toast.error("Você precisa aceitar os termos de privacidade para continuar.");
+    if (!canSubmitConsents) {
+      toast.error("Você precisa aceitar o tratamento dos seus dados para continuar.");
       return;
     }
 
@@ -87,7 +107,16 @@ const PreCadastro = () => {
     setSubmitting(true);
     setError(null);
     try {
-      await precadastroApi.public.submit(token, formData);
+      await precadastroApi.public.submit(token, {
+        ...formData,
+        // Envia TODOS os termos exibidos, inclusive os recusados: saber que a
+        // pessoa disse não é o que impede de incluí-la numa campanha depois.
+        consents: consentTerms.map((term) => ({
+          type: term.type,
+          granted: consents[term.type] === true,
+        })),
+        capture_context: captureContext,
+      });
       setSubmitted(true);
       toast.success("Admissão digital concluída!");
     } catch (err) {
@@ -99,6 +128,32 @@ const PreCadastro = () => {
       setSubmitting(false);
     }
   };
+
+  // No tablet da recepção a tela volta sozinha ao formulário limpo, para o
+  // próximo paciente não encontrar os dados de quem acabou de sair.
+  useEffect(() => {
+    if (!submitted || !isQuiosque) return;
+    const timer = setTimeout(() => {
+      setFormData({
+        nome: "",
+        email: "",
+        telefone: "",
+        data_nascimento: "",
+        endereco: "",
+        cpf: "",
+        convenio: "",
+        queixa_principal: "",
+        historico_doencas: "",
+        medicamentos: "",
+        cirurgias: "",
+        observacoes: "",
+      });
+      setConsents({});
+      setStep(1);
+      setSubmitted(false);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [submitted, isQuiosque]);
 
   if (loading) {
     return (
@@ -507,22 +562,44 @@ const PreCadastro = () => {
                       médico e a segurança das suas informações em nossos servidores criptografados.
                     </p>
                   </div>
-                  <div className="flex items-center space-x-3 p-4 bg-white rounded-2xl shadow-sm">
-                    <Checkbox
-                      id="lgpd"
-                      checked={formData.aceite_lgpd}
-                      onCheckedChange={(checked) =>
-                        setFormData({ ...formData, aceite_lgpd: !!checked })
-                      }
-                      className="w-5 h-5 rounded-lg border-2"
-                    />
-                    <label
-                      htmlFor="lgpd"
-                      className="text-xs font-black uppercase tracking-tight leading-none cursor-pointer"
+                  {consentTerms.map((term) => (
+                    <div
+                      key={term.type}
+                      className="flex items-start gap-3 p-4 bg-white rounded-2xl shadow-sm"
                     >
-                      Eu aceito os termos de tratamento de dados
-                    </label>
-                  </div>
+                      <Checkbox
+                        id={`consent-${term.type}`}
+                        checked={consents[term.type] === true}
+                        onCheckedChange={(checked) =>
+                          setConsents((prev) => ({ ...prev, [term.type]: !!checked }))
+                        }
+                        className="w-5 h-5 rounded-lg border-2 mt-0.5 shrink-0"
+                      />
+                      <label htmlFor={`consent-${term.type}`} className="cursor-pointer space-y-1.5">
+                        <span className="block text-xs font-black uppercase tracking-tight leading-none">
+                          {term.label}
+                          {term.required ? (
+                            <span className="ml-1.5 text-red-500">*</span>
+                          ) : (
+                            <span className="ml-1.5 font-bold normal-case tracking-normal text-slate-400">
+                              (opcional)
+                            </span>
+                          )}
+                        </span>
+                        {/* O texto exibido é o mesmo que fica congelado no registro. */}
+                        <span className="block text-[11px] leading-relaxed text-slate-600 font-medium text-justify">
+                          {term.text}
+                        </span>
+                      </label>
+                    </div>
+                  ))}
+
+                  {consentTerms.length === 0 && (
+                    <p className="text-[11px] font-bold text-red-600">
+                      Não foi possível carregar os termos de consentimento. Recarregue a página
+                      antes de enviar.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex gap-3">
@@ -536,7 +613,7 @@ const PreCadastro = () => {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={submitting || !formData.aceite_lgpd}
+                    disabled={submitting || !canSubmitConsents}
                     className="flex-1 h-14 text-white shadow-premium-lg font-black uppercase tracking-widest gap-2 hover:brightness-110 transition-all"
                     style={{
                       backgroundColor: theme.primary,

@@ -27,12 +27,16 @@ interface PreCadastroListProps {
   precadastros: PreCadastro[];
   isLoading: boolean;
   onUpdateStatus: (id: string, status: string) => void;
+  onConvert?: (id: string) => void;
+  isConverting?: boolean;
 }
 
 export const PreCadastroList = ({
   precadastros,
   isLoading,
   onUpdateStatus,
+  onConvert,
+  isConverting = false,
 }: PreCadastroListProps) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -167,7 +171,12 @@ export const PreCadastroList = ({
                         </>
                       )}
                       {p.status === "aprovado" && (
-                        <Button size="sm">
+                        <Button
+                          size="sm"
+                          disabled={isConverting || !onConvert}
+                          onClick={() => onConvert?.(p.id)}
+                          title="Criar o paciente e transferir os consentimentos"
+                        >
                           <UserPlus className="h-4 w-4 mr-1" />
                           Converter
                         </Button>

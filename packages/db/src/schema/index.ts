@@ -8,6 +8,9 @@
 // Patients & Medical Records (RF01.2)
 export * from "./patients";
 
+// Consentimentos LGPD (append-only, com valor probatório)
+export * from "./consents";
+
 // Core / Legacy
 export * from "./organizations";
 
@@ -27,6 +30,7 @@ export * from "./protocols";
 export * from "./wiki";
 export * from "./knowledge-curation";
 export * from "./articles";
+export * from "./browser-automation";
 
 // Gamification & Engagement
 export * from "./gamification";

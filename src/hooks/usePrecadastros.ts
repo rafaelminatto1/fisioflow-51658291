@@ -85,3 +85,28 @@ export function useUpdatePrecadastro() {
     },
   });
 }
+
+
+/**
+ * Converte o pré-cadastro em paciente.
+ *
+ * A conversão transfere os consentimentos coletados para o paciente criado —
+ * a evidência foi gravada quando ainda não existia `patient_id`, e sem essa
+ * transferência a prova do aceite ficaria órfã.
+ */
+export function useConvertPrecadastro() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => precadastroApi.submissions.convert(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["precadastros"] });
+      // A lista de pacientes ganhou um registro novo.
+      queryClient.invalidateQueries({ queryKey: ["patients"] });
+      toast.success("Paciente criado a partir do pré-cadastro!");
+    },
+    onError: (error: Error) => {
+      toast.error("Erro ao converter: " + error.message);
+    },
+  });
+}

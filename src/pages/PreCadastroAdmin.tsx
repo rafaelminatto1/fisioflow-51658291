@@ -9,6 +9,7 @@ import {
   usePrecadastros,
   useUpdatePrecadastro,
   useUpdatePrecadastroToken,
+  useConvertPrecadastro,
 } from "@/hooks/usePrecadastros";
 
 interface NewTokenData {
@@ -26,6 +27,7 @@ const PreCadastroAdmin = () => {
   const createToken = useCreatePrecadastroToken();
   const toggleToken = useUpdatePrecadastroToken();
   const updatePrecadastro = useUpdatePrecadastro();
+  const convertPrecadastro = useConvertPrecadastro();
 
   const handleCreateLink = async (newToken: NewTokenData) => {
     const validadeDias = Number(newToken.validade_dias) || 30;
@@ -61,6 +63,8 @@ const PreCadastroAdmin = () => {
                 precadastros={precadastros}
                 isLoading={precadastrosLoading}
                 onUpdateStatus={(id, status) => updatePrecadastro.mutate({ id, status })}
+                onConvert={(id) => convertPrecadastro.mutate(id)}
+                isConverting={convertPrecadastro.isPending}
               />
             </TabsContent>
 

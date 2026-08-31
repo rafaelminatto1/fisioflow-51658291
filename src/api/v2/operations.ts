@@ -142,6 +142,9 @@ export const precadastroApi = {
         convenio?: string;
         queixa_principal?: string;
         observacoes?: string;
+        consents?: Array<{ type: string; granted: boolean }>;
+        capture_context?: string;
+        witnessed_by?: string;
       },
     ) =>
       requestPublic<{ data: Precadastro }>(
@@ -172,6 +175,12 @@ export const precadastroApi = {
         method: "PUT",
         body: JSON.stringify(data),
       }),
+    /** Cria o paciente e transfere os consentimentos coletados para ele. */
+    convert: (id: string) =>
+      request<{ data: Precadastro; patientId: string }>(
+        `/api/precadastro/submissions/${id}/convert`,
+        { method: "POST" },
+      ),
   },
 };
 
