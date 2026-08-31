@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createPool } from "../lib/db";
+import { createPool, createPoolForOrg } from "../lib/db";
 import { requireAuth, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
 import {
@@ -218,9 +218,16 @@ app.post("/public/:token/submissions", async (c) => {
   if (body.main_complaint ?? body.queixa_principal)
     additionalData.main_complaint = body.main_complaint ?? body.queixa_principal;
 
-  await pool.query("BEGIN");
+  // A partir daqui é escrita. O pool anônimo (`pool`) só consegue LER o token,
+  // porque a policy de leitura anônima exige `app.org_id` vazio. Para gravar é
+  // preciso abrir um pool COM o org resolvido — senão a policy de isolamento
+  // avalia falso e o INSERT é silenciosamente barrado.
+  // Ver migration 0206 para o diagnóstico completo.
+  const orgPool = await createPoolForOrg(c.env, normalizedToken.organization_id);
+
+  await orgPool.query("BEGIN");
   try {
-    const insertResult = await pool.query(
+    const insertResult = await orgPool.query(
       `
         INSERT INTO pre_registrations (
           token_id, organization_id, name, email, phone, birth_date, address,
@@ -248,7 +255,7 @@ app.post("/public/:token/submissions", async (c) => {
     // exatamente o problema que esta mudança veio corrigir.
     const preRegistrationId = (insertResult.rows[0] as Record<string, unknown>).id;
     for (const consent of consents.resolved) {
-      await pool.query(
+      await orgPool.query(
         `
           INSERT INTO consent_records (
             organization_id, pre_registration_id, consent_type, granted,
@@ -271,7 +278,7 @@ app.post("/public/:token/submissions", async (c) => {
       );
     }
 
-    await pool.query(
+    await orgPool.query(
       `
         UPDATE pre_registration_tokens
         SET current_uses = current_uses + 1, updated_at = NOW()
@@ -280,13 +287,13 @@ app.post("/public/:token/submissions", async (c) => {
       [normalizedToken.id],
     );
 
-    await pool.query("COMMIT");
+    await orgPool.query("COMMIT");
     return c.json(
       { data: normalizePrecadastro(insertResult.rows[0] as Record<string, unknown>) },
       201,
     );
   } catch (error) {
-    await pool.query("ROLLBACK");
+    await orgPool.query("ROLLBACK");
     throw error;
   }
 });
