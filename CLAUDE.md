@@ -48,3 +48,40 @@ Qualquer feature > 3 tasks:
 - `apps/api/migrations/` — usar próximo número sequencial; sempre criar `.down.sql` se destrutivo
 - Cloudflare AI deprecações: ver `DEPRECATED_MODELS_2026_05_30` em `workersAi.ts`
 - Data API CORS: `server_cors_allowed_origins` (CSV) via PATCH `/projects/.../data-api/{db}`
+
+## Arquitetura IA (Cloudflare AI Gateway Nativo)
+
+### Provider Unificado
+- **Arquivo**: `apps/api/src/lib/ai/providers/cloudflareGateway.ts`
+- **Endpoint**: `https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}/v1/chat/completions`
+- **Auth**: `CF_API_TOKEN` (secret) + `CF_ACCOUNT_ID` (var)
+- **Headers**: `cf-aig-cache-ttl`, `cf-aig-skip-cache`, `cf-aig-metadata` (orgId, taskType)
+
+### Model Registry
+- **Workers AI (Free)**: `apps/api/src/lib/workersAi.ts` → `WORKERS_AI_MODELS`
+  - GLM-5.3 Flash (multimodal), Kimi K2.7 Code, DeepSeek V4, GPT-OSS, Qwen 3.8, Llama 3.3/3.1/4, GLM-5.2, Whisper, BGE-M3
+- **Frontier via Gateway (Pay-per-token)**: `apps/api/src/lib/ai/modelRegistry.ts` → `MODEL_DEFINITIONS`
+  - `openai/gpt-5-mini`, `google/gemini-3.5-flash`, `anthropic/claude-sonnet-5`
+- **Deprecados**: `DEPRECATED_MODELS_2026_05_30` em `workersAi.ts`
+
+### Roteamento Inteligente (AIRouter)
+- **Arquivo**: `apps/api/src/lib/ai/aiRouter.ts`
+- **Complexidade baixa** → Workers AI free (`llama-3.1-8b-fast`)
+- **Complexidade média** → Workers AI free (`glm-5.3-flash` multimodal)
+- **Complexidade alta** → Frontier via Gateway (`gpt-5-mini`, `gemini-3.5-flash`, `claude-sonnet-5`)
+- **Visão**: default `glm-5.3-flash` (free), fallback `gemini-3.5-flash`
+- **Budget**: `AI_DAILY_BUDGET_BRL` (default 50 BRL/dia)
+
+### Workers AI Binding
+- `env.AI` no `wrangler.toml` → roteado via Cloudflare AI Gateway nativo
+- Ganha: cache edge, rate limiting, guardrails, unified billing
+- Secrets: `CF_API_TOKEN`, `CF_ACCOUNT_ID` (prod + staging)
+
+### Observabilidade
+- **Dashboard nativo**: AI Gateway → métricas por modelo/org, custos, latência, erros
+- **Analytics Engine**: `fisioflow_events` + `fisioflow_ai_usage` (relatórios custom)
+- **Alertas**: spend > 80%, rate limit hits
+
+### Limpeza
+- `apps/ai-gateway/` removido (gateway custom legado)
+- `MONITOR_AI_GATEWAY_URL` aponta para health check nativo do Cloudflare AI Gateway

@@ -1,5 +1,5 @@
 import type { Env } from "../types/env";
-import { WORKERS_AI_MODELS } from "../lib/workersAi";
+import { callAIVision } from "../lib/ai/callAI";
 
 export interface OCROptions {
   language?: string;
@@ -18,11 +18,8 @@ export async function processExamOCR(
   imageBuffer: Uint8Array,
   options?: OCROptions
 ): Promise<OCRResult> {
-  if (!env.AI) {
-    throw new Error("Cloudflare Workers AI binding not found");
-  }
-
-  const visionModel = (WORKERS_AI_MODELS as any).VISION_MODEL || "@cf/meta/llama-3.2-11b-vision-instruct";
+  // Convert Uint8Array to base64
+  const imageBase64 = btoa(String.fromCharCode(...imageBuffer));
 
   try {
     const prompt = `Analise este laudo/exame médico de fisioterapia e reabilitação:
@@ -30,13 +27,15 @@ export async function processExamOCR(
 2. Forneça um breve resumo dos achados clínicos principais para o fisioterapeuta.
 Responda em formato JSON com as chaves: "extractedText", "summary", "detectedType", "findings" (array de strings).`;
 
-    const response: any = await env.AI.run(visionModel, {
+    const result = await callAIVision(env, {
+      model: "glm-5.3-flash",
+      imageBase64: imageBase64,
+      imageMimeType: "image/jpeg",
       prompt,
-      image: [...imageBuffer],
-      max_tokens: 1500,
+      organizationId: "system",
     });
 
-    const responseText = response?.response || response?.result || "";
+    const responseText = result.content;
 
     // Tenta fazer o parse do JSON retornado pela IA
     try {

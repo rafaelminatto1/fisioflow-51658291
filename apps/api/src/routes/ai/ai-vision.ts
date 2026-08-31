@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthVariables } from "../../lib/auth";
 import type { Env } from "../../types/env";
-import { runAi, readAiText } from "../../lib/ai-native";
+import { callAIVision } from "../../lib/ai/callAI";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -137,7 +137,7 @@ app.post("/vision/analyze-pose", async (c) => {
 
 /**
  * 2. POST /vision/soap-observation
- * Sintetiza o parágrafo Objetivo (O) da nota SOAP usando Cloudflare Workers AI (Gemma 4 / Llama 3.2 Vision)
+ * Sintetiza o parágrafo Objetivo (O) da nota SOAP usando Cloudflare Workers AI (GLM-5.3 Flash multimodal)
  */
 app.post("/vision/soap-observation", async (c) => {
   const body = await c.req.json().catch(() => null);
@@ -159,25 +159,18 @@ app.post("/vision/soap-observation", async (c) => {
 Escreva uma seção de OBSERVACAO OBJETIVA (seção 'O' do formulário SOAP) em português, formal e objetiva. Máximo 3 a 4 frases clínicas curtas com termos médicos precisos (ex: goniometria, simetria, flexão, valgo dinâmico se aplicável). Não inclua introduções genéricas.`;
 
   try {
-    const aiResp = await runAi(
-      c.env,
-      "@cf/google/gemma-4-26b-a4b-it",
-      {
-        messages: [
-          { role: "system", content: "Você gera textos clínicos objetivos e precisos para prontuários de fisioterapia no Brasil." },
-          { role: "user", content: prompt },
-        ],
-        max_tokens: 256,
-        temperature: 0.3,
-      },
-      { cache: true, cacheTtl: 3600 }
-    );
-
-    const generatedText = readAiText(aiResp) || "Avaliação cinemática realizada. Padrão de movimento preservado sem assimetrias marcantes.";
+    const result = await callAIVision(c.env, {
+      model: "glm-5.3-flash",
+      imageBase64: "", // Text-only, no image
+      imageMimeType: "text/plain",
+      prompt,
+      systemInstruction: "Você gera textos clínicos objetivos e precisos para prontuários de fisioterapia no Brasil.",
+      organizationId: c.get("user").organizationId,
+    });
 
     return c.json({
       success: true,
-      objectiveNote: generatedText.trim(),
+      objectiveNote: result.content.trim(),
       mqiScore: mqiScore ?? null,
       symmetryScore: symmetryScore ?? null,
       generatedAt: new Date().toISOString(),
@@ -208,6 +201,9 @@ app.post("/vision/ocr-document", async (c) => {
 
   const { imageBase64, documentType } = parsed.data;
 
+  // Remove data URL prefix if present
+  const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+
   try {
     const prompt = `Analise a imagem deste laudo/exame de fisioterapia/ortopedia (${documentType}).
 Extraia em formato JSON estrito:
@@ -220,38 +216,26 @@ Extraia em formato JSON estrito:
   "clinicalRestrictions": ["restrição 1", "restrição 2"]
 }`;
 
-    const aiResp = await runAi(
-      c.env,
-      "@cf/google/gemma-4-26b-a4b-it",
-      {
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: prompt },
-              { type: "image", image: imageBase64.replace(/^data:image\/\w+;base64,/, "") },
-            ],
-          },
-        ],
-        max_tokens: 512,
-        temperature: 0.2,
-      },
-      { cache: false }
-    );
+    const result = await callAIVision(c.env, {
+      model: "glm-5.3-flash",
+      imageBase64: cleanBase64,
+      imageMimeType: "image/jpeg",
+      prompt,
+      organizationId: c.get("user").organizationId,
+    });
 
-    const rawText = readAiText(aiResp);
     let parsedData = {};
     try {
-      const match = rawText.match(/\{[\s\S]*\}/);
+      const match = result.content.match(/\{[\s\S]*\}/);
       if (match) parsedData = JSON.parse(match[0]);
     } catch {
-      parsedData = { diagnostic: rawText };
+      parsedData = { diagnostic: result.content };
     }
 
     return c.json({
       success: true,
       extractedData: parsedData,
-      rawText,
+      rawText: result.content,
       processedAt: new Date().toISOString(),
     });
   } catch (err: any) {

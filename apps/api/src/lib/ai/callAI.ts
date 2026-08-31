@@ -296,6 +296,8 @@ async function executeProviderOnce(
     responseFormat?: "json" | "text";
     cacheKey?: string;
     cacheTtl?: number;
+    organizationId?: string;
+    taskType?: string;
   },
 ): Promise<ZAIChatResult> {
   switch (provider) {
@@ -350,7 +352,6 @@ async function executeProviderOnce(
         temperature: opts.temperature,
         maxTokens: opts.maxTokens,
         cacheTtl: opts.cacheTtl,
-        cacheKey: opts.cacheKey,
         organizationId: opts.organizationId,
         taskType: opts.taskType,
       });

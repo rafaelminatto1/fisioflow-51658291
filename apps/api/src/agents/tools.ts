@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getRawSql } from "../lib/db";
 import { runSearch } from "../routes/evidence";
 import { searchAiSearch } from "../lib/cloudflareAiSearch";
-import { runAi } from "../lib/ai-native";
+import { callAI } from "../lib/ai/callAI";
 import { WORKERS_AI_MODELS } from "../lib/workersAi";
 import type { CopilotTool } from "../lib/copilot/types";
 import type { Env } from "../types/env";
@@ -15,27 +15,26 @@ import type { Env } from "../types/env";
 async function toEnglishQuery(env: Env, q: string): Promise<string> {
   try {
     const cleanQ = q.replace(/^\[Filtro:[^\]]+\]\s*/i, "").trim();
-    const res = (await runAi(
-      env,
-      WORKERS_AI_MODELS.llama_3_1_8b,
-      {
-        messages: [
-          {
-            role: "system",
-            content:
-              "You translate a medical search query into concise English keywords for a PubMed search. " +
-              "If the input is already English, return it unchanged. Output ONLY the query text — no quotes, no explanation.",
-          },
-          { role: "user", content: cleanQ },
-        ],
-        temperature: 0.1,
-        max_tokens: 60,
-      },
-      { cache: true, cacheTtl: 86400 },
-    )) as { response?: string; choices?: Array<{ message?: { content?: string } }> };
-    const text = res.response ?? res.choices?.[0]?.message?.content ?? "";
-    const translated = text.trim().replace(/^["']|["']$/g, "").split("\n")[0].trim();
-    return translated.length >= 3 ? translated : cleanQ;
+    const result = await callAI(env, {
+      task: "translate",
+      model: WORKERS_AI_MODELS.llama_3_1_8b,
+      organizationId: "system",
+      messages: [
+        {
+          role: "system",
+          content:
+            "You translate a medical search query into concise English keywords for a PubMed search. " +
+            "If the input is already English, return it unchanged. Output ONLY the query text — no quotes, no explanation.",
+        },
+        { role: "user", content: cleanQ },
+      ],
+      temperature: 0.1,
+      maxTokens: 60,
+      cacheTtl: 86400,
+    });
+    const text = result.content.trim().replace(/^["']|["']$/g, "").split("\n")[0].trim();
+    const translated = text.length >= 3 ? text : cleanQ;
+    return translated;
   } catch {
     return q.replace(/^\[Filtro:[^\]]+\]\s*/i, "").trim();
   }

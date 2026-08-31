@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { Env } from "../../../types/env";
 import { runCloudflareGateway, runCloudflareGatewayStream } from "../providers/cloudflareGateway";
 
 const mockEnv = {

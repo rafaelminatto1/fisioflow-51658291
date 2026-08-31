@@ -39,6 +39,10 @@ export const TASK_MODEL_PERMISSIONS: Record<TaskType, ModelClass[]> = {
   'exercise_suggestion': ['cheap', 'medium'],
   'reengagement_message': ['cheap'],
   'discharge_summary': ['medium'],
+  'image_analysis': ['cheap', 'medium'],
+  'document_analysis': ['medium'],
+  'treatment_planning': ['medium'],
+  'patient_360_analysis': ['medium'],
 };
 
 export class ModelPolicyError extends Error {
