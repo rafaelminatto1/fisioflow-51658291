@@ -14,7 +14,7 @@
  *   tsx scripts/migrate-to-articles.ts --execute --batch-size 100
  */
 
-import { createPool } from "../apps/api/src/lib/db";
+import { createPool } from "../apps/api/src/lib/db.js";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 

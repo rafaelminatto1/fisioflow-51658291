@@ -70,6 +70,11 @@ instance_name = "fisioflow-rag"
 binding = "AI_SEARCH_PATIENT"
 instance_name = "fisioflow-rag-paciente"
 
+# Instância dedicada para exercícios (busca semântica de movimento)
+[[ai_search]]
+binding = "AI_SEARCH_EXERCISES"
+instance_name = "fisioflow-rag-exercises"
+
 # ===== VECTORIZE =====
 [[vectorize]]
 binding = "PAPER_EMBEDDINGS"
@@ -399,6 +404,10 @@ instance_name = "fisioflow-rag"
 binding = "AI_SEARCH_PATIENT"
 instance_name = "fisioflow-rag-paciente"
 
+[[env.production.ai_search]]
+binding = "AI_SEARCH_EXERCISES"
+instance_name = "fisioflow-rag-exercises"
+
 # [[env.production.agent_memory]]
 # binding = "AGENT_MEMORY"
 # namespace = "fisioflow-memory"
@@ -651,6 +660,14 @@ dataset = "fisioflow_events_staging"
 binding = "AI_SEARCH"
 instance_name = "fisioflow-rag-staging"
 
+[[env.staging.ai_search]]
+binding = "AI_SEARCH_PATIENT"
+instance_name = "fisioflow-rag-paciente"
+
+[[env.staging.ai_search]]
+binding = "AI_SEARCH_EXERCISES"
+instance_name = "fisioflow-rag-exercises-staging"
+
 [[env.staging.pipelines]]
 binding = "EVENTS_PIPELINE"
 stream = "cbf62503169e4dadacbcb72b0534100f"
@@ -748,6 +765,7 @@ bindings = [
   { name = "VOICE_SCRIBE_AGENT", class_name = "VoiceScribeAgent" },
   { name = "EVOLUTION_COLLABORATION", class_name = "EvolutionCollaborationSql" },
   { name = "NOTES_COLLABORATION", class_name = "NotesCollaboration" },
+  { name = "BIOMECHANICS_POSE", class_name = "BiomechanicsPoseContainer" },
 ]
 
 

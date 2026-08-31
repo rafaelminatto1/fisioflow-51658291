@@ -32,8 +32,7 @@ app.get("/status", async (c) => {
   return c.json({
     data: {
       aiSearch: {
-        configured: Boolean(c.env.AI_SEARCH),
-        stats: aiSearchStats,
+        instances: aiSearchStats,
         errorItems,
       },
       workflows: {
@@ -191,39 +190,72 @@ app.delete("/transcription-budget", async (c) => {
   return c.json({ data: { deleted } });
 });
 
-async function getAiSearchStats(env: Env): Promise<unknown> {
-  if (typeof env.AI_SEARCH?.stats !== "function") return null;
-  try {
-    return await env.AI_SEARCH.stats();
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+async function getAiSearchStats(env: Env): Promise<Record<string, unknown>> {
+  const results: Record<string, unknown> = {};
+
+  // Main instance
+  if (typeof env.AI_SEARCH?.stats === "function") {
+    try {
+      results.main = { instance: "fisioflow-rag", binding: "AI_SEARCH", stats: await env.AI_SEARCH.stats() };
+    } catch (error) {
+      results.main = { instance: "fisioflow-rag", binding: "AI_SEARCH", error: error instanceof Error ? error.message : String(error) };
+    }
   }
+
+  // Exercises instance
+  if (typeof env.AI_SEARCH_EXERCISES?.stats === "function") {
+    try {
+      results.exercises = { instance: "fisioflow-rag-exercises", binding: "AI_SEARCH_EXERCISES", stats: await env.AI_SEARCH_EXERCISES.stats() };
+    } catch (error) {
+      results.exercises = { instance: "fisioflow-rag-exercises", binding: "AI_SEARCH_EXERCISES", error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  // Patient instance
+  if (typeof env.AI_SEARCH_PATIENT?.stats === "function") {
+    try {
+      results.patient = { instance: "fisioflow-rag-paciente", binding: "AI_SEARCH_PATIENT", stats: await env.AI_SEARCH_PATIENT.stats() };
+    } catch (error) {
+      results.patient = { instance: "fisioflow-rag-paciente", binding: "AI_SEARCH_PATIENT", error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  return results;
 }
 
 async function listAiSearchErrorItems(
   env: Env,
   limit: number,
-): Promise<{ items: Array<{ id: string; filename?: string; status?: string }> }> {
-  if (!env.AI_SEARCH) return { items: [] };
+): Promise<{ items: Array<{ id: string; filename?: string; status?: string; instance?: string }> }> {
+  const allItems: Array<{ id: string; filename?: string; status?: string; instance?: string }> = [];
   const statuses = ["error", "errored", "failed"];
-  const byId = new Map<string, { id: string; filename?: string; status?: string }>();
-  for (const status of statuses) {
-    try {
-      const page = await env.AI_SEARCH.items.list({ per_page: limit, status });
-      const items = page.result ?? page.items ?? [];
-      for (const item of items) {
-        if (!item.id) continue;
-        byId.set(item.id, {
-          id: item.id,
-          filename: item.filename ?? ("key" in item ? item.key : undefined),
-          status: item.status,
-        });
+
+  const checkInstance = async (binding: any, instanceName: string, _bindingName: string) => {
+    if (!binding) return;
+    for (const status of statuses) {
+      try {
+        const page = await binding.items.list({ per_page: limit, status });
+        const items = page.result ?? page.items ?? [];
+        for (const item of items) {
+          if (!item.id) continue;
+          allItems.push({
+            id: item.id,
+            filename: item.filename ?? ("key" in item ? item.key : undefined),
+            status: item.status,
+            instance: instanceName,
+          });
+        }
+      } catch {
+        // Some beta versions only support unfiltered list.
       }
-    } catch {
-      // Some beta versions only support unfiltered list.
     }
-  }
-  return { items: Array.from(byId.values()).slice(0, limit) };
+  };
+
+  await checkInstance(env.AI_SEARCH, "fisioflow-rag", "AI_SEARCH");
+  await checkInstance(env.AI_SEARCH_EXERCISES, "fisioflow-rag-exercises", "AI_SEARCH_EXERCISES");
+  await checkInstance(env.AI_SEARCH_PATIENT, "fisioflow-rag-paciente", "AI_SEARCH_PATIENT");
+
+  return { items: allItems.slice(0, limit) };
 }
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {

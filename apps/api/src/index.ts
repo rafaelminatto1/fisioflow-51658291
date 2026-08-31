@@ -11,6 +11,7 @@ import { exerciseCatalogRoutes } from "./routes/exerciseCatalog";
 import { protocolsRoutes } from "./routes/protocols";
 import { wikiRoutes } from "./routes/wiki";
 import { wikiCurationRoutes } from "./routes/wikiCuration";
+import { articlesRoutes } from "./routes/articles";
 import { notesRoutes } from "./routes/notes";
 import { knowledgeRoutes } from "./routes/knowledge";
   import { papersRoutes } from "./routes/papers";
@@ -330,6 +331,7 @@ const apiRoutes = [
   ["/api/protocols", protocolsRoutes],
   ["/api/wiki-curation", wikiCurationRoutes],
   ["/api/wiki", wikiRoutes],
+  ["/api/articles", articlesRoutes],
   ["/api/notes", notesRoutes],
   ["/api/trusted-devices", trustedDevicesRoutes],
   ["/api/knowledge", knowledgeRoutes],

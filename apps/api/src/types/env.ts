@@ -216,7 +216,13 @@ export interface Env {
   AI_SEARCH?: AiSearchBinding;
 
   // Instância isolada do assistente do paciente — só conteúdo patient_visible.
+  // Bound via [[ai_search]] binding = "AI_SEARCH_PATIENT" instance_name = "fisioflow-rag-paciente".
   AI_SEARCH_PATIENT?: AiSearchBinding;
+
+  // Instância dedicada para busca semântica de exercícios (movement descriptions).
+  // Bound via [[ai_search]] binding = "AI_SEARCH_EXERCISES" instance_name = "fisioflow-rag-exercises".
+  // Isolada da wiki/protocolos p/ evitar contaminação de filtros e permitir embedding model otimizado.
+  AI_SEARCH_EXERCISES?: AiSearchBinding;
 
   // Vectorize index para embeddings de artigos científicos (1024d, cosine similarity).
   // Declaranted via [[vectorize]] binding = "PAPER_EMBEDDINGS" no wrangler.toml.

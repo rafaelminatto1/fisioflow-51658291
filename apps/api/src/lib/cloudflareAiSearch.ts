@@ -113,6 +113,30 @@ export async function searchAiSearch(
   return searchAiSearchOn(env.AI_SEARCH, params);
 }
 
+// Helper para instância dedicada de exercícios (AI_SEARCH_EXERCISES).
+// Uso: busca semântica de exercícios por descrição de movimento.
+export async function searchAiSearchExercises(
+  env: Env,
+  params: SearchParams,
+): Promise<{
+  raw: any;
+  sources: AiSearchSource[];
+}> {
+  return searchAiSearchOn(env.AI_SEARCH_EXERCISES, params);
+}
+
+// Helper para instância de paciente (AI_SEARCH_PATIENT).
+// Uso: assistente do app do paciente — só conteúdo patient_visible.
+export async function searchAiSearchPatient(
+  env: Env,
+  params: SearchParams,
+): Promise<{
+  raw: any;
+  sources: AiSearchSource[];
+}> {
+  return searchAiSearchOn(env.AI_SEARCH_PATIENT, params);
+}
+
 export async function chatAiSearchOn(
   binding: NonNullable<Env["AI_SEARCH"]> | undefined,
   params: SearchParams & { model?: string },

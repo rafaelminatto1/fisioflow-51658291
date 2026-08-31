@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Env } from "../types/env";
 import { requireAuth, type AuthVariables } from "../lib/auth";
 import { createPool } from "../lib/db";
-import { chatAiSearch, searchAiSearch } from "../lib/cloudflareAiSearch";
+import { chatAiSearch, searchAiSearch, searchAiSearchExercises } from "../lib/cloudflareAiSearch";
 import { upsertWikiPageInIndex } from "../lib/wikiIndexing";
 import { buildExerciseDoc, buildProtocolDoc, buildIndexChunks } from "../lib/contentIndexing";
 import type { DocMeta } from "../lib/ai/sectionChunker";
@@ -493,14 +493,15 @@ aiSearchApp.post("/sync", requireAuth, async (c) => {
 });
 
 // ─── Busca Semântica de Exercícios com Dicionário Clínico (AI Search) ────────
+// Usa instância dedicada AI_SEARCH_EXERCISES (fisioflow-rag-exercises)
 
 aiSearchApp.get("/exercises", requireAuth, async (c) => {
-  if (!c.env.AI_SEARCH) return c.json({ error: "AI Search não configurado" }, 503);
+  if (!c.env.AI_SEARCH_EXERCISES) return c.json({ error: "AI Search Exercises não configurado" }, 503);
   const query = c.req.query("q");
   if (!query) return c.json({ error: "query é obrigatória" }, 400);
 
   try {
-    const { sources } = await searchAiSearch(c.env, {
+    const { sources } = await searchAiSearchExercises(c.env, {
       organizationId: c.get("user").organizationId,
       messages: [
         {
@@ -511,7 +512,7 @@ aiSearchApp.get("/exercises", requireAuth, async (c) => {
         { role: "user", content: query },
       ],
       maxNumResults: 10,
-      filters: { source: "exercises" },
+      // No filter needed — instance only contains exercises
     });
 
     return c.json({
@@ -797,3 +798,141 @@ function buildWikiDoc(row: {
 }
 
 export default aiSearchApp;
+
+// ─── Admin: Multi-instance AI Search management ────────────────────────────────
+
+// List items from all AI Search instances (main, exercises, patient)
+aiSearchApp.get("/admin/instances/items", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!["admin", "owner"].includes(user.role)) {
+    return c.json({ error: "Acesso restrito a admins" }, 403);
+  }
+
+  const limit = Math.min(50, Math.max(1, Number(c.req.query("limit") ?? 50)));
+  const status = c.req.query("status");
+
+  const results: Record<string, any> = {};
+
+  // Main instance
+  if (c.env.AI_SEARCH) {
+    try {
+      const data = await c.env.AI_SEARCH.items.list({
+        per_page: limit,
+        ...(status ? { status } : {}),
+      });
+      results.main = { instance: "fisioflow-rag", binding: "AI_SEARCH", ...data };
+    } catch (e) {
+      results.main = { instance: "fisioflow-rag", binding: "AI_SEARCH", error: String(e) };
+    }
+  }
+
+  // Exercises instance
+  if (c.env.AI_SEARCH_EXERCISES) {
+    try {
+      const data = await c.env.AI_SEARCH_EXERCISES.items.list({
+        per_page: limit,
+        ...(status ? { status } : {}),
+      });
+      results.exercises = { instance: "fisioflow-rag-exercises", binding: "AI_SEARCH_EXERCISES", ...data };
+    } catch (e) {
+      results.exercises = { instance: "fisioflow-rag-exercises", binding: "AI_SEARCH_EXERCISES", error: String(e) };
+    }
+  }
+
+  // Patient instance
+  if (c.env.AI_SEARCH_PATIENT) {
+    try {
+      const data = await c.env.AI_SEARCH_PATIENT.items.list({
+        per_page: limit,
+        ...(status ? { status } : {}),
+      });
+      results.patient = { instance: "fisioflow-rag-paciente", binding: "AI_SEARCH_PATIENT", ...data };
+    } catch (e) {
+      results.patient = { instance: "fisioflow-rag-paciente", binding: "AI_SEARCH_PATIENT", error: String(e) };
+    }
+  }
+
+  return c.json({ instances: results });
+});
+
+// Get stats for all AI Search instances
+aiSearchApp.get("/admin/instances/stats", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!["admin", "owner"].includes(user.role)) {
+    return c.json({ error: "Acesso restrito a admins" }, 403);
+  }
+
+  const results: Record<string, any> = {};
+
+  // Main instance
+  if (c.env.AI_SEARCH && typeof c.env.AI_SEARCH.stats === "function") {
+    try {
+      results.main = { instance: "fisioflow-rag", binding: "AI_SEARCH", stats: await c.env.AI_SEARCH.stats() };
+    } catch (e) {
+      results.main = { instance: "fisioflow-rag", binding: "AI_SEARCH", error: String(e) };
+    }
+  }
+
+  // Exercises instance
+  if (c.env.AI_SEARCH_EXERCISES && typeof c.env.AI_SEARCH_EXERCISES.stats === "function") {
+    try {
+      results.exercises = { instance: "fisioflow-rag-exercises", binding: "AI_SEARCH_EXERCISES", stats: await c.env.AI_SEARCH_EXERCISES.stats() };
+    } catch (e) {
+      results.exercises = { instance: "fisioflow-rag-exercises", binding: "AI_SEARCH_EXERCISES", error: String(e) };
+    }
+  }
+
+  // Patient instance
+  if (c.env.AI_SEARCH_PATIENT && typeof c.env.AI_SEARCH_PATIENT.stats === "function") {
+    try {
+      results.patient = { instance: "fisioflow-rag-paciente", binding: "AI_SEARCH_PATIENT", stats: await c.env.AI_SEARCH_PATIENT.stats() };
+    } catch (e) {
+      results.patient = { instance: "fisioflow-rag-paciente", binding: "AI_SEARCH_PATIENT", error: String(e) };
+    }
+  }
+
+  return c.json({ instances: results });
+});
+
+// Delete item from specific AI Search instance
+aiSearchApp.delete("/admin/instances/:instance/items/:id", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!["admin", "owner"].includes(user.role)) {
+    return c.json({ error: "Acesso restrito a admins" }, 403);
+  }
+
+  const instance = c.req.param("instance");
+  const id = c.req.param("id");
+
+  let binding: any;
+  let instanceName: string;
+
+  switch (instance) {
+    case "main":
+      binding = c.env.AI_SEARCH;
+      instanceName = "fisioflow-rag";
+      break;
+    case "exercises":
+      binding = c.env.AI_SEARCH_EXERCISES;
+      instanceName = "fisioflow-rag-exercises";
+      break;
+    case "patient":
+      binding = c.env.AI_SEARCH_PATIENT;
+      instanceName = "fisioflow-rag-paciente";
+      break;
+    default:
+      return c.json({ error: "Instância inválida. Use: main, exercises, patient" }, 400);
+  }
+
+  if (!binding) {
+    return c.json({ error: `Binding para ${instanceName} não configurado` }, 503);
+  }
+
+  try {
+    await binding.items.delete(id);
+    return c.json({ deleted: true, instance: instanceName });
+  } catch (e) {
+    console.error(`[AI Search] Delete failed for ${instanceName}:`, e);
+    return c.json({ error: "Falha ao deletar item", details: String(e) }, 500);
+  }
+});

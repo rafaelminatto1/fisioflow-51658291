@@ -3,7 +3,7 @@ import { eq, and, inArray, sql, cosineDistance } from "drizzle-orm";
 import { createDb, createPool, getRawSql } from "../lib/db";
 import { requireAuth, type AuthVariables, type AuthUser } from "../lib/auth";
 import type { Env } from "../types/env";
-import { searchAiSearch } from "../lib/cloudflareAiSearch";
+import { searchAiSearchExercises } from "../lib/cloudflareAiSearch";
 import {
   exercises,
   exerciseCategories,
@@ -1058,17 +1058,17 @@ app.get("/search/semantic", async (c) => {
 
   const limitNum = Math.min(50, Math.max(1, parseInt(limit)));
 
-  // 1. If AI Search is available, use it (modern RAG/semantic search)
-  if (c.env.AI_SEARCH) {
+  // 1. If AI Search Exercises is available, use it (dedicated instance for exercises)
+  if (c.env.AI_SEARCH_EXERCISES) {
     try {
-      const { sources } = await searchAiSearch(c.env, {
+      const { sources } = await searchAiSearchExercises(c.env, {
         organizationId: c.get("user").organizationId,
         messages: [
           { role: "system", content: "You are a physiotherapy exercise search assistant." },
           { role: "user", content: q },
         ],
         maxNumResults: limitNum,
-        filters: { source: "exercises" },
+        // No filter needed — the instance only contains exercises
       });
 
       if (sources.length > 0) {

@@ -155,11 +155,20 @@ export class KnowledgeSyncWorkflow extends WorkflowEntrypoint<Env, KnowledgeSync
       });
 
       const result = await indexDocumentsInBatches(step, "exercises", docs, async (doc) => {
+        // Upload to main instance (fisioflow-rag) — for wiki/protocols/exercises unified search
         await withAiSearchUploadTimeout(
           this.env.AI_SEARCH!.items.upload(doc.filename, truncateForAiSearch(doc.markdown), {
             metadata: doc.metadata,
           }),
         );
+        // Upload to exercises instance (fisioflow-rag-exercises) — dedicated exercise search
+        if (this.env.AI_SEARCH_EXERCISES) {
+          await withAiSearchUploadTimeout(
+            this.env.AI_SEARCH_EXERCISES.items.upload(doc.filename, truncateForAiSearch(doc.markdown), {
+              metadata: doc.metadata,
+            }),
+          );
+        }
       });
       totalSynced += result.synced;
     }

@@ -3,328 +3,782 @@ import {
   Search,
   Sparkles,
   FileText,
-  Activity,
   ShieldCheck,
-  Clock,
   ArrowRight,
   Filter,
   Plus,
+  BookOpen,
+  Users,
+  AlertTriangle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { knowledgeService } from "@/features/wiki/services/knowledgeService";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useQuery } from "@tanstack/react-query";
+import { articlesApi, articleHelpers } from "@/features/wiki/services/articlesApi";
 import { useAuth } from "@/contexts/AuthContext";
-import { StudyMode } from "../components/StudyMode";
-import { ArticleUploadDialog } from "../components/dialogs/ArticleUploadDialog";
-import type { KnowledgeArtifact } from "@/features/wiki/types/knowledge";
-import { wikiService } from "@/lib/services/wikiService";
-import { getEvidenceTree } from "@/features/wiki/utils/evidenceTrails";
+import type { Article, ArticleKind } from "@/features/wiki/types/articles";
 
 export default function WikiDashboard() {
-  const { organizationId } = useAuth();
+  const { organizationId, user } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedArtifact, setSelectedArtifact] = useState<KnowledgeArtifact | null>(null);
+  const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [activeView, setActiveView] = useState<"personal" | "management">("personal");
 
-  const { data: artifacts = [], isLoading } = useQuery({
-    queryKey: ["knowledge-artifacts", organizationId],
-    queryFn: () =>
-      organizationId ? knowledgeService.listArtifacts(organizationId) : Promise.resolve([]),
+  const { data: articles = [], isLoading: _articlesLoading } = useQuery({
+    queryKey: ["articles", organizationId],
+    queryFn: () => organizationId ? articlesApi.list({ limit: 50 }) : Promise.resolve({ data: [], meta: { hasMore: false, nextCursor: null } }),
     enabled: !!organizationId,
   });
 
-  const { data: wikiPages = [] } = useQuery({
-    queryKey: ["wiki-pages", organizationId],
-    queryFn: () => (organizationId ? wikiService.listPages(organizationId) : Promise.resolve([])),
+  const { data: stats } = useQuery({
+    queryKey: ["articles-stats", organizationId],
+    queryFn: () => organizationId ? articlesApi.getStats() : Promise.resolve({ data: { total: 0, byKind: {}, byStatus: {}, byVisibility: {}, myArticles: 0 } }),
     enabled: !!organizationId,
   });
 
-  const evidenceTree = getEvidenceTree(wikiPages);
+  const myArticles = articles.filter((a) => a.created_by === user?.uid);
+  const recentArticles = [...articles].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()).slice(0, 5);
+  const favoriteArticles = articles.filter((a) => a.metadata?.is_favorite).slice(0, 5); // TODO: add favorites tracking
 
-  const filteredArtifacts = artifacts.filter(
+  const _filteredArticles = articles.filter(
     (art) =>
       art.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      art.subgroup.toLowerCase().includes(searchQuery.toLowerCase()),
+      (art.description?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false) ||
+      art.kind.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
-  const handleOpenStudy = (artifact: KnowledgeArtifact) => {
-    setSelectedArtifact(artifact);
+  const handleOpenDetail = (article: Article) => {
+    setSelectedArticle(article);
   };
 
-  if (selectedArtifact) {
-    return <StudyMode artifact={selectedArtifact} onClose={() => setSelectedArtifact(null)} />;
+  if (selectedArticle) {
+    return (
+      <ArticleDetailView
+        article={selectedArticle}
+        onClose={() => setSelectedArticle(null)}
+        onEdit={() => navigate(`/wiki/articles/${selectedArticle.id}/edit`)}
+      />
+    );
   }
 
   return (
-    <div className="container mx-auto p-8 max-w-5xl space-y-12">
-      {/* Hero Section - Minimal Single Column Pattern */}
-      <section className="text-center py-12 md:py-20 space-y-8 animate-in fade-in slide-in-from-top-4 duration-1000">
-        <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-50/50 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-blue-600 animate-in zoom-in-95 duration-500 delay-300">
-          <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-          FisioFlow Intelligence
+    <div className="container mx-auto p-6 max-w-7xl space-y-8">
+      {/* Header with View Toggle */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">Biblioteca Clínica</h1>
+          <p className="text-slate-500 mt-1">Seu acervo unificado de protocolos, artigos, apresentações e notas</p>
         </div>
-        
-        <div className="space-y-4 max-w-3xl mx-auto">
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-slate-900 font-display leading-[1.1] animate-in fade-in slide-in-from-bottom-2 duration-700">
-            Excelência clínica <br />
-            <span className="text-blue-600">baseada em evidências.</span>
-          </h1>
-          <p className="text-xl text-slate-500 leading-relaxed font-body font-medium animate-in fade-in slide-in-from-bottom-2 duration-700 delay-200">
-            Acesse protocolos verificados e diretrizes internacionais atualizadas. 
-            Extraia respostas de documentos complexos com nossa IA em segundos.
-          </p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-          <div className="relative w-full max-w-lg group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
-            <Input
-              placeholder="Busque por 'LCA', 'Ombro', 'Protocolo'..."
-              className="pl-12 h-14 rounded-2xl bg-white border-slate-200 shadow-sm focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all text-lg"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex bg-slate-100 rounded-xl p-1" role="tablist" aria-label="Visualização">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === "personal"}
+              onClick={() => setActiveView("personal")}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                activeView === "personal"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 mr-2 inline-block" />
+              Pessoal
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === "management"}
+              onClick={() => setActiveView("management")}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                activeView === "management"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <Briefcase className="w-4 h-4 mr-2 inline-block" />
+              Gestão
+            </button>
           </div>
-          <Button 
-            premium 
-            glow 
+          <Button
+            premium
+            glow
             size="lg"
-            className="h-14 px-8 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-lg shadow-lg shadow-orange-500/20"
+            className="h-12 px-6 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-lg shadow-lg shadow-orange-500/20"
             onClick={() => setIsUploadOpen(true)}
           >
             <Plus className="h-5 w-5 mr-2" />
             Adicionar Artigo
           </Button>
         </div>
-
-        {/* Benefit Bullets (3 max) */}
-        <div className="flex flex-wrap justify-center gap-x-8 gap-y-4 pt-8 text-sm font-semibold text-slate-400">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-blue-500" />
-            <span>Protocolos Verificados</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-blue-500" />
-            <span>Análise por IA</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-orange-500" />
-            <span>Evidência Clínica</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats Section */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="bg-slate-50/50 border-slate-200/60 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-widest text-slate-400">
-              Artigos Verificados
-            </CardTitle>
-            <ShieldCheck className="h-5 w-5 text-blue-600 group-hover:scale-125 transition-transform duration-300" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-900">
-              {artifacts.filter((a) => a.status === "verified").length}
-            </div>
-            <p className="text-xs text-slate-500 mt-1 font-medium">Nível ouro de evidência</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-50/50 border-slate-200/60 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-widest text-slate-400">Em Estudo</CardTitle>
-            <Activity className="h-5 w-5 text-orange-500 group-hover:scale-125 transition-transform duration-300" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-900">3</div>
-            <p className="text-xs text-slate-500 mt-1 font-medium">Documentos abertos recentemente</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-50/50 border-slate-200/60 rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer group">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-widest text-slate-400">
-              Novos Insights
-            </CardTitle>
-            <Sparkles className="h-5 w-5 text-cyan-500 group-hover:scale-125 transition-transform duration-300" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-900">12</div>
-            <p className="text-xs text-slate-500 mt-1 font-medium">Resumos gerados por IA</p>
-          </CardContent>
-        </Card>
       </div>
 
-      {evidenceTree.root && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-semibold text-slate-900">Trilhas de Evidência</h2>
-              <p className="text-sm text-slate-500">
-                Acesso rápido às trilhas clínicas e aos protocolos práticos já integrados na wiki.
-              </p>
-            </div>
-            <Button variant="outline" onClick={() => navigate(`/wiki/${evidenceTree.root?.slug}`)}>
-              Abrir wiki
-            </Button>
-          </div>
+      {/* Search Bar */}
+      <div className="relative max-w-3xl mx-auto mb-8">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+        <Input
+          placeholder="Busque por 'LCA', 'Ombro', 'Protocolo', 'Artroplastia'..."
+          className="pl-12 h-14 rounded-2xl bg-white border-slate-200 shadow-sm focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all text-lg"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            {evidenceTree.trails.map(({ trail, protocols }) => (
-              <Card
-                key={trail.id}
-                className="border-slate-200/60 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-blue-300/60"
-              >
-                <CardHeader className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge
-                      variant="outline"
-                      className="border-blue-200 bg-blue-50 text-blue-700 transition-colors"
-                    >
-                      Trilha
-                    </Badge>
-                    <Badge variant="secondary" className="transition-colors">
-                      {protocols.length} protocolo
-                      {protocols.length === 1 ? "" : "s"}
-                    </Badge>
-                  </div>
-                  <CardTitle className="text-base leading-snug group-hover:text-blue-700 transition-colors duration-300">{trail.title}</CardTitle>
-                  <CardDescription className="line-clamp-3">
-                    {trail.content.replace(/[#*`>-]/g, "").slice(0, 120)}...
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <Button
-                    size="sm"
-                    className="w-full bg-blue-600 hover:bg-blue-700 transition-colors duration-300"
-                    onClick={() => navigate(`/wiki/${trail.slug}`)}
-                  >
-                    Abrir trilha
-                  </Button>
-                  {protocols[0] && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full transition-colors duration-300"
-                      onClick={() => navigate(`/wiki/${protocols[0].slug}`)}
-                    >
-                      Abrir protocolo
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </section>
+      {activeView === "personal" ? (
+        <PersonalView
+          stats={stats?.data}
+          myArticles={myArticles}
+          recentArticles={recentArticles}
+          favoriteArticles={favoriteArticles}
+          onOpenDetail={handleOpenDetail}
+        />
+      ) : (
+        <ManagementView
+          stats={stats?.data}
+          articles={articles}
+          onOpenDetail={handleOpenDetail}
+        />
       )}
-
-      {/* Content Tabs */}
-      <Tabs defaultValue="all" className="space-y-6">
-        <div className="flex items-center justify-between">
-          <TabsList className="bg-white border">
-            <TabsTrigger value="all">Todos</TabsTrigger>
-            <TabsTrigger value="favorites">Favoritos</TabsTrigger>
-            <TabsTrigger value="recent">Recentes</TabsTrigger>
-          </TabsList>
-
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="hidden sm:flex">
-              <Filter className="h-4 w-4 mr-2" />
-              Filtrar
-            </Button>
-            <Button
-              size="sm"
-              className="bg-orange-600 hover:bg-orange-700 text-white font-bold"
-              onClick={() => setIsUploadOpen(true)}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Adicionar Artigo
-            </Button>
-          </div>
-        </div>
-
-        <TabsContent value="all" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {isLoading ? (
-              [1, 2, 3].map((i) => (
-                <div key={i} className="h-48 rounded-xl bg-slate-100 animate-pulse" />
-              ))
-            ) : filteredArtifacts.length > 0 ? (
-              filteredArtifacts.map((artifact) => (
-                <ArtifactCard
-                  key={artifact.id}
-                  artifact={artifact}
-                  onClick={() => handleOpenStudy(artifact)}
-                />
-              ))
-            ) : (
-              <div className="col-span-full text-center py-12 text-slate-400">
-                <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                <p>Nenhum documento encontrado para "{searchQuery}"</p>
-              </div>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
 
       <ArticleUploadDialog
         open={isUploadOpen}
         onOpenChange={setIsUploadOpen}
-        onSuccess={() => queryClient.invalidateQueries({ queryKey: ["knowledge-artifacts"] })}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ["articles"] });
+          queryClient.invalidateQueries({ queryKey: ["articles-stats"] });
+        }}
       />
     </div>
   );
 }
 
-function ArtifactCard({ artifact, onClick }: { artifact: KnowledgeArtifact; onClick: () => void }) {
+function PersonalView({
+  _stats,
+  _myArticles,
+  recentArticles,
+  favoriteArticles,
+  onOpenDetail,
+}: {
+  _stats?: {
+    total: number;
+    byKind: Record<string, number>;
+    byStatus: Record<string, number>;
+    byVisibility: Record<string, number>;
+    myArticles: number;
+  };
+  _myArticles: any[];
+  recentArticles: any[];
+  favoriteArticles: any[];
+  onOpenDetail: (article: any) => void;
+}) {
   return (
-    <div
-      onClick={onClick}
-      className="group relative flex flex-col justify-between rounded-xl border border-slate-200/60 bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-blue-300/60 cursor-pointer"
-    >
-      <div className="space-y-3">
-        <div className="flex items-start justify-between">
-          <Badge
-            variant={artifact.status === "verified" ? "default" : "secondary"}
-            className={
-              artifact.status === "verified"
-                ? "bg-blue-100 text-blue-700 hover:bg-blue-100 transition-colors"
-                : "transition-colors"
-            }
-          >
-            {artifact.subgroup}
-          </Badge>
-          {artifact.evidenceLevel === "Consensus" && (
-            <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700 transition-colors">
-              Gold
-            </Badge>
+    <div className="space-y-8">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Meus Artigos"
+          value={stats?.myArticles ?? 0}
+          icon={<FileText className="h-5 w-5 text-blue-600" />}
+          color="blue"
+        />
+        <StatCard
+          title="Favoritos"
+          value={0} // TODO: implement favorites count
+          icon={<Star className="h-5 w-5 text-orange-500" />}
+          color="orange"
+        />
+        <StatCard
+          title="Recentes"
+          value={5}
+          icon={<History className="h-5 w-5 text-cyan-500" />}
+          color="cyan"
+        />
+        <StatCard
+          title="Total da Org"
+          value={0} // TODO: get from stats
+          icon={<Users className="h-5 w-5 text-purple-500" />}
+          color="purple"
+        />
+      </div>
+
+      {/* Sections */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          {recentArticles.length > 0 && (
+            <SectionCard title="Recentes" icon={<History className="h-5 w-5" />}>
+              <div className="space-y-3">
+                {recentArticles.map((article) => (
+                  <ArticleRow
+                    key={article.id}
+                    article={article}
+                    onClick={() => onOpenDetail(article)}
+                  />
+                ))}
+              </div>
+            </SectionCard>
+          )}
+
+          {favoriteArticles.length > 0 && (
+            <SectionCard title="Favoritos" icon={<Star className="h-5 w-5 text-orange-500" />}>
+              <div className="space-y-3">
+                {favoriteArticles.map((article) => (
+                  <ArticleRow
+                    key={article.id}
+                    article={article}
+                    onClick={() => onOpenDetail(article)}
+                  />
+                ))}
+              </div>
+            </SectionCard>
+          )}
+
+          {recentArticles.length === 0 && favoriteArticles.length === 0 && (
+            <EmptyState
+              icon={<FileText className="h-12 w-12" />}
+              title="Nenhum artigo ainda"
+              description="Adicione seu primeiro artigo, protocolo ou apresentação para começar sua biblioteca pessoal."
+              actionLabel="Adicionar Artigo"
+              onAction={() => {}}
+            />
           )}
         </div>
 
-        <h3 className="font-semibold text-slate-900 line-clamp-2 group-hover:text-blue-700 transition-colors duration-300">
-          {artifact.title}
-        </h3>
+        <div className="space-y-6">
+          <SectionCard title="Por Tipo" icon={<BookOpen className="h-5 w-5" />}>
+            <div className="space-y-3">
+              {[
+                { kind: "pdf", label: "PDFs", icon: "FileText" },
+                { kind: "protocol", label: "Protocolos", icon: "ShieldCheck" },
+                { kind: "presentation", label: "Apresentações", icon: "Presentation" },
+                { kind: "link", label: "Links", icon: "Link" },
+                { kind: "note", label: "Notas", icon: "StickyNote" },
+              ].map(({ kind, label }) => (
+                <KindStatRow key={kind} label={label} count={0} /> // TODO: get from stats
+              ))}
+            </div>
+          </SectionCard>
 
-        <div className="text-xs text-slate-500 line-clamp-2">
-          {artifact.summary || "Sem resumo disponível. Clique para gerar com IA."}
-        </div>
-      </div>
-
-      <div className="mt-6 flex items-center justify-between border-t pt-4">
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <Clock className="h-3 w-3" />
-          <span>{artifact.metadata.year}</span>
-        </div>
-        <div className="flex items-center gap-1 text-xs font-medium text-blue-600 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300">
-          Estudar <ArrowRight className="h-3 w-3" />
+          <SectionCard title="Ações Rápidas" icon={<Sparkles className="h-5 w-5" />}>
+            <div className="space-y-2">
+              <QuickActionButton
+                label="Novo Protocolo"
+                description="Criar protocolo clínico estruturado"
+                icon="ShieldCheck"
+                color="blue"
+                onClick={() => {}}
+              />
+              <QuickActionButton
+                label="Nova Apresentação"
+                description="Upload PPTX/PDF ou editor de slides"
+                icon="Presentation"
+                color="purple"
+                onClick={() => {}}
+              />
+              <QuickActionButton
+                label="Novo PDF/Artigo"
+                description="Upload de artigo científico"
+                icon="FileText"
+                color="green"
+                onClick={() => {}}
+              />
+              <QuickActionButton
+                label="Nova Nota Clínica"
+                description="Registrar pearl clínico ou observação"
+                icon="StickyNote"
+                color="orange"
+                onClick={() => {}}
+              />
+            </div>
+          </SectionCard>
         </div>
       </div>
     </div>
   );
 }
+
+function ManagementView({
+  _stats,
+  articles,
+  onOpenDetail,
+}: {
+  _stats?: {
+    total: number;
+    byKind: Record<string, number>;
+    byStatus: Record<string, number>;
+    byVisibility: Record<string, number>;
+    myArticles: number;
+  };
+  articles: any[];
+  onOpenDetail: (article: any) => void;
+}) {
+  const draftCount = articles.filter((a) => a.editorial_status === "draft").length;
+  const triageCount = articles.filter((a) => a.editorial_status === "triage").length;
+  const reviewCount = articles.filter((a) => a.editorial_status === "clinical_review").length;
+  const publishedCount = articles.filter((a) => a.editorial_status === "published").length;
+  const failedIndexCount = articles.filter((a) => a.technical_status === "failed").length;
+
+  return (
+    <div className="space-y-8">
+      {/* Management Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+        <ManagementStatCard title="Caixa de Entrada" value={draftCount + triageCount} icon={<BookOpen className="h-5 w-5" />} color="blue" />
+        <ManagementStatCard title="Em Triagem" value={triageCount} icon={<Filter className="h-5 w-5" />} color="yellow" />
+        <ManagementStatCard title="Em Revisão" value={reviewCount} icon={<ShieldCheck className="h-5 w-5" />} color="blue" />
+        <ManagementStatCard title="Publicados" value={publishedCount} icon={<CheckCircle className="h-5 w-5" />} color="green" />
+        <ManagementStatCard title="Falhas Índice" value={failedIndexCount} icon={<AlertTriangle className="h-5 w-5" />} color="red" />
+        <ManagementStatCard title="Total" value={articles.length} icon={<BookOpen className="h-5 w-5" />} color="purple" />
+      </div>
+
+      {/* Articles Table */}
+      <Card className="overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Todos os Artigos</CardTitle>
+          <div className="flex items-center gap-2">
+            <Input placeholder="Filtrar..." className="w-64" />
+            <Button variant="outline" size="sm">Filtros</Button>
+          </div>
+        </CardHeader>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-200">
+                <th className="text-left p-4 font-medium text-slate-500">Título</th>
+                <th className="text-left p-4 font-medium text-slate-500 hidden md:table-cell">Tipo</th>
+                <th className="text-left p-4 font-medium text-slate-500 hidden lg:table-cell">Status Editorial</th>
+                <th className="text-left p-4 font-medium text-slate-500 hidden lg:table-cell">Status Técnico</th>
+                <th className="text-left p-4 font-medium text-slate-500 hidden md:table-cell">Visibilidade</th>
+                <th className="text-left p-4 font-medium text-slate-500">Atualizado</th>
+                <th className="text-right p-4 font-medium text-slate-500">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {articles.slice(0, 20).map((article) => (
+                <tr key={article.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                  <td className="p-4">
+                    <div>
+                      <p className="font-medium text-slate-900 truncate max-w-xs">{article.title}</p>
+                      <p className="text-sm text-slate-500 truncate max-w-xs">{article.description?.slice(0, 60) || "Sem descrição"}</p>
+                    </div>
+                  </td>
+                  <td className="p-4 hidden md:table-cell">
+                    <Badge variant="secondary" className="gap-1">
+                      {articleHelpers.getKindIcon(article.kind)}
+                      {articleHelpers.getKindLabel(article.kind)}
+                    </Badge>
+                  </td>
+                  <td className="p-4 hidden lg:table-cell">
+                    <Badge variant="outline" className={articleHelpers.getEditorialStatusColor(article.editorial_status)}>
+                      {articleHelpers.getEditorialStatusLabel(article.editorial_status)}
+                    </Badge>
+                  </td>
+                  <td className="p-4 hidden lg:table-cell">
+                    <Badge variant="secondary" className={articleHelpers.getTechnicalStatusColor(article.technical_status)}>
+                      {articleHelpers.getTechnicalStatusLabel(article.technical_status)}
+                    </Badge>
+                  </td>
+                  <td className="p-4 hidden md:table-cell">
+                    <Badge variant="outline" className={articleHelpers.getVisibilityColor(article.visibility)}>
+                      {articleHelpers.getVisibilityLabel(article.visibility)}
+                    </Badge>
+                  </td>
+                  <td className="p-4 text-sm text-slate-500 hidden md:table-cell">
+                    {articleHelpers.formatDate(article.updated_at)}
+                  </td>
+                  <td className="p-4 text-right">
+                    <Button variant="ghost" size="sm" onClick={() => onOpenDetail(article)}>
+                      Ver
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function ArticleDetailView({
+  article,
+  onClose,
+  onEdit,
+}: {
+  article: any;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="flex min-h-full items-center justify-center p-4">
+        <button
+          className="fixed inset-0 bg-black/50"
+          onClick={onClose}
+          type="button"
+          aria-label="Fechar detalhes"
+        />
+        <div className="relative bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+          <div className="flex items-center justify-between p-6 border-b border-slate-200">
+            <div className="flex items-center gap-3">
+              <Badge variant="secondary" className={articleHelpers.getVisibilityColor(article.visibility)}>
+                {articleHelpers.getVisibilityLabel(article.visibility)}
+              </Badge>
+              <Badge variant="outline" className={articleHelpers.getEditorialStatusColor(article.editorial_status)}>
+                {articleHelpers.getEditorialStatusLabel(article.editorial_status)}
+              </Badge>
+              <Badge variant="secondary">
+                {articleHelpers.getKindLabel(article.kind)}
+              </Badge>
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose}>
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="space-y-4">
+              <h2 className="text-2xl font-bold text-slate-900">{article.title}</h2>
+              <p className="text-slate-600">{article.description || "Sem descrição"}</p>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">{articleHelpers.getCategoryLabel(article.metadata?.category || "")}</Badge>
+                <Badge variant="outline">{articleHelpers.getTechnicalStatusLabel(article.technical_status)}</Badge>
+                <Badge variant="outline">v{article.version}</Badge>
+              </div>
+            </div>
+
+            <div className="border-t pt-6">
+              <h3 className="text-lg font-semibold mb-4">Conteúdo</h3>
+              <div className="prose prose-slate max-w-none">
+                <div>{article.content_html ? (() => { try { return new DOMParser().parseFromString(article.content_html, "text/html").body.textContent || ""; } catch { return article.content_md || ""; } })() : article.content_md || ""}</div>
+              </div>
+            </div>
+
+            {article.metadata && Object.keys(article.metadata).length > 0 && (
+              <div className="border-t pt-6">
+                <h3 className="text-lg font-semibold mb-4">Metadados</h3>
+                <dl className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  {article.metadata.authors && (
+                    <>
+                      <dt className="text-slate-500">Autores</dt>
+                      <dd className="font-medium">{(article.metadata.authors as string[]).join(", ")}</dd>
+                    </>
+                  )}
+                  {article.metadata.journal && (
+                    <>
+                      <dt className="text-slate-500">Periódico</dt>
+                      <dd className="font-medium">{article.metadata.journal}</dd>
+                    </>
+                  )}
+                  {article.metadata.year && (
+                    <>
+                      <dt className="text-slate-500">Ano</dt>
+                      <dd className="font-medium">{article.metadata.year}</dd>
+                    </>
+                  )}
+                  {article.metadata.doi && (
+                    <>
+                      <dt className="text-slate-500">DOI</dt>
+                      <dd className="font-medium"><a href={`https://doi.org/${article.metadata.doi}`} target="_blank" rel="noopener" className="text-blue-600 hover:underline">{article.metadata.doi}</a></dd>
+                    </>
+                  )}
+                  {article.metadata.evidence_level && (
+                    <>
+                      <dt className="text-slate-500">Nível de Evidência</dt>
+                      <dd className="font-medium">{article.metadata.evidence_level}</dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+            )}
+
+            {article.file_key && (
+              <div className="border-t pt-6">
+                <h3 className="text-lg font-semibold mb-4">Arquivo</h3>
+                <p className="text-sm text-slate-500">{article.file_name || "Arquivo anexado"}</p>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-3 p-6 border-t border-slate-200">
+            <Button variant="ghost" onClick={onClose}>Fechar</Button>
+            <Button variant="outline" onClick={() => { onEdit(); onClose(); }}>Editar</Button>
+            <Button onClick={() => { /* TODO: ask AI */ onClose(); }}>
+              <Sparkles className="h-4 w-4 mr-2" />
+              Perguntar IA
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ArticleRow({ article, onClick }: { article: any; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full text-left p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:shadow-md transition-all duration-200"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <Badge variant="secondary" className="gap-1">
+              {articleHelpers.getKindIcon(article.kind)}
+              {articleHelpers.getKindLabel(article.kind)}
+            </Badge>
+            <Badge variant="outline" className={articleHelpers.getEditorialStatusColor(article.editorial_status)}>
+              {articleHelpers.getEditorialStatusLabel(article.editorial_status)}
+            </Badge>
+          </div>
+          <h4 className="font-semibold text-slate-900 truncate">{article.title}</h4>
+          <p className="text-sm text-slate-500 truncate mt-1">{article.description?.slice(0, 80) || "Sem descrição"}</p>
+        </div>
+        <div className="flex items-center gap-2 text-slate-400">
+          <span className="text-xs">{articleHelpers.formatDate(article.updated_at)}</span>
+          <ArrowRight className="h-4 w-4" />
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function SectionCard({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <span className="p-2 bg-slate-100 rounded-lg">{icon}</span>
+          <CardTitle className="text-base">{title}</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent className="pt-0">{children}</CardContent>
+    </Card>
+  );
+}
+
+function KindStatRow({ label, count }: { label: string; count: number }) {
+  return (
+    <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
+      <span className="font-medium text-slate-700">{label}</span>
+      <Badge variant="secondary">{count}</Badge>
+    </div>
+  );
+}
+
+function QuickActionButton({ label, description, icon: IconName, color, onClick }: { label: string; description: string; icon: string; color: string; onClick: () => void }) {
+  const icons: Record<string, React.ReactNode> = {
+    ShieldCheck: <ShieldCheck className="h-5 w-5" />,
+    Presentation: <Presentation className="h-5 w-5" />,
+    FileText: <FileText className="h-5 w-5" />,
+    StickyNote: <StickyNote className="h-5 w-5" />,
+  };
+  const colors: Record<string, string> = {
+    blue: "bg-blue-50 text-blue-700 hover:bg-blue-100",
+    purple: "bg-purple-50 text-purple-700 hover:bg-purple-100",
+    green: "bg-green-50 text-green-700 hover:bg-green-100",
+    orange: "bg-orange-50 text-orange-700 hover:bg-orange-100",
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full p-4 rounded-xl border border-slate-200 hover:border-${color}-300 hover:bg-${color}-50 transition-all text-left ${colors[color] || colors.blue}`}
+    >
+      <div className="flex items-start gap-3">
+        <span className="p-2 rounded-lg bg-white shadow-sm">{icons[IconName] || <Sparkles className="h-5 w-5" />}</span>
+        <div>
+          <p className="font-semibold text-slate-900">{label}</p>
+          <p className="text-sm text-slate-500 mt-0.5">{description}</p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function StatCard({ title, value, icon, color }: { title: string; value: number; icon: React.ReactNode; color: string }) {
+  const colors: Record<string, string> = {
+    blue: "bg-blue-50 text-blue-600",
+    orange: "bg-orange-50 text-orange-600",
+    cyan: "bg-cyan-50 text-cyan-600",
+    purple: "bg-purple-50 text-purple-600",
+    green: "bg-green-50 text-green-600",
+    red: "bg-red-50 text-red-600",
+    yellow: "bg-yellow-50 text-yellow-600",
+  };
+  return (
+    <Card className="border-slate-200/60 shadow-sm hover:shadow-lg transition-all duration-300">
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between">
+          <div className={`p-3 rounded-xl ${colors[color] || colors.blue}`}>{icon}</div>
+        </div>
+        <div className="mt-4">
+          <p className="text-3xl font-bold text-slate-900">{value}</p>
+          <p className="text-sm text-slate-500">{title}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ManagementStatCard({ title, value, icon, color }: { title: string; value: number; icon: React.ReactNode; color: string }) {
+  const colors: Record<string, string> = {
+    blue: "bg-blue-50 text-blue-600 border-blue-200",
+    green: "bg-green-50 text-green-600 border-green-200",
+    yellow: "bg-yellow-50 text-yellow-600 border-yellow-200",
+    red: "bg-red-50 text-red-600 border-red-200",
+    purple: "bg-purple-50 text-purple-600 border-purple-200",
+  };
+  return (
+    <Card className={`border ${colors[color] || colors.blue}`}>
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between">
+          <div className="p-2 rounded-lg bg-white/50">{icon}</div>
+        </div>
+        <p className="text-2xl font-bold text-slate-900 mt-2">{value}</p>
+        <p className="text-xs text-slate-500">{title}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function EmptyState({ icon, title, description, actionLabel, onAction }: { icon: React.ReactNode; title: string; description: string; actionLabel: string; onAction: () => void }) {
+  return (
+    <Card className="border-2 border-dashed border-slate-200">
+      <CardContent className="py-12 px-6 text-center">
+        <div className="mx-auto mb-4 text-slate-300">{icon}</div>
+        <h3 className="text-lg font-semibold text-slate-900 mb-2">{title}</h3>
+        <p className="text-slate-500 mb-6 max-w-sm mx-auto">{description}</p>
+        <Button onClick={onAction} className="mx-auto">
+          <Plus className="h-4 w-4 mr-2" />
+          {actionLabel}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ArticleUploadDialog({
+  open,
+  onOpenChange,
+  onSuccess,
+}: { open: boolean; onOpenChange: (open: boolean) => void; onSuccess: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [areaClinica, setAreaClinica] = useState("");
+  const [kind, setKind] = useState<ArticleKind>("pdf");
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file || !title.trim() || !areaClinica.trim()) {
+      setError("Preencha todos os campos e selecione um arquivo");
+      return;
+    }
+    setUploading(true);
+    setError("");
+    try {
+      await articlesApi.upload(file, title, areaClinica);
+      onSuccess();
+      onOpenChange(false);
+      setFile(null);
+      setTitle("");
+      setAreaClinica("");
+    } catch {
+      setError("Falha no upload. Tente novamente.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <button
+        className="fixed inset-0 bg-black/50"
+        onClick={() => onOpenChange(false)}
+        type="button"
+        aria-label="Fechar diálogo"
+      />
+      <div className="relative mx-auto mt-20 max-w-lg w-full px-4">
+        <Card className="shadow-xl">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <span>Adicionar Artigo</span>
+              <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)}>
+                <X className="h-5 w-5" />
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
+              <div>
+                <label htmlFor="article-kind" className="block text-sm font-medium text-slate-700 mb-1">Tipo</label>
+                <select
+                  id="article-kind"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value as ArticleKind)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="pdf">PDF / Artigo Científico</option>
+                  <option value="protocol">Protocolo Clínico</option>
+                  <option value="presentation">Apresentação / Aula</option>
+                  <option value="link">Link Externo</option>
+                  <option value="note">Nota Clínica</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="article-title" className="block text-sm font-medium text-slate-700 mb-1">Título *</label>
+                <Input
+                  id="article-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ex: Protocolo Reabilitação Pós-LCA"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="article-area" className="block text-sm font-medium text-slate-700 mb-1">Área Clínica *</label>
+                <Input
+                  id="article-area"
+                  value={areaClinica}
+                  onChange={(e) => setAreaClinica(e.target.value)}
+                  placeholder="Ex: Joelho, Ombro, Coluna, Esportiva"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="article-file" className="block text-sm font-medium text-slate-700 mb-1">Arquivo (PDF/PPTX ≤ 4MB) *</label>
+                <input
+                  id="article-file"
+                  type="file"
+                  accept=".pdf,.pptx"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  required
+                />
+                {file && <p className="text-sm text-slate-500 mt-1">{file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)</p>}
+              </div>
+              <div className="flex gap-3 pt-4">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={uploading} className="flex-1">
+                  {uploading ? "Enviando..." : "Enviar e Indexar"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+import { X, CheckCircle } from "lucide-react";
