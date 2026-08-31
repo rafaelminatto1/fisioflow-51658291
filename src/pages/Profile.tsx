@@ -228,9 +228,11 @@ function ProfileContent() {
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="name">Nome Completo</Label>
+              <Label htmlFor="full_name">Nome Completo</Label>
               <Input
-                id="name"
+                id="full_name"
+                name="full_name"
+                autoComplete="name"
                 data-testid="profile-name"
                 value={form.full_name}
                 onChange={handleChange("full_name")}
@@ -243,6 +245,8 @@ function ProfileContent() {
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <Input
                   id="email"
+                  name="email"
+                  autoComplete="email"
                   type="email"
                   value={form.email}
                   onChange={handleChange("email")}
@@ -257,6 +261,8 @@ function ProfileContent() {
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
                 <Input
                   id="phone"
+                  name="phone"
+                  autoComplete="tel"
                   value={form.phone}
                   onChange={handleChange("phone")}
                   className="pl-10"
@@ -267,6 +273,8 @@ function ProfileContent() {
             <div className="space-y-1.5">
               <Label htmlFor="birthDate">Data de Nascimento</Label>
               <SmartDatePicker
+                id="birthDate"
+                name="birthDate"
                 date={form.birthDate ? parseISO(form.birthDate) : undefined}
                 onChange={(date) => {
                   if (date && isValid(date)) {
@@ -290,7 +298,7 @@ function ProfileContent() {
                   setForm((p) => ({ ...p, gender: value === "__none" ? "" : value }))
                 }
               >
-                <SelectTrigger id="gender">
+                <SelectTrigger id="gender" name="gender" aria-label="Sexo">
                   <SelectValue placeholder="Não informado" />
                 </SelectTrigger>
                 <SelectContent>
@@ -307,6 +315,8 @@ function ProfileContent() {
               <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
               <Input
                 id="address"
+                name="address"
+                autoComplete="street-address"
                 value={form.address}
                 onChange={handleChange("address")}
                 className="pl-10"
@@ -318,6 +328,7 @@ function ProfileContent() {
             <Label htmlFor="bio">Biografia</Label>
             <Textarea
               id="bio"
+              name="bio"
               value={form.bio}
               onChange={handleChange("bio")}
               rows={3}
@@ -333,6 +344,8 @@ function ProfileContent() {
               <Label htmlFor="crefito">CREFITO</Label>
               <Input
                 id="crefito"
+                name="crefito"
+                autoComplete="off"
                 value={form.crefito}
                 onChange={handleChange("crefito")}
                 placeholder="12345/F"
@@ -342,6 +355,8 @@ function ProfileContent() {
               <Label htmlFor="specialty">Especialidade</Label>
               <Input
                 id="specialty"
+                name="specialty"
+                autoComplete="off"
                 value={form.specialty}
                 onChange={handleChange("specialty")}
                 placeholder="Ex: Ortopedia e Traumatologia"

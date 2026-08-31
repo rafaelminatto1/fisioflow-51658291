@@ -1,5 +1,6 @@
 import { AIRouterError } from "./aiErrors";
 import { getGatewayUrl, getGatewayHeaders, type AIGatewayOptions } from "./aiGateway";
+import { runCloudflareGateway } from "./providers/cloudflareGateway";
 
 export interface AIProviderResponse {
   text: string;
@@ -18,29 +19,40 @@ export async function runWorkersAI(
   prompt: string,
   options?: RunProviderOptions
 ): Promise<AIProviderResponse> {
-  if (!env.AI) {
-    throw new AIRouterError("Workers AI binding not found", "MISSING_BINDING");
+  const gatewayUrl = env.FISIOFLOW_AI_GATEWAY_URL;
+  const apiToken = env.CF_API_TOKEN;
+  const accountId = env.CF_ACCOUNT_ID;
+
+  if (!gatewayUrl || !apiToken || !accountId) {
+    // Fallback to direct Workers AI binding if Gateway not configured
+    if (!env.AI) {
+      throw new AIRouterError("Workers AI binding not found and Gateway not configured", "MISSING_BINDING");
+    }
+    const response = await env.AI.run(model, {
+      messages: [{ role: "user", content: prompt }],
+    });
+    const text = response?.response || response?.result?.response || (typeof response === "string" ? response : "");
+    return {
+      text,
+      inputTokens: Math.ceil(prompt.length / 4),
+      outputTokens: Math.ceil(text.length / 4),
+    };
   }
 
-  const gatewayUrl = getGatewayUrl(env, "workers-ai");
-  const headers = getGatewayHeaders(env, {
-    cacheTtl: options?.cacheTtl ?? 3600, // 1 hour edge cache default for common clinical tasks
+  // Use Cloudflare AI Gateway for Workers AI models (gets caching, rate limiting, guardrails)
+  const result = await runCloudflareGateway(env, model, [{ role: "user", content: prompt }], {
+    cacheTtl: options?.cacheTtl ?? 3600,
     metadata: {
       orgId: options?.organizationId || "unknown",
       task: options?.taskType || "general",
     },
+    temperature: 0.2,
   });
 
-  // If AI Gateway URL is defined, we can pass gateway headers to env.AI or fetch
-  const response = await env.AI.run(model, {
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  const text = response?.response || response?.result?.response || (typeof response === "string" ? response : "");
   return {
-    text,
-    inputTokens: Math.ceil(prompt.length / 4),
-    outputTokens: Math.ceil(text.length / 4),
+    text: result.text,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
   };
 }
 

@@ -10,6 +10,7 @@ import { runAi, readAiText } from "../ai-native";
 import { withAIRetry } from "./retry";
 import { calculateCost } from "./aiCost";
 import { neon } from "@neondatabase/serverless";
+import { runCloudflareGateway } from "./providers/cloudflareGateway";
 
 export type AITask =
   | "chat"
@@ -192,22 +193,30 @@ export async function callAIVision(
       const config = await registry.getConfig(opts.organizationId);
       targetModel = config.visionModel;
     } catch {
-      targetModel = "glm-5v-turbo";
+      targetModel = "glm-5.3-flash";
     }
   }
-  if (!targetModel) targetModel = "glm-5v-turbo";
+  if (!targetModel) targetModel = "glm-5.3-flash";
 
-  const result = await zaiVision(env, {
+  // Use the main callAI which now routes via Cloudflare AI Gateway
+  const messages = [
+    ...(opts.systemInstruction ? [{ role: "system" as const, content: opts.systemInstruction }] : []),
+    { role: "user" as const, content: opts.prompt },
+  ];
+
+  const result = await callAI(env, {
+    task: "analysis",
     model: targetModel,
-    imageBase64: opts.imageBase64,
-    imageMimeType: opts.imageMimeType,
-    prompt: opts.prompt,
-    systemInstruction: opts.systemInstruction,
+    organizationId: opts.organizationId,
+    messages,
+    temperature: 0.2,
+    maxTokens: 2048,
+    responseFormat: "json",
   });
 
   return {
     ...result,
-    provider: "zai",
+    provider: registry.getProvider(targetModel),
     wasFallback: false,
     latencyMs: Date.now() - startTime,
   };
@@ -337,41 +346,22 @@ async function executeProviderOnce(
       };
     }
     case "gateway": {
-      const gatewayUrl = env.FISIOFLOW_AI_GATEWAY_URL;
-      if (!gatewayUrl) throw new Error("FISIOFLOW_AI_GATEWAY_URL not configured");
-
-      const response = await fetch(`${gatewayUrl}/v1/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          // Em um worker, o token precisaria ser injetado ou repassado.
-          // Aqui assumimos que o gateway aceita chamadas autenticadas via segredo se for interno,
-          // ou repassa o JWT do usuário se disponível no contexto.
-        },
-        body: JSON.stringify({
-          model: modelId,
-          messages: opts.messages,
-          temperature: opts.temperature,
-          max_tokens: opts.maxTokens,
-        }),
+      const result = await runCloudflareGateway(env, modelId, opts.messages, {
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
+        cacheTtl: opts.cacheTtl,
+        cacheKey: opts.cacheKey,
+        organizationId: opts.organizationId,
+        taskType: opts.taskType,
       });
-
-      const data = (await response.json()) as any;
-      if (!response.ok) throw new Error(data.error || "Gateway request failed");
-
-      // O gateway Cloudflare ou nosso custom segue o formato OpenAI
       return {
-        content:
-          data.choices?.[0]?.message?.content ||
-          data.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "",
+        content: result.text,
         usage: {
-          inputTokens: data.usage?.prompt_tokens || data.usageMetadata?.promptTokenCount || 0,
-          outputTokens:
-            data.usage?.completion_tokens || data.usageMetadata?.candidatesTokenCount || 0,
-          cachedTokens: 0,
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+          cachedTokens: result.cachedTokens,
         },
-        model: modelId,
+        model: result.model,
       };
     }
     default:

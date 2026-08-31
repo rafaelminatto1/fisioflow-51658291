@@ -221,7 +221,7 @@ export const PatientService = {
             status: mapped.status,
             timestamp: new Date().toISOString(),
           },
-        });
+        } as any);
       } catch (auditErr) {
         fisioLogger.warn(
           "Audit log failed for patient creation",
@@ -262,7 +262,7 @@ export const PatientService = {
             updates: Object.keys(updates),
             timestamp: new Date().toISOString(),
           },
-        });
+        } as any);
       } catch (auditErr) {
         fisioLogger.warn(
           "Audit log failed for patient update",
@@ -305,7 +305,7 @@ export const PatientService = {
             name: name,
             timestamp: new Date().toISOString(),
           },
-        });
+        } as any);
       } catch (auditErr) {
         fisioLogger.warn(
           "Audit log failed for patient deletion",

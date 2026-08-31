@@ -22,20 +22,22 @@ const CRMCampaignsPage = lazy(
 );
 
 export const crmRoutes = (
-  <Route
-    path="/crm"
-    element={
-      <ProtectedRoute allowedRoles={["admin", "recepcionista"]}>
-        <CRMLayout />
-      </ProtectedRoute>
-    }
-  >
-    <Route index element={<Navigate to="/crm/pipeline" replace />} />
-    <Route path="pipeline" element={<CRMPipelinePage />} />
-    <Route path="inbox" element={<Navigate to="/crm-whatsapp" replace />} />
-    <Route path="tasks" element={<CRMTasksPage />} />
-    <Route path="automations" element={<CRMAutomationsPage />} />
-    <Route path="analytics" element={<CRMAnalyticsPage />} />
-    <Route path="campaigns" element={<CRMCampaignsPage />} />
-  </Route>
+  <>
+    <Route
+      path="/crm"
+      element={
+        <ProtectedRoute allowedRoles={["admin", "recepcionista"]}>
+          <CRMLayout />
+        </ProtectedRoute>
+      }
+    >
+      <Route index element={<Navigate to="/crm/pipeline" replace />} />
+      <Route path="pipeline" element={<CRMPipelinePage />} />
+      <Route path="inbox" element={<Navigate to="/crm-whatsapp" replace />} />
+      <Route path="tasks" element={<CRMTasksPage />} />
+      <Route path="automations" element={<CRMAutomationsPage />} />
+      <Route path="analytics" element={<CRMAnalyticsPage />} />
+      <Route path="campaigns" element={<CRMCampaignsPage />} />
+    </Route>
+  </>
 );

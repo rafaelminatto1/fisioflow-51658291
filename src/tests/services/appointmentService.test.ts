@@ -53,7 +53,7 @@ function makeFutureDate(daysFromNow = 1): string {
   return d.toISOString().split("T")[0];
 }
 
-function makeAppointmentApiResponse(overrides = {}) {
+function makeAppointmentApiResponse(overrides = {}): any {
   return {
     data: {
       id: "appt-uuid-1",
@@ -166,6 +166,8 @@ describe("AppointmentService.createAppointment", () => {
           appointment_date: makeFutureDate(),
           appointment_time: "09:00",
           duration: 60,
+          type: "Fisioterapia",
+          status: "scheduled",
         },
         "org-1",
       ),
@@ -180,6 +182,8 @@ describe("AppointmentService.createAppointment", () => {
           appointment_date: "",
           appointment_time: "09:00",
           duration: 60,
+          type: "Fisioterapia",
+          status: "scheduled",
         },
         "org-1",
       ),
@@ -194,6 +198,8 @@ describe("AppointmentService.createAppointment", () => {
           appointment_date: makeFutureDate(),
           appointment_time: "",
           duration: 60,
+          type: "Fisioterapia",
+          status: "scheduled",
         },
         "org-1",
       ),
@@ -208,6 +214,8 @@ describe("AppointmentService.createAppointment", () => {
           appointment_date: "2020-01-01",
           appointment_time: "09:00",
           duration: 60,
+          type: "Fisioterapia",
+          status: "scheduled",
         },
         "org-1",
       ),

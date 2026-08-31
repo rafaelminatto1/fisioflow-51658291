@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { appointmentsApi } from "@/api/v2";
 import { useAuth } from "@/hooks/useAuth";
 import { useTherapists } from "@/hooks/useTherapists";
+import { useInterns } from "@/hooks/useInterns";
 import { useEvolutionTemplates } from "@/hooks/useEvolutionTemplates";
 import { useAppointmentData } from "@/hooks/useAppointmentData";
 import {
@@ -52,6 +53,7 @@ export function usePatientEvolutionState() {
   } | null;
   const { user } = useAuth();
   const { therapists } = useTherapists();
+  const { interns } = useInterns();
   const { data: evolutionTemplates = [] } = useEvolutionTemplates();
 
   // ========== UI STATE ==========
@@ -67,6 +69,7 @@ export function usePatientEvolutionState() {
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const [showAIScribe, setShowAIScribe] = useState(false);
   const [selectedTherapistId, setSelectedTherapistId] = useState("");
+  const [selectedInternId, setSelectedInternId] = useState("");
 
   // ========== DATA STATE ==========
   const [currentSoapRecordId, setCurrentSoapRecordId] = useState<string | undefined>();
@@ -210,6 +213,11 @@ export function usePatientEvolutionState() {
         (draftByAppointment as { therapist_id?: string }).therapist_id;
       if (draftTherapistId) {
         setSelectedTherapistId(draftTherapistId);
+      }
+
+      const draftInternId = (draftByAppointment as { intern_id?: string }).intern_id;
+      if (draftInternId) {
+        setSelectedInternId(draftInternId);
       }
     }
   }, [draftByAppointment, currentSoapRecordId]);
@@ -505,6 +513,8 @@ export function usePatientEvolutionState() {
     setShowAIScribe,
     selectedTherapistId,
     setSelectedTherapistId,
+    selectedInternId,
+    setSelectedInternId,
     // Canonical evolution model
     evolutionData,
     setEvolutionData,
@@ -532,6 +542,7 @@ export function usePatientEvolutionState() {
     lastSession,
     suggestExerciseChanges,
     therapists,
+    interns,
     evolutionTemplates,
     user,
     isEdited,

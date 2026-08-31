@@ -131,7 +131,7 @@ ${
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-6xl max-h-[92vh] overflow-hidden p-0 w-[95vw]">
+      <DialogContent className="max-w-4xl max-h-[88vh] overflow-hidden p-0 w-[95vw] rounded-2xl">
         {/* Header com gradiente */}
         <div className="bg-gradient-to-r from-blue-500/10 to-emerald-500/10 border-b px-6 py-4">
           <DialogHeader className="space-y-2">

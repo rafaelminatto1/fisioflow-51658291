@@ -316,8 +316,9 @@ const PatientEvolution = () => {
       measurements: state.evolutionData.measurements,
       home_exercises: state.evolutionData.homeExercises,
       ...(state.selectedTherapistId ? { therapist_id: state.selectedTherapistId } : {}),
+      ...(state.selectedInternId ? { intern_id: state.selectedInternId } : { intern_id: null }),
     }),
-    [state.evolutionData, state.selectedTherapistId]
+    [state.evolutionData, state.selectedTherapistId, state.selectedInternId]
   );
 
   const {
@@ -625,7 +626,28 @@ const PatientEvolution = () => {
       return state.previousEvolutions.length + 1;
     }
 
-    const sortedApts = [...state.allAppointments].sort((a, b) => {
+    const nonAttendedStatuses = new Set([
+      'faltou',
+      'faltou_com_aviso',
+      'faltou_sem_aviso',
+      'no_show',
+      'paciente_faltou',
+      'falta',
+      'cancelado',
+      'cancelled',
+      'canceled',
+      'nao_atendido',
+      'nao_atendido_sem_cobranca',
+    ]);
+
+    const validAppointments = state.allAppointments.filter((a: any) => {
+      // O agendamento atual sempre deve ser incluído para encontrar sua posição
+      if (a.id === state.appointmentId) return true;
+      const status = String(a.status || '').toLowerCase().trim();
+      return !nonAttendedStatuses.has(status);
+    });
+
+    const sortedApts = [...validAppointments].sort((a, b) => {
       const dateA = new Date(a.date || 0).getTime();
       const dateB = new Date(b.date || 0).getTime();
       if (dateA !== dateB) return dateA - dateB;
@@ -835,6 +857,12 @@ const PatientEvolution = () => {
             onShowAIScribe={() => state.setShowAIScribe(true)}
             onShowAISummary={() => setSoapSummaryOpen(true)}
             onCreatePreparationNote={() => void openPreparationNote()}
+            therapists={state.therapists}
+            selectedTherapistId={state.selectedTherapistId}
+            onTherapistChange={state.setSelectedTherapistId}
+            interns={state.interns}
+            selectedInternId={state.selectedInternId}
+            onInternChange={state.setSelectedInternId}
           />
 
           <EvolutionTabsBar

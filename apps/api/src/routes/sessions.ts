@@ -96,6 +96,8 @@ function rowToRecord(row: any) {
     record_date: row.date
       ? new Date(row.date).toISOString().split("T")[0]
       : new Date().toISOString().split("T")[0],
+    therapist_id: row.therapistId ? String(row.therapistId) : undefined,
+    intern_id: row.internId ? String(row.internId) : undefined,
     created_by: row.therapistId ? String(row.therapistId) : undefined,
     created_at: new Date(row.createdAt).toISOString(),
     updated_at: new Date(row.updatedAt).toISOString(),
@@ -228,6 +230,10 @@ app.post("/autosave", requireAuth, async (c) => {
     if (body.therapist_id && isValidUuid(String(body.therapist_id))) {
       payload.therapistId = String(body.therapist_id);
     }
+    if ("intern_id" in body) {
+      payload.internId =
+        body.intern_id && isValidUuid(String(body.intern_id)) ? String(body.intern_id) : null;
+    }
     if (clientDeviceId !== undefined) payload.lastEditedDeviceId = clientDeviceId;
     return payload;
   };
@@ -323,6 +329,8 @@ app.post("/autosave", requireAuth, async (c) => {
         : isValidUuid(user.uid)
           ? user.uid
           : (null as any),
+    internId:
+      body.intern_id && isValidUuid(String(body.intern_id)) ? String(body.intern_id) : null,
     organizationId: user.organizationId,
     date: recordDate,
     duration: durationNum || null,
@@ -561,7 +569,14 @@ app.post("/", requireAuth, async (c) => {
   const insertValues: any = {
     patientId,
     appointmentId: body.appointment_id || null,
-    therapistId: isValidUuid(user.uid) ? user.uid : (null as any),
+    therapistId:
+      body.therapist_id && isValidUuid(String(body.therapist_id))
+        ? String(body.therapist_id)
+        : isValidUuid(user.uid)
+          ? user.uid
+          : (null as any),
+    internId:
+      body.intern_id && isValidUuid(String(body.intern_id)) ? String(body.intern_id) : null,
     organizationId: user.organizationId,
     date: recordDate,
     duration: body.duration_minutes != null ? Number(body.duration_minutes) : null,
@@ -671,6 +686,13 @@ app.put("/:id", requireAuth, async (c) => {
     updatePayload.homeExercises = toJsonArray(body.home_exercises) ?? [];
   if ("blocks" in body) updatePayload.blocks = parseBlocks(body.blocks);
   if (body.duration_minutes != null) updatePayload.duration = Number(body.duration_minutes);
+  if (body.therapist_id && isValidUuid(String(body.therapist_id))) {
+    updatePayload.therapistId = String(body.therapist_id);
+  }
+  if ("intern_id" in body) {
+    updatePayload.internId =
+      body.intern_id && isValidUuid(String(body.intern_id)) ? String(body.intern_id) : null;
+  }
   if ("status" in body) {
     const status = normalizeSessionStatusInput(body.status);
     if (status === null) return c.json({ error: "Status inválido" }, 400);

@@ -235,6 +235,32 @@ app.get("/therapists", requireAuth, async (c) => {
   }
 });
 
+app.get("/interns", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = createPool(c.env);
+  try {
+    const result = await pool.query(
+      `SELECT id, COALESCE(NULLIF(full_name,''), NULLIF(name,''), split_part(email,'@',1), 'Sem nome') AS name
+       FROM profiles
+       WHERE organization_id = $1
+         AND (role = 'estagiario' OR role = 'intern' OR ('estagiario' = ANY(roles) AND roles IS NOT NULL) OR ('intern' = ANY(roles) AND roles IS NOT NULL))
+         AND (is_active IS NULL OR is_active = true)
+       ORDER BY name ASC`,
+      [user.organizationId],
+    );
+
+    return c.json({
+      data: result.rows.map((t: any) => ({
+        id: String(t.id),
+        name: String(t.name),
+      })),
+    });
+  } catch (error) {
+    console.error("[Profile/Interns] error:", error);
+    return c.json({ data: [] });
+  }
+});
+
 app.put("/me", requireAuth, async (c) => {
   const user = c.get("user");
   const pool = createPool(c.env);

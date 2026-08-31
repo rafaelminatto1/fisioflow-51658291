@@ -572,9 +572,10 @@ export const EvolutionNoScrollPanel = memo(
               showToolbar
               externalValueRevision={revisionRef.current}
               className="clinical-observations-editor flex-1 min-h-0"
+              editorClassName="clinical-observations-editor flex-1 min-h-0"
             />
           </div>
-          <div className="flex justify-between items-center px-4 py-1.5 border-t border-border bg-slate-50/50 text-[10px] font-semibold text-slate-500 rounded-b-2xl">
+          <div className="shrink-0 flex justify-between items-center px-4 py-1.5 border-t border-border bg-slate-50/50 text-[10px] font-semibold text-slate-500 rounded-b-2xl">
             <span>{wordCount} {wordCount === 1 ? "palavra" : "palavras"}</span>
             <span className="flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Autosave ativo
@@ -608,14 +609,14 @@ export const EvolutionNoScrollPanel = memo(
               <Maximize2 className="h-3.5 w-3.5" /> Foco
             </button>
           </div>
-          <div className="custom-scrollbar flex flex-1 flex-col overflow-y-auto p-4">
+          <div className="custom-scrollbar flex flex-1 flex-col overflow-y-auto overflow-x-hidden p-3">
             <EvolutionBlockV3
               items={data.unifiedItems || []}
               onChange={handleUnifiedItemsChange}
               patientId={patientId || ""}
               type="unified"
               variant="embedded"
-              className="h-full"
+              className="h-full min-w-0"
             />
           </div>
         </motion.div>
@@ -636,16 +637,13 @@ export const EvolutionNoScrollPanel = memo(
           />
 
           {/* nível de dor — EVA */}
-          <div data-pain-section className="rounded-2xl border border-t-[3px] border-border border-t-rose-500 bg-card px-3 py-2 shadow-sm">
+          <div data-pain-section className="rounded-2xl border border-t-[3px] border-border border-t-rose-500 bg-card px-3 py-1.5 shadow-sm">
             <div className="mb-0.5 flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-rose-100 text-rose-600 shrink-0">
                 <Activity className="h-4 w-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-extrabold text-slate-800">Nível de dor — EVA</div>
-                <div className="text-[11px] font-semibold text-muted-foreground">
-                  Escala Visual Analógica · 0 a 10
-                </div>
               </div>
               <div className="min-w-0">
                 {painUnrecorded && (
@@ -657,36 +655,36 @@ export const EvolutionNoScrollPanel = memo(
                   </span>
                 )}
               </div>
-              <div className="ml-auto flex items-center gap-1.5">
-                <div className="flex items-center gap-1 mr-1">
+              <div className="ml-auto flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 mr-0.5">
                   <button
                     type="button"
                     onClick={handlePainUndo}
                     disabled={painPast.length === 0}
-                    className="p-1.5 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    className="p-1 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     title="Desfazer exclusão/edição"
                   >
-                    <Undo2 className="h-4 w-4" />
+                    <Undo2 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={handlePainRedo}
                     disabled={painFuture.length === 0}
-                    className="p-1.5 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    className="p-1 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     title="Refazer"
                   >
-                    <Redo2 className="h-4 w-4" />
+                    <Redo2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 {saveFeedback === "saved" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-700 animate-pulse">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-700 animate-pulse">
                     ✓ Salvo
                   </span>
                 )}
                 {delta != null && (
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-extrabold",
+                      "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold",
                       delta <= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700",
                     )}
                   >
@@ -708,15 +706,15 @@ export const EvolutionNoScrollPanel = memo(
               onModeChange={setActivePainMode}
             />
 
-            <div className="mt-1 flex gap-2">
+            <div className="mt-0.5 flex gap-2">
               <div className="flex-1 min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-0.5 flex items-center justify-between gap-1">
+                  <label className="block text-[9.5px] font-extrabold uppercase tracking-wider text-muted-foreground">
                     Chegada
                   </label>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                      "rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold",
                       arrival == null
                         ? "bg-slate-100 text-slate-500"
                         : "bg-violet-100 text-violet-700",
@@ -732,24 +730,17 @@ export const EvolutionNoScrollPanel = memo(
                   value={[arrival ?? 0]}
                   onValueChange={([value]) => setArrival(value)}
                   aria-label="Nível de dor na chegada"
-                  className="h-4"
+                  className="h-3"
                 />
-                {arrival !== null && (
-                  <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                    <span>Sem Dor</span>
-                    <span>{painLabel(arrival)}</span>
-                    <span>Dor Máxima</span>
-                  </div>
-                )}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-0.5 flex items-center justify-between gap-1">
+                  <label className="block text-[9.5px] font-extrabold uppercase tracking-wider text-muted-foreground">
                     Saída
                   </label>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                      "rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold",
                       rawDischarge == null
                         ? "bg-slate-100 text-slate-500"
                         : "bg-violet-100 text-violet-700",
@@ -765,15 +756,8 @@ export const EvolutionNoScrollPanel = memo(
                   value={[data.painLevelDischarge ?? data.painLevel ?? 0]}
                   onValueChange={([value]) => setDischarge(value)}
                   aria-label="Nível de dor na saída"
-                  className="h-4"
+                  className="h-3"
                 />
-                {(data.painLevelDischarge ?? data.painLevel) !== null && (
-                  <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                    <span>Sem Dor</span>
-                    <span>{painLabel(data.painLevelDischarge ?? data.painLevel)}</span>
-                    <span>Dor Máxima</span>
-                  </div>
-                )}
               </div>
             </div>
 

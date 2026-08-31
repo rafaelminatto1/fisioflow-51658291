@@ -19,3 +19,7 @@ LIVEKIT_API_SECRET="<rotate-me>"
 
 # Google AI / Gemini — get from https://aistudio.google.com/app/apikey
 GOOGLE_AI_API_KEY="<rotate-me>"
+
+# Cloudflare AI Gateway — get from https://dash.cloudflare.com/ai-gateway
+CF_ACCOUNT_ID="32156f9a72a32d1ece28ab74bcd398fb"
+CF_API_TOKEN="<rotate-me>"

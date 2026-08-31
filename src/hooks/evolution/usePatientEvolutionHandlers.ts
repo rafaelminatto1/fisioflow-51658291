@@ -32,6 +32,7 @@ export function usePatientEvolutionHandlers({
   goals: _goals,
   user,
   selectedTherapistId,
+  selectedInternId,
 }: any) {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -164,6 +165,7 @@ export function usePatientEvolutionHandlers({
         appointment_id: appointmentId,
         recordId: currentSoapRecordId,
         ...(selectedTherapistId ? { therapist_id: selectedTherapistId } : {}),
+        ...(selectedInternId ? { intern_id: selectedInternId } : { intern_id: null }),
         observacao: current.observacao,
         pain_scale: current.painScale,
         procedures: current.procedures,

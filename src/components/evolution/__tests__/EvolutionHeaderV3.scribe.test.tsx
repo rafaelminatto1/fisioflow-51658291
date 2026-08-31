@@ -26,16 +26,81 @@ const baseProps = {
   onShowKeyboardHelp: vi.fn(),
 };
 
-describe("EvolutionHeaderV3 — botão de ditado", () => {
+describe("EvolutionHeaderV3 — seletores de profissional e ditado", () => {
   it("renderiza o botão Ditar e dispara onShowAIScribe ao clicar", () => {
     const onShowAIScribe = vi.fn();
     render(
       <MemoryRouter>
-        <EvolutionHeaderV3 {...baseProps} onShowAIScribe={onShowAIScribe} />
+        <EvolutionHeaderV3
+          {...baseProps}
+          onShowAIScribe={onShowAIScribe}
+        />
       </MemoryRouter>,
     );
     const btn = screen.getByRole("button", { name: /ditar/i });
     fireEvent.click(btn);
     expect(onShowAIScribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("renderiza o dropdown de Fisioterapeuta e Estagiário à esquerda do botão Ditar", () => {
+    const onTherapistChange = vi.fn();
+    const onInternChange = vi.fn();
+    const therapists = [
+      { id: "t1", name: "Dra. Amanda", crefito: "3/215954-F" },
+      { id: "t2", name: "Dr. Carlos", crefito: "3/999999-F" },
+    ];
+    const interns = [
+      { id: "i1", name: "Lucas Estagiário" },
+      { id: "i2", name: "Juliana Estagiária" },
+    ];
+
+    render(
+      <MemoryRouter>
+        <EvolutionHeaderV3
+          {...baseProps}
+          onShowAIScribe={vi.fn()}
+          therapists={therapists}
+          selectedTherapistId="t1"
+          onTherapistChange={onTherapistChange}
+          interns={interns}
+          selectedInternId=""
+          onInternChange={onInternChange}
+        />
+      </MemoryRouter>,
+    );
+
+    // Botões dos dropdowns (SelectTriggers)
+    const therapistSelect = screen.getByLabelText("Selecionar Fisioterapeuta");
+    const internSelect = screen.getByLabelText("Selecionar Estagiário");
+    const ditarBtn = screen.getByRole("button", { name: /ditar/i });
+
+    expect(therapistSelect).toBeInTheDocument();
+    expect(internSelect).toBeInTheDocument();
+    expect(ditarBtn).toBeInTheDocument();
+
+    expect(therapistSelect).toHaveTextContent("Dra. Amanda (3/215954-F)");
+    expect(internSelect).toHaveTextContent("Sem estagiário");
+  });
+
+  it("renderiza o estagiário selecionado no dropdown", () => {
+    const interns = [
+      { id: "i1", name: "Lucas Estagiário" },
+      { id: "i2", name: "Juliana Estagiária" },
+    ];
+
+    render(
+      <MemoryRouter>
+        <EvolutionHeaderV3
+          {...baseProps}
+          onShowAIScribe={vi.fn()}
+          interns={interns}
+          selectedInternId="i1"
+          onInternChange={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    const internSelect = screen.getByLabelText("Selecionar Estagiário");
+    expect(internSelect).toHaveTextContent("Lucas Estagiário");
   });
 });

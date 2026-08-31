@@ -14,7 +14,11 @@ export type TaskType =
   | "patient_longitudinal_summary"
   | "grammar_correction"
   | "json_extraction"
-  | "protocol_knowledge_search";
+  | "protocol_knowledge_search"
+  | "image_analysis"
+  | "document_analysis"
+  | "treatment_planning"
+  | "patient_360_analysis";
 
 export type DataExposureLevel = "none" | "minimal" | "clinical_context" | "full_internal_only";
 
@@ -35,6 +39,10 @@ export const AI_TASK_LIMITS: Record<TaskType, number> = {
   grammar_correction: 2000,
   json_extraction: 2000,
   protocol_knowledge_search: 4000,
+  image_analysis: 2000,
+  document_analysis: 8000,
+  treatment_planning: 8000,
+  patient_360_analysis: 8000,
 };
 
 export const AI_TASK_PRIVACY_LEVELS: Record<TaskType, DataExposureLevel> = {
@@ -54,4 +62,8 @@ export const AI_TASK_PRIVACY_LEVELS: Record<TaskType, DataExposureLevel> = {
   grammar_correction: "minimal",
   json_extraction: "minimal",
   protocol_knowledge_search: "none",
+  image_analysis: "clinical_context",
+  document_analysis: "clinical_context",
+  treatment_planning: "clinical_context",
+  patient_360_analysis: "full_internal_only",
 };

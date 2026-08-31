@@ -367,11 +367,11 @@
   padding: 1rem;
 
   @variant md {
-    grid-template-columns: minmax(0, 1.1fr) minmax(400px, 1.3fr) minmax(300px, 0.75fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1.25fr) minmax(250px, 0.65fr);
   }
 
   @variant xl {
-    grid-template-columns: minmax(0, 1.1fr) minmax(450px, 1.4fr) minmax(320px, 0.75fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(400px, 1.3fr) minmax(260px, 0.65fr);
   }
 }
 
@@ -414,21 +414,32 @@
 }
 
 /* Custom Scrollbar for premium look */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.dark .custom-scrollbar {
+  scrollbar-color: #475569 transparent;
+}
 .custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
+  width: 6px;
+  height: 6px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #e2e8f0;
-  border-radius: 10px;
+  background: #cbd5e1;
+  border-radius: 9999px;
 }
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #475569;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #cbd5e1;
+  background: #94a3b8;
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
 }
 
 @keyframes voiceWave {

@@ -282,6 +282,7 @@ export const healthApi = {
 export const profileApi = {
   me: () => request<{ data: Partial<Profile> }>("/api/profile/me"),
   listTherapists: () => request<{ data: TherapistSummary[] }>("/api/profile/therapists"),
+  listInterns: () => request<{ data: Array<{ id: string; name: string }> }>("/api/profile/interns"),
   updateMe: (data: Record<string, unknown>) =>
     request<{ data: Record<string, unknown> }>("/api/profile/me", {
       method: "PUT",

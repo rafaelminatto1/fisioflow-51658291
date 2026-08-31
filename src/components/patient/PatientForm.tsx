@@ -335,6 +335,8 @@ export const PatientForm = forwardRef<HTMLFormElement, PatientFormProps>(
                     </Label>
                     <Input
                       id="full_name"
+                      name="full_name"
+                      autoComplete="name"
                       data-testid="patient-name"
                       placeholder="Nome completo do paciente"
                       {...register("full_name")}
@@ -346,11 +348,13 @@ export const PatientForm = forwardRef<HTMLFormElement, PatientFormProps>(
 
                   {/* Data de Nascimento */}
                   <div className="space-y-2">
-                    <Label>
+                    <Label htmlFor="birth_date">
                       Data de Nascimento{" "}
                       <span className="text-slate-400 font-light">(Opcional)</span>
                     </Label>
                     <SmartDatePicker
+                      id="birth_date"
+                      name="birth_date"
                       date={watchedBirthDate ? new Date(watchedBirthDate) : undefined}
                       onChange={(date) => {
                         if (date) {
@@ -374,6 +378,8 @@ export const PatientForm = forwardRef<HTMLFormElement, PatientFormProps>(
                     <Label htmlFor="cpf">CPF</Label>
                     <Input
                       id="cpf"
+                      name="cpf"
+                      autoComplete="off"
                       data-testid="patient-cpf"
                       value={watchedCpf || ""}
                       onChange={handleCpfChange}
@@ -396,7 +402,7 @@ export const PatientForm = forwardRef<HTMLFormElement, PatientFormProps>(
                       control={form.control}
                       render={({ field }) => (
                         <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger id="gender">
+                          <SelectTrigger id="gender" name="gender" aria-label="Gênero">
                             <SelectValue placeholder="Selecione o gênero" />
                           </SelectTrigger>
                           <SelectContent>
@@ -419,6 +425,8 @@ export const PatientForm = forwardRef<HTMLFormElement, PatientFormProps>(
                       <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="email"
+                        name="email"
+                        autoComplete="email"
                         type="email"
                         className="pl-9"
                         placeholder="exemplo@email.com"
@@ -437,6 +445,8 @@ export const PatientForm = forwardRef<HTMLFormElement, PatientFormProps>(
                       <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="phone"
+                        name="phone"
+                        autoComplete="tel"
                         className="pl-9"
                         placeholder="(00) 00000-0000"
                         value={watchedPhone || ""}

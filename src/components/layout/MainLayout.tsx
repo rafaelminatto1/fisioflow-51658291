@@ -181,12 +181,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     <Button
                       onClick={handleOpenSchedule}
                       size="sm"
-                      className="h-7 px-2.5 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[11px] rounded-lg shadow-xs transition-all active:scale-95 cursor-pointer"
+                      className="h-7 px-2 sm:px-2.5 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[11px] rounded-lg shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
                       title="Agendar atendimento"
                       data-testid="header-agendar-btn"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" />
-                      <span>Agendar</span>
+                      <span className="hidden lg:inline">Agendar</span>
                     </Button>
 
                     <div className="relative">

@@ -54,6 +54,7 @@ import { SessionTimelineStrip } from "./SessionTimelineStrip";
 import { toast } from "sonner";
 import type { SoapRecord } from "@/hooks/useSoapRecords";
 import { ExerciseLibraryModal } from "@/components/exercises/ExerciseLibraryModal";
+import { ProcedureLibraryModal } from "../v3-unified/ProcedureLibraryModal";
 import { COMMON_PROCEDURES, PROCEDURE_CATEGORY_LABELS } from "./types";
 import type { EvolutionV2Data, MeasurementItem } from "./types";
 import { useSoapRecords } from "@/hooks/useSoapRecords";
@@ -880,37 +881,34 @@ export const NotionEvolutionPanel: React.FC<NotionEvolutionPanelProps> = ({
         </SheetContent>
       </Sheet>
 
-      <Dialog open={procedureLibraryOpen} onOpenChange={setProcedureLibraryOpen}>
-        <DialogContent className="w-[92vw] max-w-3xl rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Stethoscope className="h-5 w-5 text-emerald-600" />
-              Biblioteca de procedimentos
-            </DialogTitle>
-          </DialogHeader>
-          <div className="grid max-h-[70vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-            {COMMON_PROCEDURES.map((procedure) => (
-              <button
-                key={`${procedure.category}:${procedure.name}`}
-                type="button"
-                className="rounded-xl border border-border/60 bg-background p-3 text-left transition-colors hover:bg-emerald-500/10"
-                onClick={() => {
-                  appendUnifiedItem({
-                    name: procedure.name,
-                    type: "procedure",
-                    category: procedure.category,
-                  });
-                }}
-              >
-                <span className="block text-sm font-semibold">{procedure.name}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {PROCEDURE_CATEGORY_LABELS[procedure.category]}
-                </span>
-              </button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ProcedureLibraryModal
+        open={procedureLibraryOpen}
+        onOpenChange={setProcedureLibraryOpen}
+        selectedProcedureNames={
+          unifiedItems
+            .filter((item) => item.type === "procedure")
+            .map((item) => item.name)
+        }
+        onConfirm={(selectedNames) => {
+          const nonProcs = unifiedItems.filter((item) => item.type !== "procedure");
+          const existingProcs = unifiedItems.filter((item) => item.type === "procedure");
+
+          const newProcs = selectedNames.map((name) => {
+            const existing = existingProcs.find((item) => item.name === name);
+            if (existing) return existing;
+
+            return {
+              id: crypto.randomUUID(),
+              name,
+              completed: false,
+              type: "procedure" as const,
+              category: "outro" as const,
+            };
+          });
+
+          handleUnifiedItemsChange([...nonProcs, ...newProcs]);
+        }}
+      />
 
       <ExerciseLibraryModal
         open={exerciseLibraryOpen}

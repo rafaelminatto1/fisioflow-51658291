@@ -96,19 +96,17 @@
 }
 
 /* 5. Contêiner de eventos da coluna e wrapper do card (harness) */
-/* Recuo no contêiner da coluna inteira: cria a faixa em branco clicável
-   no canto direito de cada dia (junto à borda do próximo dia) sem separar
-   cards do mesmo horário */
+/* Recuo otimizado no contêiner da coluna: mantém separação sutil sem roubar largura de colunas estreitas */
 .fc .fc-timegrid-col-events {
-  margin-right: 14px !important;
+  margin-right: 4px !important;
 }
 
 .fc .fc-timegrid-event-harness {
-  padding: 2px 4px !important;
+  padding: 1px 2px !important;
 }
 
 .fc .fc-timegrid-event-harness-inset {
-  padding: 2px 4px !important;
+  padding: 1px 2px !important;
 }
 
 .fc .fc-v-event {
@@ -116,7 +114,7 @@
   border: none !important;
   box-shadow: none !important;
   filter: none !important;
-  border-radius: 12px !important;
+  border-radius: 8px !important;
 }
 
 .fc .fc-event-main {
@@ -127,15 +125,17 @@
   width: 100% !important;
 }
 
-/* Nome do paciente: até 3 linhas, sem truncar numa linha só */
+/* Nome do paciente: até 2 linhas legíveis, palavras inteiras, sem quebrar letra por letra */
 .fc-event-patient-name {
   display: -webkit-box !important;
-  -webkit-line-clamp: 3 !important;
+  -webkit-line-clamp: 2 !important;
   -webkit-box-orient: vertical !important;
   overflow: hidden !important;
-  overflow-wrap: break-word !important;
-  word-break: break-word !important;
+  text-overflow: ellipsis !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
   white-space: normal !important;
+  line-height: 1.15 !important;
 }
 
 /* 6. Indicador de horário atual (azul primário) */

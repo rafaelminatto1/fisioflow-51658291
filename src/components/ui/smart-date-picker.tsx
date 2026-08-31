@@ -10,6 +10,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 
 interface SmartDatePickerProps {
+  id?: string;
+  name?: string;
   date?: Date;
   onChange?: (date?: Date) => void;
   placeholder?: string;
@@ -18,9 +20,12 @@ interface SmartDatePickerProps {
   fromYear?: number;
   toYear?: number;
   enableManualInput?: boolean;
+  "aria-label"?: string;
 }
 
 export function SmartDatePicker({
+  id,
+  name,
   date,
   onChange,
   placeholder = "Selecione uma data",
@@ -29,6 +34,7 @@ export function SmartDatePicker({
   fromYear = 1900,
   toYear = new Date().getFullYear() + 10,
   enableManualInput = true,
+  "aria-label": ariaLabel,
 }: SmartDatePickerProps) {
   const [inputValue, setInputValue] = React.useState(date ? format(date, "dd/MM/yyyy") : "");
   const [month, setMonth] = React.useState<Date>(date || new Date());
@@ -77,6 +83,9 @@ export function SmartDatePicker({
       >
         <PopoverTrigger asChild>
           <Button
+            id={id ? `${id}-btn` : undefined}
+            name={name ? `${name}-btn` : undefined}
+            aria-label={ariaLabel || placeholder}
             variant={"outline"}
             disabled={disabled}
             className={cn(
@@ -116,6 +125,10 @@ export function SmartDatePicker({
       </Popover>
       {enableManualInput && (
         <Input
+          id={id || "smart-date-manual-input"}
+          name={name || "smart-date-manual-input"}
+          aria-label={ariaLabel ? `${ariaLabel} (manual)` : "Data manual em formato DD/MM/AAAA"}
+          autoComplete="off"
           placeholder="DD/MM/AAAA"
           value={inputValue}
           onChange={handleInputChange}

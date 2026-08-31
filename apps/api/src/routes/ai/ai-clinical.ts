@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AuthVariables } from "../../lib/auth";
+import { type AuthVariables, DEFAULT_ORG_ID } from "../../lib/auth";
 import type { Env } from "../../types/env";
 
 import { unifiedThinking, unifiedStructured } from "../../lib/ai/unifiedAI";
@@ -457,9 +457,7 @@ Seja específico e use terminologia fisioterapêutica.`;
 
 app.get("/usage/weekly", async (c) => {
   const user = c.get("user");
-  const orgId = user.organizationId;
-  const url = c.env.NEON_URL || c.env.HYPERDRIVE?.connectionString;
-  if (!url) return c.json({ error: "DB unavailable" }, 503);
+  const orgId = user?.organizationId || (user as any)?.org_id || DEFAULT_ORG_ID;
 
   try {
     const pool = createPool(c.env);
@@ -473,8 +471,13 @@ app.get("/usage/weekly", async (c) => {
       });
     }
 
-    const sql = (await import("@neondatabase/serverless").then((m) => m.neon))(url);
-    const rows = await sql`
+    const { rows } = await pool.query<{
+      total_calls: number;
+      total_tokens: number;
+      total_latency_ms: number;
+      fallback_calls: number;
+    }>(
+      `
       SELECT
         COUNT(*)::int                              AS total_calls,
         COALESCE(SUM(input_tokens + output_tokens), 0)::int AS total_tokens,
@@ -482,19 +485,32 @@ app.get("/usage/weekly", async (c) => {
         COUNT(*) FILTER (WHERE was_fallback)::int  AS fallback_calls
       FROM ai_usage
       WHERE created_at >= now() - INTERVAL '7 days'
-        AND (org_id = ${orgId} OR org_id IS NULL)
-    `;
-    const row = rows[0] ?? {};
+        AND (org_id = $1 OR org_id IS NULL)
+      `,
+      [orgId],
+    );
+    const row = rows[0] ?? { total_calls: 0, total_tokens: 0, total_latency_ms: 0, fallback_calls: 0 };
+    const totalCalls = Number(row.total_calls ?? 0);
+    const totalTokens = Number(row.total_tokens ?? 0);
+    const totalLatencyMs = Number(row.total_latency_ms ?? 0);
+    const fallbackCalls = Number(row.fallback_calls ?? 0);
+
     return c.json({
       period: "7d",
-      totalCalls: row.total_calls ?? 0,
-      totalTokens: row.total_tokens ?? 0,
-      avgLatencyMs: row.total_calls > 0 ? Math.round(row.total_latency_ms / row.total_calls) : 0,
-      fallbackCalls: row.fallback_calls ?? 0,
+      totalCalls,
+      totalTokens,
+      avgLatencyMs: totalCalls > 0 ? Math.round(totalLatencyMs / totalCalls) : 0,
+      fallbackCalls,
     });
   } catch (err) {
     console.error("[ai/usage/weekly]", err);
-    return c.json({ error: "query failed" }, 500);
+    return c.json({
+      period: "7d",
+      totalCalls: 0,
+      totalTokens: 0,
+      avgLatencyMs: 0,
+      fallbackCalls: 0,
+    });
   }
 });
 

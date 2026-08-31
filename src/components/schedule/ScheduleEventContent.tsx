@@ -116,20 +116,21 @@ export const ScheduleEventContent = memo(function ScheduleEventContent({
         // de Fonte, Espaçamento e Opacidade na aba de Aparência.
         opacity: isSelected ? 0.9 : "var(--agenda-card-opacity, 1)" as unknown as number,
         fontSize: "calc(12px * var(--agenda-font-scale, 1))" as unknown as number,
-        padding: "var(--agenda-card-padding, 0.25rem 0.5rem)",
+        padding: "var(--agenda-card-padding, 0.2rem 0.35rem)",
         borderRadius: "var(--agenda-card-radius, 0.25rem)",
         borderWidth: "var(--agenda-border-width, 0)",
         borderLeftWidth: "var(--agenda-border-left-width, 4px)",
       } as React.CSSProperties}
     >
       {/* Linha 1: nome dominante */}
-      <div className="flex items-start justify-between gap-1.5">
+      <div className="flex items-start justify-between gap-1.5 min-w-0">
         <p
           className="fc-event-patient-name min-w-0 leading-tight text-slate-900 dark:text-white"
           style={{ 
             fontFamily: "var(--font-display, Nunito, sans-serif)",
             fontWeight: "var(--agenda-font-weight, 800)" 
           }}
+          title={title}
         >
           {title}
         </p>
@@ -152,7 +153,7 @@ export const ScheduleEventContent = memo(function ScheduleEventContent({
       </div>
 
       {/* Linha 2: ícone de status + tipo + alerta de dor */}
-      <div className="mt-auto flex items-center gap-1.5 pt-1 text-[10px] font-semibold opacity-70">
+      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold opacity-70">
         <span
           className="flex h-3 w-3 shrink-0 items-center justify-center rounded-full"
           style={{ color: accentThemeColor }}

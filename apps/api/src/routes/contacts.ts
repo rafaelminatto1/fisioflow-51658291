@@ -9,7 +9,7 @@
  */
 import { Hono } from "hono";
 import { createPool } from "../lib/db";
-import { requireAuth, type AuthVariables } from "../lib/auth";
+import { requireAuth, type AuthVariables, DEFAULT_ORG_ID } from "../lib/auth";
 import { isUuid } from "../lib/validators";
 import { logContactActivity } from "../lib/contacts";
 import { rescoreContact } from "../jobs/leadScoring";
@@ -69,6 +69,65 @@ app.get("/", requireAuth, async (c) => {
   );
 
   return c.json({ data: result.rows, limit: lim, offset: off });
+});
+
+// ===== ROI por origem (static sub-path before parameterized :id) =====
+
+app.get("/roi-by-source", requireAuth, async (c) => {
+  const user = c.get("user");
+  const { days = "90" } = c.req.query();
+  const sinceDays = Math.min(Math.max(Number(days) || 90, 7), 365);
+  const orgId = user?.organizationId || DEFAULT_ORG_ID;
+
+  try {
+    const pool = createPool(c.env);
+    const result = await pool.query(
+      `WITH origem_contacts AS (
+         SELECT id, COALESCE(NULLIF(origem_first_touch,''), 'desconhecido') AS origem
+           FROM contacts
+          WHERE (organization_id = $1 OR organization_id IS NULL)
+            AND deleted_at IS NULL
+            AND created_at >= NOW() - ($2 * INTERVAL '1 day')
+       ),
+       leads_por_origem AS (
+         SELECT oc.origem,
+                COUNT(DISTINCT oc.id)::int AS total_contatos,
+                COUNT(DISTINCT CASE WHEN c.lifecycle_stage = 'customer' THEN oc.id END)::int
+                  AS total_convertidos
+           FROM origem_contacts oc
+           JOIN contacts c ON c.id = oc.id
+          GROUP BY oc.origem
+       ),
+       receita_por_origem AS (
+         SELECT oc.origem,
+                COALESCE(SUM(pp.amount_paid), 0)::numeric AS receita
+           FROM origem_contacts oc
+           JOIN patients p  ON p.contact_id = oc.id
+           LEFT JOIN patient_packages pp ON pp.patient_id = p.id
+          WHERE pp.organization_id = $1 OR pp.organization_id IS NULL
+          GROUP BY oc.origem
+       )
+       SELECT l.origem,
+              l.total_contatos,
+              l.total_convertidos,
+              CASE WHEN l.total_contatos > 0
+                   THEN ROUND(l.total_convertidos::numeric / l.total_contatos * 100, 1)
+                   ELSE 0 END AS taxa_conversao,
+              COALESCE(r.receita, 0) AS receita,
+              CASE WHEN l.total_convertidos > 0
+                   THEN ROUND(COALESCE(r.receita, 0) / l.total_convertidos, 2)
+                   ELSE 0 END AS ticket_medio
+         FROM leads_por_origem l
+         LEFT JOIN receita_por_origem r ON r.origem = l.origem
+        ORDER BY r.receita DESC NULLS LAST, l.total_contatos DESC`,
+      [orgId, sinceDays],
+    );
+
+    return c.json({ data: result.rows, days: sinceDays });
+  } catch (err) {
+    console.error("[contacts/roi-by-source]", err);
+    return c.json({ data: [], days: sinceDays });
+  }
 });
 
 // ===== 360° =====
@@ -252,58 +311,6 @@ app.post("/:id/activities", requireAuth, async (c) => {
   return c.json({ ok: true }, 201);
 });
 
-// ===== ROI por origem =====
-
-app.get("/roi-by-source", requireAuth, async (c) => {
-  const user = c.get("user");
-  const pool = createPool(c.env);
-  const { days = "90" } = c.req.query();
-  const sinceDays = Math.min(Math.max(Number(days) || 90, 7), 365);
-
-  const result = await pool.query(
-    `WITH origem_contacts AS (
-       SELECT id, COALESCE(NULLIF(origem_first_touch,''), 'desconhecido') AS origem
-         FROM contacts
-        WHERE organization_id = $1
-          AND deleted_at IS NULL
-          AND created_at >= NOW() - ($2 || ' days')::interval
-     ),
-     leads_por_origem AS (
-       SELECT oc.origem,
-              COUNT(DISTINCT oc.id)::int AS total_contatos,
-              COUNT(DISTINCT CASE WHEN c.lifecycle_stage = 'customer' THEN oc.id END)::int
-                AS total_convertidos
-         FROM origem_contacts oc
-         JOIN contacts c ON c.id = oc.id
-        GROUP BY oc.origem
-     ),
-     receita_por_origem AS (
-       SELECT oc.origem,
-              COALESCE(SUM(pp.amount_paid), 0)::numeric AS receita
-         FROM origem_contacts oc
-         JOIN patients p  ON p.contact_id = oc.id
-         LEFT JOIN patient_packages pp ON pp.patient_id = p.id
-        WHERE pp.organization_id = $1 OR pp.organization_id IS NULL
-        GROUP BY oc.origem
-     )
-     SELECT l.origem,
-            l.total_contatos,
-            l.total_convertidos,
-            CASE WHEN l.total_contatos > 0
-                 THEN ROUND(l.total_convertidos::numeric / l.total_contatos * 100, 1)
-                 ELSE 0 END AS taxa_conversao,
-            COALESCE(r.receita, 0) AS receita,
-            CASE WHEN l.total_convertidos > 0
-                 THEN ROUND(COALESCE(r.receita, 0) / l.total_convertidos, 2)
-                 ELSE 0 END AS ticket_medio
-       FROM leads_por_origem l
-       LEFT JOIN receita_por_origem r ON r.origem = l.origem
-      ORDER BY r.receita DESC NULLS LAST, l.total_contatos DESC`,
-    [user.organizationId, String(sinceDays)],
-  );
-
-  return c.json({ data: result.rows, days: sinceDays });
-});
 
 // ===== RESCORE (manual) =====
 

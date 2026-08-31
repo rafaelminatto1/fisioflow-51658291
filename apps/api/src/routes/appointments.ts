@@ -124,7 +124,11 @@ app.get("/", requireAuth, async (c) => {
       return c.json({ data: [] });
     }
 
-    const { dateFrom, dateTo, therapistId, patientId, status, limit = "100" } = c.req.query();
+    const { therapistId, patientId, status, limit = "100" } = c.req.query();
+    const rawDateFrom = c.req.query("dateFrom");
+    const rawDateTo = c.req.query("dateTo");
+    const dateFrom = rawDateFrom ? rawDateFrom.slice(0, 10) : undefined;
+    const dateTo = rawDateTo ? rawDateTo.slice(0, 10) : undefined;
 
     // Validar formato de datas (YYYY-MM-DD)
     if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {

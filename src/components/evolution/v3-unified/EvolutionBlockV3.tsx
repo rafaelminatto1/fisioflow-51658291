@@ -39,8 +39,10 @@ import {
 } from "@/components/ui/dialog";
 import type { EvolutionBlockV3Props, EvolutionItemType, EvolutionItemV3 } from "./types";
 import { COMMON_PROCEDURES } from "../v2-improved/types";
+import { useProcedureLibrary, type ProcedureTemplateItem } from "@/hooks/useProcedureLibrary";
+import { ProcedureLibraryModal } from "./ProcedureLibraryModal";
 import { useExercises, type Exercise } from "@/hooks/useExercises";
-import { accentIncludes } from "@/lib/utils/bilingualSearch";
+import { accentIncludes, bilingualFilter } from "@/lib/utils/bilingualSearch";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
 import { getBestImageUrl, getImageUrlCandidates } from "@/lib/imageUtils";
 import { ExerciseViewModal } from "../../exercises/ExerciseViewModal";
@@ -79,7 +81,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   outro: "Outro",
 };
 
-type ProcedureSuggestion = { selectType: "procedure" } & (typeof COMMON_PROCEDURES)[0];
+type ProcedureSuggestion = { selectType: "procedure" } & (ProcedureTemplateItem | (typeof COMMON_PROCEDURES)[0]);
 type ExerciseSuggestion = { selectType: "exercise" } & Exercise;
 type CombinedSuggestion = ProcedureSuggestion | ExerciseSuggestion;
 
@@ -320,10 +322,10 @@ const EvolutionItemRow: React.FC<EvolutionItemRowProps> = ({
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden"
                 >
-                  <div className="px-10 pb-4 pt-1 space-y-4">
+                  <div className="px-3.5 pb-3.5 pt-1 space-y-3">
                     {item.type === "exercise" ? (
-                      <div className="grid gap-4 lg:grid-cols-12">
-                        <div className="space-y-4 lg:col-span-8">
+                      <div className="grid gap-3 lg:grid-cols-12 items-stretch">
+                        <div className="space-y-3 lg:col-span-7 flex flex-col justify-center">
                           <div className="space-y-1.5">
                             <div className="flex items-center gap-1.5 px-1">
                               <Dumbbell className="h-3 w-3 text-emerald-500" />
@@ -360,19 +362,12 @@ const EvolutionItemRow: React.FC<EvolutionItemRowProps> = ({
                           </div>
                         </div>
 
-                        <div className="space-y-2 lg:col-span-4">
-                          <div className="flex items-center gap-1.5 px-1">
-                            <Eye className="h-3 w-3 text-emerald-500" />
-                            <label className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-wider">
-                              Visual do Exercício
-                            </label>
-                          </div>
-
+                        <div className="lg:col-span-5 flex flex-col">
                           {canOpenExerciseModal ? (
                             <button
                               type="button"
                               onClick={() => onOpenExercise?.(exerciseFromLibrary)}
-                              className="group relative flex h-[160px] w-full overflow-hidden rounded-2xl border border-emerald-200/60 bg-emerald-50/40 text-left transition-all hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                              className="group relative flex h-full min-h-[140px] w-full overflow-hidden rounded-xl border border-emerald-200/60 bg-emerald-50/40 text-left transition-all hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
                             >
                               {thumbSrc ? (
                                 <>
@@ -380,24 +375,23 @@ const EvolutionItemRow: React.FC<EvolutionItemRowProps> = ({
                                     src={thumbSrc}
                                     alt={item.name}
                                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                                    aspectRatio="1:1"
                                     fallbackSrcs={previewFallbackSrcs}
                                   />
-                                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent p-3">
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 text-[10px] font-bold text-emerald-700 shadow-sm">
+                                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent p-2.5">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shadow-sm">
                                       <Eye className="h-3 w-3" />
                                       Abrir detalhes
                                     </span>
                                   </div>
                                 </>
                               ) : (
-                                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-emerald-50 to-teal-50 px-4 text-center">
-                                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-emerald-600 shadow-sm">
-                                    <Dumbbell className="h-6 w-6" />
+                                <div className="flex h-full w-full min-h-[140px] flex-col items-center justify-center gap-2 bg-gradient-to-br from-emerald-50 to-teal-50 px-4 text-center">
+                                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm">
+                                    <Dumbbell className="h-5 w-5" />
                                   </div>
-                                  <div className="space-y-1">
-                                    <p className="text-sm font-semibold text-slate-800">Abrir exercício</p>
-                                    <p className="text-xs text-muted-foreground">
+                                  <div className="space-y-0.5">
+                                    <p className="text-xs font-semibold text-slate-800">Abrir exercício</p>
+                                    <p className="text-[11px] text-muted-foreground">
                                       Ver vídeo, descrição e instruções
                                     </p>
                                   </div>
@@ -405,18 +399,17 @@ const EvolutionItemRow: React.FC<EvolutionItemRowProps> = ({
                               )}
                             </button>
                           ) : thumbSrc ? (
-                            <div className="relative flex h-[160px] w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50">
+                            <div className="relative flex h-full min-h-[140px] w-full overflow-hidden rounded-xl border border-slate-200/70 bg-slate-50">
                               <OptimizedImage
                                 src={thumbSrc}
                                 alt={item.name}
                                 className="h-full w-full object-cover"
-                                aspectRatio="1:1"
                               />
                             </div>
                           ) : (
-                            <div className="relative flex h-[160px] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50 px-4 text-center">
-                              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-400 shadow-sm">
-                                <Dumbbell className="h-6 w-6" />
+                            <div className="relative flex h-full min-h-[140px] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-slate-200/70 bg-slate-50 px-4 text-center">
+                              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm">
+                                <Dumbbell className="h-5 w-5" />
                               </div>
                               <p className="text-xs text-muted-foreground">Sem visual disponível</p>
                             </div>
@@ -522,6 +515,7 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
 
   const [newItemType, setNewItemType] = useState<EvolutionItemType>("procedure");
   const { exercises: libraryExercises } = useExercises();
+  const { procedures: libraryProcedures } = useProcedureLibrary();
 
   const [procedureLibraryOpen, setProcedureLibraryOpen] = useState(false);
   const [exerciseLibraryOpen, setExerciseLibraryOpen] = useState(false);
@@ -531,18 +525,8 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
   const [librarySubBranchFilter, setLibrarySubBranchFilter] = useState("all");
   const [selectedAnatomicalFilters, setSelectedAnatomicalFilters] = useState<SelectedAnatomicalFilter[]>([]);
   const [filterMatchMode, setFilterMatchMode] = useState<"OR" | "AND">("OR");
-  const [tempSelectedProcedures, setTempSelectedProcedures] = useState<string[]>([]);
   const [tempSelectedExercises, setTempSelectedExercises] = useState<string[]>([]);
   const [viewExercise, setViewExercise] = useState<Exercise | null>(null);
-
-  useEffect(() => {
-    if (procedureLibraryOpen) {
-      setTempSelectedProcedures(
-        items.filter((item) => item.type === "procedure").map((item) => item.name)
-      );
-      setLibrarySearchQuery("");
-    }
-  }, [procedureLibraryOpen, items]);
 
   useEffect(() => {
     if (exerciseLibraryOpen) {
@@ -552,30 +536,6 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
       setLibrarySearchQuery("");
     }
   }, [exerciseLibraryOpen, items]);
-
-  const handleSaveProcedures = () => {
-    const existingProcs = items.filter(item => item.type === "procedure");
-    const nonProcs = items.filter(item => item.type !== "procedure");
-    
-    // Build new procedures list
-    const newProcs = tempSelectedProcedures.map((name, index) => {
-      const existing = existingProcs.find(item => item.name === name);
-      if (existing) return existing;
-      
-      const template = COMMON_PROCEDURES.find(p => p.name === name);
-      return {
-        id: crypto.randomUUID(),
-        name,
-        completed: false,
-        type: "procedure" as const,
-        category: template?.category || "outro",
-        order: index,
-      };
-    });
-    
-    commitChange([...nonProcs, ...newProcs]);
-    setProcedureLibraryOpen(false);
-  };
 
   const handleSaveExercises = () => {
     const existingExs = items.filter(item => item.type === "exercise");
@@ -603,20 +563,6 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
     setExerciseLibraryOpen(false);
   };
 
-  const groupedProcedures = useMemo(() => {
-    const filtered = COMMON_PROCEDURES.filter((p) =>
-      accentIncludes(p.name, librarySearchQuery)
-    );
-    
-    // Group by category
-    const groups: Record<string, typeof COMMON_PROCEDURES> = {};
-    filtered.forEach((p) => {
-      if (!groups[p.category]) groups[p.category] = [];
-      groups[p.category].push(p);
-    });
-    return groups;
-  }, [librarySearchQuery]);
-
   const availableMainRegions = useMemo(() => {
     return getAvailableMainRegions(libraryExercises);
   }, [libraryExercises]);
@@ -643,8 +589,19 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
   }, []);
 
   const filteredExercises = useMemo(() => {
-    return libraryExercises.filter((e) => {
-      const matchesSearch = accentIncludes(e.name, librarySearchQuery);
+    const searchFiltered = bilingualFilter(libraryExercises, librarySearchQuery, [
+      "name",
+      "description",
+      "instructions",
+      "category",
+      "body_parts",
+      "aliases_pt",
+      "aliases_en",
+      "indicated_pathologies",
+      "contraindicated_pathologies",
+    ]);
+
+    return searchFiltered.filter((e) => {
       const matchesDifficulty = libraryDifficultyFilter === "all" || e.difficulty === libraryDifficultyFilter;
       
       let matchesBodyPart = true;
@@ -654,7 +611,7 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
         matchesBodyPart = matchesAnatomicalFilter(e, libraryBodyPartFilter, librarySubBranchFilter);
       }
       
-      return matchesSearch && matchesDifficulty && matchesBodyPart;
+      return matchesDifficulty && matchesBodyPart;
     });
   }, [
     libraryExercises,
@@ -773,21 +730,17 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
     type === "exercise" || (type === "unified" && newItemType === "exercise");
 
   const procedureSuggestions = useMemo(() => {
-    if (!showProcedureSlot) return [];
-    return (
-      trimmedQuery
-        ? COMMON_PROCEDURES.filter((procedure) => accentIncludes(procedure.name, newItemName))
-        : COMMON_PROCEDURES
-    ).slice(0, 8);
-  }, [newItemName, trimmedQuery, showProcedureSlot]);
+    if (!showProcedureSlot || !trimmedQuery) return [];
+    return libraryProcedures
+      .filter((procedure) => accentIncludes(procedure.name, newItemName))
+      .slice(0, 8);
+  }, [libraryProcedures, newItemName, trimmedQuery, showProcedureSlot]);
 
   const exerciseSuggestions = useMemo(() => {
-    if (!showExerciseSlot) return [];
-    return (
-      trimmedQuery
-        ? libraryExercises.filter((exercise) => accentIncludes(exercise.name, newItemName))
-        : libraryExercises
-    ).slice(0, 8);
+    if (!showExerciseSlot || !trimmedQuery) return [];
+    return libraryExercises
+      .filter((exercise) => accentIncludes(exercise.name, newItemName))
+      .slice(0, 8);
   }, [libraryExercises, newItemName, trimmedQuery, showExerciseSlot]);
 
   const combinedSuggestions = useMemo(() => {
@@ -805,7 +758,8 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
   }, [procedureSuggestions, exerciseSuggestions]);
 
   const hasSuggestions = combinedSuggestions.length > 0;
-  const shouldShowSuggestions = hasSuggestions && !forceHideSuggestions && (isInputFocused || trimmedQuery.length > 0);
+  const shouldShowSuggestions =
+    hasSuggestions && !forceHideSuggestions && isInputFocused && trimmedQuery.length > 0;
 
   const isProcedureSuggestion = (suggestion: CombinedSuggestion): suggestion is ProcedureSuggestion =>
     suggestion.selectType === "procedure";
@@ -833,7 +787,7 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
     };
   }, [shouldShowSuggestions, updateDropdownRect]);
 
-  const handleSelectProcedureSuggestion = (suggestion: (typeof COMMON_PROCEDURES)[0]) => {
+  const handleSelectProcedureSuggestion = (suggestion: ProcedureTemplateItem | (typeof COMMON_PROCEDURES)[0]) => {
     appendItem({
       name: suggestion.name,
       type: "procedure",
@@ -1059,136 +1013,136 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
 
       {/* Input Section */}
       {isEmbedded && totalCount > 0 && disabled && (
-        <div className="flex justify-end mb-3 mt-2">
-          <div className="flex items-center gap-2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900/40 rounded-full border border-slate-100 dark:border-slate-800/80 shadow-sm shrink-0">
-            <span className="text-[10px] font-extrabold text-muted-foreground/80 uppercase tracking-wider hidden sm:inline">
-              Concluído: {completedCount}/{totalCount}
+        <div className="flex justify-end mb-2 mt-1">
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 dark:bg-slate-900/40 rounded-full border border-slate-200/60 dark:border-slate-800/80 shadow-xs shrink-0 text-[10px]">
+            <span className="font-extrabold text-muted-foreground/90 uppercase tracking-tight whitespace-nowrap">
+              {completedCount}/{totalCount}
             </span>
-            <div className="flex items-center gap-1.5 sm:ml-2">
-              <span className="text-[10px] font-black text-slate-700 dark:text-slate-300">{Math.round(progress)}%</span>
-              <div className="h-1.5 w-16 sm:w-20 bg-slate-200 dark:bg-slate-800 overflow-hidden rounded-full">
-                <div
-                  className="h-full bg-gradient-to-r from-orange-500 to-emerald-500 transition-all duration-500 ease-out rounded-full"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
+            <span className="font-black text-slate-700 dark:text-slate-300">
+              {Math.round(progress)}%
+            </span>
+            <div className="h-1.5 w-8 sm:w-10 bg-slate-200 dark:bg-slate-800 overflow-hidden rounded-full shrink-0">
+              <div
+                className="h-full bg-gradient-to-r from-orange-500 to-emerald-500 transition-all duration-500 ease-out rounded-full"
+                style={{ width: `${progress}%` }}
+              />
             </div>
           </div>
         </div>
       )}
 
       {!disabled && (
-        <div className="flex flex-col gap-2 mt-2">
+        <div className="flex flex-col gap-2 mt-1">
           {/* Header Row: Toggle & Progress */}
-          <div className="flex items-center justify-between gap-2 w-full mb-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 w-full mb-2 min-w-0">
             {type === "unified" ? (
-              <div className="relative flex p-0.5 sm:p-1 bg-slate-100/80 dark:bg-slate-800/40 rounded-full w-fit border border-slate-200/50 dark:border-slate-800/50 shrink-0">
-              <button
-                type="button"
-                onClick={() => selectItemType("procedure")}
-                className={cn(
-                  "relative z-10 flex items-center h-7 sm:h-8 pl-3 sm:pl-4 pr-2 sm:pr-2.5 rounded-full text-[10px] sm:text-[11px] uppercase font-extrabold tracking-wider transition-colors duration-200",
-                  newItemType === "procedure"
-                    ? "text-orange-700 dark:text-orange-300"
-                    : "text-muted-foreground hover:text-slate-800 dark:hover:text-slate-200"
-                )}
-              >
-                <Stethoscope className="h-3.5 w-3.5 mr-1 sm:mr-1.5" />
-                Procedimento
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setProcedureLibraryOpen(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
+              <div className="relative flex p-0.5 bg-slate-100/90 dark:bg-slate-800/60 rounded-full w-fit border border-slate-200/60 dark:border-slate-800 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => selectItemType("procedure")}
+                  className={cn(
+                    "relative z-10 flex items-center h-6 sm:h-6.5 px-2 sm:px-2.5 rounded-full text-[10px] uppercase font-bold tracking-tight transition-colors duration-200",
+                    newItemType === "procedure"
+                      ? "text-orange-700 dark:text-orange-300"
+                      : "text-muted-foreground hover:text-slate-800 dark:hover:text-slate-200"
+                  )}
+                >
+                  <Stethoscope className="h-3 w-3 mr-1" />
+                  <span>Procedimento</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
                       e.stopPropagation();
                       setProcedureLibraryOpen(true);
-                    }
-                  }}
-                  className={cn(
-                    "ml-1.5 sm:ml-2 p-0.5 sm:p-1 rounded-md hover:bg-orange-500/10 transition-colors cursor-pointer",
-                    newItemType === "procedure"
-                      ? "text-orange-600 dark:text-orange-400 hover:text-orange-700"
-                      : "text-muted-foreground hover:text-slate-800"
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setProcedureLibraryOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      "ml-1 p-0.5 rounded hover:bg-orange-500/10 transition-colors cursor-pointer",
+                      newItemType === "procedure"
+                        ? "text-orange-600 dark:text-orange-400 hover:text-orange-700"
+                        : "text-muted-foreground hover:text-slate-800"
+                    )}
+                    title="Abrir biblioteca de procedimentos"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                  </span>
+                  {newItemType === "procedure" && (
+                    <motion.div
+                      layoutId="activeTabBackground"
+                      className="absolute inset-0 bg-white dark:bg-slate-950 shadow-xs rounded-full -z-10 border border-orange-200/30"
+                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    />
                   )}
-                  title="Abrir biblioteca de procedimentos"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectItemType("exercise")}
+                  className={cn(
+                    "relative z-10 flex items-center h-6 sm:h-6.5 px-2 sm:px-2.5 rounded-full text-[10px] uppercase font-bold tracking-tight transition-colors duration-200",
+                    newItemType === "exercise"
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-muted-foreground hover:text-slate-800 dark:hover:text-slate-200"
+                  )}
                 >
-                  <BookOpen className="h-3 w-3" />
-                </span>
-                {newItemType === "procedure" && (
-                  <motion.div
-                    layoutId="activeTabBackground"
-                    className="absolute inset-0 bg-white dark:bg-slate-950 shadow-sm rounded-full -z-10 border border-orange-200/30"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => selectItemType("exercise")}
-                className={cn(
-                  "relative z-10 flex items-center h-7 sm:h-8 pl-3 sm:pl-4 pr-2 sm:pr-2.5 rounded-full text-[10px] sm:text-[11px] uppercase font-extrabold tracking-wider transition-colors duration-200",
-                  newItemType === "exercise"
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-muted-foreground hover:text-slate-800 dark:hover:text-slate-200"
-                )}
-              >
-                <Dumbbell className="h-3.5 w-3.5 mr-1 sm:mr-1.5" />
-                Exercício
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setExerciseLibraryOpen(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
+                  <Dumbbell className="h-3 w-3 mr-1" />
+                  <span>Exercício</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
                       e.stopPropagation();
                       setExerciseLibraryOpen(true);
-                    }
-                  }}
-                  className={cn(
-                    "ml-1.5 sm:ml-2 p-0.5 sm:p-1 rounded-md hover:bg-emerald-500/10 transition-colors cursor-pointer",
-                    newItemType === "exercise"
-                      ? "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700"
-                      : "text-muted-foreground hover:text-slate-800"
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setExerciseLibraryOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      "ml-1 p-0.5 rounded hover:bg-emerald-500/10 transition-colors cursor-pointer",
+                      newItemType === "exercise"
+                        ? "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700"
+                        : "text-muted-foreground hover:text-slate-800"
+                    )}
+                    title="Abrir biblioteca de exercícios"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                  </span>
+                  {newItemType === "exercise" && (
+                    <motion.div
+                      layoutId="activeTabBackground"
+                      className="absolute inset-0 bg-white dark:bg-slate-950 shadow-xs rounded-full -z-10 border border-emerald-200/30"
+                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    />
                   )}
-                  title="Abrir biblioteca de exercícios"
-                >
-                  <BookOpen className="h-3 w-3" />
-                </span>
-                {newItemType === "exercise" && (
-                  <motion.div
-                    layoutId="activeTabBackground"
-                    className="absolute inset-0 bg-white dark:bg-slate-950 shadow-sm rounded-full -z-10 border border-emerald-200/30"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                )}
-              </button>
-            </div>
+                </button>
+              </div>
             ) : (
               <div />
             )}
             
             {isEmbedded && totalCount > 0 && (
-              <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 bg-slate-50 dark:bg-slate-900/40 rounded-full border border-slate-100 dark:border-slate-800/80 shadow-2xs shrink-0 ml-auto">
-                <span className="text-[10px] font-extrabold text-muted-foreground/80 uppercase tracking-wider whitespace-nowrap">
-                  Concluído: {completedCount}/{totalCount}
+              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 dark:bg-slate-900/40 rounded-full border border-slate-200/60 dark:border-slate-800/80 shadow-2xs shrink-0 ml-auto text-[10px]">
+                <span className="font-extrabold text-muted-foreground/90 uppercase tracking-tight whitespace-nowrap">
+                  {completedCount}/{totalCount}
                 </span>
-                <div className="flex items-center gap-1 sm:gap-1.5 ml-1">
-                  <span className="text-[10px] font-black text-slate-700 dark:text-slate-300">{Math.round(progress)}%</span>
-                  <div className="h-1.5 w-12 sm:w-16 bg-slate-200 dark:bg-slate-800 overflow-hidden rounded-full">
-                    <div
-                      className="h-full bg-gradient-to-r from-orange-500 to-emerald-500 transition-all duration-500 ease-out rounded-full"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
+                <span className="font-black text-slate-700 dark:text-slate-300">
+                  {Math.round(progress)}%
+                </span>
+                <div className="h-1.5 w-8 sm:w-10 bg-slate-200 dark:bg-slate-800 overflow-hidden rounded-full shrink-0">
+                  <div
+                    className="h-full bg-gradient-to-r from-orange-500 to-emerald-500 transition-all duration-500 ease-out rounded-full"
+                    style={{ width: `${progress}%` }}
+                  />
                 </div>
               </div>
             )}
@@ -1216,7 +1170,7 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
                   : defaultPlaceholder)
               }
               className={cn(
-                "pl-10 pr-24 sm:pr-48 h-12 rounded-2xl bg-muted/30 border-border/50 transition-all",
+                "pl-8 pr-16 sm:pr-24 h-9 rounded-xl bg-muted/30 border-border/50 text-xs transition-all",
                 (type === "unified" ? newItemType : type) === "exercise"
                   ? "focus-visible:ring-emerald-500/20 focus-visible:border-emerald-500/30"
                   : "focus-visible:ring-orange-500/20 focus-visible:border-orange-500/30"
@@ -1224,24 +1178,24 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
             />
             <Plus
               className={cn(
-                "absolute left-3.5 h-4 w-4 text-muted-foreground transition-colors",
+                "absolute left-2.5 h-3.5 w-3.5 text-muted-foreground transition-colors",
                 (type === "unified" ? newItemType : type) === "exercise"
                   ? "group-focus-within/input:text-emerald-500"
                   : "group-focus-within/input:text-orange-500"
               )}
             />
 
-            <div className="absolute right-1.5 flex items-center gap-1">
-              <div className="hidden sm:flex items-center gap-1.5 mr-1.5">
+            <div className="absolute right-1 flex items-center gap-0.5">
+              <div className="hidden xl:flex items-center gap-1 mr-1">
                 <Badge
                   variant="outline"
-                  className="h-5 px-1.5 text-[9px] font-bold text-muted-foreground/50 border-muted-foreground/20"
+                  className="h-4 px-1 text-[8px] font-bold text-muted-foreground/50 border-muted-foreground/20"
                 >
                   ALT+P
                 </Badge>
                 <Badge
                   variant="outline"
-                  className="h-5 px-1.5 text-[9px] font-bold text-muted-foreground/50 border-muted-foreground/20"
+                  className="h-4 px-1 text-[8px] font-bold text-muted-foreground/50 border-muted-foreground/20"
                 >
                   ALT+E
                 </Badge>
@@ -1264,13 +1218,13 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
                     : "Abrir biblioteca de procedimentos"
                 }
                 className={cn(
-                  "h-9 w-9 rounded-xl transition-colors",
+                  "h-7 w-7 rounded-lg transition-colors",
                   (type === "unified" ? newItemType : type) === "exercise"
                     ? "hover:bg-emerald-500/10 text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400"
                     : "hover:bg-orange-500/10 text-slate-500 hover:text-orange-600 dark:text-slate-400 dark:hover:text-orange-400"
                 )}
               >
-                <BookOpen className="h-4 w-4" />
+                <BookOpen className="h-3.5 w-3.5" />
               </Button>
 
               <Button
@@ -1280,13 +1234,13 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
                 disabled={!newItemName.trim()}
                 title="Adicionar à sessão"
                 className={cn(
-                  "h-9 w-9 rounded-xl transition-colors",
+                  "h-7 w-7 rounded-lg transition-colors",
                   (type === "unified" ? newItemType : type) === "exercise"
                     ? "hover:bg-emerald-500/10 hover:text-emerald-600 text-emerald-600 disabled:opacity-50"
                     : "hover:bg-orange-500/10 hover:text-orange-600 text-orange-600 disabled:opacity-50"
                 )}
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" />
               </Button>
             </div>
 
@@ -1500,92 +1454,32 @@ export const EvolutionBlockV3: React.FC<EvolutionBlockV3Props> = ({
       </Dialog>
 
       {/* Procedure Library Modal */}
-      <Dialog open={procedureLibraryOpen} onOpenChange={setProcedureLibraryOpen}>
-        <DialogContent className="w-[95vw] max-w-6xl rounded-3xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800/80">
-            <DialogTitle className="flex items-center gap-2 text-orange-600 dark:text-orange-400">
-              <BookOpen className="h-5 w-5" />
-              Biblioteca de Procedimentos
-            </DialogTitle>
-            <DialogDescription>
-              Selecione os procedimentos realizados nesta sessão para adicioná-los à conduta do paciente.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/10">
-            <div className="relative flex items-center">
-              <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Buscar procedimentos..."
-                value={librarySearchQuery}
-                onChange={(e) => setLibrarySearchQuery(e.target.value)}
-                className="pl-10 h-10 rounded-xl bg-background border-slate-200"
-              />
-            </div>
-          </div>
+      <ProcedureLibraryModal
+        open={procedureLibraryOpen}
+        onOpenChange={setProcedureLibraryOpen}
+        selectedProcedureNames={items.filter((item) => item.type === "procedure").map((item) => item.name)}
+        onConfirm={(selectedNames) => {
+          const existingProcs = items.filter((item) => item.type === "procedure");
+          const nonProcs = items.filter((item) => item.type !== "procedure");
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-            {Object.keys(groupedProcedures).length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                Nenhum procedimento encontrado
-              </div>
-            ) : (
-              Object.entries(groupedProcedures).map(([category, procs]) => (
-                <div key={category} className="space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className={cn(
-                      "px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border",
-                      CATEGORY_COLORS[category] || CATEGORY_COLORS.outro
-                    )}>
-                      {CATEGORY_LABELS[category] || category}
-                    </span>
-                    <div className="h-[1px] flex-1 bg-slate-100 dark:bg-slate-800" />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {procs.map((proc) => {
-                      const isSelected = tempSelectedProcedures.includes(proc.name);
-                      return (
-                        <div
-                          key={proc.name}
-                          onClick={() => {
-                            if (isSelected) {
-                              setTempSelectedProcedures(tempSelectedProcedures.filter(name => name !== proc.name));
-                            } else {
-                              setTempSelectedProcedures([...tempSelectedProcedures, proc.name]);
-                            }
-                          }}
-                          className={cn(
-                            "flex items-center gap-3 p-3 rounded-2xl border cursor-pointer transition-all duration-200 select-none",
-                            isSelected
-                              ? "bg-orange-500/5 border-orange-500/30 text-orange-950 dark:text-orange-200"
-                              : "bg-background border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:shadow-md hover:-translate-y-0.5"
-                          )}
-                        >
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => {}} // handled by onClick on wrapper
-                            className="rounded border-slate-300 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
-                          />
-                          <span className="text-sm font-semibold leading-snug">{proc.name}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          const newProcs = selectedNames.map((name, index) => {
+            const existing = existingProcs.find((item) => item.name === name);
+            if (existing) return existing;
 
-          <DialogFooter className="px-6 py-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/10">
-            <Button variant="outline" onClick={() => setProcedureLibraryOpen(false)} className="rounded-xl">
-              Cancelar
-            </Button>
-            <Button onClick={handleSaveProcedures} className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl">
-              Adicionar à Conduta ({tempSelectedProcedures.length})
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            const template = libraryProcedures.find((p) => p.name === name);
+            return {
+              id: crypto.randomUUID(),
+              name,
+              completed: false,
+              type: "procedure" as const,
+              category: template?.category || "outro",
+              order: index,
+            };
+          });
+
+          commitChange([...nonProcs, ...newProcs]);
+        }}
+      />
 
       {/* Exercise Library Modal */}
       <Dialog open={exerciseLibraryOpen} onOpenChange={setExerciseLibraryOpen}>

@@ -64,7 +64,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="fixed left-[50%] top-[50%] z-50 !-translate-x-1/2 !-translate-y-1/2 w-[96vw] max-w-none h-[92vh] flex flex-col shadow-2xl rounded-2xl border border-border/40 bg-background p-0 overflow-hidden">
+        <DialogContent className="fixed left-[50%] top-[50%] z-50 !-translate-x-1/2 !-translate-y-1/2 w-[95vw] max-w-5xl max-h-[88vh] flex flex-col shadow-2xl rounded-2xl border border-border/40 bg-background p-0 overflow-hidden">
           <DialogHeader className="px-6 pt-5 pb-3 border-b shrink-0">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
               Biblioteca de Exercícios

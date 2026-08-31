@@ -97,7 +97,7 @@ export const PainGauge = memo(({ value, arrival, compact, onChange, showDeltaArc
   );
 
   return (
-    <div className={cn("relative mx-auto max-w-full", compact ? "w-[156px]" : "w-[260px]")}>
+    <div className={cn("relative mx-auto max-w-full", compact ? "w-[140px]" : "w-[260px]")}>
       <svg
         ref={svgRef}
         viewBox="0 0 260 158"
@@ -182,33 +182,33 @@ export const PainGauge = memo(({ value, arrival, compact, onChange, showDeltaArc
           <circle cx={activePoint.x} cy={activePoint.y} r={9} fill={painColor(v)} stroke="#fff" strokeWidth={3} />
         </g>
       </svg>
-      <div className={cn("pointer-events-none absolute inset-x-0 text-center flex flex-col items-center", compact ? "bottom-1.5" : "bottom-0.5")}>
+      <div className={cn("pointer-events-none absolute inset-x-0 text-center flex flex-col items-center", compact ? "bottom-1" : "bottom-0.5")}>
         <div
           className={cn(
             "font-extrabold leading-none tracking-tight tabular-nums",
-            compact ? "text-[28px]" : "text-[52px]",
+            compact ? "text-[24px]" : "text-[52px]",
           )}
           style={{ color: painColor(v) }}
         >
           {v}
           <span
-            className={cn("font-bold text-muted-foreground", compact ? "text-[12px]" : "text-[20px]")}
+            className={cn("font-bold text-muted-foreground", compact ? "text-[11px]" : "text-[20px]")}
           >
             /10
           </span>
         </div>
         
         {activeMode && onModeChange && (
-          <div className="mt-1 pointer-events-auto flex items-center bg-slate-100 rounded-full p-0.5">
+          <div className="mt-0.5 pointer-events-auto flex items-center bg-slate-100 rounded-full p-0.5">
             <button
               onClick={() => onModeChange('arrival')}
-              className={cn("px-2 py-[1px] rounded-full text-[9px] font-bold transition-colors", isArrivalActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700")}
+              className={cn("px-1.5 py-[1px] rounded-full text-[8.5px] font-bold transition-colors", isArrivalActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700")}
             >
               ENTRADA
             </button>
             <button
               onClick={() => onModeChange('discharge')}
-              className={cn("px-2 py-[1px] rounded-full text-[9px] font-bold transition-colors", !isArrivalActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700")}
+              className={cn("px-1.5 py-[1px] rounded-full text-[8.5px] font-bold transition-colors", !isArrivalActive ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700")}
             >
               SAÍDA
             </button>

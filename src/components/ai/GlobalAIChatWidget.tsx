@@ -368,16 +368,16 @@ export function GlobalAIChatWidget() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 font-[Nunito,sans-serif] print:hidden">
+    <div className="fixed bottom-3 right-3 z-40 font-[Nunito,sans-serif] print:hidden">
       {/* Floating Toggle Button when closed */}
       {!open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group relative flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-xl transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-500/30 active:scale-95"
+          className="group relative flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-md hover:shadow-lg transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-3 focus:ring-primary/30 active:scale-95 opacity-80 hover:opacity-100 cursor-pointer"
           title="Abrir Copiloto Clínico IA"
         >
-          <BrainCircuit className="h-7 w-7 text-white transition-transform group-hover:rotate-12" />
+          <BrainCircuit className="h-5 w-5 text-primary-foreground transition-transform group-hover:rotate-12" />
         </button>
       )}
 

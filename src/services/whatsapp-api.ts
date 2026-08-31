@@ -607,21 +607,19 @@ export async function fetchContacts(filters?: { search?: string; page?: number; 
   if (filters?.page) params.set("page", String(filters.page));
   if (filters?.limit) params.set("limit", String(filters.limit));
   const qs = params.toString();
-  const res = await request<{
-    data: { data: unknown } | unknown[];
-    pagination: { page: number; limit: number; total: number };
-  }>(`${BASE}/contacts${qs ? `?${qs}` : ""}`);
+  const res = await request<any>(`${BASE}/contacts${qs ? `?${qs}` : ""}`);
+  const contactList = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
   return {
     ...res,
-    data: (res.data || []).map(mapContact),
+    data: contactList.map((c: any) => mapContact(c)),
   };
 }
 
 export async function fetchContact(id: string) {
-  const res = await request<{ data: unknown } | unknown | { data: unknown } | unknown>(
+  const res = await request<any>(
     `${BASE}/contacts/${id}`,
   );
-  return mapContact(unwrapData(res));
+  return mapContact(unwrapData(res) as any);
 }
 
 export async function resolveContact(data: {
@@ -629,14 +627,14 @@ export async function resolveContact(data: {
   displayName?: string;
   patientId?: string;
 }) {
-  const res = await request<{ data: unknown } | unknown | { data: unknown } | unknown>(
+  const res = await request<any>(
     `${BASE}/contacts/resolve`,
     {
       method: "POST",
       body: JSON.stringify(data),
     },
   );
-  return mapContact(unwrapData(res));
+  return mapContact(unwrapData(res) as any);
 }
 
 export async function findOrCreateConversation(contactId: string) {
@@ -777,7 +775,7 @@ export async function deleteAutomationRule(id: string) {
 export async function fetchTemplates() {
   const res = await request<{ data: Template[] } | Template[]>("/api/whatsapp/templates");
   const templates = Array.isArray(res) ? res : unwrapData(res);
-  return Array.isArray(templates) ? templates.map(normalizeTemplate) : [];
+  return Array.isArray(templates) ? (templates as any[]).map(normalizeTemplate) : [];
 }
 
 export async function syncTemplatesWithMeta() {
@@ -862,22 +860,15 @@ export async function snoozeConversation(conversationId: string, until: string) 
 }
 
 export async function fetchConversationActivity(conversationId: string) {
-  const res = await request<{ data: unknown[] }>(
+  const res = await request<any>(
     `${BASE}/conversations/${conversationId}/activity`,
   );
-  return (res as { data: unknown } | unknown).data ?? [];
+  return (res as any)?.data ?? [];
 }
 
 export async function fetchAgentsWorkload() {
-  const res = await request<{
-    data: Array<{
-      agentId: string;
-      agentName: string;
-      openConversations: number;
-      resolvedToday: number;
-    }>;
-  }>(`${BASE}/agents/workload`);
-  return (res as { data: unknown } | unknown).data ?? [];
+  const res = await request<any>(`${BASE}/agents/workload`);
+  return (res as any)?.data ?? [];
 }
 
 // ─── Configurações do CRM·WhatsApp ───

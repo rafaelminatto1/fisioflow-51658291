@@ -9,20 +9,24 @@
 
 /* Toolbar */
 .rich-text-toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center;
   gap: 2px;
-  padding: 6px 8px;
-  border-bottom: 1px solid hsl(var(--border) / 0.4);
-  background: hsl(var(--background));
+  padding: 4px 6px;
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+  background: #f8fafc;
   border-radius: var(--radius) var(--radius) 0 0;
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: 20;
+  flex-shrink: 0 !important;
 }
 
 .rich-text-toolbar-group {
   display: flex;
+  flex-direction: row;
   gap: 1px;
   align-items: center;
 }
@@ -37,7 +41,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
+  width: 28px;
   height: 28px;
   border-radius: 6px;
   border: none;
@@ -46,6 +50,7 @@
   cursor: pointer;
   transition: all 0.15s ease;
   font-size: 13px;
+  flex-shrink: 0;
 }
 
 .rich-text-toolbar-btn:hover {
@@ -66,39 +71,34 @@
 
 /* ProseMirror editor area */
 .rich-text-editor .ProseMirror {
-  min-height: 100px;
-  padding: 12px 14px;
+  min-height: 100%;
+  padding: 10px 12px;
   outline: none;
   font-size: 14px;
   line-height: 1.7;
   color: hsl(var(--foreground));
   position: relative !important;
   display: flow-root;
+  flex: 1;
 }
 
 /* Variante clínica: expande para preencher todo o espaço vertical do card */
-.rich-text-editor.clinical-observations-editor {
+.rich-text-editor.clinical-observations-editor,
+.clinical-observations-editor .rich-text-editor,
+.clinical-observations-editor {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
 }
 
-/* Tiptap gera uma div wrapper ao redor do ProseMirror — precisa herdar o flex */
-.rich-text-editor.clinical-observations-editor > div:not([class*="toolbar"]) {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-
-/* O editor em si: font maior + ocupa todo o espaço + scroll interno */
-.rich-text-editor.clinical-observations-editor .ProseMirror {
-  font-size: 16px;
+/* O editor em si: font clara e legível + ocupa todo o espaço vertical disponível */
+.rich-text-editor.clinical-observations-editor .ProseMirror,
+.clinical-observations-editor .rich-text-editor .ProseMirror {
+  font-size: 15px;
   line-height: 1.75;
   flex: 1;
-  min-height: 200px;
-  overflow-y: auto;
+  min-height: 100%;
 }
 
 .rich-text-editor .ProseMirror p {

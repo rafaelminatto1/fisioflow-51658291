@@ -2137,6 +2137,7 @@ export const builtinClinicalTestsCatalog: ClinicalTestCatalogRecord[] = [
 
 export const clinicalTestCategoryOptions = [
   "Todos",
+  "Testes Funcionais",
   "Ortopedia",
   "Esportiva",
   "Pós-Operatório",

@@ -725,7 +725,7 @@ export function ExerciseLibrary({
       (ex): ex is Exercise => ex != null && typeof ex === "object",
     );
 
-    // Aplica a busca bilíngue
+    // Aplica a busca bilíngue (inclui patologias indicadas para busca por diagnóstico)
     const searchFiltered = bilingualFilter(validExercises, debouncedSearchTerm, [
       "name",
       "description",
@@ -733,6 +733,8 @@ export function ExerciseLibrary({
       "body_parts",
       "aliases_pt",
       "aliases_en",
+      "indicated_pathologies",
+      "contraindicated_pathologies",
     ]);
 
     return searchFiltered.filter((exercise) => {

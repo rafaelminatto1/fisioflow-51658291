@@ -21,6 +21,20 @@ export const WORKERS_AI_MODELS = {
   llama_4_scout: "@cf/meta/llama-4-scout-17b-16e-instruct",
   /** GLM-5.2 (Z.ai, hospedado no Workers AI) — contexto 262K, reasoning, tool calling. Conteúdo público (evidência) apenas. */
   glm_5_2: "@cf/zai-org/glm-5.2",
+  /** GLM-5.3 Flash (Z.ai, hospedado no Workers AI) — multimodal (visão+texto), 320B MoE, 18B ativos, reasoning, tool calling. */
+  glm_5_3_flash: "@cf/zai-org/glm-5.3-flash",
+  /** Kimi K2.7 Code (Moonshot AI) — 1T MoE, 32B ativos, coding/agentic, 262K context. */
+  kimi_k2_7_code: "@cf/moonshotai/kimi-k2.7-code",
+  /** DeepSeek V4 Flash — 1M context, reasoning. */
+  deepseek_v4_flash: "@cf/deepseek-ai/deepseek-v4-flash-0731",
+  /** DeepSeek V4 Pro — 1M context, advanced reasoning. */
+  deepseek_v4_pro: "@cf/deepseek-ai/deepseek-v4-pro-0813",
+  /** GPT-OSS 120B — open weights, 128K context. */
+  gpt_oss_120b: "@cf/openai/gpt-oss-120b",
+  /** GPT-OSS 20B — open weights, 128K context. */
+  gpt_oss_20b: "@cf/openai/gpt-oss-20b",
+  /** Qwen 3.8 27B — 262K context, reasoning. */
+  qwen_3_8_27b: "@cf/qwen/qwen3.8-27b",
   /** Llama Guard 3 — moderação de saída. */
   llama_guard: "@cf/meta/llama-guard-3-8b",
   /** Whisper turbo — transcrição PT-BR (primário). */

@@ -53,6 +53,7 @@ export const sessions = pgTable(
       onDelete: "set null",
     }),
     therapistId: uuid("therapist_id").notNull(),
+    internId: uuid("intern_id"),
     organizationId: uuid("organization_id"),
     contactId: uuid("contact_id"),
 

@@ -191,7 +191,7 @@ export function ExerciseViewModal({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="fixed left-[50%] top-[50%] z-50 !-translate-x-1/2 !-translate-y-1/2 w-[96vw] md:w-[94vw] xl:w-[90vw] max-w-[1680px] max-h-[94dvh] sm:max-h-[92vh] p-0 gap-0 overflow-hidden flex flex-col bg-card border-border/50 shadow-2xl rounded-lg exercise-print-layout"
+          className="fixed left-[50%] top-[50%] z-50 !-translate-x-1/2 !-translate-y-1/2 w-[95vw] max-w-3xl max-h-[88vh] p-0 gap-0 overflow-hidden flex flex-col bg-card border-border/50 shadow-2xl rounded-2xl exercise-print-layout"
           onInteractOutside={(e) => e.preventDefault()}
           onEscapeKeyDown={(e) => {
             e.preventDefault();
@@ -199,7 +199,7 @@ export function ExerciseViewModal({
           }}
         >
           {/* Header */}
-          <div className="flex-none p-4 sm:p-6 border-b bg-card z-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 exercise-print-header">
+          <div className="flex-none px-5 py-4 border-b bg-card z-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 exercise-print-header">
             <div className="space-y-1.5 pt-1 min-w-0">
               <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2 exercise-print-title">
                 {exercise?.name ?? "Exercício"}
@@ -296,9 +296,9 @@ export function ExerciseViewModal({
           </div>
 
           {/* Content - Scrollable */}
-          <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden grid grid-cols-1 md:grid-cols-12">
             {/* Left Column - Media */}
-            <div className="lg:col-span-7 xl:col-span-8 bg-muted/10 min-h-[420px] lg:min-h-0 lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-border/50 overflow-hidden relative exercise-print-media">
+            <div className="md:col-span-6 bg-muted/10 min-h-[280px] md:min-h-0 md:h-full flex flex-col border-b md:border-b-0 md:border-r border-border/50 overflow-hidden relative exercise-print-media">
               <div className="absolute inset-0 bg-gradient-to-br from-background via-muted/20 to-muted/40 pointer-events-none" />
 
               <div className="relative z-0 flex min-h-0 flex-1 flex-col p-4 sm:p-6 justify-center">
@@ -414,8 +414,8 @@ export function ExerciseViewModal({
             </div>
 
             {/* Right Column - Information */}
-            <div className="lg:col-span-5 xl:col-span-4 h-auto lg:h-full min-h-0 bg-background flex flex-col">
-              <ScrollArea className="lg:flex-1 lg:h-full lg:min-h-0">
+            <div className="md:col-span-6 h-auto md:h-full min-h-0 bg-background flex flex-col">
+              <ScrollArea className="md:flex-1 md:h-full md:min-h-0">
                 <div className="p-4 sm:p-6 space-y-6 sm:space-y-8">
                   {/* Metrics / Parameters */}
                   <div className="grid grid-cols-3 gap-2 sm:gap-4 exercise-print-metrics">

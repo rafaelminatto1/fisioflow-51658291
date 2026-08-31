@@ -842,7 +842,7 @@ class OfflineSyncService {
   public async listConflicts(): Promise<QueuedAction[]> {
     const db = await getDB();
     const all = await db.getAll("offline_actions");
-    return all.filter((a) => Boolean(a.conflictedAt));
+    return (all as any[]).filter((a) => Boolean(a.conflictedAt));
   }
 
   /**

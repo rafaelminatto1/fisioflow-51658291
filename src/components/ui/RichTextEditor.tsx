@@ -900,7 +900,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         </div>
       )}
       {showToolbar && editor && (
-        <div className="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border border-slate-200 bg-slate-50/80 rounded-t-lg sticky top-0 z-10">
+        <div className="rich-text-toolbar shrink-0 flex flex-wrap items-center gap-0.5 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/90 rounded-t-xl sticky top-0 z-10">
           <select
             title="Tamanho da fonte"
             aria-label="Tamanho da fonte"
@@ -1081,7 +1081,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
             },
           ].map((tool, idx) => {
             if ("sep" in tool && tool.sep) {
-              return <span key={`sep-${idx}`} className="mx-1 h-5 w-px bg-slate-300" aria-hidden />;
+              return <span key={`sep-${idx}`} className="mx-1 h-5 w-px shrink-0 bg-slate-300" aria-hidden />;
             }
             const t = tool as {
               icon: typeof BoldIcon;
@@ -1103,7 +1103,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
                 aria-pressed={t.active}
                 disabled={disabled}
                 className={cn(
-                  "h-7 w-7 inline-flex items-center justify-center rounded-md transition-colors",
+                  "h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-md transition-colors",
                   t.active
                     ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:bg-slate-200 hover:text-slate-900",
@@ -1117,14 +1117,14 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         </div>
       )}
       <div
-        className="flex-1 cursor-text"
+        className="flex-1 min-h-0 overflow-y-auto cursor-text custom-scrollbar p-1 focus:outline-none"
         onClick={() => {
           if (editor && !editor.isFocused) {
             editor.chain().focus().run();
           }
         }}
       >
-        <EditorContent editor={editor} onInput={handleInput} />
+        <EditorContent editor={editor} onInput={handleInput} className="min-h-full flex flex-col" />
       </div>
       <ImageEditDialog
         open={!!editingExistingImage}
