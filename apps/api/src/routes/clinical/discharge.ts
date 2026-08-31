@@ -8,6 +8,9 @@ import { listDischargeCandidates } from "../../lib/clinical/dischargeCandidates"
 import {
   DISCHARGE_REASONS,
   DISCHARGE_REASON_LABELS,
+  INTERRUPTION_REASONS,
+  INTERRUPTION_REASON_LABELS,
+  INTERRUPTION_REASONS_SEM_RECONQUISTA,
   listPatientDischarges,
   outcomeBreakdown,
   recordDischarge,
@@ -21,6 +24,11 @@ const dischargeSchema = z.object({
   sessionId: z.string().uuid().nullish(),
   dischargedAt: z.string().date().nullish(),
   reason: z.enum(DISCHARGE_REASONS),
+  /**
+   * Motivo de negócio da saída. O banco tem constraint garantindo que só é
+   * aceito quando reason === "interrompido_paciente".
+   */
+  interruptionReason: z.enum(INTERRUPTION_REASONS).nullish(),
   /** Preenchido = alta parcial: o tratamento continua para outras regiões. */
   scope: z.string().max(120).nullish(),
   baselineSummary: z.string().max(2000).nullish(),
@@ -41,6 +49,15 @@ const dischargeSchema = z.object({
 app.get("/discharge/reasons", requireAuth, (c) =>
   c.json({
     data: DISCHARGE_REASONS.map((value) => ({ value, label: DISCHARGE_REASON_LABELS[value] })),
+    /**
+     * Sub-motivos exibidos quando o profissional escolhe `interrompido_paciente`.
+     * `podeReconquistar: false` marca quem NÃO entra em campanha depois.
+     */
+    interruptionReasons: INTERRUPTION_REASONS.map((value) => ({
+      value,
+      label: INTERRUPTION_REASON_LABELS[value],
+      podeReconquistar: !INTERRUPTION_REASONS_SEM_RECONQUISTA.includes(value),
+    })),
   }),
 );
 

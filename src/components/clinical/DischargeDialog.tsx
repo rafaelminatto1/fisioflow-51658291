@@ -18,6 +18,7 @@ import {
   useDischargeSuggestion,
   useRecordDischarge,
   type DischargeReason,
+  type InterruptionReason,
   type RecordDischargeInput,
 } from "@/hooks/clinical/useDischarge";
 
@@ -70,6 +71,7 @@ export function DischargeDialog({
   const recordMutation = useRecordDischarge();
 
   const [reason, setReason] = useState<DischargeReason | "">("");
+  const [interruptionReason, setInterruptionReason] = useState<string>("");
   const [dischargedAt, setDischargedAt] = useState(hojeYMD);
   const [scope, setScope] = useState("");
   const [baselineSummary, setBaselineSummary] = useState("");
@@ -97,7 +99,15 @@ export function DischargeDialog({
     setPrefilled(true);
   }, [open, prefilled, suggestion]);
 
-  const reasons = reasonsQuery.data ?? [];
+  const reasons = reasonsQuery.data?.reasons ?? [];
+  const interruptionReasons = reasonsQuery.data?.interruptionReasons ?? [];
+
+  // O sub-motivo só existe para a interrupção pelo paciente — é onde mora a
+  // informação de negócio (por que parou), e é o único caso que o banco aceita.
+  const pedeMotivoInterrupcao = reason === "interrompido_paciente";
+  const interrupcaoSelecionada = interruptionReasons.find(
+    (opt) => opt.value === interruptionReason,
+  );
 
   const resumoSessoes = useMemo(() => {
     if (!suggestion) return null;
@@ -114,6 +124,12 @@ export function DischargeDialog({
       patientId,
       sessionId,
       reason,
+      // Só envia quando faz sentido: o banco tem constraint rejeitando
+      // sub-motivo em alta clínica.
+      interruptionReason:
+        reason === "interrompido_paciente" && interruptionReason
+          ? (interruptionReason as InterruptionReason)
+          : null,
       dischargedAt: dischargedAt || null,
       scope: scope.trim() || null,
       baselineSummary: baselineSummary.trim() || null,
@@ -173,6 +189,37 @@ export function DischargeDialog({
               </RadioGroup>
             )}
           </fieldset>
+
+          {pedeMotivoInterrupcao && (
+            <fieldset className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+              <legend className="px-1 text-sm font-medium text-foreground">
+                Por que o paciente parou?
+              </legend>
+              <p className="text-xs text-muted-foreground">
+                Define como (e se) ele deve ser reabordado depois. Se não souber, deixe em branco —
+                um motivo chutado é pior que nenhum.
+              </p>
+              <RadioGroup
+                value={interruptionReason}
+                onValueChange={setInterruptionReason}
+                aria-label="Motivo da interrupção"
+              >
+                {interruptionReasons.map((opt) => (
+                  <div key={opt.value} className="flex items-center gap-2">
+                    <RadioGroupItem value={opt.value} id={`interruption-${opt.value}`} />
+                    <Label htmlFor={`interruption-${opt.value}`} className="font-normal">
+                      {opt.label}
+                    </Label>
+                  </div>
+                ))}
+              </RadioGroup>
+              {interrupcaoSelecionada && !interrupcaoSelecionada.podeReconquistar && (
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                  Este paciente ficará fora das campanhas de reconquista.
+                </p>
+              )}
+            </fieldset>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">

@@ -32,12 +32,65 @@ export const DISCHARGE_REASON_LABELS: Record<DischargeReason, string> = {
   interrompido_paciente: "Interrompido pelo paciente",
 };
 
+/**
+ * Motivo de NEGÓCIO da saída — só se aplica quando `reason` é
+ * `interrompido_paciente`. Os motivos acima descrevem o desfecho clínico;
+ * estes respondem por que o paciente parou de vir, que é o que decide como (e
+ * se) reabordá-lo depois.
+ */
+export const INTERRUPTION_REASONS = [
+  "preco",
+  "insatisfacao",
+  "convenio_encerrado",
+  "mudou_cidade",
+  "melhorou_sozinho",
+  "sem_tempo",
+  "problema_saude",
+  "outro",
+] as const;
+
+export type InterruptionReason = (typeof INTERRUPTION_REASONS)[number];
+
+export const INTERRUPTION_REASON_LABELS: Record<InterruptionReason, string> = {
+  preco: "Preço / financeiro",
+  insatisfacao: "Insatisfação com o atendimento",
+  convenio_encerrado: "Convênio encerrado ou sem cobertura",
+  mudou_cidade: "Mudou de cidade",
+  melhorou_sozinho: "Achou que já estava bem",
+  sem_tempo: "Falta de tempo / agenda",
+  problema_saude: "Outro problema de saúde",
+  outro: "Outro motivo",
+};
+
+/**
+ * Quem NÃO deve entrar em campanha de reconquista.
+ *
+ * Insatisfação pede recuperação de serviço antes — campanha vira avaliação
+ * negativa. Quem mudou de cidade não tem como voltar. Ambos poluem a métrica
+ * de reativação se forem incluídos.
+ */
+export const INTERRUPTION_REASONS_SEM_RECONQUISTA: readonly InterruptionReason[] = [
+  "insatisfacao",
+  "mudou_cidade",
+];
+
+export function isInterruptionReason(v: unknown): v is InterruptionReason {
+  return typeof v === "string" && (INTERRUPTION_REASONS as readonly string[]).includes(v);
+}
+
+export function podeReconquistar(reason: unknown): boolean {
+  if (!isInterruptionReason(reason)) return false;
+  return !INTERRUPTION_REASONS_SEM_RECONQUISTA.includes(reason);
+}
+
 export interface DischargeInput {
   organizationId: string;
   patientId: string;
   sessionId?: string | null;
   dischargedAt?: string | null;
   reason: DischargeReason;
+  /** Só é gravado quando reason === "interrompido_paciente" (constraint no banco). */
+  interruptionReason?: InterruptionReason | null;
   scope?: string | null;
   baselineSummary?: string | null;
   finalSummary?: string | null;
@@ -123,7 +176,7 @@ export async function recordDischarge(env: Env, input: DischargeInput) {
 
   const result = await sql`
     INSERT INTO discharge_events (
-      organization_id, patient_id, session_id, discharged_at, reason, scope,
+      organization_id, patient_id, session_id, discharged_at, reason, interruption_reason, scope,
       baseline_summary, final_summary, pain_initial, pain_final,
       maintenance_plan, return_criteria, review_date, origin, notes, created_by
     ) VALUES (
@@ -132,6 +185,7 @@ export async function recordDischarge(env: Env, input: DischargeInput) {
       ${input.sessionId ?? null}::uuid,
       ${input.dischargedAt ?? null}::date,
       ${input.reason},
+      ${input.reason === "interrompido_paciente" ? (input.interruptionReason ?? null) : null},
       ${input.scope ?? null},
       ${input.baselineSummary ?? null},
       ${input.finalSummary ?? null},
@@ -146,6 +200,7 @@ export async function recordDischarge(env: Env, input: DischargeInput) {
     )
     ON CONFLICT (patient_id, discharged_at, COALESCE(scope, '')) DO UPDATE SET
       reason = EXCLUDED.reason,
+      interruption_reason = EXCLUDED.interruption_reason,
       final_summary = EXCLUDED.final_summary,
       maintenance_plan = EXCLUDED.maintenance_plan,
       return_criteria = EXCLUDED.return_criteria,

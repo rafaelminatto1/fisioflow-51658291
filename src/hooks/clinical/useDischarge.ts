@@ -24,6 +24,23 @@ export interface DischargeReasonOption {
   label: string;
 }
 
+export type InterruptionReason =
+  | "preco"
+  | "insatisfacao"
+  | "convenio_encerrado"
+  | "mudou_cidade"
+  | "melhorou_sozinho"
+  | "sem_tempo"
+  | "problema_saude"
+  | "outro";
+
+export interface InterruptionReasonOption {
+  value: InterruptionReason;
+  label: string;
+  /** false = não entra em campanha de reconquista (insatisfação, mudou de cidade). */
+  podeReconquistar: boolean;
+}
+
 export interface DischargeSuggestion {
   baselineSummary: string | null;
   painInitial: number | null;
@@ -70,6 +87,8 @@ export interface DischargeRecorded {
 export interface RecordDischargeInput {
   patientId: string;
   reason: DischargeReason;
+  /** Motivo de negócio. Só aceito quando reason === "interrompido_paciente". */
+  interruptionReason?: InterruptionReason | null;
   sessionId?: string | null;
   /** `YYYY-MM-DD`. Omitido = o backend grava sem data explícita. */
   dischargedAt?: string | null;
@@ -99,10 +118,11 @@ export function useDischargeReasons() {
   return useQuery({
     queryKey: dischargeKeys.reasons(),
     queryFn: async () => {
-      const res = await request<{ data: DischargeReasonOption[] }>(
-        "/api/clinical/discharge/reasons",
-      );
-      return res.data;
+      const res = await request<{
+        data: DischargeReasonOption[];
+        interruptionReasons?: InterruptionReasonOption[];
+      }>("/api/clinical/discharge/reasons");
+      return { reasons: res.data, interruptionReasons: res.interruptionReasons ?? [] };
     },
     staleTime: 1000 * 60 * 60,
     gcTime: 1000 * 60 * 60 * 24,
