@@ -10,13 +10,18 @@ import {
   BookOpen,
   Users,
   AlertTriangle,
+  LayoutDashboard,
+  Briefcase,
+  Star,
+  Presentation,
+  StickyNote,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { articlesApi, articleHelpers } from "@/features/wiki/services/articlesApi";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Article, ArticleKind } from "@/features/wiki/types/articles";
@@ -24,16 +29,24 @@ import type { Article, ArticleKind } from "@/features/wiki/types/articles";
 export default function WikiDashboard() {
   const { organizationId, user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [activeView, setActiveView] = useState<"personal" | "management">("personal");
 
-  const { data: articles = [], isLoading: _articlesLoading } = useQuery({
+  // A rota devolve `{ data, meta }`; o codigo abaixo trata `articles` como
+  // lista. Sem desembrulhar, todo `.filter`/`.sort` daqui caia em cima do
+  // envelope da resposta.
+  const { data: articlesResponse, isLoading: _articlesLoading } = useQuery({
     queryKey: ["articles", organizationId],
-    queryFn: () => organizationId ? articlesApi.list({ limit: 50 }) : Promise.resolve({ data: [], meta: { hasMore: false, nextCursor: null } }),
+    queryFn: () =>
+      organizationId
+        ? articlesApi.list({ limit: 50 })
+        : Promise.resolve({ data: [], meta: { hasMore: false, nextCursor: null } }),
     enabled: !!organizationId,
   });
+  const articles = articlesResponse?.data ?? [];
 
   const { data: stats } = useQuery({
     queryKey: ["articles-stats", organizationId],
@@ -158,20 +171,20 @@ export default function WikiDashboard() {
 }
 
 function PersonalView({
-  _stats,
-  _myArticles,
+  stats,
+  myArticles: _myArticles,
   recentArticles,
   favoriteArticles,
   onOpenDetail,
 }: {
-  _stats?: {
+  stats?: {
     total: number;
     byKind: Record<string, number>;
     byStatus: Record<string, number>;
     byVisibility: Record<string, number>;
     myArticles: number;
   };
-  _myArticles: any[];
+  myArticles: any[];
   recentArticles: any[];
   favoriteArticles: any[];
   onOpenDetail: (article: any) => void;
@@ -302,11 +315,11 @@ function PersonalView({
 }
 
 function ManagementView({
-  _stats,
+  stats,
   articles,
   onOpenDetail,
 }: {
-  _stats?: {
+  stats?: {
     total: number;
     byKind: Record<string, number>;
     byStatus: Record<string, number>;

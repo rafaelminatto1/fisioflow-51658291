@@ -425,18 +425,18 @@ export function JournalClubView() {
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <Badge className="bg-emerald-500/10 text-emerald-700 border-0">
-                      {guideline.recommendationGrade} • {guideline.evidenceLevel}
+                      {guideline.recommendation_grade} • {guideline.evidence_level}
                     </Badge>
                     <Badge variant="outline" className="text-[10px]">{guideline.condition}</Badge>
                   </div>
                   <CardTitle className="text-base font-bold mt-2">{guideline.title}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-0 text-xs">
-                  {guideline.practicalTakeaways?.length > 0 && (
+                  {guideline.practical_takeaways?.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="font-bold text-slate-700 dark:text-slate-300">Padrão Ouro da Clínica:</p>
                       <ul className="list-disc pl-4 space-y-1 text-slate-600 dark:text-slate-400">
-                        {guideline.practicalTakeaways.slice(0, 3).map((item, i) => (
+                        {guideline.practical_takeaways.slice(0, 3).map((item, i) => (
                           <li key={i}>{item}</li>
                         ))}
                       </ul>
@@ -557,9 +557,9 @@ export function JournalClubView() {
                         </p>
                       )}
                       <p className="text-slate-700 dark:text-slate-300">{comment.content}</p>
-                      {comment.clinicalCaseContext && (
+                      {comment.clinical_case_context && (
                         <div className="rounded bg-blue-50/80 p-1.5 text-[11px] text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
-                          <span className="font-bold">Caso Clínico:</span> {comment.clinicalCaseContext}
+                          <span className="font-bold">Caso Clínico:</span> {comment.clinical_case_context}
                         </div>
                       )}
                     </div>

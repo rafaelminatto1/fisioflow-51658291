@@ -482,6 +482,10 @@ app.get("/search", async (c) => {
         kind: article?.kind ?? r.metadata?.kind,
         snippet: r.text?.slice(0, 300) ?? "",
         score: r.score ?? 0,
+        // Ja vinham do SELECT acima e eram descartados aqui; a busca da wiki
+        // mostra os dois como badge e renderizava `undefined`.
+        visibility: article?.visibility ?? null,
+        editorial_status: article?.editorialStatus ?? null,
         metadata: r.metadata ?? article?.metadata ?? {},
         highlights: r.highlights ?? [],
       };

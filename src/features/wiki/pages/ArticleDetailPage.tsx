@@ -23,6 +23,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { articlesApi, articleHelpers } from "@/features/wiki/services/articlesApi";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Article } from "@/features/wiki/types/articles";
+import { Copy as CopyIcon } from "lucide-react";
 
 export default function ArticleDetailPage() {
   const { id } = useParams<{ id: string }>();

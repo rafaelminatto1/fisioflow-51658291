@@ -1,6 +1,18 @@
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Filter, FileText, ShieldCheck, Presentation, Link, StickyNote } from "lucide-react";
+import {
+  Search,
+  Filter,
+  FileText,
+  ShieldCheck,
+  Presentation,
+  Link,
+  StickyNote,
+  ChevronRight,
+  Clock,
+  Plus,
+} from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +22,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { articlesApi, articleHelpers } from "@/features/wiki/services/articlesApi";
 import { useAuth } from "@/contexts/AuthContext";
 import { ArticleUploadDialog } from "@/features/wiki/components/dialogs/ArticleUploadDialog";
-import type { Article, ArticleKind, ArticleSearchParams } from "@/features/wiki/types/articles";
+import type {
+  Article,
+  ArticleKind,
+  ArticleSearchParams,
+  EditorialStatus,
+  ArticleVisibility,
+  TechnicalStatus,
+} from "@/features/wiki/types/articles";
 
 const KIND_TABS: { value: ArticleKind | "all"; label: string; icon: React.ReactNode }[] = [
   { value: "all", label: "Todos", icon: <Search className="h-4 w-4" /> },
@@ -29,6 +48,10 @@ export default function ArticlesListPage() {
   const [filters, setFilters] = useState<Omit<ArticleSearchParams, "q">>({});
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  // A ordenacao ja era lida logo abaixo, mas o estado nunca existiu. Mais
+  // recente primeiro e o padrao util para uma lista de artigos.
+  const [sortBy] = useState<"created" | "updated">("updated");
+  const [sortOrder] = useState<"asc" | "desc">("desc");
 
   const { data: articlesData } = useQuery({
     queryKey: ["articles-list", organizationId, searchQuery, filters],
@@ -123,11 +146,10 @@ export default function ArticlesListPage() {
               <div>
                 <label htmlFor="filter-editorial-status" className="block text-sm font-medium text-slate-700 mb-1">Status Editorial</label>
                 <Select
-                  id="filter-editorial-status"
-                  value={filters.editorial_status?.join(",") || ""}
-                  onValueChange={(v) => setFilters({ ...filters, editorial_status: v ? v.split(",") : undefined })}
+                  value={filters.editorial_status?.[0] ?? ""}
+                  onValueChange={(v) => setFilters({ ...filters, editorial_status: v ? [v as EditorialStatus] : undefined })}
                 >
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
+                  <SelectTrigger id="filter-editorial-status" className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="">Todos</SelectItem>
                     <SelectItem value="draft">Rascunho</SelectItem>
@@ -143,11 +165,10 @@ export default function ArticlesListPage() {
               <div>
                 <label htmlFor="filter-visibility" className="block text-sm font-medium text-slate-700 mb-1">Visibilidade</label>
                 <Select
-                  id="filter-visibility"
-                  value={filters.visibility?.join(",") || ""}
-                  onValueChange={(v) => setFilters({ ...filters, visibility: v ? v.split(",") : undefined })}
+                  value={filters.visibility?.[0] ?? ""}
+                  onValueChange={(v) => setFilters({ ...filters, visibility: v ? [v as ArticleVisibility] : undefined })}
                 >
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todas" /></SelectTrigger>
+                  <SelectTrigger id="filter-visibility" className="h-9"><SelectValue placeholder="Todas" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="">Todas</SelectItem>
                     <SelectItem value="public">Público</SelectItem>
@@ -159,11 +180,10 @@ export default function ArticlesListPage() {
               <div>
                 <label htmlFor="filter-technical-status" className="block text-sm font-medium text-slate-700 mb-1">Status Técnico</label>
                 <Select
-                  id="filter-technical-status"
-                  value={filters.technical_status?.join(",") || ""}
-                  onValueChange={(v) => setFilters({ ...filters, technical_status: v ? v.split(",") : undefined })}
+                  value={filters.technical_status?.[0] ?? ""}
+                  onValueChange={(v) => setFilters({ ...filters, technical_status: v ? [v as TechnicalStatus] : undefined })}
                 >
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
+                  <SelectTrigger id="filter-technical-status" className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="">Todos</SelectItem>
                     <SelectItem value="not_started">Não Iniciado</SelectItem>
@@ -177,11 +197,12 @@ export default function ArticlesListPage() {
               <div>
                 <label htmlFor="filter-scope" className="block text-sm font-medium text-slate-700 mb-1">Escopo</label>
                 <Select
-                  id="filter-scope"
-                  value={filters.scope || ""}
-                  onValueChange={(v) => setFilters({ ...filters, scope: v || undefined })}
+                  value={filters.scope ?? ""}
+                  onValueChange={(v) =>
+                    setFilters({ ...filters, scope: v ? (v as ArticleSearchParams["scope"]) : undefined })
+                  }
                 >
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
+                  <SelectTrigger id="filter-scope" className="h-9"><SelectValue placeholder="Todos" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="">Todos</SelectItem>
                     <SelectItem value="mine">Meus</SelectItem>
@@ -238,8 +259,8 @@ export default function ArticlesListPage() {
                 </div>
                 {hasMore && (
                   <div className="text-center pt-4">
-                    <Button variant="outline" onClick={loadMore} disabled={isFetchingNextPage}>
-                      {isFetchingNextPage ? "Carregando..." : "Carregar mais"}
+                    <Button variant="outline" onClick={loadMore}>
+                      Carregar mais
                     </Button>
                   </div>
                 )}

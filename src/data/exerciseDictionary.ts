@@ -4,6 +4,13 @@
  * This is a FREE, LOCAL dictionary — no external APIs needed.
  */
 
+// TODO(divida-de-tipos): `ExerciseEntry extends PhysioDictionaryEntry` sem o
+// import correspondente — o extends nao resolve e a interface perde id, pt, en
+// e category, o que faz consumidores como KnowledgeActionBridge falharem.
+// Adicionar `import type { PhysioDictionaryEntry } from "./physioDictionary"`
+// destrava a checagem das ~4.400 linhas de dados e revela +75 erros nelas:
+// corrigir junto, num passo proprio.
+
 export interface ScientificReference {
   title: string;
   authors?: string;

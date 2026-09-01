@@ -64,13 +64,28 @@ export interface UploadMetadata {
   area_clinica: string;
 }
 
-export type ArticleMetadata =
-  | PdfMetadata
-  | LinkMetadata
-  | ProtocolMetadata
-  | PresentationMetadata
-  | NoteMetadata
-  | UploadMetadata;
+/**
+ * Campos de metadata que valem para qualquer `kind`. `tags` estava declarado so
+ * em `NoteMetadata`, mas o backend consulta e devolve `metadata->'tags'` para
+ * todo tipo de artigo (ver `routes/articles.ts`), e o editor grava tags em
+ * qualquer um deles. Como `keyof` de uma uniao e a intersecao das chaves,
+ * `tags` virava `never` e todo acesso quebrava.
+ */
+export interface CommonArticleMetadata {
+  tags?: string[];
+  /** Marcado pelo usuario; o dashboard da wiki filtra os favoritos por aqui. */
+  is_favorite?: boolean;
+}
+
+export type ArticleMetadata = CommonArticleMetadata &
+  (
+    | PdfMetadata
+    | LinkMetadata
+    | ProtocolMetadata
+    | PresentationMetadata
+    | NoteMetadata
+    | UploadMetadata
+  );
 
 export interface Article {
   id: string;
@@ -142,6 +157,9 @@ export interface ArticleSearchResult {
   kind: ArticleKind;
   snippet: string;
   score: number;
+  /** Nulos quando o item do indice nao casa com nenhum artigo da organizacao. */
+  visibility: ArticleVisibility | null;
+  editorial_status: EditorialStatus | null;
   metadata: Record<string, unknown>;
   highlights: string[];
 }

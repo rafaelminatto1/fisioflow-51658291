@@ -10,6 +10,7 @@ import type {
   EditorialStatus,
   ArticleVisibility,
   TechnicalStatus,
+  ArticleAskResponse,
 } from "@/features/wiki/types/articles";
 
 const API_BASE = "/api/articles";

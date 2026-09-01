@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { wikiService } from "@/lib/services/wikiService";
 import { getTriageStatus } from "@/features/wiki/triage/triageUtils";
+import { cn } from "@/lib/utils";
 
 interface TemplateRow {
   templateId: string;
@@ -40,22 +41,22 @@ function toMillis(value: unknown): number {
 }
 
 export default function TemplateAnalyticsPage() {
-  const { user } = useAuth();
+  const { organizationId } = useAuth();
 
   const { data: pages = [] } = useQuery({
-    queryKey: ["wiki-pages", user?.organizationId],
+    queryKey: ["wiki-pages", organizationId],
     queryFn: () =>
-      user?.organizationId ? wikiService.listPages(user.organizationId) : Promise.resolve([]),
-    enabled: !!user?.organizationId,
+      organizationId ? wikiService.listPages(organizationId) : Promise.resolve([]),
+    enabled: !!organizationId,
   });
 
   const { data: events = [] } = useQuery({
-    queryKey: ["wiki-triage-events", user?.organizationId],
+    queryKey: ["wiki-triage-events", organizationId],
     queryFn: () =>
-      user?.organizationId
-        ? wikiService.listTriageEvents(user.organizationId, 500)
+      organizationId
+        ? wikiService.listTriageEvents(organizationId, 500)
         : Promise.resolve([]),
-    enabled: !!user?.organizationId,
+    enabled: !!organizationId,
   });
 
   const rows = useMemo<TemplateRow[]>(() => {

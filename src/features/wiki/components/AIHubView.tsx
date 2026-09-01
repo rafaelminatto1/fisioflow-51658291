@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import { getWorkersApiUrl } from "@/lib/api/config";
 import { request } from "@/api/v2/base";
 import { ScientificPapersView } from "@/components/wiki/ScientificPapersView";
+import { cn } from "@/lib/utils";
 
 // ─── FisioBrain Types ───────────────────────────────────────────────────────
 interface FisioBrainSource {

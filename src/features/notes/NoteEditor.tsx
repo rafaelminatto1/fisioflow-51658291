@@ -231,7 +231,7 @@ export function NoteEditor({
                   }}
                 />
                 <div className="mt-8 space-y-4" aria-label="Conteúdo da nota">
-                  {viewModel.blocks.map((block) => (
+                  {blocks.map((block) => (
                     <NoteBlock key={block.id} block={block} />
                   ))}
                 </div>
@@ -352,6 +352,7 @@ function NoteBlock({ block }: { block: NoteBlockViewModel }) {
 }
 
 function NoteContextPanel({
+  blocks,
   backlinks,
   collaborators,
   linkedTasks,
@@ -532,7 +533,7 @@ function NoteContextPanel({
           <section>
             <PanelHeading label="Estrutura da nota" icon={ListTree} />
             <div className="mt-3 space-y-1 rounded-lg border border-border bg-card p-2">
-              {viewModel.blocks
+              {blocks
                 .filter((block) => block.type === 'heading')
                 .map((block) => (
                   <button
@@ -543,7 +544,7 @@ function NoteContextPanel({
                     {block.content || 'Seção sem título'}
                   </button>
                 ))}
-              {!viewModel.blocks.some((block) => block.type === 'heading') ? (
+              {!blocks.some((block) => block.type === 'heading') ? (
                 <p className="px-2 py-4 text-center text-xs text-muted-foreground">
                   Use títulos para criar a estrutura da nota.
                 </p>

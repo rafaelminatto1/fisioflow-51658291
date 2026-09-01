@@ -1,6 +1,9 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { iaStudioApi, AtRiskPatient } from "@/api/v2";
+import { iaStudioApi } from "@/api/v2";
+// Direto do modulo: o barril reexporta um `AtRiskPatient` de gamificacao
+// (types/workers) que sombreia este, de outro dominio e outro formato.
+import type { AtRiskPatient } from "@/api/v2/iaStudio";
 import { MessageSquare, AlertTriangle, ArrowUpRight, Clock, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

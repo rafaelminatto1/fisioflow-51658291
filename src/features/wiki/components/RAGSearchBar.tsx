@@ -14,7 +14,23 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { articlesApi, articleHelpers } from "@/features/wiki/services/articlesApi";
-import type { ArticleKind, ArticleSearchParams, ArticleSearchResult, ArticleSearchResponse } from "@/features/wiki/types/articles";
+import type {
+  ArticleKind,
+  ArticleSearchParams,
+  ArticleSearchResult,
+  ArticleSearchResponse,
+  ArticleVisibility,
+  EditorialStatus,
+} from "@/features/wiki/types/articles";
+
+/**
+ * O multi-select devolve os valores escolhidos unidos por virgula. As opcoes
+ * saem da propria uniao de tipos, entao restringir aqui e seguro — e deixa a
+ * conversao num lugar so, em vez de um cast solto em cada filtro.
+ */
+function listaDeFiltro<T extends string>(v: string): T[] | undefined {
+  return v ? (v.split(",") as T[]) : undefined;
+}
 
 interface RAGSearchBarProps {
   onSearch?: (params: ArticleSearchParams) => void;
@@ -44,12 +60,24 @@ function renderResults(results: ArticleSearchResult[], query: string, onResultCl
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
                     <Badge variant="secondary">{articleHelpers.getKindLabel(result.kind)}</Badge>
-                    <Badge variant="outline" className={articleHelpers.getEditorialStatusColor(result.editorial_status)}>
-                      {articleHelpers.getEditorialStatusLabel(result.editorial_status)}
-                    </Badge>
-                    <Badge variant="outline" className={articleHelpers.getVisibilityColor(result.visibility)}>
-                      {articleHelpers.getVisibilityLabel(result.visibility)}
-                    </Badge>
+                    {/* Nulos quando o item do indice nao casa com artigo desta
+                        organizacao — sem badge e melhor que badge vazio. */}
+                    {result.editorial_status && (
+                      <Badge
+                        variant="outline"
+                        className={articleHelpers.getEditorialStatusColor(result.editorial_status)}
+                      >
+                        {articleHelpers.getEditorialStatusLabel(result.editorial_status)}
+                      </Badge>
+                    )}
+                    {result.visibility && (
+                      <Badge
+                        variant="outline"
+                        className={articleHelpers.getVisibilityColor(result.visibility)}
+                      >
+                        {articleHelpers.getVisibilityLabel(result.visibility)}
+                      </Badge>
+                    )}
                   </div>
                   <h3 className="font-semibold text-slate-900 mb-1 line-clamp-2 group-hover:text-blue-700 transition-colors">
                     {result.title}
@@ -116,8 +144,6 @@ export function RAGSearchBar({
   placeholder = "Busque por 'LCA', 'Ombro', 'Protocolo'...",
 }: RAGSearchBarProps) {
   const [query, setQuery] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
-  const [results, setResults] = useState<ArticleSearchResult[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [filters, setFilters] = useState<Omit<ArticleSearchParams, "q">>({});
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -131,37 +157,30 @@ export function RAGSearchBar({
     return () => clearTimeout(timer);
   }, [query]);
 
+  // `onSuccess`/`onError` sairam do useQuery no react-query v5 (aqui roda a
+  // 5.101): os callbacks nunca disparavam, entao `results` ficava vazio e a
+  // busca nao mostrava nada. Na v5 o estado vem do proprio resultado.
   const searchMutation = useQuery({
     queryKey: ["rag-search", debouncedQuery, filters],
     queryFn: async () => {
       if (!debouncedQuery.trim() || debouncedQuery.length < 2) {
         return { data: [], meta: { searchTimeMs: 0, total: 0 } };
       }
-      const response = await articlesApi.search({ q: debouncedQuery, ...filters, limit: 10 });
-      return response;
+      return articlesApi.search({ q: debouncedQuery, ...filters, limit: 10 });
     },
     enabled: debouncedQuery.length >= 2,
-    onSuccess: (data) => {
-      setResults(data.data);
-      setIsSearching(false);
-      if (data.data.length > 0) {
-        setShowResults(true);
-      }
-    },
-    onError: () => {
-      setResults([]);
-      setIsSearching(false);
-    },
   });
 
+  const results: ArticleSearchResult[] = searchMutation.data?.data ?? [];
+  const isSearching = searchMutation.isFetching;
+
   useEffect(() => {
-    if (debouncedQuery.length >= 2) {
-      setIsSearching(true);
-    } else {
-      setResults([]);
+    if (debouncedQuery.length < 2) {
       setShowResults(false);
+      return;
     }
-  }, [debouncedQuery]);
+    if (results.length > 0) setShowResults(true);
+  }, [debouncedQuery, results.length]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -241,7 +260,6 @@ export function RAGSearchBar({
               type="button"
               onClick={() => {
                 setQuery("");
-                setResults([]);
                 setShowResults(false);
               }}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
@@ -284,7 +302,7 @@ export function RAGSearchBar({
                 <Label className="block text-sm font-medium text-slate-700 mb-1">Tipo de Conteúdo</Label>
                 <Select
                   value={filters.kind?.join(",") || ""}
-                  onValueChange={(v) => setFilters({ ...filters, kind: v ? v.split(",") : undefined })}
+                  onValueChange={(v) => setFilters({ ...filters, kind: listaDeFiltro<ArticleKind>(v) })}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder="Todos" />
@@ -303,7 +321,7 @@ export function RAGSearchBar({
                 <Label className="block text-sm font-medium text-slate-700 mb-1">Visibilidade</Label>
                 <Select
                   value={filters.visibility?.join(",") || ""}
-                  onValueChange={(v) => setFilters({ ...filters, visibility: v ? v.split(",") : undefined })}
+                  onValueChange={(v) => setFilters({ ...filters, visibility: listaDeFiltro<ArticleVisibility>(v) })}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder="Todas" />
@@ -322,7 +340,7 @@ export function RAGSearchBar({
                 <Label className="block text-sm font-medium text-slate-700 mb-1">Status Editorial</Label>
                 <Select
                   value={filters.editorial_status?.join(",") || ""}
-                  onValueChange={(v) => setFilters({ ...filters, editorial_status: v ? v.split(",") : undefined })}
+                  onValueChange={(v) => setFilters({ ...filters, editorial_status: listaDeFiltro<EditorialStatus>(v) })}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue placeholder="Todos" />
@@ -365,8 +383,9 @@ export function RAGSearchPage({
 }) {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Omit<ArticleSearchParams, "q">>({});
-  const [results, setResults] = useState<ArticleSearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  // `setResults` ja era chamado no submit sem que o estado existisse.
+  const [results, setResults] = useState<ArticleSearchResult[]>([]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -434,7 +453,7 @@ export function RAGSearchPage({
         <span className="text-sm font-medium text-slate-700">Filtros:</span>
         <Select
           value={filters.kind?.join(",") || ""}
-          onValueChange={(v) => setFilters({ ...filters, kind: v ? v.split(",") : undefined })}
+          onValueChange={(v) => setFilters({ ...filters, kind: listaDeFiltro<ArticleKind>(v) })}
         >
           <SelectTrigger className="h-9 w-auto">
             <SelectValue placeholder="Tipo" />
@@ -450,7 +469,7 @@ export function RAGSearchPage({
         </Select>
         <Select
           value={filters.visibility?.join(",") || ""}
-          onValueChange={(v) => setFilters({ ...filters, visibility: v ? v.split(",") : undefined })}
+          onValueChange={(v) => setFilters({ ...filters, visibility: listaDeFiltro<ArticleVisibility>(v) })}
         >
           <SelectTrigger className="h-9 w-auto">
             <SelectValue placeholder="Visibilidade" />
@@ -466,7 +485,7 @@ export function RAGSearchPage({
         </Select>
         <Select
           value={filters.editorial_status?.join(",") || ""}
-          onValueChange={(v) => setFilters({ ...filters, editorial_status: v ? v.split(",") : undefined })}
+          onValueChange={(v) => setFilters({ ...filters, editorial_status: listaDeFiltro<EditorialStatus>(v) })}
         >
           <SelectTrigger className="h-9 w-auto">
             <SelectValue placeholder="Status" />
@@ -514,12 +533,22 @@ export function RAGSearchPage({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2">
                       <Badge variant="secondary">{articleHelpers.getKindLabel(result.kind)}</Badge>
-                      <Badge variant="outline" className={articleHelpers.getEditorialStatusColor(result.editorial_status)}>
-                        {articleHelpers.getEditorialStatusLabel(result.editorial_status)}
-                      </Badge>
-                      <Badge variant="outline" className={articleHelpers.getVisibilityColor(result.visibility)}>
-                        {articleHelpers.getVisibilityLabel(result.visibility)}
-                      </Badge>
+                      {result.editorial_status && (
+                        <Badge
+                          variant="outline"
+                          className={articleHelpers.getEditorialStatusColor(result.editorial_status)}
+                        >
+                          {articleHelpers.getEditorialStatusLabel(result.editorial_status)}
+                        </Badge>
+                      )}
+                      {result.visibility && (
+                        <Badge
+                          variant="outline"
+                          className={articleHelpers.getVisibilityColor(result.visibility)}
+                        >
+                          {articleHelpers.getVisibilityLabel(result.visibility)}
+                        </Badge>
+                      )}
                     </div>
                     <h3 className="font-semibold text-slate-900 mb-1 line-clamp-2 group-hover:text-blue-700 transition-colors">
                       {result.title}
