@@ -91,6 +91,11 @@ export const useAppointmentForm = ({
   onOpenCapacityDialog,
   appointments,
   effectiveTherapistId,
+  // Faltava desestruturar: a prop era declarada em UseAppointmentFormProps e
+  // passada pelo index.tsx, mas o corpo do hook a referenciava sem que ela
+  // existisse no escopo. Dava `ReferenceError: onConflictCheckChange is not
+  // defined` e derrubava o modal de agendamento inteiro no error boundary.
+  onConflictCheckChange,
 }: UseAppointmentFormProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

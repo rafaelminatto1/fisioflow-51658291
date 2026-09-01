@@ -9,9 +9,6 @@
  */
 
 import React, { lazy, Suspense, useState, useCallback, useRef, useEffect, memo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Appointment } from "@/types";
 import type { AppointmentModalProps } from "./AppointmentModal";
 
@@ -122,77 +119,41 @@ export const LazyAppointmentModal = memo(
 
     if (!isOpen) return null;
 
-    const title = appointment ? "Editar Agendamento" : "Novo Agendamento";
-    const subtitle = appointment
-      ? `Paciente: ${appointment.patientName || appointment.patient?.name}`
-      : "Preencha os dados para criar um novo agendamento";
-
+    /*
+     * Renderiza SO o carregamento sob demanda -- sem overlay, sem header.
+     *
+     * Este componente mantinha um modal proprio (backdrop + caixa + titulo
+     * "Novo Agendamento" + botao Fechar) e, dentro dele, montava o
+     * AppointmentModal, que por sua vez abre o SEU proprio CustomModal com o
+     * seu AppointmentModalHeader. Resultado: dois modais aninhados, dois
+     * headers no DOM e -- o que quebrava a tela -- DOIS formularios.
+     *
+     * O usuario interagia com um e a tela exibia o outro, entao escolher um
+     * fisioterapeuta (ou estagiario, ou status, ou digitar nas observacoes)
+     * gravava num form e lia do outro: o campo voltava sozinho ao estado
+     * inicial. Medido no navegador: o onValueChange recebia o id certo,
+     * nenhum reset acontecia, e mesmo assim o _formValues do form inspecionado
+     * nunca era escrito -- porque era o form do outro modal.
+     *
+     * O chrome (backdrop, titulo, botao de fechar, animacao) vive no
+     * AppointmentModal. Aqui fica apenas o Suspense.
+     */
     return (
-      <AnimatePresence>
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-black/40"
-            onClick={onClose}
-          />
-
-          {/* Modal Content */}
-          <motion.div
-            ref={modalRef}
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className={cn(
-              "relative w-full max-w-2xl bg-background rounded-2xl shadow-2xl overflow-hidden",
-              className,
-            )}
-          >
-            {/* Header */}
-            <div className="px-6 py-4 border-b flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-semibold">{title}</h2>
-                {subtitle && <p className="text-sm text-muted-foreground mt-0.5">{subtitle}</p>}
-              </div>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-muted rounded-lg transition-colors"
-                aria-label="Fechar"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Content with Suspense */}
-            <div className="max-h-[70vh] overflow-y-auto">
-              <Suspense fallback={<ModalSkeleton />}>
-                <AppointmentModalContent
-                  isOpen={isOpen}
-                  onClose={onClose}
-                  appointment={appointment}
-                  defaultDate={defaultDate}
-                  defaultTime={defaultTime}
-                  defaultPatientId={defaultPatientId}
-                  mode={mode}
-                  therapists={therapists}
-                  patients={patients}
-                />
-              </Suspense>
-            </div>
-          </motion.div>
-        </motion.div>
-      </AnimatePresence>
+      <Suspense fallback={<ModalSkeleton />}>
+        <AppointmentModalContent
+          isOpen={isOpen}
+          onClose={onClose}
+          appointment={appointment}
+          defaultDate={defaultDate}
+          defaultTime={defaultTime}
+          defaultPatientId={defaultPatientId}
+          mode={mode}
+          therapists={therapists}
+          patients={patients}
+        />
+      </Suspense>
     );
-  },
+  }
 );
 
 LazyAppointmentModal.displayName = "LazyAppointmentModal";
