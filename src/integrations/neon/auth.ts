@@ -12,15 +12,23 @@ export interface NeonUser {
   updatedAt?: Date;
 }
 
+const getCookieDomain = (): string | undefined => {
+  if (typeof window === "undefined" || !window.location?.hostname) return undefined;
+  const host = window.location.hostname;
+  if (host === "moocafisio.com.br" || host.endsWith(".moocafisio.com.br")) {
+    return ".moocafisio.com.br";
+  }
+  return undefined;
+};
+
+const cookieDomain = getCookieDomain();
+
 /**
  * Neon Auth Client (Powered by Better Auth)
- * Configurado com compartilhamento de cookie entre subdomínios.
+ * Configurado com compartilhamento de cookie entre subdomínios em produção.
  */
 export const authClient = createAuthClient(getNeonAuthUrl(), {
-  // Configuração crítica para que o login funcione entre www e api-pro
-  cookie: {
-    domain: ".moocafisio.com.br",
-  },
+  ...(cookieDomain ? { cookie: { domain: cookieDomain } } : {}),
   // Mantém a sessão ativa por mais tempo
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 dias

@@ -114,6 +114,13 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         (typeof neonUser?.role === "string" && neonUser.role) ||
         (typeof meta.role === "string" && meta.role) ||
         "admin";
+
+      const roles = Array.isArray((neonUser as any)?.roles)
+        ? ((neonUser as any).roles as UserRole[])
+        : Array.isArray(meta.roles)
+          ? (meta.roles as UserRole[])
+          : [role as UserRole];
+
       return {
         id: String(neonUser?.id ?? adaptedUser.uid),
         user_id: String(neonUser?.id ?? adaptedUser.uid),
@@ -124,6 +131,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
             "Usuário",
         ),
         role: role as UserRole,
+        roles,
         organization_id: organizationId,
         onboarding_completed: true,
         is_active: true,
@@ -151,13 +159,14 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
             const dbProfile = dbProfileRes.data;
             setProfile((prev) => {
               if (!prev) return null;
-              // Merge seguro: só sobrescreve campos que existem no DB
+              // Merge seguro: sobrescreve campos existentes e novos do DB
               const merged: Profile = { ...prev };
               if (dbProfile.full_name) merged.full_name = dbProfile.full_name;
               if (dbProfile.organization_id) merged.organization_id = dbProfile.organization_id;
               if (dbProfile.role) merged.role = dbProfile.role as UserRole;
+              if (Array.isArray(dbProfile.roles)) merged.roles = dbProfile.roles as UserRole[];
               for (const [key, value] of Object.entries(dbProfile)) {
-                if (value !== undefined && value !== null && key in merged) {
+                if (value !== undefined && value !== null) {
                   (merged as unknown as Record<string, unknown>)[key] = value;
                 }
               }
@@ -187,8 +196,8 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         console.log("[AuthContext] Iniciando verificação de sessão...");
         if (!initialized) setLoading(true); // Só mostra loading na primeira vez
 
-        // Limita a 800ms para não travar a renderização inicial na ausência de backend
-        const timeout = new Promise<null>((res) => setTimeout(() => res(null), 800));
+        // Limita a 5000ms para permitir resolução da sessão em redes normais/móveis
+        const timeout = new Promise<null>((res) => setTimeout(() => res(null), 5000));
         const result = (await Promise.race([
           authClient.getSession(),
           timeout,

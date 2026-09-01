@@ -880,6 +880,12 @@ app.post("/templates", requireAuth, async (c) => {
     name: string;
     category: "MARKETING" | "UTILITY" | "AUTHENTICATION";
     language: string;
+    header?: {
+      type: "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT" | "LOCATION";
+      text?: string;
+      exampleText?: string[];
+      exampleHandle?: string[];
+    };
     headerText?: string;
     body: string;
     content?: string;
@@ -889,11 +895,15 @@ app.post("/templates", requireAuth, async (c) => {
     localOnly?: boolean;
     footer?: string;
     bodyExample?: string[];
+    message_send_ttl_seconds?: number;
     buttons?: Array<{
-      type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER";
+      type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE" | "FLOW" | string;
       text: string;
       url?: string;
       phone?: string;
+      phone_number?: string;
+      example?: string[];
+      coupon_code?: string;
     }>;
   };
 
@@ -950,27 +960,71 @@ app.post("/templates", requireAuth, async (c) => {
 
   const components: Record<string, unknown>[] = [];
 
-  if (body.headerText) {
+  // Header Component (Text, Image, Video, Document, Location)
+  if (body.header) {
+    const h = body.header;
+    if (h.type === "TEXT" && h.text) {
+      components.push({
+        type: "HEADER",
+        format: "TEXT",
+        text: h.text,
+        ...(h.exampleText?.length ? { example: { header_text: h.exampleText } } : {}),
+      });
+    } else if (["IMAGE", "VIDEO", "DOCUMENT", "LOCATION"].includes(h.type)) {
+      components.push({
+        type: "HEADER",
+        format: h.type,
+        ...(h.exampleHandle?.length ? { example: { header_handle: h.exampleHandle } } : {}),
+      });
+    }
+  } else if (body.headerText) {
     components.push({ type: "HEADER", format: "TEXT", text: body.headerText });
   }
 
+  // Body Component
+  const bodyText = body.body || body.content || "";
+  const bodyExamples = body.bodyExample && body.bodyExample.length > 0 ? body.bodyExample : undefined;
   components.push({
     type: "BODY",
-    text: body.body,
-    ...(body.bodyExample?.length ? { example: { body_text: [body.bodyExample] } } : {}),
+    text: bodyText,
+    ...(bodyExamples ? { example: { body_text: [bodyExamples] } } : {}),
   });
 
+  // Footer Component
   if (body.footer) {
     components.push({ type: "FOOTER", text: body.footer });
   }
 
+  // Buttons Component
   if (body.buttons?.length) {
     components.push({
       type: "BUTTONS",
       buttons: body.buttons.map((btn) => {
-        if (btn.type === "QUICK_REPLY") return { type: "QUICK_REPLY", text: btn.text };
-        if (btn.type === "URL") return { type: "URL", text: btn.text, url: btn.url };
-        return { type: "PHONE_NUMBER", text: btn.text, phone_number: btn.phone };
+        if (btn.type === "QUICK_REPLY") {
+          return { type: "QUICK_REPLY", text: btn.text };
+        }
+        if (btn.type === "URL") {
+          return {
+            type: "URL",
+            text: btn.text,
+            url: btn.url,
+            ...(btn.example?.length ? { example: btn.example } : {}),
+          };
+        }
+        if (btn.type === "PHONE_NUMBER") {
+          return {
+            type: "PHONE_NUMBER",
+            text: btn.text,
+            phone_number: btn.phone || btn.phone_number,
+          };
+        }
+        if (btn.type === "COPY_CODE") {
+          return {
+            type: "COPY_CODE",
+            example: btn.coupon_code || btn.text,
+          };
+        }
+        return { type: btn.type, text: btn.text };
       }),
     });
   }
@@ -985,18 +1039,24 @@ app.post("/templates", requireAuth, async (c) => {
 
     const targetId = wabaId || phoneId;
 
+    const payload: Record<string, unknown> = {
+      name: body.name.toLowerCase().replace(/[^a-z0-9_]/g, "_"),
+      category: body.category,
+      language: body.language || "pt_BR",
+      components,
+    };
+
+    if (body.message_send_ttl_seconds && body.message_send_ttl_seconds > 0) {
+      payload.message_send_ttl_seconds = body.message_send_ttl_seconds;
+    }
+
     const metaRes = await fetch(`https://graph.facebook.com/v25.0/${targetId}/message_templates`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({
-        name: body.name.toLowerCase().replace(/\s+/g, "_"),
-        category: body.category,
-        language: body.language || "pt_BR",
-        components,
-      }),
+      body: JSON.stringify(payload),
     });
 
     const metaData = (await metaRes.json()) as Record<string, unknown>;

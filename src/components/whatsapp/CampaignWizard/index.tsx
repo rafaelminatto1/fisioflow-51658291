@@ -215,6 +215,7 @@ export function CampaignWizard({ editCampaign }: CampaignWizardProps) {
             template={templates.find((t) => t.template_key === data.template_key)}
             sourceType={data.source_type}
             recipients={data.recipients}
+            onRecipientsChange={(recipients) => setData((d) => ({ ...d, recipients }))}
             csvParsed={data.csvParsed}
             sourceConfig={data.source_config}
             rateLimit={data.rate_limit_per_second}

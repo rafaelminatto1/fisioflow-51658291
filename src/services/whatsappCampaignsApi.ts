@@ -1,6 +1,22 @@
 import { request } from "@/api/v2/base";
 import { unwrapData } from "@/lib/api/unwrapData";
 
+import type {
+  WhatsAppCampaign,
+  CampaignWithStats,
+  CampaignRecipient,
+  CampaignAnalytics,
+  CampaignValidation,
+  WhatsAppTemplate,
+  CampaignProgressUpdate,
+  RecipientStatus,
+  CampaignStatus,
+  CampaignSourceType,
+  CreateCampaignRequest,
+  SingleSendPayload,
+  TemplateMetrics,
+} from "@/types/whatsappCampaigns";
+
 export type {
   WhatsAppCampaign,
   CampaignWithStats,
@@ -12,9 +28,10 @@ export type {
   RecipientStatus,
   CampaignStatus,
   CampaignSourceType,
-} from "@/types/whatsappCampaigns";
-
-export type { CreateCampaignRequest } from "@/types/whatsappCampaigns";
+  CreateCampaignRequest,
+  SingleSendPayload,
+  TemplateMetrics,
+};
 
 export const whatsappCampaignsApi = {
   list: async (status?: string) => {
@@ -129,4 +146,61 @@ export const whatsappCampaignsApi = {
     );
     return unwrapData(res);
   },
+
+  sendSingle: async (payload: {
+    phone: string;
+    template_name: string;
+    language?: string;
+    variables?: Record<string, string> | string[];
+    header_media_id?: string;
+    header_media_url?: string;
+    header_type?: "video" | "image" | "document";
+  }) => {
+    const res = await request<{ data: unknown; success: boolean } | { error: string }>(
+      "/api/whatsapp/campaigns/send-single",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
+    return unwrapData(res);
+  },
+
+  getTemplateMetrics: async () => {
+    const res = await request<
+      | Record<string, {
+          total_recipients: number;
+          total_sent: number;
+          total_delivered: number;
+          total_read: number;
+          total_failed: number;
+          delivery_rate: number;
+          read_rate: number;
+        }>
+      | {
+          data: Record<
+            string,
+            {
+              total_recipients: number;
+              total_sent: number;
+              total_delivered: number;
+              total_read: number;
+              total_failed: number;
+              delivery_rate: number;
+              read_rate: number;
+            }
+          >;
+        }
+    >("/api/whatsapp/campaigns/templates/metrics");
+    return unwrapData(res);
+  },
+
+  createMetaTemplate: async (payload: Record<string, unknown>) => {
+    const res = await request<{ data: unknown }>("/api/whatsapp/templates", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return unwrapData(res);
+  },
 };
+

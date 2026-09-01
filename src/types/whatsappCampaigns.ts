@@ -169,3 +169,57 @@ export interface CsvParseResult {
   preview: Array<Record<string, string>>;
   errors: Array<{ row: number; message: string }>;
 }
+
+export type MetaTemplateCategory = "MARKETING" | "UTILITY" | "AUTHENTICATION";
+export type MetaTemplateType = "STANDARD" | "CATALOG" | "FLOWS" | "ORDER_DETAILS" | "CALL_PERMISSIONS";
+export type MetaHeaderType = "NONE" | "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT" | "LOCATION";
+export type MetaButtonType = "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE" | "FLOW";
+
+export interface MetaTemplateButton {
+  type: MetaButtonType;
+  text: string;
+  url?: string;
+  phone_number?: string;
+  example?: string[];
+  coupon_code?: string;
+}
+
+export interface MetaTemplateCreatePayload {
+  name: string;
+  category: MetaTemplateCategory;
+  template_type?: MetaTemplateType;
+  language: string;
+  variable_type?: "NUMBER" | "NAME";
+  header?: {
+    type: "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT" | "LOCATION";
+    text?: string;
+    exampleText?: string[];
+    exampleHandle?: string[];
+  };
+  headerText?: string;
+  body: string;
+  bodyExample?: string[];
+  footer?: string;
+  buttons?: MetaTemplateButton[];
+  message_send_ttl_seconds?: number;
+}
+
+export interface TemplateMetrics {
+  total_recipients: number;
+  total_sent: number;
+  total_delivered: number;
+  total_read: number;
+  total_failed: number;
+  delivery_rate: number;
+  read_rate: number;
+}
+
+export interface SingleSendPayload {
+  phone: string;
+  template_name: string;
+  language?: string;
+  variables?: Record<string, string> | string[];
+  header_media_id?: string;
+  header_media_url?: string;
+  header_type?: "video" | "image" | "document";
+}

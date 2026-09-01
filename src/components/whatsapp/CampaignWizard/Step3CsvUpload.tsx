@@ -47,6 +47,19 @@ function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   const lines = text.split(/\r?\n/);
 
+  // Detect delimiter from first non-empty line
+  const firstLine = lines.find((l) => l.trim()) || "";
+  let delimiter = ",";
+  const commaCount = (firstLine.match(/,/g) || []).length;
+  const semiCount = (firstLine.match(/;/g) || []).length;
+  const tabCount = (firstLine.match(/\t/g) || []).length;
+
+  if (semiCount > commaCount && semiCount >= tabCount) {
+    delimiter = ";";
+  } else if (tabCount > commaCount && tabCount > semiCount) {
+    delimiter = "\t";
+  }
+
   for (const line of lines) {
     if (!line.trim()) continue;
     const row: string[] = [];
@@ -62,7 +75,7 @@ function parseCsv(text: string): string[][] {
         } else {
           inQuotes = !inQuotes;
         }
-      } else if (char === "," && !inQuotes) {
+      } else if (char === delimiter && !inQuotes) {
         row.push(current.trim());
         current = "";
       } else {
@@ -77,7 +90,7 @@ function parseCsv(text: string): string[][] {
 }
 
 function detectPhoneColumn(columns: string[]): string | null {
-  const phonePatterns = ["phone", "whatsapp", "celular", "telefone", "mobile", "cel", "tel"];
+  const phonePatterns = ["phone", "whatsapp", "celular", "telefone", "mobile", "cel", "tel", "contato"];
   for (const col of columns) {
     const lower = col.toLowerCase();
     if (phonePatterns.some((p) => lower.includes(p))) return col;
@@ -86,10 +99,12 @@ function detectPhoneColumn(columns: string[]): string | null {
 }
 
 function normalizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length >= 12 && digits.startsWith("55")) return "+" + digits;
-  if (digits.length >= 10) return "+55" + digits;
-  if (digits.length === 9) return "+55" + digits;
+  let digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 8) digits = "119" + digits;
+  if (digits.length === 9) digits = "11" + digits;
+  if (digits.length === 10 || digits.length === 11) digits = "55" + digits;
+  if (digits.length >= 12 && !digits.startsWith("55")) digits = "55" + digits;
   return "+" + digits;
 }
 

@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FileText,
   RefreshCw,
@@ -10,6 +11,13 @@ import {
   Pause,
   Variable,
   Plus,
+  Send,
+  Sparkles,
+  BarChart2,
+  Search,
+  ExternalLink,
+  Info,
+  Check,
 } from "lucide-react";
 import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
 import { Button } from "@/components/ui/button";
@@ -17,7 +25,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogClose,
@@ -26,61 +33,62 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
+import { toast } from "sonner";
 import {
   fetchTemplates,
   syncTemplatesWithMeta,
-  updateTemplate,
-  createTemplate,
   type Template,
 } from "@/services/whatsapp-api";
+import { whatsappCampaignsApi } from "@/services/whatsappCampaignsApi";
+import { MetaTemplateBuilderModal } from "@/components/whatsapp/MetaTemplateBuilderModal";
+import type { TemplateMetrics } from "@/types/whatsappCampaigns";
 
-const STATUS_CONFIG: Record<string, { label: string; icon: React.ElementType; color: string }> = {
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; icon: React.ElementType; color: string; badgeVariant: string }
+> = {
   APPROVED: {
     label: "Aprovado",
     icon: CheckCircle2,
-    color: "text-green-600 bg-green-50 border-green-200",
+    color: "text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300",
+    badgeVariant: "default",
   },
   PENDING: {
     label: "Pendente",
     icon: Clock,
-    color: "text-yellow-600 bg-yellow-50 border-yellow-200",
+    color: "text-amber-700 bg-amber-50 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300",
+    badgeVariant: "secondary",
   },
   REJECTED: {
     label: "Rejeitado",
     icon: XCircle,
-    color: "text-red-600 bg-red-50 border-red-200",
+    color: "text-rose-700 bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300",
+    badgeVariant: "destructive",
   },
   PAUSED: {
     label: "Pausado",
     icon: Pause,
-    color: "text-gray-600 bg-gray-50 border-gray-200",
-  },
-  DISABLED: {
-    label: "Desativado",
-    icon: XCircle,
-    color: "text-gray-400 bg-gray-50 border-gray-200",
+    color: "text-zinc-600 bg-zinc-50 border-zinc-200 dark:bg-zinc-900/40 dark:text-zinc-400",
+    badgeVariant: "outline",
   },
   ACTIVE: {
     label: "Ativo",
     icon: CheckCircle2,
-    color: "text-green-600 bg-green-50 border-green-200",
+    color: "text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300",
+    badgeVariant: "default",
   },
 };
 
 function highlightVariables(text?: string | null) {
-  const parts = (text ?? "").split(/(\{\{[^}]+\}\})/g);
+  const parts = (text ?? "").split(/({{[^}]+}})/g);
   return parts.filter(Boolean).map((part) => {
-    if (/^\{\{[^}]+\}\}$/.test(part)) {
+    if (/^{{[^}]+}}$/.test(part)) {
       return (
-        <span key={part} className="bg-primary/20 text-primary px-1 rounded font-mono text-xs">
+        <span
+          key={part}
+          className="bg-primary/10 text-primary font-mono text-xs px-1 py-0.5 rounded"
+        >
           {part}
         </span>
       );
@@ -89,222 +97,120 @@ function highlightVariables(text?: string | null) {
   });
 }
 
-function TemplateCard({ template, onEdit }: { template: Template; onEdit: () => void }) {
-  const status = STATUS_CONFIG[template.status] || STATUS_CONFIG.DISABLED;
-  const StatusIcon = status.icon;
-  const categoryLabel = template.category || "general";
-  const languageLabel = (template.language || "pt_BR").toUpperCase();
-
-  return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="text-sm">{template.name}</CardTitle>
-          </div>
-          <div className="flex items-center gap-2">
-            {template.isLocal && (
-              <Badge variant="secondary" className="text-[10px]">
-                Local
-              </Badge>
-            )}
-            <Badge variant="outline" className={`text-[10px] ${status.color}`}>
-              <StatusIcon className="h-3 w-3 mr-1" />
-              {status.label}
-            </Badge>
-          </div>
-        </div>
-        <CardDescription className="text-xs">
-          {categoryLabel} · {languageLabel}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {template.header && template.header.text && (
-          <p className="font-semibold text-sm mb-1">{highlightVariables(template.header.text)}</p>
-        )}
-        <p className="text-sm text-muted-foreground line-clamp-3">
-          {highlightVariables(template.body)}
-        </p>
-        {template.footer && (
-          <p className="text-xs text-muted-foreground mt-2 italic">{template.footer}</p>
-        )}
-        {template.buttons && template.buttons.length > 0 && (
-          <div className="mt-3 space-y-1">
-            {template.buttons.map((btn) => (
-              <div
-                key={btn.text}
-                className="text-xs px-2 py-1 rounded border border-border bg-muted/50"
-              >
-                {btn.text}
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="mt-3 flex items-center justify-between">
-          {template.variables && template.variables.length > 0 && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Variable className="h-3 w-3" />
-              {template.variables.length} variável
-              {template.variables.length !== 1 ? "is" : ""}
-            </div>
-          )}
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onEdit}>
-            <Edit className="h-3 w-3 mr-1" /> Editar
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function TemplatePreview({ template }: { template: Template }) {
-  return (
-    <div className="bg-green-50 rounded-lg p-4 max-w-sm mx-auto">
-      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <div className="p-3">
-          {template.header?.text && (
-            <p className="font-semibold text-sm mb-2">{highlightVariables(template.header.text)}</p>
-          )}
-          <p className="text-sm whitespace-pre-wrap">{highlightVariables(template.body)}</p>
-          {template.footer && <p className="text-xs text-gray-500 mt-2">{template.footer}</p>}
-        </div>
-        {template.buttons && template.buttons.length > 0 && (
-          <div className="border-t">
-            {template.buttons.map((btn) => (
-              <div
-                key={btn.text}
-                className="py-2 text-center text-sm text-blue-600 border-b last:border-b-0"
-              >
-                {btn.text}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="flex items-center justify-end mt-2">
-        <span className="text-[10px] text-green-700">{formatTime(new Date())}</span>
-      </div>
-    </div>
-  );
-}
-
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 export default function WhatsAppTemplatesPage() {
+  const navigate = useNavigate();
   const [templates, setTemplates] = useState<Template[]>([]);
+  const [metrics, setMetrics] = useState<Record<string, TemplateMetrics>>({});
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [showEditDialog, setShowEditDialog] = useState(false);
-  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+
+  // Modal do Construtor Completo de Modelos Meta
+  const [showBuilderModal, setShowBuilderModal] = useState(false);
+
+  // Modal de Preview
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
-  const [editBody, setEditBody] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
 
-  // Create template state
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    name: "",
-    category: "UTILITY" as "MARKETING" | "UTILITY" | "AUTHENTICATION",
-    language: "pt_BR",
-    headerText: "",
-    body: "",
-    footer: "",
-    buttons: [] as Array<{
-      type: "QUICK_REPLY" | "URL";
-      text: string;
-      url?: string;
-    }>,
-  });
+  // Modal de Teste Rápido
+  const [showTestDialog, setShowTestDialog] = useState(false);
+  const [testTemplate, setTestTemplate] = useState<Template | null>(null);
+  const [testPhone, setTestPhone] = useState("11993524642");
+  const [testVars, setTestVars] = useState<Record<string, string>>({});
+  const [sendingTest, setSendingTest] = useState(false);
 
-  const loadTemplates = async () => {
+  const loadData = async () => {
     try {
-      const data = await fetchTemplates();
-      setTemplates(data);
-    } catch {
+      setLoading(true);
+      const [tplData, metricsData] = await Promise.allSettled([
+        fetchTemplates(),
+        whatsappCampaignsApi.getTemplateMetrics(),
+      ]);
+
+      if (tplData.status === "fulfilled") {
+        setTemplates(tplData.value);
+      }
+      if (metricsData.status === "fulfilled" && metricsData.value) {
+        setMetrics(metricsData.value as unknown as Record<string, TemplateMetrics>);
+      }
+    } catch (err) {
+      console.error("Erro ao carregar templates:", err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadTemplates();
-  }, []); // Fixed: added [] to prevent infinite loop
+    loadData();
+  }, []);
 
   const handleSync = async () => {
     setSyncing(true);
     try {
       await syncTemplatesWithMeta();
-      await loadTemplates();
+      await loadData();
+      toast.success("Templates sincronizados com o Meta!");
     } catch {
+      toast.error("Falha ao sincronizar com o Meta.");
     } finally {
       setSyncing(false);
     }
   };
 
-  const openEdit = (template: Template) => {
-    setSelectedTemplate(template);
-    setEditBody(template.body);
-    setShowEditDialog(true);
-  };
-
-  const handleSave = async () => {
-    if (!selectedTemplate) return;
-    setSaving(true);
-    try {
-      await updateTemplate(selectedTemplate.id, { body: editBody });
-      setShowEditDialog(false);
-      loadTemplates();
-    } catch {
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCreate = async () => {
-    if (!createForm.name || !createForm.body) return;
-    setCreating(true);
-    try {
-      await createTemplate(createForm);
-      setShowCreateDialog(false);
-      setCreateForm({
-        name: "",
-        category: "UTILITY",
-        language: "pt_BR",
-        headerText: "",
-        body: "",
-        footer: "",
-        buttons: [],
+  const handleOpenTest = (template: Template) => {
+    setTestTemplate(template);
+    const initialVars: Record<string, string> = {};
+    if (template.variables) {
+      template.variables.forEach((v, idx) => {
+        initialVars[v] = idx === 0 ? "Rafael" : idx === 1 ? "15/09/2026" : `Exemplo ${v}`;
       });
-      await loadTemplates();
-    } catch (err) {
-      console.error("Failed to create template:", err);
+    }
+    setTestVars(initialVars);
+    setShowTestDialog(true);
+  };
+
+  const handleSendTest = async () => {
+    if (!testTemplate || !testPhone.trim()) {
+      toast.error("Informe o telefone para teste.");
+      return;
+    }
+
+    setSendingTest(true);
+    try {
+      const varValues = (testTemplate.variables || []).map((v) => testVars[v] || "");
+      await whatsappCampaignsApi.sendSingle({
+        phone: testPhone.trim(),
+        template_name: testTemplate.name,
+        language: testTemplate.language || "pt_BR",
+        variables: varValues,
+      });
+
+      toast.success(`Teste enviado com sucesso para ${testPhone}!`);
+      setShowTestDialog(false);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Erro ao enviar teste";
+      toast.error(msg);
     } finally {
-      setCreating(false);
+      setSendingTest(false);
     }
   };
 
-  // Build a preview Template object from createForm
-  const previewTemplate: Template = {
-    id: "preview",
-    name: createForm.name || "preview",
-    category: createForm.category,
-    status: "PENDING",
-    language: createForm.language,
-    header: createForm.headerText ? { type: "TEXT", text: createForm.headerText } : undefined,
-    body: createForm.body || "Escreva o corpo da mensagem...",
-    footer: createForm.footer || undefined,
-    buttons: createForm.buttons
-      .filter((b) => b.text)
-      .map((b) => ({ type: b.type, text: b.text, url: b.url })),
-    createdAt: new Date().toISOString(),
-  };
+  const filteredTemplates = useMemo(() => {
+    return templates.filter((t) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        t.name.toLowerCase().includes(q) ||
+        t.body.toLowerCase().includes(q) ||
+        (t.category || "").toLowerCase().includes(q);
+
+      if (!matchesSearch) return false;
+
+      if (statusFilter === "ALL") return true;
+      const statusKey = (t.status || "").toUpperCase();
+      return statusKey === statusFilter;
+    });
+  }, [templates, search, statusFilter]);
 
   return (
     <PageLayout>
@@ -312,17 +218,17 @@ export default function WhatsAppTemplatesPage() {
         <PageHeader
           title={
             <>
-              <FileText className="h-6 w-6 text-blue-500" />
-              Templates WhatsApp
+              <FileText className="h-6 w-6 text-blue-600" />
+              Templates &amp; Modelos WhatsApp
             </>
           }
-          subtitle="Gerencie templates de mensagem aprovados pelo Meta"
+          subtitle="Crie, acompanhe a aprovação na Meta e monitore métricas de envio de cada modelo"
           actions={
-            <>
-              <Button variant="outline" onClick={() => setShowCreateDialog(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Novo Template
+            <div className="flex items-center gap-2">
+              <Button onClick={() => setShowBuilderModal(true)} className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white">
+                <Plus className="h-4 w-4" /> Criar Novo Modelo (Meta)
               </Button>
-              <Button onClick={handleSync} disabled={syncing}>
+              <Button variant="outline" onClick={handleSync} disabled={syncing}>
                 {syncing ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 ) : (
@@ -330,297 +236,297 @@ export default function WhatsAppTemplatesPage() {
                 )}
                 Sincronizar com Meta
               </Button>
-            </>
+            </div>
           }
         />
-        <div className="space-y-6">
+
+        {/* Filter & Search Bar */}
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-muted/20 p-3 rounded-lg border">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por nome, conteúdo ou categoria..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8 h-9 text-xs"
+              />
+            </div>
+
+            {/* Status Filter Chips */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                { id: "ALL", label: "Todos" },
+                { id: "APPROVED", label: "Aprovados" },
+                { id: "PENDING", label: "Pendentes" },
+                { id: "REJECTED", label: "Rejeitados" },
+                { id: "PAUSED", label: "Pausados" },
+              ].map((tab) => (
+                <Button
+                  key={tab.id}
+                  variant={statusFilter === tab.id ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className="h-7 text-xs"
+                >
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* Template Cards Grid */}
           {loading ? (
             <div className="flex items-center justify-center h-64">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : templates.length === 0 ? (
+          ) : filteredTemplates.length === 0 ? (
             <EmptyState
               icon={FileText}
               title="Nenhum template encontrado"
-              description="Sincronize com o Meta para carregar os templates aprovados da sua conta do WhatsApp Business."
+              description="Crie um novo modelo compatível com a Meta ou sincronize com sua conta do WhatsApp Business."
               action={
-                <Button onClick={handleSync} disabled={syncing}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Sincronizar com Meta
+                <Button onClick={() => setShowBuilderModal(true)}>
+                  <Plus className="h-4 w-4 mr-2" /> Criar Novo Modelo
                 </Button>
               }
             />
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {templates.map((template) => (
-                <TemplateCard
-                  key={template.id}
-                  template={template}
-                  onEdit={() => openEdit(template)}
-                />
-              ))}
-            </div>
-          )}
+              {filteredTemplates.map((template) => {
+                const statusKey = (template.status || "APPROVED").toUpperCase();
+                const status = STATUS_CONFIG[statusKey] || STATUS_CONFIG.APPROVED;
+                const StatusIcon = status.icon;
+                const metric = metrics[template.name];
 
-          {selectedTemplate && showPreviewDialog && (
-            <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Preview: {selectedTemplate.name}</DialogTitle>
-                </DialogHeader>
-                <TemplatePreview template={selectedTemplate} />
-                <DialogFooter>
-                  <DialogClose asChild>
-                    <Button variant="outline">Fechar</Button>
-                  </DialogClose>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
-
-          {selectedTemplate && showEditDialog && (
-            <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-              <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Editar template: {selectedTemplate.name}</DialogTitle>
-                </DialogHeader>
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="wa-tpl-body">Conteúdo</Label>
-                      <Textarea
-                        id="wa-tpl-body"
-                        value={editBody}
-                        onChange={(e) => setEditBody(e.target.value)}
-                        rows={8}
-                      />
-                    </div>
-                    {selectedTemplate.variables && selectedTemplate.variables.length > 0 && (
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground mb-1">Variáveis</p>
-                        <div className="flex flex-wrap gap-1">
-                          {selectedTemplate.variables.map((v) => (
-                            <Badge key={v} variant="outline" className="text-xs font-mono">
-                              {`{{${v}}}`}
-                            </Badge>
-                          ))}
+                return (
+                  <Card key={template.id} className="flex flex-col justify-between hover:shadow-md transition-shadow">
+                    <CardHeader className="pb-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5 flex-1 min-w-0">
+                          <CardTitle className="text-sm font-bold truncate flex items-center gap-1.5" title={template.name}>
+                            <FileText className="h-4 w-4 text-blue-600 shrink-0" />
+                            <span className="truncate">{template.name}</span>
+                          </CardTitle>
+                          <CardDescription className="text-[11px]">
+                            {template.category} • {(template.language || "pt_BR").toUpperCase()}
+                          </CardDescription>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-2">Preview</p>
-                    <TemplatePreview template={{ ...selectedTemplate, body: editBody }} />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <DialogClose asChild>
-                    <Button variant="outline">Cancelar</Button>
-                  </DialogClose>
-                  <Button onClick={handleSave} disabled={saving}>
-                    {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    Salvar
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
 
-          {/* Create Template Dialog */}
-          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Plus className="h-5 w-5 text-primary" /> Novo Template WhatsApp
-                </DialogTitle>
-              </DialogHeader>
-              <div className="grid grid-cols-2 gap-6">
-                {/* Form — left column */}
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Nome do template</Label>
-                    <Input
-                      placeholder="ex: confirmacao_consulta"
-                      value={createForm.name}
-                      onChange={(e) =>
-                        setCreateForm((f) => ({
-                          ...f,
-                          name: e.target.value.toLowerCase().replace(/\s+/g, "_"),
-                        }))
-                      }
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      Letras minúsculas, números e underscores
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label>Categoria</Label>
-                      <Select
-                        value={createForm.category}
-                        onValueChange={(v) =>
-                          setCreateForm((f) => ({
-                            ...f,
-                            category: v as "MARKETING" | "UTILITY" | "AUTHENTICATION",
-                          }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="MARKETING">Marketing</SelectItem>
-                          <SelectItem value="UTILITY">Utilidade</SelectItem>
-                          <SelectItem value="AUTHENTICATION">Autenticação</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Idioma</Label>
-                      <Select
-                        value={createForm.language}
-                        onValueChange={(v) => setCreateForm((f) => ({ ...f, language: v }))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="pt_BR">Português (BR)</SelectItem>
-                          <SelectItem value="en_US">English (US)</SelectItem>
-                          <SelectItem value="es">Español</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Cabeçalho (opcional)</Label>
-                    <Input
-                      placeholder="Texto do cabeçalho"
-                      value={createForm.headerText}
-                      onChange={(e) =>
-                        setCreateForm((f) => ({
-                          ...f,
-                          headerText: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Corpo da mensagem *</Label>
-                    <Textarea
-                      placeholder="Olá {{1}}, sua sessão está confirmada para {{2}}."
-                      value={createForm.body}
-                      onChange={(e) => setCreateForm((f) => ({ ...f, body: e.target.value }))}
-                      rows={5}
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      Use {"{{1}}"}, {"{{2}}"} para variáveis
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Rodapé (opcional)</Label>
-                    <Input
-                      placeholder="FisioFlow Clínica"
-                      value={createForm.footer}
-                      onChange={(e) => setCreateForm((f) => ({ ...f, footer: e.target.value }))}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label>Botões (opcional)</Label>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        className="h-7 text-xs"
-                        onClick={() =>
-                          setCreateForm((f) => ({
-                            ...f,
-                            buttons: [...f.buttons, { type: "QUICK_REPLY", text: "" }],
-                          }))
-                        }
-                        disabled={createForm.buttons.length >= 3}
-                      >
-                        <Plus className="h-3 w-3 mr-1" /> Botão
-                      </Button>
-                    </div>
-                    {createForm.buttons.map((btn, i) => (
-                      <div key={i} className="flex gap-2">
-                        <Select
-                          value={btn.type}
-                          onValueChange={(v) =>
-                            setCreateForm((f) => ({
-                              ...f,
-                              buttons: f.buttons.map((b, j) =>
-                                j === i ? { ...b, type: v as "QUICK_REPLY" | "URL" } : b,
-                              ),
-                            }))
-                          }
-                        >
-                          <SelectTrigger className="w-32">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="QUICK_REPLY">Resposta</SelectItem>
-                            <SelectItem value="URL">Link</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          placeholder="Texto do botão"
-                          value={btn.text}
-                          onChange={(e) =>
-                            setCreateForm((f) => ({
-                              ...f,
-                              buttons: f.buttons.map((b, j) =>
-                                j === i ? { ...b, text: e.target.value } : b,
-                              ),
-                            }))
-                          }
-                          className="flex-1"
-                        />
+                        <Badge variant="outline" className={`text-[10px] shrink-0 font-medium ${status.color}`}>
+                          <StatusIcon className="h-3 w-3 mr-1" />
+                          {status.label}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-3 flex-1 flex flex-col justify-between">
+                      {/* Body snippet */}
+                      <div className="space-y-1.5">
+                        {template.header?.text && (
+                          <p className="font-semibold text-xs text-foreground line-clamp-1">
+                            {highlightVariables(template.header.text)}
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
+                          {highlightVariables(template.body)}
+                        </p>
+                      </div>
+
+                      {/* Metrics bar if available */}
+                      {metric ? (
+                        <div className="p-2 rounded-md bg-muted/40 border text-[11px] space-y-1">
+                          <div className="flex items-center justify-between text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <BarChart2 className="w-3 h-3 text-blue-600" /> Disparos
+                            </span>
+                            <span className="font-semibold text-foreground">
+                              {metric.total_sent} enviados
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1 text-[10px] pt-0.5 border-t">
+                            <span>Entregues: <strong>{metric.delivery_rate}%</strong></span>
+                            <span>Lidos: <strong>{metric.read_rate}%</strong></span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-2 rounded-md bg-muted/20 border text-[11px] text-muted-foreground flex items-center justify-between">
+                          <span className="flex items-center gap-1">
+                            <BarChart2 className="w-3 h-3" /> Status de Envio
+                          </span>
+                          <span>Pronto para disparo</span>
+                        </div>
+                      )}
+
+                      {/* Card Actions */}
+                      <div className="pt-2 border-t flex items-center justify-between gap-1.5">
                         <Button
                           variant="ghost"
-                          size="icon"
-                          type="button"
-                          className="h-9 w-9 text-destructive"
-                          onClick={() =>
-                            setCreateForm((f) => ({
-                              ...f,
-                              buttons: f.buttons.filter((_, j) => j !== i),
-                            }))
-                          }
+                          size="sm"
+                          className="h-7 text-xs px-2"
+                          onClick={() => {
+                            setSelectedTemplate(template);
+                            setShowPreviewDialog(true);
+                          }}
                         >
-                          <XCircle className="h-4 w-4" />
+                          Visualizar
                         </Button>
+
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs px-2 gap-1 text-blue-600 hover:bg-blue-50 border-blue-200"
+                            onClick={() => handleOpenTest(template)}
+                            title="Enviar teste para 1 número"
+                          >
+                            <Send className="w-3 h-3" /> Teste
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() => navigate(`/whatsapp/campaigns/new`)}
+                            title="Criar campanha com este template"
+                          >
+                            <Sparkles className="w-3 h-3" /> Disparar
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Modal de Preview do Template */}
+        {selectedTemplate && (
+          <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  {selectedTemplate.name}
+                </DialogTitle>
+              </DialogHeader>
+              
+              <div className="p-4 bg-[#e5ddd5] dark:bg-[#111b21] rounded-xl border">
+                <div className="bg-white dark:bg-[#1f2c34] p-3.5 rounded-xl shadow-sm space-y-2">
+                  {selectedTemplate.header?.text && (
+                    <div className="font-bold text-xs text-foreground">
+                      {highlightVariables(selectedTemplate.header.text)}
+                    </div>
+                  )}
+                  <div className="text-xs leading-relaxed whitespace-pre-wrap">
+                    {highlightVariables(selectedTemplate.body)}
+                  </div>
+                  {selectedTemplate.footer && (
+                    <div className="text-[10px] text-muted-foreground pt-1 italic">
+                      {selectedTemplate.footer}
+                    </div>
+                  )}
+                  {selectedTemplate.buttons && selectedTemplate.buttons.length > 0 && (
+                    <div className="pt-2 border-t space-y-1">
+                      {selectedTemplate.buttons.map((b, i) => (
+                        <div key={i} className="w-full py-1.5 bg-muted/40 rounded text-center text-xs text-blue-600 font-semibold border">
+                          {b.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Fechar</Button>
+                </DialogClose>
+                <Button
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  onClick={() => {
+                    setShowPreviewDialog(false);
+                    navigate("/whatsapp/campaigns/new");
+                  }}
+                >
+                  Usar em Nova Campanha
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+
+        {/* Modal de Teste Rápido */}
+        {testTemplate && (
+          <Dialog open={showTestDialog} onOpenChange={setShowTestDialog}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <Send className="w-4 h-4 text-blue-600" />
+                  Enviar Teste: {testTemplate.name}
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-4 py-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Telefone de Destino *</Label>
+                  <Input
+                    value={testPhone}
+                    onChange={(e) => setTestPhone(e.target.value)}
+                    placeholder="11993524642"
+                    className="text-xs font-mono"
+                  />
+                  <span className="text-[10px] text-muted-foreground">
+                    Ex: 11993524642 ou +5511993524642
+                  </span>
+                </div>
+
+                {testTemplate.variables && testTemplate.variables.length > 0 && (
+                  <div className="space-y-2 p-3 bg-muted/20 rounded-lg border">
+                    <Label className="text-xs font-semibold">Variáveis do Template</Label>
+                    {testTemplate.variables.map((v) => (
+                      <div key={v} className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                          &#123;&#123;{v}&#125;&#125;
+                        </Badge>
+                        <Input
+                          value={testVars[v] || ""}
+                          onChange={(e) =>
+                            setTestVars((prev) => ({ ...prev, [v]: e.target.value }))
+                          }
+                          placeholder={`Valor para {{${v}}}`}
+                          className="h-7 text-xs"
+                        />
                       </div>
                     ))}
                   </div>
-                </div>
-
-                {/* Preview — right column */}
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-3">Preview</p>
-                  <TemplatePreview template={previewTemplate} />
-                  <p className="text-[11px] text-muted-foreground mt-3 text-center">
-                    O template precisa ser aprovado pelo Meta antes de ser usado
-                  </p>
-                </div>
+                )}
               </div>
+
               <DialogFooter>
                 <DialogClose asChild>
                   <Button variant="ghost">Cancelar</Button>
                 </DialogClose>
                 <Button
-                  onClick={handleCreate}
-                  disabled={creating || !createForm.name || !createForm.body}
+                  onClick={handleSendTest}
+                  disabled={sendingTest || !testPhone.trim()}
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
                 >
-                  {creating && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Enviar para aprovação
+                  {sendingTest && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Disparar Mensagem Agora
                 </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </div>
+        )}
+
+        {/* Modal do Construtor Completo Meta */}
+        <MetaTemplateBuilderModal
+          open={showBuilderModal}
+          onOpenChange={setShowBuilderModal}
+          onSuccess={loadData}
+        />
       </PageContainer>
     </PageLayout>
   );

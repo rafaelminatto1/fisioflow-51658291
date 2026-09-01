@@ -2,11 +2,8 @@ import { Hono } from "hono";
 import { createPool } from "../lib/db";
 import { requireAuth, type AuthUser } from "../lib/auth";
 import type { Env } from "../types/env";
-import { WhatsAppService } from "../lib/whatsapp";
 import { writeEvent } from "../lib/analytics";
-import { broadcastToOrg } from "../lib/realtime";
 import { DEFAULT_TEMPLATES } from "./whatsapp";
-import type { QueueTask } from "../queue";
 
 interface CampaignStatus {
   id: string;
@@ -734,10 +731,6 @@ app.get("/templates", requireAuth, async (c) => {
 });
 
 app.get("/templates/live", requireAuth, async (c) => {
-  const user = c.get("user");
-  const pool = await createPool(c.env);
-  const whatsapp = new WhatsAppService(c.env);
-
   if (!c.env.WHATSAPP_BUSINESS_ACCOUNT_ID || !c.env.WHATSAPP_ACCESS_TOKEN) {
     return c.json({ data: [] });
   }
@@ -829,6 +822,138 @@ app.get("/templates/:id", requireAuth, async (c) => {
   };
 
   return c.json({ data: normalized });
+});
+
+app.post("/send-single", requireAuth, async (c) => {
+  const body = (await c.req.json()) as {
+    phone: string;
+    template_name: string;
+    language?: string;
+    variables?: Record<string, string> | string[];
+    header_media_id?: string;
+    header_media_url?: string;
+    header_type?: "video" | "image" | "document";
+  };
+
+  if (!body.phone || !body.template_name) {
+    return c.json({ error: "phone e template_name são obrigatórios" }, 400);
+  }
+
+  const phoneId = c.env.WHATSAPP_PHONE_NUMBER_ID;
+  const token = c.env.WHATSAPP_ACCESS_TOKEN;
+
+  if (!phoneId || !token) {
+    return c.json({ error: "Credenciais do WhatsApp não configuradas" }, 503);
+  }
+
+  const normalizedPhone = normalizePhoneE164(body.phone).replace(/\D/g, "");
+
+  const components: Array<Record<string, unknown>> = [];
+
+  // Header media se houver
+  if (body.header_media_id || body.header_media_url) {
+    const hType = body.header_type || "video";
+    const mediaObj: Record<string, unknown> = body.header_media_id
+      ? { id: body.header_media_id }
+      : { link: body.header_media_url };
+    components.push({
+      type: "header",
+      parameters: [{ type: hType, [hType]: mediaObj }],
+    });
+  }
+
+  // Body parameters se houver variáveis
+  if (body.variables) {
+    const varList = Array.isArray(body.variables)
+      ? body.variables
+      : Object.values(body.variables);
+
+    if (varList.length > 0) {
+      components.push({
+        type: "body",
+        parameters: varList.map((val) => ({ type: "text", text: String(val) })),
+      });
+    }
+  }
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: normalizedPhone,
+    type: "template",
+    template: {
+      name: body.template_name,
+      language: { code: body.language || "pt_BR" },
+      ...(components.length > 0 ? { components } : {}),
+    },
+  };
+
+  try {
+    const metaRes = await fetch(`https://graph.facebook.com/v25.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const metaData = (await metaRes.json()) as Record<string, unknown>;
+    if (!metaRes.ok) {
+      return c.json(
+        { error: "Erro no envio pelo WhatsApp", details: metaData },
+        metaRes.status as 400 | 401 | 403 | 404 | 422 | 500,
+      );
+    }
+
+    return c.json({ data: metaData, success: true });
+  } catch (err) {
+    console.error("[WhatsApp Campaigns] send-single error:", err);
+    return c.json({ error: "Falha na comunicação com a Meta" }, 500);
+  }
+});
+
+app.get("/templates/metrics", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = await createPool(c.env);
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         c.template_name,
+         COUNT(r.id) AS total_recipients,
+         COUNT(r.id) FILTER (WHERE r.status IN ('sent', 'delivered', 'read')) AS total_sent,
+         COUNT(r.id) FILTER (WHERE r.status IN ('delivered', 'read')) AS total_delivered,
+         COUNT(r.id) FILTER (WHERE r.status = 'read') AS total_read,
+         COUNT(r.id) FILTER (WHERE r.status = 'failed') AS total_failed
+       FROM campaign_recipients r
+       JOIN campaigns c ON c.id = r.campaign_id
+       WHERE c.organization_id = $1
+       GROUP BY c.template_name`,
+      [user.organizationId],
+    );
+
+    const metricsByTemplate: Record<string, unknown> = {};
+    for (const row of result.rows) {
+      const sent = Number(row.total_sent);
+      const delivered = Number(row.total_delivered);
+      const read = Number(row.total_read);
+      metricsByTemplate[String(row.template_name)] = {
+        total_recipients: Number(row.total_recipients),
+        total_sent: sent,
+        total_delivered: delivered,
+        total_read: read,
+        total_failed: Number(row.total_failed),
+        delivery_rate: sent > 0 ? Math.round((delivered / sent) * 100) : 0,
+        read_rate: delivered > 0 ? Math.round((read / delivered) * 100) : 0,
+      };
+    }
+
+    return c.json({ data: metricsByTemplate });
+  } catch (err) {
+    console.error("[WhatsApp Campaigns] Error fetching template metrics:", err);
+    return c.json({ data: {} });
+  }
 });
 
 export { app as whatsappCampaignsRoutes };
