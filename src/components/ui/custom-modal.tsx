@@ -21,6 +21,12 @@ interface CustomModalProps {
   className?: string;
   contentClassName?: string;
   isMobile?: boolean;
+  /**
+   * Desliga o X flutuante deste componente. Quem passa `true` desenha o proprio
+   * botao de fechar dentro do cabecalho — o X absoluto ficava POR CIMA do que o
+   * header renderiza no canto direito.
+   */
+  hideCloseButton?: boolean;
 }
 
 /**
@@ -38,6 +44,7 @@ export const CustomModal: React.FC<CustomModalProps> = ({
   className,
   contentClassName,
   isMobile = false,
+  hideCloseButton = false,
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useFocusTrap(open);
@@ -103,6 +110,7 @@ export const CustomModal: React.FC<CustomModalProps> = ({
           aria-modal="true"
         >
           {/* Standardized Close Button - Top Right */}
+          {!hideCloseButton && (
           <button
             onClick={() => onOpenChangeRef.current(false)}
             className="absolute right-4 top-4 z-[60] text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition-colors md:block hidden"
@@ -111,6 +119,7 @@ export const CustomModal: React.FC<CustomModalProps> = ({
           >
             <X className="w-5 h-5" />
           </button>
+          )}
           {children}
         </div>
       </div>

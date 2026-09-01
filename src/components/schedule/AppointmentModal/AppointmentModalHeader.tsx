@@ -1,11 +1,10 @@
 import React from "react";
-import { CalendarPlus, Edit3, Eye, SlidersHorizontal } from "lucide-react";
+import { CalendarPlus, Edit3, Eye, X } from "lucide-react";
 import { CustomModalHeader, CustomModalTitle } from "@/components/ui/custom-modal";
 
 interface AppointmentModalHeaderProps {
   currentMode: "create" | "edit" | "view";
   onClose: () => void;
-  onOpenOptions?: () => void;
 }
 
 const MODE_CONFIG = {
@@ -29,16 +28,15 @@ const MODE_CONFIG = {
 export const AppointmentModalHeader: React.FC<AppointmentModalHeaderProps> = ({
   currentMode,
   onClose,
-  onOpenOptions,
 }) => {
   const config = MODE_CONFIG[currentMode];
   const Icon = config.icon;
 
   return (
-    <CustomModalHeader
-      onClose={onClose}
-      className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 sm:px-6"
-    >
+    // Sem `onClose`: o X do CustomModal e flutuante e caia por cima do que este
+    // cabecalho desenha no canto. Aqui ele e um item da propria linha, como no
+    // design, e o modal desliga o dele via `hideCloseButton`.
+    <CustomModalHeader className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
       <div className="flex w-full items-center gap-3">
         <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[11px] bg-blue-50 text-blue-600">
           <Icon className="h-[19px] w-[19px]" />
@@ -51,18 +49,14 @@ export const AppointmentModalHeader: React.FC<AppointmentModalHeaderProps> = ({
             {config.subtitle}
           </span>
         </div>
-        {onOpenOptions && (
-          <button
-            type="button"
-            onClick={onOpenOptions}
-            aria-label="Mais opções da sessão"
-            title="Equipamentos, lembretes e sala"
-            className="ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-slate-200 px-2.5 text-[11px] font-extrabold tracking-wide text-slate-500 transition-colors hover:border-blue-300 hover:text-blue-600 md:mr-12"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            MAIS OPÇÕES
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-slate-200 bg-white text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-600"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
     </CustomModalHeader>
   );

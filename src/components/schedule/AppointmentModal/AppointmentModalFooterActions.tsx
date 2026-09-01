@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Trash2, Play, Edit, MessageCircle, PhoneOff } from "lucide-react";
+import { Check, Trash2, Play, Edit, MessageCircle, PhoneOff, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomModalFooter } from "@/components/ui/custom-modal";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,8 @@ interface AppointmentModalFooterActionsProps {
    * quando não é uma criação.
    */
   whatsappConfirmation?: "sera-enviada" | "sem-telefone" | "desligada" | null;
+  /** Equipamentos, lembretes e sala — fora do fluxo principal do modal. */
+  onOpenOptions?: () => void;
 }
 
 export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActionsProps> = ({
@@ -40,6 +42,7 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
   hasAppointment,
   isSeries,
   whatsappConfirmation,
+  onOpenOptions,
 }) => {
   const isLoading = isCreating || isUpdating;
 
@@ -48,8 +51,8 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
       isMobile={isMobile}
       className="items-stretch flex-col-reverse gap-2 bg-white border-t border-slate-100 px-5 sm:px-6 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
-      {/* Lado esquerdo: ação destrutiva ou aviso de confirmação */}
-      <div className="flex w-full justify-center sm:w-auto sm:justify-start">
+      {/* Lado esquerdo: ação destrutiva ou aviso, e o acesso a "Mais opções" */}
+      <div className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:w-auto sm:justify-start">
         {currentMode === "edit" && hasAppointment ? (
           <Button
             type="button"
@@ -76,6 +79,18 @@ export const AppointmentModalFooterActions: React.FC<AppointmentModalFooterActio
             Confirmação por WhatsApp desligada nas configurações
           </span>
         ) : null}
+
+        {onOpenOptions && currentMode !== "view" && (
+          <button
+            type="button"
+            onClick={onOpenOptions}
+            title="Equipamentos, lembretes e sala"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-slate-200 px-2.5 text-[11px] font-extrabold tracking-wide text-slate-500 transition-colors hover:border-blue-300 hover:text-blue-600"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            MAIS OPÇÕES
+          </button>
+        )}
       </div>
 
       {/* Lado direito: ações primárias */}
