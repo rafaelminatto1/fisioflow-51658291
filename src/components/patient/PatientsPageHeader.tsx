@@ -234,7 +234,9 @@ export function PatientsPageHeader({
             'mt-0 rounded-2xl border-border bg-card p-4 shadow-none md:p-6 dark:bg-slate-900/60'
         )}
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+        {/* Cinco selects cabem numa linha a partir de lg; parando em 3 e 4
+            colunas eles ocupavam tres fileiras nas larguras que a clinica usa. */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
           <div className="relative md:col-span-2 lg:col-span-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -300,13 +302,20 @@ export function PatientsPageHeader({
           />
         </div>
 
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
+        {/* `min-w-0 flex-1` no filho: sem isso ele ficava com a largura do
+            primeiro botao (202px), os dois nao cabiam lado a lado e o
+            `flex-wrap` os empilhava -- 104px de altura para uma fileira que
+            precisa de 48px. */}
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <HeaderSelect
               value={sortBy}
               onValueChange={onSortByChange}
               placeholder="Ordenar"
-              className="w-full xl:w-[250px]"
+              /* Largura fixa ja no sm: com `w-full` ate xl o select esticava
+                 por toda a fileira e empurrava o botao de filtros para a linha
+                 de baixo, dobrando a altura da barra. */
+              className="w-full sm:w-56"
               items={[
                 { value: 'created_at_desc', label: 'Mais recentes' },
                 { value: 'created_at_asc', label: 'Mais antigos' },
@@ -329,17 +338,17 @@ export function PatientsPageHeader({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-              {stats.noShowRisk} com risco de falta
-            </Badge>
-            <Badge className="rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-              {stats.hasUnpaid} com pendência financeira
-            </Badge>
-            <Badge className="rounded-full border border-slate-200/80 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200">
-              Pág. {stats.currentPage} de {stats.totalPages || 1}
-            </Badge>
-          </div>
+          {/*
+            Aqui existiam tres badges, todas repetindo algo a poucos pixels de
+            distancia na mesma tela:
+              "N com risco de falta"       -> KPI "Em risco" (mesmo summary.noShowRisk)
+              "N com pendencia financeira" -> KPI "Pendencia fin." (mesmo summary.hasUnpaid)
+              "Pag. X de Y"                -> rodape da tabela, que ainda tem os
+                                              controles de navegacao
+            Alem do espaco, cada copia e um segundo lugar para manter em sincronia:
+            dois numeros para a mesma pergunta acabam divergindo e queimam a
+            confianca no painel inteiro, inclusive nos numeros certos.
+          */}
         </div>
 
         {activeFilterChips.length > 0 && (
@@ -361,9 +370,9 @@ export function PatientsPageHeader({
         {hasActiveFilters && (
           <div className="flex flex-col gap-3 border-t border-slate-200/60 pt-4 dark:border-slate-800">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-brand-blue">
-                {totalFilteredLabel ?? 'Base filtrada'}
-              </p>
+              {/* O total da base filtrada sai do rodape da tabela ("Mostrando
+                  1-20 de N"); aqui sobra so a acao de limpar. */}
+              <span aria-hidden />
               <Button
                 variant="ghost"
                 onClick={onClearAllFilters}

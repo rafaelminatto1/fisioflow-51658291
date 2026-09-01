@@ -1,6 +1,6 @@
 import { List } from "lucide-react";
-import { IndicatorTile } from "@/components/analytics/IndicatorTile";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   usePatientPendingFilters,
   type PatientPendingFilterKey,
@@ -21,6 +21,13 @@ import {
  * (`apps/api/src/lib/clinical/patientPendingFilters.ts`). Nada aqui recalcula
  * número: um tile que diz "334" abrindo uma lista de 351 queima a confiança no
  * painel inteiro, inclusive nos números que estavam certos.
+ *
+ * FORMATO: linha compacta, e não seis cartões. Em cartões o painel ocupava
+ * 905px -- mais de uma tela e meia -- e empurrava a tabela de pacientes, que é
+ * o conteúdo principal da página, para 1559px de rolagem. Cada pendência é uma
+ * linha clicável: rótulo, contagem e o critério no `title`. O critério é texto
+ * longo de apoio (o de "platô confirmado" tem 180 caracteres); lido uma vez
+ * para entender a régua, não a cada abertura da página.
  *
  * O que deliberadamente NÃO vira filtro: "pacientes sem avaliação" como número
  * único. Ele misturava quem está em reabilitação sem avaliação (pendência real)
@@ -59,6 +66,8 @@ export function ClinicPendingPanel({ value, onChange, className }: ClinicPending
       }))
     : filtros.map((f) => ({ ...f, criterio: f.criterio }));
 
+  const criterioAtivo = filtros.find((f) => f.key === value)?.criterio;
+
   return (
     <div className={className} data-testid="clinic-pending-panel">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -77,33 +86,60 @@ export function ClinicPendingPanel({ value, onChange, className }: ClinicPending
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map((tile) => {
           const ativo = tile.key === value;
           const vazio = tile.count === 0;
 
           return (
-            <IndicatorTile
+            <button
               key={tile.key}
-              label={tile.label}
-              value={tile.count}
-              criterio={tile.criterio}
-              isLoading={isLoading}
-              active={ativo}
+              type="button"
               // Zero fica visível e desabilitado: filtrar por uma pendência
               // inexistente só devolveria uma lista vazia sem explicar por quê.
-              disabled={vazio}
-              verListaLabel={ativo ? "Filtro aplicado" : vazio ? "Sem pendência" : "Filtrar lista"}
-              onVerLista={() => onChange(ativo ? null : (tile.key as PatientPendingFilterKey))}
-            />
+              disabled={vazio || isLoading}
+              aria-pressed={ativo}
+              title={tile.criterio}
+              onClick={() => onChange(ativo ? null : (tile.key as PatientPendingFilterKey))}
+              className={cn(
+                "flex items-center justify-between gap-3 px-3 py-2 text-left transition-colors",
+                "disabled:cursor-default disabled:opacity-55",
+                ativo
+                  ? "bg-primary/10 shadow-[inset_2px_0_0_hsl(var(--primary))]"
+                  : !vazio && !isLoading && "hover:bg-muted/60"
+              )}
+            >
+              <span className="min-w-0 truncate text-[12px] font-semibold text-foreground">
+                {tile.label}
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="text-[15px] font-bold tabular-nums text-foreground">
+                  {tile.count === null ? "—" : tile.count.toLocaleString("pt-BR")}
+                </span>
+                {ativo && (
+                  <span className="text-[9px] font-bold uppercase tracking-wide text-primary">
+                    filtrando
+                  </span>
+                )}
+              </span>
+            </button>
           );
         })}
       </div>
 
+      {/*
+        O critério do filtro ATIVO fica visível aqui, não só no `title`.
+        Exibi-lo é contrato do endpoint (ver usePatientPendingFilters), e o
+        `title` sozinho não serve: não abre em toque e não é lido por quem
+        navega por teclado. Mostrar um por vez -- o que a pessoa acabou de
+        escolher -- preserva o contrato sem os seis blocos de texto que faziam
+        o painel ocupar mais de uma tela.
+      */}
       {value !== null && (
-        <p className="mt-3 flex items-start gap-2 rounded-md border border-border p-2 text-sm text-muted-foreground">
-          <List className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p className="mt-2 flex items-start gap-2 rounded-md border border-border p-2 text-xs text-muted-foreground">
+          <List className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
+            {criterioAtivo ? <span className="text-foreground">{criterioAtivo} </span> : null}
             A lista abaixo mostra apenas os pacientes desta pendência, e o total exibido é o mesmo
             número do tile.
           </span>
