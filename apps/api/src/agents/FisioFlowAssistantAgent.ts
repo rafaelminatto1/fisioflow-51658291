@@ -234,6 +234,9 @@ export class FisioFlowAssistantAgent extends Agent<Env, AssistantState> {
     actionType,
     actionParams,
     executor,
+    // Estava no tipo mas nao era desestruturado — o corpo referenciava um
+    // identificador inexistente, e toda acao com aprovacao estouraria.
+    approvalId,
   }: {
     actionType: string;
     actionParams: Record<string, unknown>;

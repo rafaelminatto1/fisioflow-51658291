@@ -34,7 +34,9 @@ export type AITask =
   | "hep-generation"
   | "soap-review"
   | "patient-simulator"
-  | "clinic-agent";
+  | "clinic-agent"
+  // Chat do assistente (FisioFlowAssistantAgent + rota /assistant-chat).
+  | "assistant-chat";
 
 export interface CallAIOptions {
   task: AITask;

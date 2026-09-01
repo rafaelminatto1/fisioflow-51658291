@@ -1,4 +1,4 @@
-import type { Env } from "../types/env";
+import type { Env } from "../../types/env";
 
 /**
  * ToolPolicy - Define quais ferramentas podem ser usadas por qual papel/contexto

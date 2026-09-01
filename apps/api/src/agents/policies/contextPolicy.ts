@@ -1,4 +1,4 @@
-import type { Env } from "../types/env";
+import type { Env } from "../../types/env";
 
 /**
  * ContextPolicy - Define quais contextos podem ser usados por qual papel/contexto
