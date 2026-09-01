@@ -3,6 +3,10 @@ import { createPool } from "../lib/db";
 import { requireAuth, type AuthUser } from "../lib/auth";
 import type { Env } from "../types/env";
 import { writeEvent } from "../lib/analytics";
+import { broadcastToOrg } from "../lib/realtime";
+import { resolveOrCreateContact } from "../lib/whatsapp-identity";
+import { findOrCreateConversation, addMessage } from "../lib/whatsapp-conversations";
+import { mapMessageRow } from "./whatsapp-inbox";
 import { DEFAULT_TEMPLATES } from "./whatsapp";
 
 interface CampaignStatus {
@@ -825,6 +829,8 @@ app.get("/templates/:id", requireAuth, async (c) => {
 });
 
 app.post("/send-single", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = await createPool(c.env);
   const body = (await c.req.json()) as {
     phone: string;
     template_name: string;
@@ -833,6 +839,9 @@ app.post("/send-single", requireAuth, async (c) => {
     header_media_id?: string;
     header_media_url?: string;
     header_type?: "video" | "image" | "document";
+    name?: string;
+    template_text?: string;
+    buttons?: Array<{ type?: string; title?: string; text?: string }>;
   };
 
   if (!body.phone || !body.template_name) {
@@ -863,17 +872,17 @@ app.post("/send-single", requireAuth, async (c) => {
   }
 
   // Body parameters se houver variáveis
-  if (body.variables) {
-    const varList = Array.isArray(body.variables)
+  const varList = body.variables
+    ? Array.isArray(body.variables)
       ? body.variables
-      : Object.values(body.variables);
+      : Object.values(body.variables)
+    : [];
 
-    if (varList.length > 0) {
-      components.push({
-        type: "body",
-        parameters: varList.map((val) => ({ type: "text", text: String(val) })),
-      });
-    }
+  if (varList.length > 0) {
+    components.push({
+      type: "body",
+      parameters: varList.map((val) => ({ type: "text", text: String(val) })),
+    });
   }
 
   const payload = {
@@ -904,6 +913,87 @@ app.post("/send-single", requireAuth, async (c) => {
         { error: "Erro no envio pelo WhatsApp", details: metaData },
         metaRes.status as 400 | 401 | 403 | 404 | 422 | 500,
       );
+    }
+
+    const metaMessageId = ((metaData.messages as Array<Record<string, unknown>>)?.[0]?.id as string) || undefined;
+
+    // Persiste mensagem na conversa no CRM para exibir no histórico
+    try {
+      const contact = await resolveOrCreateContact(
+        pool,
+        user.organizationId,
+        normalizedPhone,
+        null,
+        null,
+        null,
+        body.name || null,
+        null,
+      );
+
+      if (body.name && (!contact.display_name || contact.display_name === normalizedPhone)) {
+        await pool.query(
+          `UPDATE whatsapp_contacts SET display_name = $1, updated_at = NOW() WHERE id = $2`,
+          [body.name, contact.id],
+        );
+      }
+
+      const conv = await findOrCreateConversation(pool, user.organizationId, contact.id, "whatsapp");
+
+      // Monta texto com variáveis interpoladas
+      let rawContentText = body.template_text || "";
+      if (!rawContentText && body.template_name === "juventus_reativacao_recovery") {
+        rawContentText = `Olá, {{1}}! 🏃💨 Tudo bem?\nVimos que você participou do evento Corrida Juventus! 🏅\nComo estão as suas pernas e recuperação?\nPreparamos uma sessão exclusiva de Recovery e Avaliação Biomecânica para você voltar aos treinos com o máximo de performance e sem dores.\nClique no botão abaixo para garantir sua vaga com condição especial!`;
+      }
+
+      let interpolatedText = rawContentText;
+      varList.forEach((val, idx) => {
+        interpolatedText = interpolatedText.replace(new RegExp(`\\{\\{${idx + 1}\\}\\}`, "g"), String(val));
+      });
+
+      const buttons = body.buttons || (body.template_name === "juventus_reativacao_recovery"
+        ? [{ type: "quick_reply", title: "Quero agendar!" }]
+        : []);
+
+      const savedMsg = await addMessage(
+        pool,
+        conv.id,
+        user.organizationId,
+        contact.id,
+        "outbound",
+        "system",
+        user.uid || "system",
+        "template",
+        interpolatedText || `[Modelo: ${body.template_name}]`,
+        metaMessageId,
+        {
+          templateName: body.template_name,
+          mediaUrl: body.header_media_url || (body.header_media_id ? "https://media.moocafisio.com.br/recovery.mp4" : undefined),
+          mediaType: body.header_type || (body.header_media_id ? "video" : undefined),
+          status: "sent",
+          metadata: {
+            template_name: body.template_name,
+            language: body.language || "pt_BR",
+            variables: body.variables,
+            buttons,
+            header_type: body.header_type || (body.header_media_id ? "video" : undefined),
+            header_media_id: body.header_media_id,
+            header_media_url: body.header_media_url,
+          },
+        },
+      );
+
+      await broadcastToOrg(c.env, user.organizationId, {
+        type: "whatsapp_message",
+        conversationId: conv.id,
+        message: mapMessageRow(savedMsg),
+      });
+
+      await broadcastToOrg(c.env, user.organizationId, {
+        type: "whatsapp_conversation_updated",
+        conversationId: conv.id,
+      });
+    } catch (dbErr) {
+      console.warn("[WhatsApp Campaigns] Failed to log template message to wa_messages:", dbErr);
     }
 
     return c.json({ data: metaData, success: true });

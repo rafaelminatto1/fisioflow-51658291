@@ -198,18 +198,131 @@ function formatLabel(value: unknown, fallback: string) {
   return normalized || fallback;
 }
 
+function formatCampaignReadable(raw: string): string {
+  if (!raw) return "";
+  const cleaned = raw.trim();
+  if (cleaned.toLowerCase() === "eventos_realizados_reativacao") return "Reativação de Eventos";
+  if (cleaned.toLowerCase() === "juventus_reativacao_recovery") return "Evento Juventus (Recovery)";
+  if (cleaned.toLowerCase() === "boas_vindas_paciente") return "Boas-vindas";
+  if (cleaned.toLowerCase() === "avaliacao_google") return "Avaliação Google";
+  if (cleaned.toLowerCase() === "lembrete_consulta") return "Lembrete de Consulta";
+  if (cleaned.toLowerCase() === "reativacao_inativos") return "Reativação de Inativos";
+
+  if (cleaned.includes("_") || cleaned.includes("-")) {
+    return cleaned
+      .split(/[_-]+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(" ");
+  }
+
+  return cleaned;
+}
+
+export function resolveSourceAndCampaign(
+  metadata: Record<string, unknown> | undefined,
+  channel: "whatsapp" | "instagram" | "webchat" = "whatsapp",
+) {
+  const attribution = (metadata?.attribution as any) || undefined;
+  const utm = attribution?.utm || {};
+
+  let source =
+    utm.source ||
+    readStringMetadata(metadata, [
+      "source",
+      "leadSource",
+      "origin",
+      "origem",
+      "sourceLabel",
+      "channel_source",
+    ]) ||
+    "";
+
+  let campaign =
+    utm.campaign ||
+    readStringMetadata(metadata, [
+      "campaign",
+      "campaignName",
+      "utm_campaign",
+      "campanha",
+      "event_name",
+      "eventName",
+      "evento",
+    ]) ||
+    "";
+
+  const templateName = readStringMetadata(metadata, [
+    "template_name",
+    "templateName",
+    "template_key",
+    "templateKey",
+    "template",
+  ]);
+
+  const leadType = readStringMetadata(metadata, ["lead_type", "leadType", "category", "categoria"]);
+
+  const isEventRelated = Boolean(
+    (templateName && /evento|juventus|corrida|torneio|recovery|reativacao|maratona|workshop/i.test(templateName)) ||
+    (campaign && /evento|juventus|corrida|torneio|maratona|workshop/i.test(campaign)) ||
+    (leadType && /evento/i.test(leadType)) ||
+    (source && /evento/i.test(source))
+  );
+
+  const isTemplateRelated = Boolean(
+    templateName ||
+    (source && /template/i.test(source)) ||
+    (leadType && /template/i.test(leadType))
+  );
+
+  if (!source) {
+    if (isEventRelated) {
+      source = "Template de Evento";
+    } else if (isTemplateRelated) {
+      source = "Template WhatsApp";
+    } else if (channel === "webchat") {
+      source = "Site Oficial";
+    } else if (channel === "instagram") {
+      source = "Instagram Direct";
+    }
+  } else {
+    const s = source.toLowerCase().trim();
+    if (s === "template_evento" || s === "template-evento" || s === "evento" || (s === "template" && isEventRelated)) {
+      source = "Template de Evento";
+    } else if (s === "template" || s === "template_whatsapp" || s === "template-whatsapp") {
+      source = "Template WhatsApp";
+    } else if (s === "instagram" || s === "ig") {
+      source = "Instagram Direct";
+    } else if (s === "instagram_ads" || s === "ig_ads") {
+      source = "Instagram Ads";
+    } else if (s === "webchat" || s === "site") {
+      source = "Site Oficial";
+    } else if (s === "indicacao" || s === "referral") {
+      source = "Indicação";
+    } else if (s === "google" || s === "google_ads") {
+      source = "Google Ads";
+    }
+  }
+
+  if (!campaign && templateName) {
+    campaign = formatCampaignReadable(templateName);
+  } else if (campaign) {
+    campaign = formatCampaignReadable(campaign);
+  }
+
+  return {
+    source: formatLabel(source, "Não informado"),
+    campaign: formatLabel(campaign, "Não informado"),
+  };
+}
+
 export function toCrmConversationViewModel(conversation: Conversation): CrmConversationViewModel {
   const stage = resolveStage(conversation);
   const metadata = conversation.metadata ?? undefined;
-  const attribution = (metadata?.attribution as any) || undefined;
-  const utm = attribution?.utm || {};
-  const source =
-    utm.source ||
-    readStringMetadata(metadata, ["source", "leadSource", "origin"]) ||
-    (conversation.channel === "webchat" ? "Site Oficial" : "");
-  const campaign =
-    utm.campaign ||
-    readStringMetadata(metadata, ["campaign", "campaignName", "utm_campaign"]);
+  const channelValue = conversation.channel ?? "whatsapp";
+  const { source: sourceLabel, campaign: campaignLabel } = resolveSourceAndCampaign(
+    metadata,
+    channelValue,
+  );
   const insurance = readStringMetadata(metadata, ["insurance", "convenio", "healthPlan"]);
   const interest = readStringMetadata(metadata, ["interest", "complaint", "serviceInterest"]);
   const nextAction = readStringMetadata(metadata, ["nextAction", "next_action"]);
@@ -239,7 +352,6 @@ export function toCrmConversationViewModel(conversation: Conversation): CrmConve
           : "Acompanhar a evolução e a próxima sessão.");
 
   // Telefone no WhatsApp usa o próprio número. No Webchat, se capturado (phone_e164 ou lead_phone), exibe formatado.
-  const channelValue = conversation.channel ?? "whatsapp";
   const rawWebchatPhone = readStringMetadata(metadata, ["lead_phone", "phone"]) || phone;
   const phoneDigits =
     channelValue === "whatsapp"
@@ -295,8 +407,8 @@ export function toCrmConversationViewModel(conversation: Conversation): CrmConve
       color: tag.color ?? "#6b7280",
     })),
     stage: STAGE_META[stage],
-    sourceLabel: formatLabel(source, "Não informado"),
-    campaignLabel: formatLabel(campaign, "Não informado"),
+    sourceLabel,
+    campaignLabel,
     insuranceLabel: formatLabel(insurance, "Não informado"),
     interestLabel: formatLabel(interest, "Não informado"),
     firstContactLabel: formatDateTime(conversation.createdAt),

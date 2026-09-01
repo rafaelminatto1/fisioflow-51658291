@@ -18,10 +18,12 @@ import { ClinicalNarrativeReport } from "@/components/patient/ClinicalNarrativeR
 import { RelatorioPremiumPDF } from "./relatorios/RelatorioPremiumPDF";
 import { pdf } from "@react-pdf/renderer";
 import { saveAs } from "file-saver";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 const PatientEvolutionReport = () => {
   const { patientId } = useParams<{ patientId: string }>();
   const navigate = useNavigate();
+  const { profile, getFormattedName } = useUserProfile();
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
 
   const { data: patients } = usePatients();
@@ -113,9 +115,9 @@ const PatientEvolutionReport = () => {
               data_nascimento: (patient as any).birth_date,
             },
             profissional: {
-              nome: "Rafael Minatto",
-              registro: "CREFITO 12345-F",
-              especialidade: "Fisioterapia Ortopédica",
+              nome: getFormattedName(),
+              registro: profile?.crefito || "CREFITO Não Informado",
+              especialidade: profile?.specialties?.[0] || "Fisioterapia Clínica",
             },
             data_emissao: new Date().toISOString(),
             narrativa_medica: `Paciente ${patientName} apresenta evolução progressiva após intervenção fisioterapêutica. O quadro clínico inicial apresentava limitações funcionais e álgicas que foram mitigadas através de protocolo de cinesioterapia e mobilização articular precoce, fundamentado em evidências científicas.`,

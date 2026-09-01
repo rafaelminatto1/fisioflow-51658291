@@ -177,7 +177,7 @@ export default function TotemCheckinPage() {
     setRecognizedPatient(patient);
     setMode("success");
     speakGreeting(
-      `Olá, ${patient.name.split(" ")[0]}! Presença confirmada. O doutor Rafael já foi notificado.`,
+      `Olá, ${patient.name.split(" ")[0]}! Presença confirmada. Seu fisioterapeuta já foi notificado.`,
     );
 
     // Emite evento para o dashboard da clínica atualizar instantaneamente
@@ -449,7 +449,7 @@ export default function TotemCheckinPage() {
                     Status do Atendimento
                   </p>
                   <p className="text-sm font-bold text-white">
-                    O Dr. Rafael já foi avisado da sua chegada.
+                    Seu fisioterapeuta já foi avisado da sua chegada.
                   </p>
                   <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-slate-500" />

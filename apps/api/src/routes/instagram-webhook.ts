@@ -138,6 +138,84 @@ async function processInstagram(body: Record<string, unknown>, env: Env): Promis
 
         const events = (entry.messaging as any[]) ?? [];
         for (const ev of events) {
+          // ─── Recibos de Entrega do Instagram (✓✓ cinza) ───
+          if (ev.delivery) {
+            const mids: string[] = Array.isArray(ev.delivery.mids) ? ev.delivery.mids.map(String) : [];
+            if (mids.length > 0) {
+              for (const mid of mids) {
+                await pool.query(
+                  `UPDATE wa_messages SET status = 'delivered' WHERE organization_id = $1 AND meta_message_id = $2 AND status = 'sent'`,
+                  [orgId, mid],
+                );
+                await broadcastToOrg(env, orgId, {
+                  type: "whatsapp_status",
+                  metaMessageId: mid,
+                  status: "delivered",
+                  channel: "instagram",
+                });
+              }
+            }
+            continue;
+          }
+
+          // ─── Recibos de Leitura do Instagram (✓✓ azul) ───
+          if (ev.read) {
+            const readMid = ev.read.mid ? String(ev.read.mid) : null;
+            const watermark = typeof ev.read.watermark === "number" ? ev.read.watermark : null;
+            const senderIgsid = String(ev.sender?.id ?? "");
+
+            if (readMid) {
+              await pool.query(
+                `UPDATE wa_messages SET status = 'read' WHERE organization_id = $1 AND meta_message_id = $2`,
+                [orgId, readMid],
+              );
+              await broadcastToOrg(env, orgId, {
+                type: "whatsapp_status",
+                metaMessageId: readMid,
+                status: "read",
+                channel: "instagram",
+              });
+            } else if (watermark && senderIgsid) {
+              const contactRes = await pool.query(
+                `SELECT id FROM whatsapp_contacts WHERE organization_id = $1 AND wa_id = $2 LIMIT 1`,
+                [orgId, senderIgsid],
+              );
+              const contactId = contactRes.rows[0]?.id;
+              if (contactId) {
+                const convRes = await pool.query(
+                  `SELECT id FROM wa_conversations WHERE organization_id = $1 AND contact_id = $2 AND channel = 'instagram' LIMIT 1`,
+                  [orgId, contactId],
+                );
+                const conversationId = convRes.rows[0]?.id;
+                if (conversationId) {
+                  const watermarkDate = new Date(watermark);
+                  const updatedMsgs = await pool.query(
+                    `UPDATE wa_messages
+                     SET status = 'read'
+                     WHERE conversation_id = $1
+                       AND organization_id = $2
+                       AND direction = 'outbound'
+                       AND status IN ('sent', 'delivered')
+                       AND created_at <= $3
+                     RETURNING meta_message_id, id`,
+                    [conversationId, orgId, watermarkDate],
+                  );
+                  for (const row of updatedMsgs.rows) {
+                    if (row.meta_message_id) {
+                      await broadcastToOrg(env, orgId, {
+                        type: "whatsapp_status",
+                        metaMessageId: row.meta_message_id,
+                        status: "read",
+                        channel: "instagram",
+                      });
+                    }
+                  }
+                }
+              }
+            }
+            continue;
+          }
+
           const message = ev.message;
           if (!message) continue;
 

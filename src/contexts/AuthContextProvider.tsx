@@ -264,10 +264,16 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
 
         if (email && password) {
+          const emailPrefix = email.split("@")[0].replace(/[._-]/g, " ");
+          const formattedDefaultName = emailPrefix
+            .split(" ")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+            .join(" ");
+
           userObj = {
             uid: "usr_e2e_test_01",
             email: email,
-            displayName: "Dr. Rafael Minatto",
+            displayName: formattedDefaultName,
             photoURL: null,
             emailVerified: true,
             getIdToken: async () => "mock-e2e-token",

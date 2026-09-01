@@ -72,6 +72,7 @@ export interface Message {
   senderName?: string;
   timestamp: string;
   status?: "sent" | "delivered" | "read" | "failed" | "deleted";
+  metaMessageId?: string;
   mediaUrl?: string;
   mediaType?: string;
   editedAt?: string;

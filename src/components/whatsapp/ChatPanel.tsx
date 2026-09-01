@@ -89,9 +89,17 @@ export function ChatPanel({
     file: File;
     preview: string;
   } | null>(null);
-  const [uploading, setUploading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+      const h = Math.min(textareaRef.current.scrollHeight, 130);
+      textareaRef.current.style.height = `${Math.max(h, 44)}px`;
+    }
+  }, [input]);
 
   const is24hWindowOpen = useMemo(() => {
     if (!messages || messages.length === 0) return false;
@@ -588,11 +596,12 @@ export function ChatPanel({
             ) : (
               <div className="bg-muted/60 dark:bg-muted/40 rounded-3xl border border-transparent focus-within:border-primary/30 focus-within:bg-background transition-colors flex items-end min-h-[44px]">
                 <Textarea
+                  ref={textareaRef}
                   placeholder="Digite uma mensagem... (/ para respostas rápidas)"
                   value={input}
                   onChange={handleInputChange}
                   onKeyDown={handleKeyDown}
-                  className="min-h-[44px] max-h-[120px] bg-transparent border-none resize-none py-3 px-4 shadow-none focus-visible:ring-0 text-[15px]"
+                  className="min-h-[44px] max-h-[130px] bg-transparent border-none resize-none py-3 px-4 shadow-none focus-visible:ring-0 text-[15px]"
                   rows={1}
                 />
               </div>

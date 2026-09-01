@@ -222,4 +222,7 @@ export interface SingleSendPayload {
   header_media_id?: string;
   header_media_url?: string;
   header_type?: "video" | "image" | "document";
+  name?: string;
+  template_text?: string;
+  buttons?: Array<{ type?: string; title?: string; text?: string }>;
 }

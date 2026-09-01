@@ -140,6 +140,44 @@ export async function handleWhatsAppInboundQueue(
           return;
         }
 
+        // 5.1 Auto-infer template/campaign attribution if not set on conversation
+        if (!conversation.metadata?.source && !conversation.metadata?.origin) {
+          try {
+            const rawPhone = (msg.from || msg.waId || "").replace(/\D/g, "");
+            const campaignEnvio = await pool.query(
+              `SELECT c.nome, c.template_key, c.tipo
+               FROM crm_campanha_envios e
+               JOIN crm_campanhas c ON c.id = e.campanha_id
+               WHERE (e.contact_id = $1 OR regexp_replace(COALESCE(e.phone, ''), '[^0-9]', '', 'g') = $2)
+               ORDER BY e.created_at DESC LIMIT 1`,
+              [contact.id, rawPhone],
+            );
+            if (campaignEnvio.rows.length > 0) {
+              const camp = campaignEnvio.rows[0];
+              const isEvento = Boolean(
+                (camp.nome && /evento|juventus|corrida|torneio|maratona|recovery|reativacao/i.test(camp.nome)) ||
+                (camp.template_key && /evento|juventus/i.test(camp.template_key))
+              );
+              const source = isEvento ? "Template de Evento" : "Template WhatsApp";
+              const campaign = camp.nome || camp.template_key;
+              await pool.query(
+                `UPDATE wa_conversations
+                 SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('source', $2::text, 'campaign', $3::text),
+                     updated_at = now()
+                 WHERE id = $1`,
+                [conversation.id, source, campaign],
+              );
+              conversation.metadata = {
+                ...(conversation.metadata || {}),
+                source,
+                campaign,
+              };
+            }
+          } catch (autoAttributionErr) {
+            console.warn("[WA Queue] Auto-attribution check non-fatal error:", autoAttributionErr);
+          }
+        }
+
         // 6. Resolve + mirror inbound media to R2 (URLs da Meta expiram → 403).
         let mediaUrl: string | undefined;
         let mediaType: string | undefined;

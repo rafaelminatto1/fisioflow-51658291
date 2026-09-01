@@ -44,7 +44,9 @@ import {
   Calendar,
   ArrowLeft,
   Info,
+  Tag,
   X,
+  ExternalLink,
 } from "lucide-react";
 import { Instagram } from "@/components/icons/InstagramIcon";
 import { toast } from "sonner";
@@ -67,6 +69,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { TaskQuickCreateModal } from "@/components/tarefas/v2/TaskQuickCreateModal";
 import { QuickBookingCard } from "@/components/whatsapp/QuickBookingCard";
 import {
@@ -171,6 +178,41 @@ const PROGRESS_STAGE_KEYS = [
   "treatment",
   "alta",
 ] as const;
+
+const EMOJI_CATEGORIES = [
+  {
+    name: "Frequentes",
+    emojis: ["👍", "👋", "🙏", "❤️", "😊", "😂", "✨", "✅", "🩺", "🏃‍♂️", "💪", "🔥"],
+  },
+  {
+    name: "Carinhas",
+    emojis: [
+      "😀", "😃", "😄", "😁", "😅", "😂", "🤣", "😊", "😇", "🙂", "😉", "😌",
+      "😍", "🥰", "😘", "😋", "😛", "😜", "🤔", "🤫", "😴", "😷", "🤒", "😎",
+    ],
+  },
+  {
+    name: "Gestos",
+    emojis: [
+      "👍", "👎", "👌", "✌️", "🤞", "🤝", "👏", "🙌", "👐", "🤲", "🙏", "✍️",
+      "💪", "🤙", "👈", "👉", "👆", "👇",
+    ],
+  },
+  {
+    name: "Clínica & Saúde",
+    emojis: [
+      "🩺", "🏥", "💊", "🩹", "🩻", "🏃", "🏃‍♀️", "🚶", "🧘", "🧘‍♀️", "🏋️",
+      "🏋️‍♀️", "🚴", "🤾", "🧍", "🧎", "🦴", "🧠", "🫀", "🫁", "🍏", "💧",
+    ],
+  },
+  {
+    name: "Comunicação",
+    emojis: [
+      "📅", "⏰", "⏱️", "📍", "📌", "📋", "📝", "📁", "📄", "📞", "💬", "🗨️",
+      "✉️", "🔗", "🔔", "💡", "⭐", "🎯",
+    ],
+  },
+];
 
 // Resolve rótulo + estilo de um estágio a partir da config do funil (organizations.settings.crm_whatsapp.funnel).
 // Sem override → usa as classes Tailwind padrão do STAGE_META.
@@ -288,6 +330,10 @@ function getMessageText(content: unknown): string {
   if (isRecord(content)) {
     if (typeof content.text === "string") return content.text;
     if (typeof content.body === "string") return content.body;
+    if (typeof content.rendered_text === "string") return content.rendered_text;
+    if (typeof content.template_text === "string") return content.template_text;
+    if (typeof content.caption === "string") return content.caption;
+    if (typeof content.message === "string") return content.message;
   }
   return "";
 }
@@ -301,6 +347,19 @@ function getMessageMediaUrl(message: Message): string | null {
     message.metadata.mediaUrl.trim()
   ) {
     return message.metadata.mediaUrl;
+  }
+  if (
+    isRecord(message.metadata) &&
+    typeof message.metadata.header_media_url === "string" &&
+    message.metadata.header_media_url.trim()
+  ) {
+    return message.metadata.header_media_url;
+  }
+  if (
+    isRecord(message.metadata) &&
+    message.metadata.header_media_id === "1090086773872406"
+  ) {
+    return "https://media.moocafisio.com.br/recovery.mp4";
   }
   if (isRecord(message.content)) {
     if (typeof message.content.url === "string" && message.content.url.trim())
@@ -736,6 +795,94 @@ function MessageBubble({
     );
   }
 
+  // --- Template card rendering (WhatsApp Meta template) ---
+  if (isTemplate) {
+    const meta = isRecord(message.metadata) ? message.metadata : {};
+    const headerType = (meta.header_type as string | undefined) || message.mediaType || (mediaUrl ? (isVideo ? "video" : "image") : undefined);
+    const templateMedia = mediaUrl;
+    const buttons = Array.isArray(meta.buttons) ? (meta.buttons as Array<Record<string, string>>) : [];
+
+    return (
+      <div
+        onContextMenu={onContextMenu}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onPointerLeave={onPointerLeave}
+        className={cn(
+          "relative ml-auto max-w-[85%] sm:max-w-[340px] overflow-hidden rounded-xl border border-[hsl(142_40%_78%)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
+          isReplying && "ring-2 ring-primary/35",
+          searchHit && "ring-2 ring-amber-400/60",
+          currentSearchHit && "ring-2 ring-amber-500",
+        )}
+      >
+        {/* Template badge */}
+        <div className="flex items-center gap-1.5 border-b border-[hsl(142_40%_88%)] bg-[hsl(142_50%_96%)] px-3 py-1.5">
+          <Zap className="h-3 w-3 text-[hsl(142_55%_32%)]" />
+          <span className="text-[9px] font-extrabold tracking-[0.06em] text-[hsl(142_55%_32%)] uppercase">
+            Modelo WhatsApp
+          </span>
+          {message.templateName && (
+            <span className="ml-auto rounded bg-[hsl(142_45%_88%)] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[hsl(142_50%_30%)]">
+              {message.templateName}
+            </span>
+          )}
+        </div>
+
+        {/* Header media */}
+        {templateMedia && headerType === "video" && (
+          <div className="relative bg-black">
+            <video
+              src={templateMedia}
+              controls
+              preload="metadata"
+              className="max-h-[200px] w-full object-cover"
+            />
+          </div>
+        )}
+        {templateMedia && headerType === "image" && (
+          <img
+            src={templateMedia}
+            alt="Cabeçalho do modelo"
+            className="max-h-[200px] w-full object-cover"
+            loading="lazy"
+          />
+        )}
+
+        {/* Body text */}
+        <div className="px-3 py-2.5 text-[13px] leading-[1.5] text-foreground">
+          {renderFormattedMessageText(text || `[Modelo: ${message.templateName ?? ""}]`)}
+        </div>
+
+        {/* Buttons */}
+        {buttons.length > 0 && (
+          <div className="border-t border-[hsl(142_30%_88%)]">
+            {buttons.map((btn, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-center gap-1.5 border-b border-[hsl(142_30%_92%)] px-3 py-2 text-center text-[13px] font-semibold text-[hsl(210_90%_45%)] last:border-b-0"
+              >
+                {btn.type === "quick_reply" ? (
+                  <><MessageCircle className="h-3.5 w-3.5" />{btn.title ?? btn.text}</>
+                ) : (
+                  <>{btn.url ? <ExternalLink className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}{btn.title ?? btn.text}</>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Timestamp row */}
+        <div className="flex items-center justify-end gap-1 px-3 pb-1.5 text-[9px] text-[hsl(142_40%_38%)]">
+          {timeLabel}
+          {message.status !== "failed" && (
+            <CheckCheck className="h-[13px] w-[13px] text-sky-500" />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       onContextMenu={onContextMenu}
@@ -748,22 +895,13 @@ function MessageBubble({
         // largura do chat (gerava scroll horizontal na conversa).
         "relative max-w-[85%] sm:max-w-[75%] md:max-w-[70%] whitespace-pre-wrap break-words break-all rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
         isOutbound
-          ? isTemplate
-            ? "ml-auto rounded-tr-[3px] border border-[hsl(142_50%_75%)] bg-white"
-            : "ml-auto rounded-tr-[3px] bg-[hsl(142_65%_88%)]"
+          ? "ml-auto rounded-tr-[3px] bg-[hsl(142_65%_88%)]"
           : "rounded-tl-[3px] bg-white",
         isReplying && "ring-2 ring-primary/35",
         searchHit && "ring-2 ring-amber-400/60",
         currentSearchHit && "ring-2 ring-amber-500",
       )}
     >
-      {isTemplate && (
-        <div className="mb-1 flex items-center gap-1 text-[9px] font-extrabold tracking-[0.04em] text-[hsl(142_55%_32%)]">
-          <Zap className="h-[11px] w-[11px]" />
-          RESPOSTA RÁPIDA
-          {message.templateName ? ` · ${message.templateName}` : ""}
-        </div>
-      )}
       {message.editedAt && (
         <div className="mb-1 text-[9px] font-semibold text-muted-foreground/70">
           editada
@@ -909,10 +1047,30 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const [newConversationQuery, setNewConversationQuery] = useState("");
   const [startingConversation, setStartingConversation] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const composerRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const conversationRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const lastTypingSentAt = useRef(0);
+
+  // WhatsApp Web composer features (emoji, autocomplete de respostas rápidas, anexo colado)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [pendingAttachment, setPendingAttachment] = useState<{
+    file: File;
+    previewUrl: string;
+    name: string;
+  } | null>(null);
+  const [slashQuery, setSlashQuery] = useState("");
+  const [showSlashMenu, setShowSlashMenu] = useState(false);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [editLeadOpen, setEditLeadOpen] = useState(false);
+  const [editLeadForm, setEditLeadForm] = useState({
+    source: "",
+    campaign: "",
+    insurance: "",
+    interest: "",
+    leadScore: 50,
+  });
+  const [savingLeadDetails, setSavingLeadDetails] = useState(false);
 
   const { conversations, loading, refetch, newMessageIds, clearUnreadBadge } =
     useWhatsAppInbox({
@@ -1136,8 +1294,149 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     }
   };
 
+  const slashFiltered = useMemo(() => {
+    if (!slashQuery) return quickReplies.slice(0, 6);
+    const q = slashQuery.toLowerCase();
+    return quickReplies
+      .filter(
+        (qr) =>
+          qr.title.toLowerCase().includes(q) ||
+          qr.content.toLowerCase().includes(q),
+      )
+      .slice(0, 6);
+  }, [quickReplies, slashQuery]);
+
+  const adjustComposerHeight = useCallback(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const newHeight = Math.min(el.scrollHeight, 140);
+    el.style.height = `${Math.max(newHeight, 36)}px`;
+  }, []);
+
+  useEffect(() => {
+    adjustComposerHeight();
+  }, [composer, adjustComposerHeight]);
+
+  const applySlashReply = (content: string) => {
+    const lastSlashIdx = composer.lastIndexOf("/");
+    if (lastSlashIdx >= 0) {
+      const nextVal = composer.substring(0, lastSlashIdx) + content;
+      setComposer(nextVal);
+    } else {
+      setComposer(content);
+    }
+    setShowSlashMenu(false);
+    setSlashQuery("");
+    setTimeout(() => {
+      composerRef.current?.focus();
+      adjustComposerHeight();
+    }, 10);
+  };
+
+  const handleComposerChange = (
+    event: React.ChangeEvent<HTMLTextAreaElement>,
+  ) => {
+    const val = event.target.value;
+    setComposer(val);
+    notifyTyping();
+
+    const match = val.match(/(?:^|\s)\/([a-zA-Z0-9_\u00C0-\u00FF-]*)$/);
+    if (match) {
+      setSlashQuery(match[1]);
+      setShowSlashMenu(true);
+      setSlashIndex(0);
+    } else {
+      setShowSlashMenu(false);
+      setSlashQuery("");
+    }
+  };
+
+  const handleComposerKeyDown = (
+    event: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (showSlashMenu && slashFiltered.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setSlashIndex((prev) => (prev + 1) % slashFiltered.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setSlashIndex((prev) => (prev - 1 + slashFiltered.length) % slashFiltered.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        applySlashReply(slashFiltered[slashIndex].content);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setShowSlashMenu(false);
+        return;
+      }
+    }
+
+    if (event.key === "Enter") {
+      if (event.shiftKey) {
+        // Shift + Enter: insere quebra de linha normalmente
+        return;
+      }
+      // Enter sem Shift: envia a mensagem
+      event.preventDefault();
+      void handleSend();
+    }
+  };
+
+  const handleComposerPaste = (
+    event: React.ClipboardEvent<HTMLTextAreaElement>,
+  ) => {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          event.preventDefault();
+          const previewUrl = URL.createObjectURL(file);
+          setPendingAttachment({
+            file,
+            previewUrl,
+            name: file.name || "imagem_colada.png",
+          });
+          toast.info(
+            "Imagem colada! Adicione uma legenda se desejar e pressione Enter para enviar.",
+          );
+          return;
+        }
+      }
+    }
+  };
+
+  const handleInsertEmoji = (emoji: string) => {
+    const el = composerRef.current;
+    if (!el) {
+      setComposer((prev) => prev + emoji);
+      return;
+    }
+    const start = el.selectionStart ?? composer.length;
+    const end = el.selectionEnd ?? composer.length;
+    const nextVal =
+      composer.substring(0, start) + emoji + composer.substring(end);
+    setComposer(nextVal);
+    setShowEmojiPicker(false);
+    setTimeout(() => {
+      el.focus();
+      el.selectionStart = el.selectionEnd = start + emoji.length;
+      adjustComposerHeight();
+    }, 10);
+  };
+
   const handleSend = async () => {
-    if (!selectedId || !composer.trim() || sending) return;
+    if (!selectedId || (!composer.trim() && !pendingAttachment) || sending) return;
 
     // WhatsApp: texto livre fora da janela de 24h é aceito pela Meta mas não é
     // entregue (erro 131047). Oferece enviar o template de reengajamento aprovado.
@@ -1157,6 +1456,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
           templateLanguage: REENGAGEMENT_TEMPLATE_LANGUAGE,
         });
         setComposer("");
+        setPendingAttachment(null);
         setReplyMessage(null);
         await Promise.all([refetch(), refetchConversation()]);
       } catch (error) {
@@ -1174,9 +1474,19 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
     setSending(true);
     try {
-      await sendMessage(composer.trim());
+      if (pendingAttachment) {
+        const uploaded = await uploadAttachment(pendingAttachment.file);
+        await sendMessage(composer.trim() || "", {
+          type: uploaded.type,
+          attachmentUrl: uploaded.url,
+        });
+        setPendingAttachment(null);
+      } else {
+        await sendMessage(composer.trim());
+      }
       setComposer("");
       setReplyMessage(null);
+      setShowSlashMenu(false);
       await Promise.all([refetch(), refetchConversation()]);
     } catch (error) {
       toast.error("Não foi possível enviar a mensagem.", {
@@ -1641,9 +1951,64 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     () => buildQuickReplies(quickReplies),
     [quickReplies],
   );
-  const selectedConversationVm =
-    selectedCard ??
-    (conversation ? toCrmConversationViewModel(conversation) : null);
+  const selectedConversationVm = useMemo(() => {
+    if (conversation) return toCrmConversationViewModel(conversation);
+    return selectedCard ?? null;
+  }, [conversation, selectedCard]);
+
+  const handleOpenEditLead = useCallback(() => {
+    if (!selectedConversationVm) return;
+    setEditLeadForm({
+      source:
+        selectedConversationVm.sourceLabel === "Não informado"
+          ? "Template de Evento"
+          : selectedConversationVm.sourceLabel,
+      campaign:
+        selectedConversationVm.campaignLabel === "Não informado"
+          ? ""
+          : selectedConversationVm.campaignLabel,
+      insurance:
+        selectedConversationVm.insuranceLabel === "Não informado"
+          ? ""
+          : selectedConversationVm.insuranceLabel,
+      interest:
+        selectedConversationVm.interestLabel === "Não informado"
+          ? ""
+          : selectedConversationVm.interestLabel,
+      leadScore:
+        typeof selectedConversationVm.leadScore === "number"
+          ? selectedConversationVm.leadScore
+          : 50,
+    });
+    setEditLeadOpen(true);
+  }, [selectedConversationVm]);
+
+  const handleSaveLeadDetails = useCallback(async () => {
+    if (!selectedId) return;
+    setSavingLeadDetails(true);
+    try {
+      const currentMeta = (conversation?.metadata as Record<string, unknown>) || {};
+      const updatedMeta: Record<string, unknown> = {
+        ...currentMeta,
+        source: editLeadForm.source.trim() || undefined,
+        campaign: editLeadForm.campaign.trim() || undefined,
+        insurance: editLeadForm.insurance.trim() || undefined,
+        interest: editLeadForm.interest.trim() || undefined,
+        leadScore:
+          editLeadForm.leadScore !== undefined && !Number.isNaN(Number(editLeadForm.leadScore))
+            ? Number(editLeadForm.leadScore)
+            : undefined,
+      };
+      await patchConversation({ metadata: updatedMeta });
+      toast.success("Detalhes do lead atualizados com sucesso!");
+      setEditLeadOpen(false);
+      refetch();
+    } catch (err) {
+      toast.error("Erro ao salvar detalhes do lead.");
+    } finally {
+      setSavingLeadDetails(false);
+    }
+  }, [selectedId, conversation?.metadata, editLeadForm, patchConversation, refetch]);
 
   // "Digitando…" no WhatsApp do contato. A Meta mantém o indicador por ~25s,
   // então basta reavisar a cada 10s enquanto o atendente escreve.
@@ -2258,15 +2623,27 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           ) : null;
                           const leadBanner =
                             index === 0 ? (
-                              <div className="mb-3 self-center rounded-[10px] bg-[hsl(211_100%_95%)] px-3 py-2 text-center text-[11px] font-semibold text-[hsl(211_100%_32%)]">
-                                <span className="inline-flex items-center gap-1">
+                              <div className="mb-3 self-center rounded-[10px] bg-[hsl(211_100%_95%)] px-3 py-2 text-center text-[11px] font-semibold text-[hsl(211_100%_32%)] shadow-2xs">
+                                <span className="inline-flex items-center gap-1.5 flex-wrap justify-center">
                                   <UserPlus className="h-[13px] w-[13px]" />
-                                  Lead capturado via{" "}
-                                  {selectedConversationVm.sourceLabel}
-                                  {selectedConversationVm.campaignLabel !==
-                                  "Não informado"
-                                    ? ` · ${selectedConversationVm.campaignLabel}`
-                                    : ""}
+                                  <span>
+                                    Lead capturado via{" "}
+                                    <strong className="font-bold">
+                                      {selectedConversationVm.sourceLabel}
+                                    </strong>
+                                    {selectedConversationVm.campaignLabel !==
+                                    "Não informado"
+                                      ? ` · ${selectedConversationVm.campaignLabel}`
+                                      : ""}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={handleOpenEditLead}
+                                    className="ml-1 inline-flex items-center text-[10px] underline hover:text-[hsl(211_100%_20%)] cursor-pointer font-normal opacity-80 hover:opacity-100"
+                                    title="Editar detalhes de captura do lead"
+                                  >
+                                    (alterar)
+                                  </button>
                                 </span>
                               </div>
                             ) : null;
@@ -2484,78 +2861,168 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-3 border-t border-border bg-card px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*,video/*,audio/*,application/pdf"
-                        className="hidden"
-                        onChange={(event) => void handleFileSelected(event)}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAttachClick}
-                        disabled={sending}
-                        title="Anexar mídia"
-                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary disabled:opacity-50 shrink-0"
-                      >
-                        <Paperclip className="h-4 w-4 sm:h-5 sm:w-5" />
-                      </button>
-                      <div className="flex-1 min-w-0 rounded-[22px] bg-muted/60 px-3 sm:px-4 py-1.5 sm:py-2">
-                        {replyMessage ? (
-                          <div className="mb-1.5 flex items-start justify-between gap-2 rounded-xl bg-background/85 px-2.5 py-1.5">
-                            <div className="min-w-0">
-                              <div className="text-[9px] font-extrabold uppercase tracking-[0.05em] text-primary">
-                                Respondendo mensagem
-                              </div>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {getMessageText(replyMessage.content) ||
-                                  "[mensagem sem texto]"}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setReplyMessage(null)}
-                              className="text-[10px] font-bold text-muted-foreground transition-colors hover:text-foreground shrink-0"
-                            >
-                              limpar
-                            </button>
+                    <div className="relative border-t border-border bg-card px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
+                      {/* Floating Slash Quick Replies Menu */}
+                      {showSlashMenu && slashFiltered.length > 0 && (
+                        <div className="absolute bottom-full left-4 right-4 mb-2 z-50 rounded-xl border border-border bg-background shadow-lg overflow-hidden max-w-md">
+                          <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            <span>Respostas Rápidas (/)</span>
+                            <span className="text-[9px]">
+                              <kbd className="rounded bg-background px-1 py-0.5 border">↑↓</kbd> navegar ·{" "}
+                              <kbd className="rounded bg-background px-1 py-0.5 border">Enter</kbd> escolher
+                            </span>
                           </div>
-                        ) : null}
-                        <div className="flex items-center gap-2">
-                          <Smile className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <input
-                            ref={composerRef}
-                            value={composer}
-                            onChange={(event) => {
-                              setComposer(event.target.value);
-                              notifyTyping();
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter" && !event.shiftKey) {
-                                event.preventDefault();
-                                void handleSend();
-                              }
-                            }}
-                            placeholder="Escreva uma mensagem..."
-                            className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground min-w-0"
-                          />
+                          <div className="max-h-48 overflow-y-auto divide-y divide-border/50">
+                            {slashFiltered.map((qr, i) => (
+                              <button
+                                key={qr.id}
+                                type="button"
+                                className={cn(
+                                  "w-full text-left px-3 py-2 transition-colors flex flex-col gap-0.5",
+                                  i === slashIndex ? "bg-primary/10 text-primary" : "hover:bg-muted/50",
+                                )}
+                                onClick={() => applySlashReply(qr.content)}
+                                onMouseEnter={() => setSlashIndex(i)}
+                              >
+                                <div className="font-bold text-xs">{qr.title}</div>
+                                <div className="truncate text-[11px] text-muted-foreground">{qr.content}</div>
+                              </button>
+                            ))}
+                          </div>
                         </div>
+                      )}
+
+                      {/* Pending Attachment Preview (from paste or file upload) */}
+                      {pendingAttachment && (
+                        <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted/60 p-2 text-xs">
+                          <img
+                            src={pendingAttachment.previewUrl}
+                            alt="Preview do anexo"
+                            className="h-12 w-12 rounded-lg object-cover border border-border shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold truncate">{pendingAttachment.name}</div>
+                            <div className="text-[10px] text-muted-foreground">
+                              Pronto para envio. Digite uma legenda e pressione Enter.
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPendingAttachment(null)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-background hover:text-foreground shrink-0"
+                            title="Remover anexo"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="flex items-end gap-2 sm:gap-3">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*,video/*,audio/*,application/pdf"
+                          className="hidden"
+                          onChange={(event) => void handleFileSelected(event)}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAttachClick}
+                          disabled={sending}
+                          title="Anexar mídia"
+                          className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary disabled:opacity-50 shrink-0 mb-0.5"
+                        >
+                          <Paperclip className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </button>
+                        <div className="flex-1 min-w-0 rounded-[22px] bg-muted/60 px-3 sm:px-4 py-1 sm:py-1.5 focus-within:bg-muted/80 transition-colors">
+                          {replyMessage ? (
+                            <div className="mb-1.5 flex items-start justify-between gap-2 rounded-xl bg-background/85 px-2.5 py-1.5">
+                              <div className="min-w-0">
+                                <div className="text-[9px] font-extrabold uppercase tracking-[0.05em] text-primary">
+                                  Respondendo mensagem
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">
+                                  {getMessageText(replyMessage.content) ||
+                                    "[mensagem sem texto]"}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setReplyMessage(null)}
+                                className="text-[10px] font-bold text-muted-foreground transition-colors hover:text-foreground shrink-0"
+                              >
+                                limpar
+                              </button>
+                            </div>
+                          ) : null}
+                          <div className="flex items-end gap-2">
+                            <Popover open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
+                              <PopoverTrigger asChild>
+                                <button
+                                  type="button"
+                                  className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0 mb-1"
+                                  title="Inserir emoji"
+                                >
+                                  <Smile className="h-4 w-4" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                side="top"
+                                align="start"
+                                className="w-72 sm:w-80 p-2 shadow-xl border border-border bg-background rounded-2xl max-h-72 overflow-y-auto z-50"
+                              >
+                                <div className="space-y-2">
+                                  {EMOJI_CATEGORIES.map((cat) => (
+                                    <div key={cat.name}>
+                                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 mb-1">
+                                        {cat.name}
+                                      </div>
+                                      <div className="grid grid-cols-8 gap-1">
+                                        {cat.emojis.map((emoji) => (
+                                          <button
+                                            key={emoji}
+                                            type="button"
+                                            onClick={() => handleInsertEmoji(emoji)}
+                                            className="h-8 w-8 text-base rounded hover:bg-muted flex items-center justify-center transition-transform hover:scale-125"
+                                          >
+                                            {emoji}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                            <Textarea
+                              ref={composerRef}
+                              value={composer}
+                              onChange={handleComposerChange}
+                              onKeyDown={handleComposerKeyDown}
+                              onPaste={handleComposerPaste}
+                              rows={1}
+                              placeholder="Escreva uma mensagem... (Shift+Enter para nova linha, / para respostas rápidas)"
+                              className="w-full resize-none border-none bg-transparent py-1.5 px-0 text-[13px] leading-relaxed outline-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground min-h-[36px] max-h-[140px] overflow-y-auto"
+                            />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary shrink-0 mb-0.5"
+                          title="Gravação de áudio"
+                        >
+                          <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSend()}
+                          disabled={(!composer.trim() && !pendingAttachment) || sending}
+                          title="Enviar mensagem (Enter)"
+                          className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 shrink-0 shadow-2xs mb-0.5 transition-transform active:scale-95"
+                        >
+                          <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary shrink-0"
-                      >
-                        <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleSend()}
-                        disabled={!composer.trim() || sending}
-                        className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 shrink-0 shadow-2xs"
-                      >
-                        <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-                      </button>
                     </div>
                   </div>
                 </>
@@ -2746,9 +3213,21 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     </section>
 
                     <section className="border-b border-border px-4 py-4">
-                      <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                        Detalhes do lead
-                      </h4>
+                      <div className="mb-3 flex items-center justify-between">
+                        <h4 className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+                          Detalhes do lead
+                        </h4>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-[11px] font-bold text-primary hover:bg-primary/10 gap-1 rounded-md"
+                          onClick={handleOpenEditLead}
+                          title="Editar origem, campanha e detalhes do lead"
+                        >
+                          <Edit3 className="h-3 w-3" />
+                          Editar
+                        </Button>
+                      </div>
                       {selectedConversationVm.channel === "instagram" && (
                         <div className="mb-3.5 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-3 shadow-xs">
                           <div className="flex items-center justify-between gap-2 mb-2">
@@ -2816,16 +3295,66 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           <span className="font-semibold text-muted-foreground shrink-0">
                             Origem
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(142_60%_92%)] px-2 py-0.5 font-bold text-[hsl(142_55%_28%)] shrink-0">
-                            <Camera className="h-[11px] w-[11px]" />
-                            <span className="truncate max-w-[120px]">{selectedConversationVm.sourceLabel}</span>
+                          <span
+                            onClick={handleOpenEditLead}
+                            title="Clique para editar detalhes de captura"
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold shrink-0 cursor-pointer hover:opacity-85 transition-opacity",
+                              selectedConversationVm.sourceLabel
+                                .toLowerCase()
+                                .includes("evento")
+                                ? "bg-[hsl(264_60%_92%)] text-[hsl(264_50%_35%)]"
+                                : selectedConversationVm.sourceLabel
+                                      .toLowerCase()
+                                      .includes("template") ||
+                                    selectedConversationVm.sourceLabel
+                                      .toLowerCase()
+                                      .includes("whatsapp")
+                                  ? "bg-[hsl(142_60%_92%)] text-[hsl(142_55%_28%)]"
+                                  : selectedConversationVm.sourceLabel
+                                        .toLowerCase()
+                                        .includes("instagram")
+                                    ? "bg-[hsl(340_70%_92%)] text-[hsl(340_70%_35%)]"
+                                    : selectedConversationVm.sourceLabel
+                                          .toLowerCase()
+                                          .includes("site")
+                                      ? "bg-[hsl(211_100%_92%)] text-[hsl(211_100%_35%)]"
+                                      : "bg-secondary text-foreground",
+                            )}
+                          >
+                            {selectedConversationVm.sourceLabel
+                              .toLowerCase()
+                              .includes("evento") ? (
+                              <Sparkles className="h-[11px] w-[11px]" />
+                            ) : selectedConversationVm.sourceLabel
+                                .toLowerCase()
+                                .includes("instagram") ? (
+                              <Instagram className="h-[11px] w-[11px]" />
+                            ) : selectedConversationVm.sourceLabel
+                                .toLowerCase()
+                                .includes("site") ? (
+                              <Globe className="h-[11px] w-[11px]" />
+                            ) : selectedConversationVm.sourceLabel
+                                .toLowerCase()
+                                .includes("template") ? (
+                              <Send className="h-[11px] w-[11px]" />
+                            ) : (
+                              <Tag className="h-[11px] w-[11px]" />
+                            )}
+                            <span className="truncate max-w-[120px]">
+                              {selectedConversationVm.sourceLabel}
+                            </span>
                           </span>
                         </div>
                         <div className="flex items-center justify-between border-b border-border/50 py-1.5">
                           <span className="font-semibold text-muted-foreground shrink-0">
                             Campanha
                           </span>
-                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
+                          <span
+                            onClick={handleOpenEditLead}
+                            title="Clique para editar"
+                            className="font-bold truncate max-w-[130px] text-right ml-2 cursor-pointer hover:underline"
+                          >
                             {selectedConversationVm.campaignLabel}
                           </span>
                         </div>
@@ -2833,7 +3362,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           <span className="font-semibold text-muted-foreground shrink-0">
                             Convênio
                           </span>
-                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
+                          <span
+                            onClick={handleOpenEditLead}
+                            title="Clique para editar"
+                            className="font-bold truncate max-w-[130px] text-right ml-2 cursor-pointer hover:underline"
+                          >
                             {selectedConversationVm.insuranceLabel}
                           </span>
                         </div>
@@ -2841,7 +3374,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           <span className="font-semibold text-muted-foreground shrink-0">
                             Interesse
                           </span>
-                          <span className="font-bold truncate max-w-[130px] text-right ml-2">
+                          <span
+                            onClick={handleOpenEditLead}
+                            title="Clique para editar"
+                            className="font-bold truncate max-w-[130px] text-right ml-2 cursor-pointer hover:underline"
+                          >
                             {selectedConversationVm.interestLabel}
                           </span>
                         </div>
@@ -3373,6 +3910,159 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
             toast.info("Recusa enviada no Direct!");
           }}
         />
+
+        {/* Modal: Editar Detalhes do Lead */}
+        <Dialog open={editLeadOpen} onOpenChange={setEditLeadOpen}>
+          <DialogContent className="sm:max-w-[480px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base font-bold">
+                <Edit3 className="h-4 w-4 text-primary" />
+                Editar Detalhes do Lead
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Ajuste a origem de captura, campanha, convênio e interesse deste contato.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2 text-xs">
+              <div>
+                <label className="mb-1.5 block font-bold text-foreground">
+                  Origem / Canal de Captura
+                </label>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {[
+                    "Template de Evento",
+                    "Template WhatsApp",
+                    "Instagram Direct",
+                    "Instagram Ads",
+                    "Site Oficial",
+                    "Indicação",
+                    "Google Ads",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setEditLeadForm((prev) => ({
+                          ...prev,
+                          source: preset,
+                          campaign:
+                            preset === "Template de Evento" && !prev.campaign
+                              ? "Evento"
+                              : prev.campaign,
+                        }));
+                      }}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer border",
+                        editLeadForm.source === preset
+                          ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                          : "bg-secondary/60 text-muted-foreground border-transparent hover:bg-secondary hover:text-foreground",
+                      )}
+                    >
+                      {preset === "Template de Evento" && "🎟️ "}
+                      {preset === "Template WhatsApp" && "💬 "}
+                      {preset === "Instagram Direct" && "📸 "}
+                      {preset === "Instagram Ads" && "📢 "}
+                      {preset === "Site Oficial" && "🌐 "}
+                      {preset === "Indicação" && "👥 "}
+                      {preset === "Google Ads" && "🔍 "}
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <Input
+                  value={editLeadForm.source}
+                  onChange={(e) =>
+                    setEditLeadForm((prev) => ({ ...prev, source: e.target.value }))
+                  }
+                  placeholder="Ex: Template de Evento, Instagram Ads..."
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-bold text-foreground">
+                  Nome da Campanha / Evento
+                </label>
+                <Input
+                  value={editLeadForm.campaign}
+                  onChange={(e) =>
+                    setEditLeadForm((prev) => ({ ...prev, campaign: e.target.value }))
+                  }
+                  placeholder="Ex: Evento Juventus, Reativação de Evento, Corrida 2026..."
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1.5 block font-bold text-foreground">
+                    Convênio
+                  </label>
+                  <Input
+                    value={editLeadForm.insurance}
+                    onChange={(e) =>
+                      setEditLeadForm((prev) => ({ ...prev, insurance: e.target.value }))
+                    }
+                    placeholder="Ex: Particular, Bradesco..."
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block font-bold text-foreground">
+                    Lead Score (0 a 100)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editLeadForm.leadScore}
+                    onChange={(e) =>
+                      setEditLeadForm((prev) => ({
+                        ...prev,
+                        leadScore: Number(e.target.value) || 0,
+                      }))
+                    }
+                    placeholder="50"
+                    className="h-9 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-bold text-foreground">
+                  Interesse / Queixa Principal
+                </label>
+                <Input
+                  value={editLeadForm.interest}
+                  onChange={(e) =>
+                    setEditLeadForm((prev) => ({ ...prev, interest: e.target.value }))
+                  }
+                  placeholder="Ex: Fisioterapia Esportiva, Avaliação de Joelho..."
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditLeadOpen(false)}
+                disabled={savingLeadDetails}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void handleSaveLeadDetails()}
+                disabled={savingLeadDetails}
+              >
+                {savingLeadDetails ? "Salvando..." : "Salvar alterações"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
   );
 

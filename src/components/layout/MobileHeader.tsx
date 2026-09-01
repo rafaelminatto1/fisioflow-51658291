@@ -10,6 +10,7 @@ import { ThemeControls } from "@/components/ui/theme";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import { useToast } from "@/hooks/use-toast";
 import fisioflowLogo from "@/assets/logo.avif";
 import { OptimizedImage } from "@/components/ui/OptimizedImage";
@@ -84,6 +85,22 @@ export function MobileHeader() {
   const { toast } = useToast();
 
   const { signOut: contextSignOut } = useAuth();
+  const { profile, getFormattedName, getInitials } = useUserProfile();
+  const formattedName = getFormattedName();
+  const initials = getInitials();
+  const roleLabel =
+    profile?.role === "admin"
+      ? "Administrador"
+      : profile?.role === "fisioterapeuta"
+        ? "Fisioterapeuta"
+        : profile?.role === "recepcionista"
+          ? "Recepcionista"
+          : profile?.role === "estagiario"
+            ? "Estagiário"
+            : profile?.role === "paciente"
+              ? "Paciente"
+              : profile?.role || "Usuário";
+
   const handleLogout = async () => {
     try {
       await contextSignOut();
@@ -180,14 +197,14 @@ export function MobileHeader() {
               <div className="p-4 border-t border-slate-100 dark:border-slate-800/50 space-y-3 bg-slate-50/30 dark:bg-slate-900/20">
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3">
                   <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center shadow-inner-border">
-                    <span className="text-primary font-black text-sm">JS</span>
+                    <span className="text-primary font-black text-sm">{initials}</span>
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-black text-slate-900 dark:text-white truncate">
-                      Dr. João Silva
+                      {formattedName}
                     </p>
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                      Fisioterapeuta
+                      {roleLabel}
                     </p>
                   </div>
                 </div>

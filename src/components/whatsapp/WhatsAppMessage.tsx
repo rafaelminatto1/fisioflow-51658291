@@ -1,5 +1,9 @@
 import { Mic, Paperclip } from "lucide-react";
 import type { Message } from "@/services/whatsapp-api";
+import {
+  renderFormattedMessageText,
+  resolveMessageDisplayText,
+} from "@/features/whatsapp/messageDisplay";
 
 interface WhatsAppMessageProps {
   message: Message;
@@ -35,7 +39,11 @@ export function WhatsAppMessage({ message }: WhatsAppMessageProps) {
             className="rounded-lg max-w-full max-h-64 object-cover cursor-pointer"
             onClick={() => window.open(url, "_blank")}
           />
-          {parsed?.caption && <p className="text-sm mt-1">{parsed.caption}</p>}
+          {parsed?.caption && (
+            <div className="text-sm mt-1 whitespace-pre-wrap break-words">
+              {renderFormattedMessageText(parsed.caption)}
+            </div>
+          )}
         </div>
       );
     }
@@ -93,9 +101,14 @@ export function WhatsAppMessage({ message }: WhatsAppMessageProps) {
     }
   }
 
+  const rawText =
+    (message as any).text ||
+    (typeof message.content === "string" ? message.content : parsed?.text || parsed?.body || "");
+  const displayText = resolveMessageDisplayText(message.type, rawText);
+
   return (
-    <p className="text-sm whitespace-pre-wrap break-words">
-      {message.text || (typeof message.content === "string" ? message.text : "")}
-    </p>
+    <div className="text-sm whitespace-pre-wrap break-words">
+      {renderFormattedMessageText(displayText)}
+    </div>
   );
 }

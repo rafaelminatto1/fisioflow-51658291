@@ -183,11 +183,18 @@ export function RecipientPreviewTable({
         return String(val ?? "");
       });
 
+      const recipientName = String(r.variables.name || r.variables["1"] || "");
       const res = await whatsappCampaignsApi.sendSingle({
         phone: r.phone_e164,
         template_name: template.template_key,
         language: template.language || "pt_BR",
         variables: varValues,
+        name: recipientName || undefined,
+        template_text: template.content,
+        buttons: (template as any).buttons || (template.template_key === "juventus_reativacao_recovery" ? [{ type: "quick_reply", title: "Quero agendar!" }] : undefined),
+        header_media_id: (template as any).header_media_id || (template.template_key === "juventus_reativacao_recovery" ? "1090086773872406" : undefined),
+        header_type: (template as any).header_type || (template.template_key === "juventus_reativacao_recovery" ? "video" : undefined),
+        header_media_url: (template as any).header_media_url || (template.template_key === "juventus_reativacao_recovery" ? "https://media.moocafisio.com.br/recovery.mp4" : undefined),
       });
 
       const successList = recipients.map((item) =>
@@ -242,11 +249,18 @@ export function RecipientPreviewTable({
           return String(val ?? "");
         });
 
+        const recipientName = String(r.variables.name || r.variables["1"] || "");
         await whatsappCampaignsApi.sendSingle({
           phone: r.phone_e164,
           template_name: template.template_key,
           language: template.language || "pt_BR",
           variables: varValues,
+          name: recipientName || undefined,
+          template_text: template.content,
+          buttons: (template as any).buttons || (template.template_key === "juventus_reativacao_recovery" ? [{ type: "quick_reply", title: "Quero agendar!" }] : undefined),
+          header_media_id: (template as any).header_media_id || (template.template_key === "juventus_reativacao_recovery" ? "1090086773872406" : undefined),
+          header_type: (template as any).header_type || (template.template_key === "juventus_reativacao_recovery" ? "video" : undefined),
+          header_media_url: (template as any).header_media_url || (template.template_key === "juventus_reativacao_recovery" ? "https://media.moocafisio.com.br/recovery.mp4" : undefined),
         });
 
         sentCount++;

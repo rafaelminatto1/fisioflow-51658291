@@ -55,49 +55,100 @@ export function cleanMarkdownLinks(text: string): string {
 }
 
 /**
+ * Formata marcações inline estilo WhatsApp: *negrito*, _itálico_, ~tachado~ e ```código/monospace```.
+ */
+function formatWhatsAppInline(text: string): React.ReactNode[] {
+  if (!text) return [];
+
+  const regex = /(```[\s\S]*?```|\*(?!\s)([^*]+?)(?<!\s)\*|_(?!\s)([^_]+?)(?<!\s)_|~(?!\s)([^~]+?)(?<!\s)~)/g;
+  const parts: React.ReactNode[] = [];
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = regex.exec(text)) !== null) {
+    if (m.index > lastIdx) {
+      parts.push(text.substring(lastIdx, m.index));
+    }
+    const full = m[0];
+    if (full.startsWith("```") && full.endsWith("```")) {
+      const codeContent = full.slice(3, -3);
+      parts.push(
+        <code
+          key={`code-${m.index}`}
+          className="rounded bg-black/10 dark:bg-white/15 px-1 py-0.5 font-mono text-[12px]"
+        >
+          {codeContent}
+        </code>,
+      );
+    } else if (full.startsWith("*") && full.endsWith("*")) {
+      parts.push(
+        <strong key={`bold-${m.index}`} className="font-bold">
+          {m[2]}
+        </strong>,
+      );
+    } else if (full.startsWith("_") && full.endsWith("_")) {
+      parts.push(
+        <em key={`italic-${m.index}`} className="italic">
+          {m[3]}
+        </em>,
+      );
+    } else if (full.startsWith("~") && full.endsWith("~")) {
+      parts.push(
+        <del key={`del-${m.index}`} className="line-through opacity-80">
+          {m[4]}
+        </del>,
+      );
+    }
+    lastIdx = m.index + full.length;
+  }
+
+  if (lastIdx < text.length) {
+    parts.push(text.substring(lastIdx));
+  }
+
+  return parts;
+}
+
+/**
  * Renderiza textos de mensagens no chat convertendo links markdown [Rótulo](URL) em
- * botões/links interativos (estilo WhatsApp) e URLs puras em <a> clicáveis.
+ * botões/links interativos (estilo WhatsApp), formatação inline (*negrito*, _itálico_, ~tachado~, ```código```)
+ * e URLs puras em <a> clicáveis.
  */
 export function renderFormattedMessageText(content: string): React.ReactNode {
   if (!content) return null;
 
   const markdownLinkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
-  const hasMarkdownLinks = markdownLinkRegex.test(content);
-  markdownLinkRegex.lastIndex = 0;
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
 
-  if (!hasMarkdownLinks) {
+  const processTextWithUrls = (text: string, baseKey: string): React.ReactNode[] => {
     const urlRegex = /(https?:\/\/[^\s]+)/g;
-    const parts = content.split(urlRegex);
-    if (parts.length === 1) return content;
-
+    const parts = text.split(urlRegex);
     return parts.map((part, idx) => {
       if (/^https?:\/\//i.test(part)) {
         return (
           <a
-            key={idx}
+            key={`${baseKey}-url-${idx}`}
             href={part}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400 break-all"
+            className="font-semibold underline underline-offset-2 hover:opacity-85 break-all"
           >
             {part}
           </a>
         );
       }
-      return part;
+      return <span key={`${baseKey}-part-${idx}`}>{formatWhatsAppInline(part)}</span>;
     });
-  }
-
-  const nodes: React.ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  };
 
   while ((match = markdownLinkRegex.exec(content)) !== null) {
     const [fullMatch, label, url] = match;
     const matchIndex = match.index;
 
     if (matchIndex > lastIndex) {
-      nodes.push(content.substring(lastIndex, matchIndex));
+      nodes.push(...processTextWithUrls(content.substring(lastIndex, matchIndex), `txt-${matchIndex}`));
     }
 
     const isWhatsApp = url.includes("wa.me") || url.includes("whatsapp.com");
@@ -121,18 +172,18 @@ export function renderFormattedMessageText(content: string): React.ReactNode {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400 break-all"
+          className="font-semibold underline underline-offset-2 hover:opacity-85 break-all"
         >
           {label}
         </a>
-      )
+      ),
     );
 
     lastIndex = matchIndex + fullMatch.length;
   }
 
   if (lastIndex < content.length) {
-    nodes.push(content.substring(lastIndex));
+    nodes.push(...processTextWithUrls(content.substring(lastIndex), `txt-${lastIndex}`));
   }
 
   return nodes;

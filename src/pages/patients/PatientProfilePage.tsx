@@ -52,6 +52,7 @@ import { PatientTasksPanel } from "@/components/patient/PatientTasksPanel";
 import EditPatientModal from "@/components/modals/EditPatientModal";
 import { PatientQuickScheduleModal } from "@/components/patient/PatientQuickScheduleModal";
 import { useTherapists } from "@/hooks/useTherapists";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import { RelatorioPremiumPDF } from "../relatorios/RelatorioPremiumPDF";
 import { pdf } from "@react-pdf/renderer";
 import { saveAs } from "file-saver";
@@ -115,6 +116,7 @@ export const PatientProfilePage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [_searchParams] = useSearchParams();
+  const { profile: loggedInProfile, getFormattedName } = useUserProfile();
 
   // Validação de UUID
   const isIdValid = id && id !== "undefined" && UUID_REGEX.test(id);
@@ -275,9 +277,9 @@ const PatientProfileContent = () => {
               data_nascimento: patient.birth_date,
             },
             profissional: {
-              nome: "Rafael Minatto",
-              registro: "CREFITO 12345-F",
-              especialidade: "Fisioterapia Ortopédica",
+              nome: getFormattedName(),
+              registro: loggedInProfile?.crefito || "CREFITO Não Informado",
+              especialidade: loggedInProfile?.specialties?.[0] || "Fisioterapia Clínica",
             },
             data_emissao: new Date().toISOString(),
             narrativa_medica: `Paciente ${patientNameStr} apresenta evolução progressiva após intervenção fisioterapêutica. O quadro clínico inicial apresentava limitações funcionais e álgicas que foram mitigadas através de protocolo de cinesioterapia e mobilização articular precoce.`,

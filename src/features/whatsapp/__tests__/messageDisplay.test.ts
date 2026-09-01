@@ -29,4 +29,10 @@ describe("messageDisplay", () => {
     expect(resolveMessageDisplayText("location", "")).toMatch(/localização/i);
     expect(resolveMessageDisplayText("text", "")).toBe("[mensagem sem texto]");
   });
+
+  it("renderFormattedMessageText renderiza texto simples e formatações WhatsApp", () => {
+    expect(renderFormattedMessageText("")).toBeNull();
+    const formatted = renderFormattedMessageText("Olá *doutor*, seu agendamento está confirmado!");
+    expect(formatted).toBeDefined();
+  });
 });

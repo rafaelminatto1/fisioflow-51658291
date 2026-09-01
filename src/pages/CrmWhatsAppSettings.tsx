@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useUserProfile } from "@/hooks/useUserProfile";
 import {
   createQuickReplyRow,
   createTag,
@@ -143,6 +144,8 @@ function FieldRow({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default function CrmWhatsAppSettings() {
   const { toast } = useToast();
+  const { profile } = useUserProfile();
+  const defaultAttendant = profile?.full_name?.split(" ")[0] || "Atendimento";
   const [settings, setSettings] = useState<CrmSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -804,23 +807,23 @@ export default function CrmWhatsAppSettings() {
                     <div>
                       <Label className="text-sm font-bold">Nome do atendente</Label>
                       <Input
-                        value={concierge.attendantName ?? "Rafael"}
+                        value={concierge.attendantName ?? defaultAttendant}
                         onChange={(e) =>
                           setConcierge({ ...concierge, attendantName: e.target.value })
                         }
                         className="mt-1.5 w-48"
-                        placeholder="Rafael"
+                        placeholder={defaultAttendant}
                       />
                     </div>
                     <div>
                       <Label className="text-sm font-bold">Nome da clínica</Label>
                       <Input
-                        value={concierge.clinicName ?? "Activity Fisioterapia"}
+                        value={concierge.clinicName ?? "FisioFlow"}
                         onChange={(e) =>
                           setConcierge({ ...concierge, clinicName: e.target.value })
                         }
                         className="mt-1.5 w-64"
-                        placeholder="Activity Fisioterapia"
+                        placeholder="Nome da clínica"
                       />
                     </div>
                   </div>
@@ -829,7 +832,7 @@ export default function CrmWhatsAppSettings() {
                       <Label className="text-sm font-bold">Divulgar que é um assistente virtual</Label>
                       <p className="text-xs text-muted-foreground">
                         Na 1ª saudação, apresenta-se como "assistente virtual da clínica"
-                        (transparência). Desligue para manter a persona humana ("Sou o Rafael…").
+                        (transparência). Desligue para manter a persona humana ("Sou o(a) {concierge.attendantName || defaultAttendant}…").
                       </p>
                     </div>
                     <Switch

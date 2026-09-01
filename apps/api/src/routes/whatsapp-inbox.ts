@@ -374,7 +374,7 @@ function mapConversationRow(row: any) {
   };
 }
 
-function mapMessageRow(row: any): any {
+export function mapMessageRow(row: any): any {
   const metadata = typeof row.metadata === "object" && row.metadata !== null ? row.metadata : {};
   const messageType = row.message_type || row.type || "text";
   const timestamp = row.created_at || row.timestamp;
@@ -412,6 +412,7 @@ function mapMessageRow(row: any): any {
     timestamp,
     createdAt: timestamp,
     status: row.status || undefined,
+    metaMessageId: row.meta_message_id || undefined,
     mediaUrl: row.media_url || undefined,
     mediaType: row.media_type || undefined,
     isInternalNote,
@@ -1541,6 +1542,27 @@ app.post("/conversations/:id/messages", requireAuth, async (c) => {
 			 WHERE id = $1 AND organization_id = $2`,
       [id, conv.organization_id],
     );
+
+    if (body.templateName || messageType === "template") {
+      const templateName = body.templateName || "";
+      const isEvento = Boolean(
+        templateName &&
+          /evento|juventus|corrida|torneio|maratona|recovery|reativacao/i.test(
+            templateName,
+          ),
+      );
+      const source = isEvento ? "Template de Evento" : "Template WhatsApp";
+      const campaign = templateName;
+      await pool.query(
+        `UPDATE wa_conversations
+         SET metadata = jsonb_set(
+           jsonb_set(COALESCE(metadata, '{}'::jsonb), '{source}', to_jsonb($2::text), true),
+           '{campaign}', to_jsonb($3::text), true
+         )
+         WHERE id = $1 AND (metadata->>'source' IS NULL OR metadata->>'source' = '' OR metadata->>'source' = 'Não informado')`,
+        [id, source, campaign],
+      );
+    }
 
     logWhatsAppInboxEvent(c, "info", "message sent successfully", {
       ...logContext,

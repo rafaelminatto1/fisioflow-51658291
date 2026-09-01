@@ -1,11 +1,7 @@
-/**
- * useUserProfile - wrapper over AuthContext
- * Avoids duplicated auth listeners and duplicated profile fetches from database (Neon DB).
- */
-
 import { useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { fisioLogger as logger } from "@/lib/errors/logger";
+import { formatUserTitle, isTherapist } from "@/lib/format/honorific";
 import type { Profile, UserRole } from "@/types/auth";
 
 export type { UserRole };
@@ -39,8 +35,12 @@ export const useUserProfile = () => {
     return "Usuário";
   }, [profile?.full_name, user?.displayName, user?.email]);
 
+  const getFormattedName = useCallback(() => {
+    return formatUserTitle(getDisplayName(), profile);
+  }, [getDisplayName, profile]);
+
   const getInitials = useCallback(() => {
-    const name = getDisplayName().trim();
+    const name = getDisplayName().trim().replace(/^Dr(a)?\.\s+/i, "");
     if (!name) return "US";
     const parts = name.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) {
@@ -48,6 +48,15 @@ export const useUserProfile = () => {
     }
     return name.slice(0, 2).toUpperCase();
   }, [getDisplayName]);
+
+  const isAdmin = Boolean(
+    profile?.role === "admin" ||
+      profile?.role === "owner" ||
+      (Array.isArray(profile?.roles) &&
+        (profile.roles.includes("admin") || profile.roles.includes("owner"))),
+  );
+
+  const isFisio = isTherapist(profile);
 
   return {
     user,
@@ -57,9 +66,10 @@ export const useUserProfile = () => {
     refreshProfile,
     updateProfile,
     getDisplayName,
+    getFormattedName,
     getInitials,
-    isAdmin: !!user,
-    isFisio: !!user,
+    isAdmin,
+    isFisio,
     isAuthenticated: !!user,
   };
 };

@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { BadgeCheck, TrendingUp, Info } from "lucide-react";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 interface ScheduleHeaderProps {
   displayName?: string;
@@ -11,12 +12,15 @@ interface ScheduleHeaderProps {
 
 export const ScheduleHeader = memo(
   ({
-    displayName = "Dr. Rafael",
+    displayName,
     consultasRestantes = 0,
     completedCount = 0,
     totalCount = 0,
     confirmationRate = 0,
   }: ScheduleHeaderProps) => {
+    const { getFormattedName } = useUserProfile();
+    const resolvedName = displayName || getFormattedName();
+
     return (
       <div className="relative rounded-3xl overflow-hidden mb-6 group shrink-0 border border-border shadow-sm">
         {/* Main Content Area — superfície sólida azul Activity */}
@@ -29,7 +33,7 @@ export const ScheduleHeader = memo(
               </span>
             </div>
             <h2 className="text-3xl font-bold text-white tracking-tight mb-1">
-              Olá, {displayName}
+              Olá, {resolvedName}
             </h2>
             <p className="text-white/90 font-light">
               Você tem{" "}

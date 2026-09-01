@@ -20,6 +20,7 @@ import {
   createMarketingExportRecord,
   generateSocialCaption,
 } from "@/services/marketing/marketingService";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 interface MarketingExportModalProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ const MarketingExportModal: React.FC<MarketingExportModalProps> = ({
   patientName,
 }) => {
   const { toast } = useToast();
+  const { getFormattedName } = useUserProfile();
 
   // State
   const [hasConsent, setHasConsent] = useState<boolean | null>(null);
@@ -154,7 +156,7 @@ const MarketingExportModal: React.FC<MarketingExportModalProps> = ({
               isAnonymized={isAnonymized}
               metricsOverlay={selectedMetrics}
               onExportComplete={handleVideoGenerated}
-              watermarkText="Dr. Rafael Minatto"
+              watermarkText={getFormattedName()}
             />
 
             {exportUrl && (

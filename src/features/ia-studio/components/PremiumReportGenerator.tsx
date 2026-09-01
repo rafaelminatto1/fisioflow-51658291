@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { RelatorioPremiumPDF } from "@/pages/relatorios/RelatorioPremiumPDF";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 interface PremiumReportGeneratorProps {
   patientId: string;
@@ -20,6 +21,7 @@ export const PremiumReportGenerator: React.FC<PremiumReportGeneratorProps> = ({
   patientId,
   patientName,
 }) => {
+  const { profile, getFormattedName } = useUserProfile();
   const [highlights, setHighlights] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [reportData, setReportData] = useState<{ medico: string; paciente: string } | null>(null);
@@ -143,9 +145,9 @@ export const PremiumReportGenerator: React.FC<PremiumReportGeneratorProps> = ({
                     },
                     paciente: { nome: patientName },
                     profissional: {
-                      nome: "Dr. Rafael Minatto",
-                      registro: "CREFITO 3/XXXXX-F",
-                      especialidade: "Ortopedia e Esportiva",
+                      nome: getFormattedName(),
+                      registro: profile?.crefito || "Fisioterapeuta",
+                      especialidade: profile?.specialties?.[0] || "Fisioterapia Clínica",
                     },
                     data_emissao: new Date().toISOString(),
                     narrativa_medica: reportData.medico,

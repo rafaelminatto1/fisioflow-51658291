@@ -20,9 +20,11 @@ import { analyzeDynamicComparison } from "@/utils/dynamicMetricsEngine";
 import { generateClinicalReport, AIAnalysisResult } from "@/services/ai/clinicalAnalysisService";
 import { DynamicCompareMetrics } from "@/types/analysis/dynamic_compare";
 import { fisioLogger as logger } from "@/lib/errors/logger";
+import { useUserProfile } from "@/hooks/useUserProfile";
 
 const DynamicComparisonPage = () => {
   const { toast } = useToast();
+  const { getFormattedName } = useUserProfile();
   const [step, setStep] = useState<"upload" | "processing" | "results">("upload");
   const [fileA, setFileA] = useState<File | null>(null);
   const [fileB, setFileB] = useState<File | null>(null);
@@ -318,7 +320,7 @@ const DynamicComparisonPage = () => {
                   onClose={() => setIsShareModalOpen(false)}
                   report={aiReport}
                   patientName="Paciente Demo"
-                  professionalName="Dr. Rafael Minatto"
+                  professionalName={getFormattedName()}
                 />
               )}
               {isMarketingModalOpen && (

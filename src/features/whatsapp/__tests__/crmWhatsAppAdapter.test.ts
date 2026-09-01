@@ -84,6 +84,73 @@ describe("crmWhatsAppAdapter", () => {
     expect(vm.nextActionBody).toBe("Qualificar lead e responder a primeira mensagem.");
   });
 
+  it("categoriza automaticamente lead vindo de template de evento", () => {
+    const conversation: Conversation = {
+      id: "conv-evento-1",
+      contactId: "contact-3",
+      contactName: "Atleta Juventus",
+      contactPhone: "+55 11 98304-3545",
+      status: "open",
+      unreadCount: 1,
+      tags: [],
+      metadata: {
+        template_name: "juventus_reativacao_recovery",
+      },
+      createdAt: "2026-06-20T10:00:00.000Z",
+      updatedAt: "2026-06-20T11:19:00.000Z",
+    };
+
+    const vm = toCrmConversationViewModel(conversation);
+
+    expect(vm.sourceLabel).toBe("Template de Evento");
+    expect(vm.campaignLabel).toBe("Evento Juventus (Recovery)");
+  });
+
+  it("respeita origem explícita de Template de Evento e campanha", () => {
+    const conversation: Conversation = {
+      id: "conv-evento-2",
+      contactId: "contact-4",
+      contactName: "Carla Silva",
+      contactPhone: "+55 11 97114-8601",
+      status: "open",
+      unreadCount: 0,
+      tags: [],
+      metadata: {
+        source: "Template de Evento",
+        campaign: "Corrida Juventus 2026",
+      },
+      createdAt: "2026-06-20T10:00:00.000Z",
+      updatedAt: "2026-06-20T11:00:00.000Z",
+    };
+
+    const vm = toCrmConversationViewModel(conversation);
+
+    expect(vm.sourceLabel).toBe("Template de Evento");
+    expect(vm.campaignLabel).toBe("Corrida Juventus 2026");
+  });
+
+  it("categoriza template padrão como Template WhatsApp", () => {
+    const conversation: Conversation = {
+      id: "conv-template-std",
+      contactId: "contact-5",
+      contactName: "Rodrigo Costa",
+      contactPhone: "+55 11 99999-1111",
+      status: "open",
+      unreadCount: 0,
+      tags: [],
+      metadata: {
+        template_name: "boas_vindas_paciente",
+      },
+      createdAt: "2026-06-20T10:00:00.000Z",
+      updatedAt: "2026-06-20T11:00:00.000Z",
+    };
+
+    const vm = toCrmConversationViewModel(conversation);
+
+    expect(vm.sourceLabel).toBe("Template WhatsApp");
+    expect(vm.campaignLabel).toBe("Boas-vindas");
+  });
+
   it("usa o title vindo da API como rótulo da resposta rápida", () => {
     const items = toCrmQuickReplies([
       { id: "q1", title: "Valores", content: "A avaliação custa..." },

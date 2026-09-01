@@ -246,22 +246,66 @@ export function useWhatsAppConversation(id: string | null) {
     }
   }, [data?.conversation?.id, queryClient]);
 
-  // Background polling only when data is stale.
+  // Real-time listener para status (1 check -> 2 checks -> check azul) e novas mensagens na conversa aberta
   useEffect(() => {
     if (!id) return;
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      const cached = queryClient.getQueryState<ConversationResult>([
-        "whatsapp",
-        "conversation",
-        id,
-      ]);
-      const updatedAt = cached?.dataUpdatedAt ?? 0;
-      if (Date.now() - updatedAt > 30_000) {
-        queryClient.invalidateQueries({ queryKey: ["whatsapp", "conversation", id] });
+
+    const handleRealtimeUpdate = (event: Event) => {
+      const data = (event as CustomEvent).detail;
+      if (!data) return;
+
+      // Atualização de status da mensagem (sent -> delivered -> read -> failed)
+      if (data.type === "whatsapp_status" && data.metaMessageId) {
+        queryClient.setQueryData<ConversationResult>(
+          ["whatsapp", "conversation", id],
+          (old) => {
+            if (!old) return old;
+            return {
+              ...old,
+              messages: old.messages.map((m) =>
+                m.metaMessageId === data.metaMessageId || (data.messageId && m.id === data.messageId)
+                  ? { ...m, status: data.status }
+                  : m,
+              ),
+            };
+          },
+        );
+        return;
       }
-    }, 20_000);
-    return () => clearInterval(interval);
+
+      // Nova mensagem inbound/outbound na conversa aberta
+      if (
+        (data.type === "whatsapp_new_message" ||
+          data.type === "whatsapp_message" ||
+          data.type === "instagram_message") &&
+        data.conversationId === id &&
+        data.message
+      ) {
+        queryClient.setQueryData<ConversationResult>(
+          ["whatsapp", "conversation", id],
+          (old) => {
+            if (!old) return old;
+            const exists = old.messages.some(
+              (m) =>
+                m.id === data.message.id ||
+                (data.message.metaMessageId && m.metaMessageId === data.message.metaMessageId),
+            );
+            if (exists) {
+              return {
+                ...old,
+                messages: old.messages.map((m) =>
+                  m.id === data.message.id ? { ...m, ...data.message } : m,
+                ),
+              };
+            }
+            return { ...old, messages: [...old.messages, data.message] };
+          },
+        );
+      }
+    };
+
+    window.addEventListener("websocket_message", handleRealtimeUpdate);
+    return () => window.removeEventListener("websocket_message", handleRealtimeUpdate);
   }, [id, queryClient]);
 
   const conversation = data?.conversation ?? null;

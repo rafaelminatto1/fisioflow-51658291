@@ -60,7 +60,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   hideDefaultHeader = false,
   fillViewport = false,
 }) => {
-  const { profile, loading, getDisplayName, getInitials } = useUserProfile();
+  const { profile, loading, getFormattedName, getInitials } = useUserProfile();
   const { totalToReengage } = usePatientReengagement();
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -105,7 +105,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     }
   };
 
-  const displayName = getDisplayName();
+  const displayName = getFormattedName();
   const initials = getInitials();
 
   return (
@@ -235,7 +235,17 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                               {loading ? "..." : displayName}
                             </span>
                             <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-wider mt-0.5">
-                              {profile?.role || "User"}
+                              {profile?.role === "admin"
+                                ? "Administrador"
+                                : profile?.role === "fisioterapeuta"
+                                  ? "Fisioterapeuta"
+                                  : profile?.role === "recepcionista"
+                                    ? "Recepcionista"
+                                    : profile?.role === "estagiario"
+                                      ? "Estagiário"
+                                      : profile?.role === "paciente"
+                                        ? "Paciente"
+                                        : profile?.role || "Usuário"}
                             </span>
                           </div>
                           <ChevronDown className="w-3 h-3 text-muted-foreground group-hover:text-foreground transition-colors ml-0.5" />
