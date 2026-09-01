@@ -38,6 +38,7 @@ const STATUS_TONE: Record<string, string> = {
   new_patient: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300',
   at_risk: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300',
   completed: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300',
+  inactive: 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400',
 };
 
 const CLASSIFICATION_SHORT: Record<string, string> = {
@@ -45,6 +46,7 @@ const CLASSIFICATION_SHORT: Record<string, string> = {
   new_patient: 'NOVO',
   at_risk: 'RISCO',
   completed: 'ALTA',
+  inactive: 'INATIVO',
 };
 
 const ADHERENCE_BAR: Record<string, string> = {
@@ -91,12 +93,30 @@ function PatientsTableRow({ patient, selected, onSelect, onOpenProfile }: Patien
   // Os E2E existentes selecionam por `patient-card-`: a lista virou tabela, mas
   // o alvo continua sendo "uma linha por paciente".
   return (
+    /*
+      A linha abre o painel lateral no clique. Sem `tabIndex` e sem tratar
+      Enter/Espaço, quem navega por teclado ou usa leitor de tela não alcança
+      essa ação -- a informação do paciente ficava disponível só para o mouse.
+
+      Sem `role="button"` de proposito: numa <tr> ele SOBRESCREVE o papel
+      nativo `row` e a linha deixa de ser anunciada como parte da tabela.
+      `tabIndex` + `onKeyDown` dao o acesso por teclado sem custar a semantica.
+    */
     <tr
+      tabIndex={0}
+      aria-selected={selected}
       className={cn(
         'group cursor-pointer border-b border-border/70 transition-colors last:border-b-0 hover:bg-muted/50',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         selected && 'bg-primary/[0.06]'
       )}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
       onMouseEnter={() => {
         prefetch();
         preloadRoute(patientRoutes.profile(patient.id));
@@ -271,6 +291,7 @@ export function PatientsTable({
             {COLUMNS.map((column, index) => (
               <th
                 key={column || `col-${index}`}
+                scope="col"
                 className="whitespace-nowrap border-b border-border bg-card px-3.5 py-3 text-left text-[9.5px] font-bold uppercase tracking-[0.09em] text-muted-foreground"
               >
                 {column}

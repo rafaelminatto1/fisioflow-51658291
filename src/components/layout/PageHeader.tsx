@@ -52,8 +52,16 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           ))}
         </nav>
       )}
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-        <div className="flex flex-col gap-1 min-w-0">
+      {/* `lg` e nao `md`: a partir de 768px o cabecalho ja virava linha, mas
+          titulo + tres botoes de acao nao cabem nessa largura -- a coluna do
+          titulo era espremida ate zero e o subtitulo quebrava uma palavra por
+          linha. Ate 1024px as acoes ficam embaixo. */}
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
+        {/* `flex-1` junto do `min-w-0`: sozinho, o `min-w-0` deixa esta coluna
+            encolher ate a largura zero quando as acoes a direita sao largas, e o
+            titulo passa a quebrar uma palavra por linha. O `flex-1` faz a coluna
+            reivindicar o espaco que sobra. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-start gap-3">
             {Icon && (
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary mt-0.5">
@@ -79,7 +87,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </div>
 
         {actions && (
-          <div className="flex items-center gap-2.5 self-end md:self-start shrink-0 mt-0.5">{actions}</div>
+          <div className="mt-0.5 flex shrink-0 flex-wrap items-center gap-2.5 self-end lg:self-start">{actions}</div>
         )}
       </div>
     </header>

@@ -9,13 +9,25 @@ interface KpiProps {
   value: string;
   detail: string;
   tone?: 'default' | 'accent' | 'risk';
-  /** Quando presente, o tile vira botão e aplica o filtro correspondente. */
+  /** Quando presente, a célula vira botão e aplica o filtro correspondente. */
   onSelect?: () => void;
   active?: boolean;
   /** Texto longo do critério, exibido no title — vem do backend quando existe. */
   title?: string;
 }
 
+/**
+ * Uma célula da faixa de indicadores.
+ *
+ * O formato é faixa, e não cartão: em cartões separados os cinco indicadores
+ * ocupavam 225px e quebravam em três linhas nas larguras que a clínica usa,
+ * empurrando a tabela — que é o conteúdo principal da página — para fora da
+ * primeira dobra. Aqui cada indicador é uma coluna estreita de uma única
+ * superfície, com o número acima e o rótulo abaixo.
+ *
+ * O detalhe ("32% da base") vira `title` em vez de terceira linha: é contexto
+ * de apoio, não algo que precise ser lido de relance a cada abertura.
+ */
 function Kpi({
   icon: Icon,
   label,
@@ -28,40 +40,43 @@ function Kpi({
 }: KpiProps) {
   const content = (
     <>
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
-        <span className="truncate">{label}</span>
-      </div>
       <div
         className={cn(
-          'text-[22px] font-bold leading-none tabular-nums',
+          'text-[17px] font-bold leading-none tabular-nums',
           tone === 'accent' && 'text-emerald-600 dark:text-emerald-400',
           tone === 'risk' && 'text-red-600 dark:text-red-400'
         )}
       >
         {value}
       </div>
-      <div className="text-[11px] font-semibold text-muted-foreground">{detail}</div>
+      <div className="mt-1 flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <Icon className="h-3 w-3 shrink-0" />
+        <span className="truncate">{label}</span>
+      </div>
     </>
   );
 
   const shell =
-    'flex flex-col gap-1.5 rounded-2xl border bg-card px-3.5 py-3 text-left transition-colors';
+    'flex min-w-0 flex-col justify-center px-3 py-2 text-left transition-colors first:rounded-l-xl last:rounded-r-xl';
 
   if (!onSelect) {
-    return <div className={cn(shell, 'border-border')}>{content}</div>;
+    return (
+      <div className={shell} title={detail}>
+        {content}
+      </div>
+    );
   }
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      title={title}
+      title={title ?? detail}
       aria-pressed={active}
       className={cn(
         shell,
-        'hover:border-primary/40',
-        active ? 'border-primary bg-primary/5' : 'border-border'
+        'hover:bg-muted/60',
+        active && 'bg-primary/10 shadow-[inset_2px_0_0_hsl(var(--primary))]'
       )}
     >
       {content}
@@ -96,7 +111,7 @@ export function PatientsKpiRow({
 
   return (
     <div
-      className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5"
+      className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-3 sm:divide-y-0 xl:grid-cols-5"
       data-testid="patients-kpis"
     >
       <Kpi
@@ -120,7 +135,7 @@ export function PatientsKpiRow({
       />
       <Kpi
         icon={UserX}
-        label="Em risco de abandono"
+        label="Em risco"
         tone="risk"
         value={String(summary.atRisk)}
         detail={`${summary.noShowRisk} com risco de falta`}
@@ -134,7 +149,7 @@ export function PatientsKpiRow({
       */}
       <Kpi
         icon={ClipboardPlus}
-        label="Aguardando avaliação"
+        label="Aguardando aval."
         value={awaitingEvaluation ? String(awaitingEvaluation.count) : '—'}
         detail="em reabilitação, sem avaliação"
         title={awaitingEvaluation?.criterio}
@@ -147,7 +162,7 @@ export function PatientsKpiRow({
       />
       <Kpi
         icon={Wallet}
-        label="Pendência financeira"
+        label="Pendência fin."
         value={String(summary.hasUnpaid)}
         detail="com saldo em aberto"
       />

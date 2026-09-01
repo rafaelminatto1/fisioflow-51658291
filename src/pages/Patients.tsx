@@ -357,7 +357,9 @@ const Patients = () => {
                       ? summary.newPatients
                       : option.value === 'at_risk'
                         ? summary.atRisk
-                        : summary.completed,
+                        : option.value === 'inactive'
+                          ? (summary.inactive ?? 0)
+                          : summary.completed,
               })),
             ].map((chip) => {
               const isOn = filtersState.classification === chip.value;
@@ -381,6 +383,14 @@ const Patients = () => {
           </div>
 
           <PatientsPageHeader
+            /*
+              Só a barra de busca e filtros. Sem isto o componente monta um
+              segundo cabeçalho -- outro "Gestão de Pacientes" com mais seis
+              cards de Ativos/Novos/Em risco -- repetindo o PageHeader e o
+              PatientsKpiRow que já estão acima, e ainda em superfície
+              translúcida, que o design system do projeto não usa.
+            */
+            isSimplified
             stats={headerStats}
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}

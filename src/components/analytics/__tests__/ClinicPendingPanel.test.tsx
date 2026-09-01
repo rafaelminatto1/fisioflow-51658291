@@ -74,11 +74,24 @@ describe("ClinicPendingPanel", () => {
     expect(screen.getByText("Platô confirmado")).toBeInTheDocument();
   });
 
-  it("expõe o critério de cada filtro em texto", () => {
+  /**
+   * Exibir o critério é contrato do endpoint. O que mudou foi QUANDO: os seis
+   * de uma vez ocupavam mais de uma tela, então agora aparece o do filtro
+   * ativo -- o que a pessoa acabou de escolher. Nos demais fica no `title`.
+   */
+  it("expõe o critério do filtro ativo em texto, não só no title", () => {
+    render(<ClinicPendingPanel value="semTelefone" onChange={vi.fn()} />);
+
+    const alvo = FILTROS.find((f) => f.key === "semTelefone")!;
+    expect(screen.getByText(new RegExp(alvo.criterio.slice(0, 30)))).toBeInTheDocument();
+  });
+
+  it("mantém o critério de cada pendência acessível pelo title", () => {
     render(<ClinicPendingPanel value={null} onChange={vi.fn()} />);
 
     for (const filtro of FILTROS) {
-      expect(screen.getByText(filtro.criterio)).toBeInTheDocument();
+      const botao = screen.getByRole("button", { name: new RegExp(filtro.label, "i") });
+      expect(botao).toHaveAttribute("title", filtro.criterio);
     }
   });
 
@@ -86,8 +99,7 @@ describe("ClinicPendingPanel", () => {
     const onChange = vi.fn();
     render(<ClinicPendingPanel value={null} onChange={onChange} />);
 
-    const botoes = screen.getAllByRole("button", { name: /Filtrar lista/i });
-    await userEvent.click(botoes[0]);
+    await userEvent.click(screen.getByRole("button", { name: /Sem telefone/i }));
 
     expect(onChange).toHaveBeenCalledWith("semTelefone");
     // O painel não pode voltar a abrir um caminho paralelo para os mesmos nomes.
@@ -98,7 +110,7 @@ describe("ClinicPendingPanel", () => {
     const onChange = vi.fn();
     render(<ClinicPendingPanel value="candidatoAlta" onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("button", { name: /Filtro aplicado/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Candidato a alta/i }));
 
     expect(onChange).toHaveBeenCalledWith(null);
   });
@@ -114,7 +126,7 @@ describe("ClinicPendingPanel", () => {
     expect(screen.getByText("Platô confirmado")).toBeInTheDocument();
     expect(screen.getByText("0")).toBeInTheDocument();
 
-    const botao = screen.getByRole("button", { name: /Sem pendência/i });
+    const botao = screen.getByRole("button", { name: /Platô confirmado/i });
     expect(botao).toBeDisabled();
   });
 

@@ -116,6 +116,7 @@ export const PatientActions: React.FC<PatientActionsProps> = ({ patient, variant
           className="h-8 w-8 rounded-xl bg-green-500/10 text-green-600 hover:bg-green-500 hover:text-white transition-all duration-300"
           onClick={handleWhatsApp}
           title="WhatsApp"
+          aria-label="Enviar WhatsApp"
         >
           <MessageSquare className="h-4 w-4" />
         </Button>
@@ -125,6 +126,7 @@ export const PatientActions: React.FC<PatientActionsProps> = ({ patient, variant
           className="h-8 w-8 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all duration-300"
           onClick={handleSchedule}
           title="Agendar"
+          aria-label="Agendar atendimento"
         >
           <Calendar className="h-4 w-4" />
         </Button>
@@ -133,6 +135,9 @@ export const PatientActions: React.FC<PatientActionsProps> = ({ patient, variant
             <Button
               variant="ghost"
               size="icon"
+              // Botão só de ícone: sem `aria-label` ele é anunciado como
+              // "botão" sem nome, um por linha da tabela.
+              aria-label="Mais ações do paciente"
               className="h-8 w-8 rounded-xl hover:bg-secondary transition-all"
             >
               <MoreVertical className="h-4 w-4" />
