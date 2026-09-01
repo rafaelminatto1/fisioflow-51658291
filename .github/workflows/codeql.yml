@@ -16,6 +16,12 @@ on:
 # `upload: never` e devolver a permissao `security-events: write`.
 permissions:
   contents: read
+  # Exigidas pelo codeql-action: `security-events` para publicar o SARIF e
+  # `actions: read` para ler o proprio workflow run. Sem a segunda, o passo
+  # de analise morria com "Resource not accessible by integration" -- o
+  # scan rodava inteiro (13 min) e so falhava no fim, ao reportar.
+  security-events: write
+  actions: read
 
 jobs:
   analyze:
