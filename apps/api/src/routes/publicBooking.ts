@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createPool } from "../lib/db";
+import { createPool, createPoolForOrg } from "../lib/db";
 import type { Env } from "../types/env";
 import { rateLimit } from "../middleware/rateLimit";
 import { turnstileVerify } from "../middleware/turnstile";
@@ -89,25 +89,44 @@ export async function computeAvailableSlots(
 }
 
 // GET /api/public-booking/booking/:slug — Profile info (no Turnstile)
+/**
+ * Resolve o perfil público a partir do slug.
+ *
+ * O `set_config` e o `SELECT` vão na MESMA transação porque a policy
+ * `anon_booking_slug_profiles` (migration 0208) só libera a linha cujo slug
+ * está em `app.booking_slug`. Escopo de transação (terceiro argumento `true`):
+ * com pool de conexões, um setting de sessão vazaria para a próxima requisição.
+ */
+async function buscarPerfilPorSlug(
+  pool: ReturnType<typeof createPool>,
+  slug: string,
+  colunas: string,
+): Promise<Record<string, unknown> | undefined> {
+  const [, res] = await pool.transaction([
+    { text: `SELECT set_config('app.booking_slug', $1, true)`, values: [slug] },
+    {
+      text: `SELECT ${colunas} FROM profiles
+             WHERE slug = $1 AND COALESCE(is_active, true) = true
+             LIMIT 1`,
+      values: [slug],
+    },
+  ]);
+  return res?.rows?.[0] as Record<string, unknown> | undefined;
+}
+
+const COLUNAS_PERFIL_PUBLICO = `id, user_id, full_name, slug, organization_id,
+            COALESCE(specialty, '') AS specialty,
+            avatar_url,
+            bio,
+            COALESCE(public_services, '[]'::jsonb) AS public_services`;
+
 app.get("/booking/:slug", bookingRateLimit, async (c) => {
   const pool = createPool(c.env);
   const { slug } = c.req.param();
 
-  const result = await pool.query(
-    `SELECT id, user_id, full_name, slug, organization_id,
-            COALESCE(specialty, '') AS specialty,
-            avatar_url,
-            bio,
-            COALESCE(public_services, '[]'::jsonb) AS public_services
-     FROM profiles
-     WHERE slug = $1
-       AND COALESCE(is_active, true) = true
-     LIMIT 1`,
-    [slug],
-  );
-
-  if (!result.rows.length) return c.json({ error: "Perfil não encontrado" }, 404);
-  return c.json({ data: result.rows[0] });
+  const perfil = await buscarPerfilPorSlug(pool, slug, COLUNAS_PERFIL_PUBLICO);
+  if (!perfil) return c.json({ error: "Perfil não encontrado" }, 404);
+  return c.json({ data: perfil });
 });
 
 // GET /api/public-booking/booking/:slug/availability?date=YYYY-MM-DD
@@ -119,15 +138,16 @@ app.get("/booking/:slug/availability", bookingRateLimit, async (c) => {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date))
     return c.json({ error: "date deve estar no formato YYYY-MM-DD" }, 400);
 
-  const profileResult = await pool.query(
-    `SELECT id, organization_id FROM profiles WHERE slug = $1 LIMIT 1`,
-    [slug],
-  );
-  if (!profileResult.rows.length) return c.json({ error: "Perfil não encontrado" }, 404);
+  const perfil = await buscarPerfilPorSlug(pool, slug, "id, organization_id");
+  if (!perfil) return c.json({ error: "Perfil não encontrado" }, 404);
 
-  const profile = profileResult.rows[0] as { id: string; organization_id: string };
+  const profile = perfil as unknown as { id: string; organization_id: string };
 
-  const bookedSlots = await getBookedSlots(pool, profile.id, date);
+  // `appointments` tem policy estrita de organização: sem este pool com o org
+  // resolvido, a consulta de horários ocupados voltaria vazia e a agenda
+  // apareceria toda livre.
+  const orgPool = await createPoolForOrg(c.env, profile.organization_id);
+  const bookedSlots = await getBookedSlots(orgPool, profile.id, date);
   const slots = buildSlotGrid().filter((s) => !bookedSlots.includes(s));
   return c.json({ slots, bookedSlots });
 });
@@ -154,22 +174,26 @@ app.post("/booking", bookingRateLimit, turnstileVerify, async (c) => {
 
   try {
     // 1. Get profile by slug
-    const profiles = await pool.query(
-      `SELECT id, user_id, full_name, organization_id, whatsapp_number 
-       FROM profiles WHERE slug = $1 LIMIT 1`,
-      [body.slug],
+    const perfil = await buscarPerfilPorSlug(
+      pool,
+      body.slug,
+      "id, user_id, full_name, organization_id, whatsapp_number",
     );
 
-    if (!profiles.rows.length) {
+    if (!perfil) {
       return c.json({ error: "Perfil não encontrado" }, 404);
     }
-    const profile = profiles.rows[0];
+    const profile = perfil as Record<string, any>;
+
+    // Daqui para frente é `appointments` e `public_booking_requests`, ambas com
+    // policy estrita de organização — precisam do org resolvido.
+    const orgPool = await createPoolForOrg(c.env, String(profile.organization_id));
 
     // Format date properly if it comes as ISO string
     const bookingDate = body.date.split("T")[0];
 
     // 2. Check availability
-    const booked = await pool.query(
+    const booked = await orgPool.query(
       `SELECT id FROM appointments
        WHERE therapist_id = $1 AND date = $2 AND start_time = $3
          AND status NOT IN ('cancelado', 'faltou', 'faltou_com_aviso', 'faltou_sem_aviso')
@@ -182,7 +206,7 @@ app.post("/booking", bookingRateLimit, turnstileVerify, async (c) => {
     }
 
     // 3. Create booking request
-    const result = await pool.query(
+    const result = await orgPool.query(
       `INSERT INTO public_booking_requests (
         organization_id, profile_id, profile_user_id, slug, patient_name, patient_phone,
         patient_email, requested_date, requested_time, notes, professional_name, status
@@ -336,14 +360,19 @@ app.post("/checkin", checkinRateLimit, async (c) => {
 
   const pool = createPool(c.env);
 
-  const appt = await pool.query(
-    `SELECT id, organization_id, patient_id, date AS appointment_date, start_time,
-            checkin_token_expires_at, checked_in_at
-     FROM appointments
-     WHERE checkin_token = $1 AND deleted_at IS NULL
-     LIMIT 1`,
-    [token],
-  );
+  // set_config + SELECT na MESMA transação: a policy `anon_checkin_token_appointments`
+  // (migration 0208) só libera a linha cujo checkin_token está em app.checkin_token.
+  const [, appt] = await pool.transaction([
+    { text: `SELECT set_config('app.checkin_token', $1, true)`, values: [token] },
+    {
+      text: `SELECT id, organization_id, patient_id, date AS appointment_date, start_time,
+                    checkin_token_expires_at, checked_in_at
+             FROM appointments
+             WHERE checkin_token = $1 AND deleted_at IS NULL
+             LIMIT 1`,
+      values: [token],
+    },
+  ]);
 
   if (!appt.rows.length) {
     return c.json({ error: "Token de check-in inválido ou expirado" }, 404);
@@ -370,7 +399,10 @@ app.post("/checkin", checkinRateLimit, async (c) => {
   }
 
   const now = new Date().toISOString();
-  await pool.query(
+  // A policy anônima da 0208 é só de SELECT — a gravação passa pela policy
+  // estrita e precisa do org resolvido a partir do próprio agendamento.
+  const orgPool = await createPoolForOrg(c.env, String(row.organization_id));
+  await orgPool.query(
     `UPDATE appointments
      SET checked_in_at = $1, checked_in_via = 'qr', status = 'presente'
      WHERE id = $2`,
