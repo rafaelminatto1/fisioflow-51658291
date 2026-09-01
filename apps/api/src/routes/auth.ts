@@ -44,9 +44,11 @@ async function forwardToNeonAuth(
   method: string,
   body?: unknown,
   authHeader?: string,
+  env?: Env,
 ): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (authHeader) headers["Authorization"] = authHeader;
+  if (env) headers["Origin"] = getPreferredAuthOrigin(env);
   return fetch(`${neonAuthUrl}${path}`, {
     method,
     headers,
@@ -160,28 +162,40 @@ app.post("/login", loginRateLimit, async (c) => {
   }
 
   try {
-    const neonRes = await forwardToNeonAuth(neonAuthUrl, "/sign-in/email", "POST", {
-      email,
-      password,
+    console.log("[Auth] Login attempt for:", email);
+    console.log("[Auth] Neon Auth URL:", neonAuthUrl);
+    
+    // Test direct fetch to Neon Auth
+    const testRes = await fetch(`${neonAuthUrl}/sign-in/email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Origin": getPreferredAuthOrigin(c.env),
+      },
+      body: JSON.stringify({ email, password }),
     });
-    const neonData = (await neonRes.json()) as Record<string, any>;
-
-    if (!neonRes.ok) {
-      const status = neonRes.status === 401 ? 401 : neonRes.status === 400 ? 400 : 500;
+    console.log("[Auth] Direct fetch status:", testRes.status);
+    console.log("[Auth] Direct fetch headers:", JSON.stringify(Object.fromEntries(testRes.headers.entries())));
+    
+const testData = (await testRes.json()) as Record<string, any>;
+    console.log("[Auth] Direct fetch data:", JSON.stringify(testData).substring(0, 500));
+    
+    if (!testRes.ok) {
+      const status = testRes.status === 401 ? 401 : testRes.status === 400 ? 400 : 500;
       return c.json(
-        { error: neonData.message || neonData.error || "Credenciais inválidas" },
+        { error: testData.message || testData.error || "Credenciais inválidas" },
         status,
       );
     }
-
-    const rawToken: string | null =
-      neonRes.headers.get("set-auth-jwt") || neonData.token || neonData.access_token || null;
-
+    
+    const rawToken = testRes.headers.get("set-auth-jwt") || testData.token || testData.access_token || null;
+    console.log("[Auth] Raw token:", rawToken ? "present" : "missing");
+    
     const token = await materializeJwtToken(
       c.env,
       neonAuthUrl,
       rawToken,
-      extractSessionCookieHeader(neonRes),
+      extractSessionCookieHeader(testRes),
     );
     if (!token) {
       return c.json({ error: "JWT não recebido do servidor de autenticação" }, 500);
@@ -198,7 +212,7 @@ app.post("/login", loginRateLimit, async (c) => {
             uid: userId,
             email: userProfile.email || email,
             organizationId: userProfile.organization_id,
-            role: userProfile.role || neonData.user?.role || "fisioterapeuta",
+            role: userProfile.role || "fisioterapeuta",
           });
         }
       } catch {
@@ -206,27 +220,27 @@ app.post("/login", loginRateLimit, async (c) => {
       }
     }
 
-    const sessionTokenMatch = extractSessionCookieHeader(neonRes)?.match(/__Secure-neon-auth\.session_token=([^;]+)/);
-    const sessionToken = neonData.session?.token || 
-      (neonData.token && !looksLikeJwt(neonData.token) ? neonData.token : null) || 
+    const sessionTokenMatch = extractSessionCookieHeader(testRes)?.match(/__Secure-neon-auth\.session_token=([^;]+)/);
+    const sessionToken = (testData as Record<string, any>).session?.token || 
+      ((testData as Record<string, any>).token && !looksLikeJwt((testData as Record<string, any>).token) ? (testData as Record<string, any>).token : null) || 
       (sessionTokenMatch ? sessionTokenMatch[1] : null);
 
     return c.json({
       token,
       refreshToken: sessionToken,
       user: {
-        id: userProfile?.id || userId || neonData.user?.id || email,
-        email: userProfile?.email || neonData.user?.email || email,
-        name: userProfile?.name || neonData.user?.name || email.split("@")[0],
-        role: userProfile?.role || neonData.user?.role || "fisioterapeuta",
-        organizationId: userProfile?.organization_id || neonData.user?.organizationId || null,
+        id: userProfile?.id || userId || email,
+        email: userProfile?.email || email,
+        name: userProfile?.name || email.split("@")[0],
+        role: userProfile?.role || "fisioterapeuta",
+        organizationId: userProfile?.organization_id || null,
       },
     });
   } catch (error: any) {
-    console.error("[Auth] Login proxy error:", error.message);
-    return c.json({ error: "Erro no servidor" }, 500);
-  }
-});
+    console.error("[Auth] Login error:", error.message, error.stack);
+    return c.json({ error: "Erro no servidor", details: error.message }, 500);
+}
+    });
 
 // POST /api/auth/signup
 app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {
@@ -245,7 +259,7 @@ app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {
       email,
       password,
       name,
-    });
+    }, undefined, c.env);
     const neonData = (await neonRes.json()) as Record<string, any>;
 
     if (!neonRes.ok) {
@@ -274,7 +288,7 @@ app.post("/forgot-password", passwordResetRateLimit, turnstileVerify, async (c) 
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
 
   try {
-    const neonRes = await forwardToNeonAuth(neonAuthUrl, "/forget-password", "POST", { email });
+    const neonRes = await forwardToNeonAuth(neonAuthUrl, "/forget-password", "POST", { email }, undefined, c.env);
     if (!neonRes.ok) {
       const neonData = (await neonRes.json()) as Record<string, any>;
       const statusFP = neonRes.status === 400 ? 400 : 500;
@@ -303,7 +317,7 @@ app.post("/reset-password", passwordResetRateLimit, turnstileVerify, async (c) =
     const neonRes = await forwardToNeonAuth(neonAuthUrl, "/reset-password", "POST", {
       token,
       password,
-    });
+    }, undefined, c.env);
     if (!neonRes.ok) {
       const neonData = (await neonRes.json()) as Record<string, any>;
       const statusRP = neonRes.status === 400 ? 400 : 500;
@@ -395,6 +409,7 @@ app.post("/change-password", async (c) => {
       "POST",
       { currentPassword, newPassword, revokeOtherSessions: true },
       authHeader,
+      c.env,
     );
 
     if (!neonRes.ok) {
@@ -415,10 +430,10 @@ app.post("/logout", async (c) => {
   const authHeader = c.req.header("Authorization");
   const neonAuthUrl = c.env.NEON_AUTH_URL;
 
-  if (neonAuthUrl && authHeader) {
-    try {
-      await forwardToNeonAuth(neonAuthUrl, "/sign-out", "POST", {}, authHeader);
-    } catch {
+if (neonAuthUrl && authHeader) {
+      try {
+        await forwardToNeonAuth(neonAuthUrl, "/sign-out", "POST", {}, authHeader, c.env);
+      } catch {
       // Best-effort: don't fail client logout if server-side revoke fails
     }
   }

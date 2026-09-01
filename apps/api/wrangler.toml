@@ -42,6 +42,10 @@ binding = "STREAM"
 binding = "FISIOFLOW_CONFIG"
 id = "4284b33fa7ed40b6bc9c59b6041c03ed"
 
+[[kv_namespaces]]
+binding = "TEMPLATE_CACHE"
+id = "9cc24fb19ee645d9a3ada918a23f96e5"
+
 # ===== D1 SQL =====
 [[d1_databases]]
 binding = "DB"
@@ -360,6 +364,10 @@ allowed_destination_addresses = [ "rafaelstarton@gmail.com" ]
 binding = "FISIOFLOW_CONFIG"
 id = "4284b33fa7ed40b6bc9c59b6041c03ed"
 
+[[env.production.kv_namespaces]]
+binding = "TEMPLATE_CACHE"
+id = "9cc24fb19ee645d9a3ada918a23f96e5"
+
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "fisioflow-db"
@@ -616,6 +624,10 @@ allowed_destination_addresses = [ "rafaelstarton@gmail.com" ]
 [[env.staging.kv_namespaces]]
 binding = "FISIOFLOW_CONFIG"
 id = "774bb5738e634d7ea9dc53d410a13218"
+
+[[env.staging.kv_namespaces]]
+binding = "TEMPLATE_CACHE"
+id = "cbee8f6e817047c98f6ebb6671c4250b"
 
 [[env.staging.d1_databases]]
 binding = "DB"

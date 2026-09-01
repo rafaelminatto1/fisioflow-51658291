@@ -17,6 +17,8 @@ build/
 *.local
 .next/
 .nuxt/
+*.mp4
+
 
 # === Environment variables & Secrets ===
 .env

@@ -11,6 +11,15 @@ const WhatsAppAutomationsPage = lazy(
 const WhatsAppTemplatesPage = lazy(
   () => import(/* webpackChunkName: "whatsapp-templates" */ "@/pages/WhatsAppTemplates"),
 );
+const WhatsAppCampaignsPage = lazy(
+  () => import(/* webpackChunkName: "whatsapp-campaigns" */ "@/pages/WhatsAppCampaigns"),
+);
+const WhatsAppNewCampaignPage = lazy(
+  () => import(/* webpackChunkName: "whatsapp-campaign-new" */ "@/pages/WhatsAppCampaignWizard"),
+);
+const WhatsAppCampaignDetailPage = lazy(
+  () => import(/* webpackChunkName: "whatsapp-campaign-detail" */ "@/pages/WhatsAppCampaignDetail"),
+);
 const CrmWhatsAppPage = lazy(
   () => import(/* webpackChunkName: "crm-whatsapp" */ "@/pages/CrmWhatsApp"),
 );
@@ -61,5 +70,31 @@ export const whatsappRoutes = (
         </ProtectedRoute>
       }
     />
+    <Route
+      path="/whatsapp/campaigns"
+      element={
+        <ProtectedRoute allowedRoles={["admin", "recepcionista"]}>
+          <WhatsAppCampaignsPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/whatsapp/campaigns/new"
+      element={
+        <ProtectedRoute allowedRoles={["admin", "recepcionista"]}>
+          <WhatsAppNewCampaignPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/whatsapp/campaigns/:id"
+      element={
+        <ProtectedRoute allowedRoles={["admin", "recepcionista"]}>
+          <WhatsAppCampaignDetailPage />
+        </ProtectedRoute>
+      }
+    />
   </>
 );
+
+export const whatsappCampaignsRoutes = whatsappRoutes;

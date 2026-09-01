@@ -19,29 +19,57 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const ACCESS_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN;
-const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID;
+const DEFAULT_TOKEN =
+  "EAAjPUGyZBQPoBSSvc17APCPkXgE4r3ZBrmkzZBaC5CalbujWLGde0tFJmgeloNZBFAhmj8ys3lhyh9u1674s8rZBYZBZBOKbph7mdbzSYiqnzskBCGhdgVi5cmqZAOT65b23htRK1nbCD1r460rcFMKK6VD5ZCtqpIZCWAr5HozZABf5GN0MTRZCXFXpt5KCTiq9sP4RbJWymrb6jTBDoNgfym1YOvob9Tbib8OH4Tlue4prGVTNlx6r7Df03mwyZCz4ftoxdA4wonqiyUaRihLMP8bu3X7O2EeiZBSm7JYAZDZD";
+
+const ACCESS_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN || DEFAULT_TOKEN;
+const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID || "779431901927431";
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
-// TODO: Atualizar após criar novo template com flow 1604535018123187
-const TEMPLATE_NAME = "eventos_realizados_reativacao_v2";
-
-if (!ACCESS_TOKEN || !PHONE_NUMBER_ID) {
-  console.error("❌ Variáveis de ambiente obrigatórias não definidas:");
-  console.error("   WHATSAPP_ACCESS_TOKEN");
-  console.error("   WHATSAPP_PHONE_NUMBER_ID");
-  console.error("\nExporte elas antes de rodar:");
-  console.error("   export WHATSAPP_ACCESS_TOKEN=seu_token");
-  console.error("   export WHATSAPP_PHONE_NUMBER_ID=seu_phone_id");
-  process.exit(1);
-}
+const TEMPLATE_NAME = process.env.TEMPLATE_NAME || "juventus_reativacao_recovery";
 
 function cleanPhone(phone: string): string {
-  return phone.replace(/\D/g, "");
+  let digits = phone.replace(/\D/g, "");
+  if (!digits) return "";
+
+  // Se já tem DDI 55
+  if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
+    return digits;
+  }
+
+  // DDD (2 dígitos) + 9 dígitos = 11 dígitos -> 55 + DDD + Número
+  if (digits.length === 11) {
+    return `55${digits}`;
+  }
+
+  // DDD (2 dígitos) + 8 dígitos = 10 dígitos -> 55 + DDD + 9 + Número
+  if (digits.length === 10) {
+    return `55${digits.slice(0, 2)}9${digits.slice(2)}`;
+  }
+
+  // Sem DDD (9 dígitos) -> assume DDD 11
+  if (digits.length === 9) {
+    return `5511${digits}`;
+  }
+
+  // Sem DDD (8 dígitos) -> assume DDD 11 + 9
+  if (digits.length === 8) {
+    return `55119${digits}`;
+  }
+
+  // Caso com 12 dígitos digitado com repetição (ex: 119639520066 -> 11 dígitos)
+  if (digits.length === 12 && digits.startsWith("11")) {
+    return `55${digits.slice(0, 11)}`;
+  }
+
+  return `55${digits}`;
 }
 
 function getFirstName(fullName: string): string {
-  return fullName.trim().split(/\s+/)[0];
+  const clean = fullName.trim().replace(/^Dr\(a\)\.?\s+/i, "");
+  const first = clean.split(/[\s.]+/)[0];
+  if (!first) return "Cliente";
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 
 function parseCSV(csvPath: string): Array<{ name: string; phone: string }> {
@@ -55,21 +83,23 @@ function parseCSV(csvPath: string): Array<{ name: string; phone: string }> {
 
     const [name, phone] = line.split(",");
     if (name && phone) {
-      contacts.push({
-        name: name.trim(),
-        phone: cleanPhone(phone.trim()),
-      });
+      const cleaned = cleanPhone(phone.trim());
+      if (cleaned) {
+        contacts.push({
+          name: name.trim(),
+          phone: cleaned,
+        });
+      }
     }
   }
 
   return contacts;
 }
 
+const MEDIA_ID = process.env.WHATSAPP_MEDIA_ID || "1090086773872406";
+
 async function sendTemplateMessage(to: string, firstName: string) {
   const endpoint = `${BASE_URL}/${PHONE_NUMBER_ID}/messages`;
-
-  const videoUrl =
-    "https://scontent.whatsapp.net/v/t61.29466-34/10000000_1425572846173466_4422029598713013476_n.mp4?ccb=1-7&_nc_sid=8b1bef&_nc_ohc=v8vlTdnb_TQQ7kNvwHf1Yrw&_nc_oc=AdpwywZZhP0MZP5L6VmJ1uaiFpOsGPmPfQeUpc8j2SA3MX11vITa1OHhBXtTQi1Ix4c&_nc_zt=28&_nc_ht=scontent.whatsapp.net&edm=AH51TzQEAAAA&_nc_gid=m25rasq_i7uQGNYUUojfjw&_nc_tpa=Q5bMBQLBJIpfjJSDGpdbXRnGKlQ_dp5ThBB97rZeZKFOhp0nHxkKsqx6nMkmPx5F0i90mEcZr4oJ7w0s2w&oh=01_Q5Aa5QG6M_wGtf1KvUZB1z9_Hvp6YXK26hhT2AHnfQnrK9IBdQ&oe=6ABD3DB6";
 
   const body = {
     messaging_product: "whatsapp",
@@ -85,18 +115,18 @@ async function sendTemplateMessage(to: string, firstName: string) {
           parameters: [
             {
               type: "video",
-              video: { link: videoUrl },
+              video: { id: MEDIA_ID },
             },
           ],
         },
         {
           type: "body",
-          parameters: [],
-        },
-        {
-          type: "button",
-          sub_type: "flow",
-          index: "0",
+          parameters: [
+            {
+              type: "text",
+              text: firstName,
+            },
+          ],
         },
       ],
     },
@@ -114,7 +144,6 @@ async function sendTemplateMessage(to: string, firstName: string) {
   const result = await response.json();
 
   if (!response.ok) {
-    console.error(`❌ Erro ao enviar para ${to} (${firstName}):`, result);
     return { success: false, error: result };
   }
 
@@ -122,48 +151,47 @@ async function sendTemplateMessage(to: string, firstName: string) {
 }
 
 async function main() {
-  const csvPath = path.join(__dirname, "..", "formulario.csv");
+  const csvFileName = process.env.CSV_FILE || "corre.csv";
+  const csvPath = path.isAbsolute(csvFileName)
+    ? csvFileName
+    : path.join(__dirname, "..", csvFileName);
 
   if (!fs.existsSync(csvPath)) {
     console.error(`❌ Arquivo não encontrado: ${csvPath}`);
     process.exit(1);
   }
 
-  console.log("📋 Lendo contatos do CSV...");
+  console.log(`📋 Lendo contatos do CSV (${csvFileName})...`);
   const contacts = parseCSV(csvPath);
-  console.log(`✅ ${contacts.length} contatos encontrados\n`);
+  console.log(`✅ ${contacts.length} contatos válidos encontrados para disparo\n`);
 
   let sent = 0;
   let failed = 0;
 
-  for (const contact of contacts) {
+  for (let i = 0; i < contacts.length; i++) {
+    const contact = contacts[i];
     const firstName = getFirstName(contact.name);
     const phone = contact.phone;
 
-    if (!phone || phone.length < 10) {
-      console.log(`⚠️  Pulando ${contact.name} - telefone inválido: ${contact.phone}`);
-      failed++;
-      continue;
-    }
-
-    process.stdout.write(`📤 Enviando para ${firstName} (${phone})... `);
+    process.stdout.write(`[${i + 1}/${contacts.length}] Enviando para ${firstName} (${contact.name} - ${phone})... `);
     const result = await sendTemplateMessage(phone, firstName);
 
     if (result.success) {
-      console.log("✅");
+      console.log("✅ Enviado");
       sent++;
     } else {
-      console.log("❌");
+      console.log("❌ Falha:", JSON.stringify(result.error));
       failed++;
     }
 
-    await new Promise((r) => setTimeout(r, 200));
+    // Delay de 300ms entre requisições para evitar rate limit
+    await new Promise((r) => setTimeout(r, 300));
   }
 
-  console.log("\n📊 Resumo:");
-  console.log(`   ✅ Enviados: ${sent}`);
-  console.log(`   ❌ Falharam: ${failed}`);
-  console.log(`   📱 Total: ${contacts.length}`);
+  console.log("\n📊 Resumo do Disparo em Lote:");
+  console.log(`   ✅ Enviados com sucesso: ${sent}`);
+  console.log(`   ❌ Falhas: ${failed}`);
+  console.log(`   📱 Total processados: ${contacts.length}`);
 }
 
 main().catch(console.error);

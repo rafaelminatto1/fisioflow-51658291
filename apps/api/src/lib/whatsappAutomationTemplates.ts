@@ -20,7 +20,8 @@ export type AutomationTemplateKey =
   | "lembrete_exercicios_v1"
   | "avaliacao_google"
   | "tarefa_urgente_equipe"
-  | "eventos_realizados_reativacao";
+  | "eventos_realizados_reativacao"
+  | "juventus_reativacao_recovery";
 
 export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTemplate> = {
   // Já existe APROVADO na Meta como MARKETING e SEM variáveis. Espelhamos aqui
@@ -76,6 +77,17 @@ export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTempl
       "Aqui é a Amanda, da Activity Fisioterapia! Foi um prazer te conhecer na corrida Juventus no dia 30/08, na ação que realizamos liberação miofascial. 🥊✨\n\n" +
       "Como fomos parceiros do evento, você ganhou uma Avaliação Fisioterapêutica Gratuita aqui na Activity! 💙Seu bônus pode ser utilizado até 15/09/2026.\n\n" +
       "Nós fazemos desde a Avaliação Clínica para cuidar de dores, até a Liberação Miofascial para melhorar sua performance e prevenir lesões. E se quiser conhecer um pouquinho mais do nosso trabalho, dá uma olhadinha nesse vídeo: 👆\n\n" +
+      "Se quiser aproveitar o bônus, posso te ajudar a encontrar um horário que fique confortável para você. 😊",
+  },
+  juventus_reativacao_recovery: {
+    name: "juventus_reativacao_recovery",
+    language: "pt_BR",
+    category: "MARKETING",
+    body:
+      "Oi, {{1}}! Tudo bem? 😊\n" +
+      "Aqui é a Amanda, da Activity Fisioterapia! Foi um prazer te conhecer no dia 30/08, na ação que realizamos na Corrida do Juventus✨\n\n" +
+      "Como fomos parceiros do evento, você ganhou uma Avaliação Fisioterapêutica Gratuita aqui na Activity! 💙Seu bônus pode ser utilizado até 15/09/2026.\n\n" +
+      "Nós fazemos desde a Avaliação Clínica para cuidar de dores, até a Liberação Miofascial para melhorar sua performance e prevenir lesões. E se quiser conhecer um pouquinho mais do nosso trabalho, dá uma olhadinha nesse vídeo: 👇\n\n" +
       "Se quiser aproveitar o bônus, posso te ajudar a encontrar um horário que fique confortável para você. 😊",
   },
 };

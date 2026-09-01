@@ -67,6 +67,7 @@ import { exerciseSessionsRoutes } from "./routes/exerciseSessions";
 import { timeEntriesRoutes } from "./routes/timeEntries";
 import { whatsappRoutes } from "./routes/whatsapp";
 import { whatsappWebhookRoutes } from "./routes/whatsapp-webhook";
+import { whatsappCampaignsRoutes } from "./routes/whatsapp-campaigns";
 import { instagramWebhookRoutes } from "./routes/instagram-webhook";
 import { whatsappFlowsRoutes } from "./routes/whatsapp-flows";
 import { webchatRoutes } from "./routes/webchat";
@@ -382,6 +383,7 @@ const apiRoutes = [
   ["/api/time-entries", timeEntriesRoutes],
   ["/api/whatsapp", whatsappRoutes],
   ["/api/whatsapp/webhook", whatsappWebhookRoutes],
+  ["/api/whatsapp/campaigns", whatsappCampaignsRoutes],
   ["/api/instagram/webhook", instagramWebhookRoutes],
   ["/api/webchat", webchatRoutes],
   ["/api/whatsapp/inbox", whatsappInboxRoutes],

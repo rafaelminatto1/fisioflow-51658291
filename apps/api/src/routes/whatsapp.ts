@@ -8,7 +8,7 @@ import { WhatsAppService } from "../lib/whatsapp";
 
 const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>();
 
-const DEFAULT_TEMPLATES = [
+export const DEFAULT_TEMPLATES = [
   {
     id: "confirmacao_agendamento",
     name: "Confirmacao de agendamento",

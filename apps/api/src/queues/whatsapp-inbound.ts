@@ -367,9 +367,66 @@ export async function handleWhatsAppInboundQueue(
           }
         }
 
-        // Fallback para texto simples (ex: responder "SIM" ou "confirmar")
+        // 9.1c. Interceptar clique no botão "Quero agendar!" ou mensagem de interesse de agendamento do evento
+        const incomingButtonText =
+          rawPayload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.button?.text ||
+          rawPayload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.button?.payload ||
+          rawPayload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.interactive?.button_reply?.title ||
+          rawPayload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.interactive?.button_reply?.id ||
+          rawPayload?.button?.text ||
+          rawPayload?.button?.payload ||
+          "";
+
         const lowerText = (msg.text || "").trim().toLowerCase();
-        if (!apptConfirmed && contact.patient_id && ["sim", "confirmar", "confirmado", "quero", "vou"].includes(lowerText)) {
+        const lowerButtonText = String(incomingButtonText).trim().toLowerCase();
+
+        const isQueroAgendar =
+          lowerText.includes("quero agendar") ||
+          lowerButtonText.includes("quero agendar") ||
+          buttonId === "Quero agendar!" ||
+          buttonId === "quero_agendar" ||
+          lowerText === "quero agendar!" ||
+          lowerText === "quero agendar";
+
+        if (isQueroAgendar) {
+          const scheduleReply =
+            "Para qual horario teria interesse de agendar ?\n" +
+            "Atendemos de segunda a sexta das 07h às 21h\n" +
+            "Sábado das 07h as 13h";
+
+          const whatsapp = new WhatsAppService(env);
+          await whatsapp.sendTextMessage(msg.from || msg.waId, scheduleReply);
+
+          await addMessage(
+            pool,
+            conversation.id,
+            orgId,
+            contact.id,
+            "outbound",
+            "system",
+            contact.id,
+            "text",
+            scheduleReply,
+            `schedule_reply_${Date.now()}`,
+            { status: "sent", metadata: { autoReply: true, scheduleInterest: true } }
+          );
+
+          await broadcastToOrg(env, orgId, {
+            type: "whatsapp_message",
+            conversationId: conversation.id,
+            message: {
+              content: scheduleReply,
+              direction: "outbound",
+              messageType: "text",
+              status: "sent",
+            },
+          });
+
+          skipConcierge = true;
+        }
+
+        // Fallback para texto simples (ex: responder "SIM" ou "confirmar")
+        if (!skipConcierge && !apptConfirmed && contact.patient_id && ["sim", "confirmar", "confirmado", "quero", "vou"].includes(lowerText)) {
           // Buscar consulta futura nas próximas 48h para este paciente
           const apptResult = await pool.query(
             `SELECT id FROM appointments 

@@ -18,6 +18,8 @@ import { findOrCreateConversation, addMessage } from "./lib/whatsapp-conversatio
 import { broadcastToOrg } from "./lib/realtime";
 import { syncNoteToSemanticIndex } from "./lib/notesIndexing";
 import { auditEvolution } from "./lib/evolutionAuditor";
+import { WhatsAppService } from "./lib/whatsapp";
+import { WORKERS_AI_MODELS } from "./lib/workersAi";
 import {
   computeAssessmentMetrics,
   decodePoseBundle,
@@ -102,6 +104,28 @@ type GenerateNFSePayload = {
   date: string;
 };
 
+export type SendWhatsAppCampaignPayload = {
+  campaignId: string;
+  organizationId: string;
+};
+
+export type SendWhatsAppCampaignBatchPayload = {
+  campaignId: string;
+  organizationId: string;
+  batchSize?: number;
+  rateLimit?: number;
+  retryFailed?: boolean;
+  /** Controle de concorrência: mensagens processadas em paralelo */
+  concurrency?: number;
+};
+
+/** Configuração dinâmica de batch size baseada no template */
+export interface CampaignBatchConfig {
+  batchSize: number;
+  rateLimit: number;
+  concurrency: number;
+}
+
 export type QueueTask =
   | { type: "SEND_WHATSAPP"; payload: WhatsAppQueuePayload }
   | {
@@ -132,7 +156,9 @@ export type QueueTask =
     }
   | { type: "REINDEX_KB_ITEM"; payload: ReindexKbItemPayload }
   | { type: "INDEX_NOTE_SEMANTIC"; payload: { noteId: string; organizationId: string } }
-  | { type: "AUDIT_EVOLUTION"; payload: { sessionId: string; organizationId: string } };
+  | { type: "AUDIT_EVOLUTION"; payload: { sessionId: string; organizationId: string } }
+  | { type: "SEND_WHATSAPP_CAMPAIGN"; payload: SendWhatsAppCampaignPayload }
+  | { type: "SEND_WHATSAPP_CAMPAIGN_BATCH"; payload: SendWhatsAppCampaignBatchPayload };
 
 export type QueueTaskSummary = {
   taskType: QueueTask["type"];
@@ -249,6 +275,14 @@ export async function handleQueue(batch: MessageBatch<QueueTask>, env: Env): Pro
 
         case "AUDIT_EVOLUTION":
           await auditEvolution(task.payload, env);
+          break;
+
+        case "SEND_WHATSAPP_CAMPAIGN":
+          await processCampaignSend(task.payload, env);
+          break;
+
+        case "SEND_WHATSAPP_CAMPAIGN_BATCH":
+          await processCampaignBatch(task.payload, env);
           break;
 
         // Event-driven triggers (from triggerBackgroundEvent → BACKGROUND_QUEUE)
@@ -947,6 +981,114 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
     .join("");
 }
 
+// ===== OPTIMIZATION HELPERS =====
+
+/**
+ * Calcula fator de rate limit baseado no horário comercial (America/Sao_Paulo)
+ * Pico: 9h-18h = +25%, Off-peak: 18h-9h = -25%
+ */
+function getHourFactor(): number {
+  const now = new Date();
+  // Brasília = UTC-3 (ajustar conforme DST se necessário)
+  const hour = (now.getUTCHours() - 3 + 24) % 24;
+  if (hour >= 9 && hour < 18) return 1.25;
+  return 0.75;
+}
+
+/**
+ * Calcula batch size inteligente baseado nas variáveis do template
+ * Template sem variáveis: 100, 1-2 vars: 75, 3-4 vars: 50, 5+ vars: 25
+ */
+function calculateBatchSize(templateVariables: string[]): number {
+  const varCount = templateVariables?.length ?? 0;
+  if (varCount === 0) return 100;
+  if (varCount <= 2) return 75;
+  if (varCount <= 4) return 50;
+  return 25;
+}
+
+/**
+ * Calcula taxa de envio adaptativa baseada no horário
+ */
+function calculateAdaptiveRateLimit(baseRate: number): number {
+  return Math.floor(baseRate * getHourFactor());
+}
+
+/**
+ * Obtém templates ativos do cache KV (Cloudflare)
+ */
+async function getCachedTemplates(env: Env): Promise<Record<string, unknown>[] | null> {
+  if (!env.FISIOFLOW_CONFIG) return null;
+  try {
+    const cached = await env.FISIOFLOW_CONFIG.get<Record<string, unknown>[]>("wa_templates_active", { type: "json" });
+    return cached;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Atualiza cache KV de templates ativos
+ */
+async function setCachedTemplates(env: Env, templates: Record<string, unknown>[]): Promise<void> {
+  if (!env.FISIOFLOW_CONFIG) return;
+  try {
+    await env.FISIOFLOW_CONFIG.put("wa_templates_active", JSON.stringify(templates), { expirationTtl: 300 });
+  } catch {
+    // Silently fail - cache é opcional
+  }
+}
+
+/**
+ * Busca templates do Meta API com cache KV
+ */
+async function getWhatsAppTemplates(env: Env, organizationId: string): Promise<Record<string, unknown>[]> {
+  // Tentar cache primeiro
+  const cached = await getCachedTemplates(env);
+  if (cached) return cached;
+
+  // Fallback: buscar do Meta API
+  if (!env.WHATSAPP_BUSINESS_ACCOUNT_ID || !env.WHATSAPP_ACCESS_TOKEN) {
+    return [];
+  }
+
+  try {
+    const metaRes = await fetch(
+      `https://graph.facebook.com/v25.0/${env.WHATSAPP_BUSINESS_ACCOUNT_ID}/message_templates?access_token=${env.WHATSAPP_ACCESS_TOKEN}`,
+    );
+
+    const metaData = (await metaRes.json()) as {
+      data?: Array<Record<string, unknown>>;
+    };
+
+    const templates = (metaData.data ?? []).filter((t) => t.status === "APPROVED");
+    await setCachedTemplates(env, templates);
+    return templates;
+  } catch (err) {
+    console.error("[Queue/Campaign] Error fetching templates:", err);
+    return [];
+  }
+}
+
+/**
+ * Calcula configuração otimizada de batch para a campanha
+ */
+async function calculateCampaignBatchConfig(
+  env: Env,
+  campaign: { template_key: string; template_variables: string[]; rate_limit_per_second: number; batch_size: number }
+): Promise<CampaignBatchConfig> {
+  const baseRate = campaign.rate_limit_per_second ?? 80;
+  const adaptiveRate = calculateAdaptiveRateLimit(baseRate);
+  const smartBatchSize = calculateBatchSize(campaign.template_variables ?? []);
+  const concurrency = Math.max(1, Math.min(4, Math.floor(smartBatchSize / 10)));
+
+  return {
+    batchSize: Math.min(smartBatchSize, 200),
+    rateLimit: Math.min(adaptiveRate, 1000),
+    concurrency,
+  };
+}
+
 // ===== TTS: TEXT-TO-SPEECH PARA EXERCÍCIOS =====
 
 async function generateTTS(payload: TTSPayload, env: Env): Promise<void> {
@@ -1450,5 +1592,417 @@ async function handlePatientBirthday(data: any, env: Env) {
       appointmentId: "",
     },
     env,
+  );
+}
+
+// ===== WHATSAPP CAMPAIGNS =====
+
+const CAMPAIGN_RATE_LIMIT_DEFAULT = 80;
+const CAMPAIGN_BATCH_SIZE_DEFAULT = 50;
+const CAMPAIGN_MAX_BATCH_SIZE = 200;
+const CAMPAIGN_RETRY_MAX = 3;
+
+/**
+ * Processa o início de uma campanha: valida template, conta destinatários e
+ * despacha o primeiro batch. Envia WebSocket broadcast para o frontend.
+ */
+async function processCampaignSend(
+  payload: SendWhatsAppCampaignPayload,
+  env: Env,
+): Promise<void> {
+  const { campaignId, organizationId } = payload;
+  const pool = await createPool(env);
+
+  // Buscar campanha
+  const campaignResult = await pool.query(
+    `SELECT id, template_key, template_variables, source_config, status,
+            rate_limit_per_second, batch_size, total_recipients,
+            sent_count, failed_count, pending_count
+     FROM whatsapp_campaigns
+     WHERE id = $1::uuid AND organization_id = $2`,
+    [campaignId, organizationId],
+  );
+
+  const campaign = campaignResult.rows[0];
+  if (!campaign) {
+    console.error(`[Queue/Campaign] Campaign not found: ${campaignId}`);
+    return;
+  }
+
+  if (campaign.status === "cancelled" || campaign.status === "completed") {
+    console.log(`[Queue/Campaign] Campaign ${campaignId} already finished (status: ${campaign.status})`);
+    return;
+  }
+
+  // Verificar se já está processing
+  if (campaign.status !== "processing") {
+    await pool.query(
+      `UPDATE whatsapp_campaigns SET status = 'processing', updated_at = NOW()
+       WHERE id = $1::uuid AND organization_id = $2`,
+      [campaignId, organizationId],
+    );
+  }
+
+  // Broadcast inicial
+  await broadcastToOrg(env, organizationId, {
+    type: "whatsapp_campaign_progress",
+    campaignId,
+    status: "processing",
+    total: campaign.total_recipients,
+    sent: campaign.sent_count,
+    failed: campaign.failed_count,
+  });
+
+  // Enfileirar primeiro batch
+  await env.BACKGROUND_QUEUE.send(
+    {
+      type: "SEND_WHATSAPP_CAMPAIGN_BATCH",
+      payload: {
+        campaignId,
+        organizationId,
+      },
+    },
+    { delaySeconds: 0 },
+  );
+}
+
+/**
+ * Processa um batch de destinatários de uma campanha.
+ * Rate limiting: processa batch_size mensagens com intervalos de 1/rate_limit segundos.
+ * Otimização E: Processamento com concorrência controlada (p-limit style)
+ */
+async function processCampaignBatch(
+  payload: SendWhatsAppCampaignBatchPayload,
+  env: Env,
+): Promise<void> {
+  const { campaignId, organizationId, batchSize, rateLimit, retryFailed, concurrency } = payload;
+  const pool = await createPool(env);
+
+  // Fetch campaign settings
+  const campaignResult = await pool.query(
+    `SELECT id, template_key, template_variables, rate_limit_per_second, batch_size
+     FROM whatsapp_campaigns
+     WHERE id = $1::uuid AND organization_id = $2`,
+    [campaignId, organizationId],
+  );
+
+  const campaign = campaignResult.rows[0];
+  if (!campaign) {
+    console.error(`[Queue/Campaign] Campaign not found: ${campaignId}`);
+    return;
+  }
+
+  // Otimização B + A: Calcular configuração adaptativa se não fornecida
+  const actualBatchSize = Math.min(
+    batchSize ?? campaign.batch_size ?? CAMPAIGN_BATCH_SIZE_DEFAULT,
+    CAMPAIGN_MAX_BATCH_SIZE,
+  );
+  const actualRateLimit = rateLimit ?? campaign.rate_limit_per_second ?? CAMPAIGN_RATE_LIMIT_DEFAULT;
+  const actualConcurrency = concurrency ?? Math.max(1, Math.min(4, Math.floor(actualBatchSize / 10)));
+
+  // Otimização A: Rate limit adaptativo por horário
+  const adaptiveRateLimit = calculateAdaptiveRateLimit(actualRateLimit);
+
+  // Check campaign status
+  const statusCheck = await pool.query(
+    `SELECT status FROM whatsapp_campaigns WHERE id = $1::uuid`,
+    [campaignId],
+  );
+
+  if (!statusCheck.rows.length || !["processing", "paused"].includes(statusCheck.rows[0].status)) {
+    console.log(`[Queue/Campaign] Campaign ${campaignId} not runnable (status), skipping batch`);
+    return;
+  }
+
+  // Get pending recipients for this batch
+  const statusCondition = retryFailed ? "status IN ('failed', 'skipped_opt_out')" : "status = 'pending'";
+
+  const recipientsResult = await pool.query(
+    `SELECT id, phone_e164, patient_id, variables
+     FROM whatsapp_campaign_recipients
+     WHERE campaign_id = $1::uuid
+       AND ${statusCondition}
+     ORDER BY batch_index ASC, created_at ASC
+     LIMIT $2`,
+    [campaignId, actualBatchSize],
+  );
+
+  const recipients = recipientsResult.rows;
+  if (recipients.length === 0) {
+    // Check if campaign is complete
+    const remainingResult = await pool.query(
+      `SELECT COUNT(*) as remaining FROM whatsapp_campaign_recipients
+       WHERE campaign_id = $1::uuid AND status = 'pending'`,
+      [campaignId],
+    );
+
+    const remaining = Number(remainingResult.rows[0]?.remaining ?? 0);
+
+    if (remaining === 0) {
+      // Campaign completed
+      await pool.query(
+        `UPDATE whatsapp_campaigns
+         SET status = 'completed', completed_at = NOW(), updated_at = NOW()
+         WHERE id = $1::uuid`,
+        [campaignId],
+      );
+
+      await broadcastToOrg(env, organizationId, {
+        type: "whatsapp_campaign_progress",
+        campaignId,
+        status: "completed",
+      });
+
+      writeEvent(env, {
+        orgId: organizationId,
+        event: "whatsapp_campaign_completed",
+        route: "queue/campaign",
+        method: "QUEUE",
+      });
+    } else {
+      // Re-enqueue next batch
+      await env.BACKGROUND_QUEUE.send(
+        {
+          type: "SEND_WHATSAPP_CAMPAIGN_BATCH",
+          payload: { campaignId, organizationId, batchSize: actualBatchSize, rateLimit: adaptiveRateLimit, concurrency: actualConcurrency },
+        },
+        { delaySeconds: 0 },
+      );
+    }
+    return;
+  }
+
+  // Mark as queued
+  const recipientIds = recipients.map((r) => r.id);
+  await pool.query(
+    `UPDATE whatsapp_campaign_recipients
+     SET status = 'queued', queued_at = NOW()
+     WHERE id = ANY($1::uuid[])`,
+    [recipientIds],
+  );
+
+  // Update campaign counts
+  await pool.query(
+    `UPDATE whatsapp_campaigns
+     SET sent_count = sent_count + $1, pending_count = pending_count - $1, updated_at = NOW()
+     WHERE id = $2::uuid`,
+    [recipients.length, campaignId],
+  );
+
+  // Broadcast progress
+  const countsResult = await pool.query(
+    `SELECT
+       COUNT(*) as total,
+       COUNT(*) FILTER (WHERE status IN ('sent', 'delivered', 'read', 'queued')) as sent,
+       COUNT(*) FILTER (WHERE status = 'failed') as failed,
+       COUNT(*) FILTER (WHERE status = 'pending') as pending
+     FROM whatsapp_campaign_recipients WHERE campaign_id = $1::uuid`,
+    [campaignId],
+  );
+
+  await broadcastToOrg(env, organizationId, {
+    type: "whatsapp_campaign_progress",
+    campaignId,
+    status: "processing",
+    total: Number(countsResult.rows[0].total),
+    sent: Number(countsResult.rows[0].sent),
+    failed: Number(countsResult.rows[0].failed),
+    pending: Number(countsResult.rows[0].pending),
+  });
+
+  const whatsapp = new WhatsAppService(env);
+  const templateKey = campaign.template_key;
+  const templateVariables: string[] = campaign.template_variables ?? [];
+
+  // Rate limiting: calculate interval between messages (per concurrency slot)
+  const rateLimitMs = 1000 / adaptiveRateLimit;
+
+  // Otimização E: Processamento com concorrência controlada (p-limit style)
+  let sentCount = 0;
+  let failedCount = 0;
+  let processedCount = 0;
+
+  // Simple p-limit implementation
+  const executing: Promise<void>[] = [];
+  const results: Array<{ success: boolean; recipientId: string }> = [];
+
+  async function processRecipient(recipient: typeof recipients[0]): Promise<void> {
+    // Check if campaign was paused/cancelled mid-batch
+    const checkStatus = await pool.query(
+      `SELECT status FROM whatsapp_campaigns WHERE id = $1::uuid`,
+      [campaignId],
+    );
+    if (!checkStatus.rows.length || checkStatus.rows[0].status === "cancelled") {
+      console.log(`[Queue/Campaign] Campaign ${campaignId} cancelled mid-batch`);
+      return;
+    }
+    if (checkStatus.rows[0].status === "paused") {
+      console.log(`[Queue/Campaign] Campaign ${campaignId} paused mid-batch, will resume when resumed`);
+      await broadcastToOrg(env, organizationId, {
+        type: "whatsapp_campaign_progress",
+        campaignId,
+        status: "paused",
+      });
+      return;
+    }
+
+    // Check opt-out (LGPD)
+    if (recipient.patient_id) {
+      const optCheck = await pool.query(
+        `SELECT type FROM wa_opt_in_out
+         WHERE org_id = $1 AND contact_id = $2
+         ORDER BY created_at DESC LIMIT 1`,
+        [organizationId, recipient.patient_id],
+      );
+      if (optCheck.rows.length > 0 && optCheck.rows[0].type === "opt_out") {
+        await pool.query(
+          `UPDATE whatsapp_campaign_recipients
+           SET status = 'skipped_opt_out', updated_at = NOW()
+           WHERE id = $1::uuid`,
+          [recipient.id],
+        );
+        results.push({ success: false, recipientId: recipient.id });
+        return;
+      }
+    }
+
+    // Build template variables
+    const variables: string[] = templateVariables.map((v) => {
+      const val = recipient.variables?.[v] ?? recipient.variables?.[v as keyof typeof recipient.variables];
+      return typeof val === "string" ? val : "";
+    });
+
+    try {
+      const result = await whatsapp.sendSmartTemplate(
+        recipient.phone_e164.replace(/\D/g, ""),
+        templateKey,
+        variables,
+      ) as { messages?: Array<{ id: string }>; error?: any };
+
+      const metaMessageId = result?.messages?.[0]?.id;
+
+      if (metaMessageId) {
+        await pool.query(
+          `UPDATE whatsapp_campaign_recipients
+           SET status = 'sent', sent_at = NOW(), meta_message_id = $1, retry_count = retry_count + 1
+           WHERE id = $2::uuid`,
+          [metaMessageId, recipient.id],
+        );
+        results.push({ success: true, recipientId: recipient.id });
+      } else {
+        const errorMsg = result?.error?.message ?? result?.error ?? "Unknown error";
+        const statusCode = result?.error?.code ?? null;
+
+        const shouldRetry =
+          (recipient.retry_count ?? 0) < CAMPAIGN_RETRY_MAX &&
+          (errorMsg.includes("131047") || errorMsg.includes("rate limit") || errorMsg.includes("timeout"));
+
+        await pool.query(
+          `UPDATE whatsapp_campaign_recipients
+           SET status = $1, error_message = $2, meta_status_code = $3, failed_at = NOW(),
+               retry_count = retry_count + 1
+           WHERE id = $4::uuid`,
+          [
+            shouldRetry ? "pending" : "failed",
+            errorMsg,
+            statusCode,
+            recipient.id,
+          ],
+        );
+
+        results.push({ success: !shouldRetry, recipientId: recipient.id });
+      }
+    } catch (err) {
+      await pool.query(
+        `UPDATE whatsapp_campaign_recipients
+         SET status = $1, error_message = $2, failed_at = NOW(), retry_count = retry_count + 1
+         WHERE id = $3::uuid`,
+        [
+          (recipient.retry_count ?? 0) < CAMPAIGN_RETRY_MAX ? "pending" : "failed",
+          err instanceof Error ? err.message : String(err),
+          recipient.id,
+        ],
+      );
+
+      results.push({ success: (recipient.retry_count ?? 0) >= CAMPAIGN_RETRY_MAX, recipientId: recipient.id });
+    }
+  }
+
+  // Process with controlled concurrency
+  for (let i = 0; i < recipients.length; i++) {
+    const recipient = recipients[i];
+
+    // Rate limit between sends (per concurrency slot)
+    if (i > 0) {
+      await new Promise((resolve) => setTimeout(resolve, rateLimitMs));
+    }
+
+    // Start processing with concurrency limit
+    const promise = processRecipient(recipient).then(() => {
+      processedCount++;
+      executing.splice(executing.indexOf(promise), 1);
+    });
+    executing.push(promise);
+
+    // Wait if we hit concurrency limit
+    if (executing.length >= actualConcurrency) {
+      await Promise.race(executing);
+    }
+  }
+
+  // Wait for all remaining
+  await Promise.all(executing);
+
+  // Count results
+  for (const r of results) {
+    if (r.success) sentCount++;
+    else failedCount++;
+  }
+
+  // Update campaign counts
+  await pool.query(
+    `UPDATE whatsapp_campaigns
+     SET sent_count = sent_count + $1, failed_count = failed_count + $2,
+         pending_count = GREATEST(pending_count - ($1 + $2), 0), updated_at = NOW()
+     WHERE id = $3::uuid`,
+    [sentCount, failedCount, campaignId],
+  );
+
+  // Broadcast progress after batch
+  const finalCountsResult = await pool.query(
+    `SELECT
+       COUNT(*) as total,
+       COUNT(*) FILTER (WHERE status IN ('sent', 'delivered', 'read', 'queued')) as sent,
+       COUNT(*) FILTER (WHERE status = 'failed') as failed,
+       COUNT(*) FILTER (WHERE status = 'pending') as pending
+     FROM whatsapp_campaign_recipients WHERE campaign_id = $1::uuid`,
+    [campaignId],
+  );
+
+  await broadcastToOrg(env, organizationId, {
+    type: "whatsapp_campaign_progress",
+    campaignId,
+    status: "processing",
+    total: Number(finalCountsResult.rows[0].total),
+    sent: Number(finalCountsResult.rows[0].sent),
+    failed: Number(finalCountsResult.rows[0].failed),
+    pending: Number(finalCountsResult.rows[0].pending),
+    batch_sent: sentCount,
+    batch_failed: failedCount,
+  });
+
+  // Enqueue next batch
+  await env.BACKGROUND_QUEUE.send(
+    {
+      type: "SEND_WHATSAPP_CAMPAIGN_BATCH",
+      payload: {
+        campaignId,
+        organizationId,
+        batchSize: actualBatchSize,
+        rateLimit: adaptiveRateLimit,
+        concurrency: actualConcurrency,
+      },
+    },
+    { delaySeconds: 1 },
   );
 }
