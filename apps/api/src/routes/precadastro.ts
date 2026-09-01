@@ -97,6 +97,35 @@ function normalizePrecadastro(row: Record<string, unknown>) {
   };
 }
 
+/**
+ * Resolve o token do link público.
+ *
+ * O `set_config` e o `SELECT` vão na MESMA transação porque a policy
+ * `anon_token_lookup_pre_registration_tokens` (migration 0207) só libera a
+ * linha cujo token está em `app.precadastro_token`. Escopo de transação
+ * (terceiro argumento `true`) e não de sessão: com pool de conexões, um setting
+ * de sessão vazaria para a requisição seguinte.
+ */
+async function buscarTokenPublico(
+  pool: ReturnType<typeof createPool>,
+  token: string,
+): Promise<Record<string, unknown> | undefined> {
+  const [, tokenRes] = await pool.transaction([
+    { text: `SELECT set_config('app.precadastro_token', $1, true)`, values: [token] },
+    {
+      text: `
+        SELECT id, organization_id, name, description, is_active, max_uses, current_uses,
+               expires_at, required_fields, optional_fields, ui_style, created_at, updated_at
+        FROM pre_registration_tokens
+        WHERE token = $1 AND is_active = true
+        LIMIT 1
+      `,
+      values: [token],
+    },
+  ]);
+  return tokenRes?.rows?.[0] as Record<string, unknown> | undefined;
+}
+
 app.get("/public/:token", async (c) => {
   const pool = await createPool(c.env);
   const { token } = c.req.param();
@@ -105,18 +134,7 @@ app.get("/public/:token", async (c) => {
     return c.json({ error: "Pré-cadastro não disponível" }, 501);
   }
 
-  const result = await pool.query(
-    `
-      SELECT id, organization_id, name, description, is_active, max_uses, current_uses, expires_at,
-             required_fields, optional_fields, ui_style, created_at, updated_at
-      FROM pre_registration_tokens
-      WHERE token = $1 AND is_active = true
-      LIMIT 1
-    `,
-    [token],
-  );
-
-  const row = result.rows[0] as Record<string, unknown> | undefined;
+  const row = await buscarTokenPublico(pool, token);
   if (!row) return c.json({ error: "Link expirado ou inválido" }, 404);
 
   const normalized = normalizeToken(row);
@@ -146,18 +164,7 @@ app.post("/public/:token/submissions", async (c) => {
     return c.json({ error: "Pré-cadastro não disponível" }, 501);
   }
 
-  const tokenResult = await pool.query(
-    `
-      SELECT id, organization_id, name, description, is_active, max_uses, current_uses, expires_at,
-             required_fields, optional_fields, ui_style, created_at, updated_at
-      FROM pre_registration_tokens
-      WHERE token = $1 AND is_active = true
-      LIMIT 1
-    `,
-    [token],
-  );
-
-  const tokenRow = tokenResult.rows[0] as Record<string, unknown> | undefined;
+  const tokenRow = await buscarTokenPublico(pool, token);
   if (!tokenRow) return c.json({ error: "Link expirado ou inválido" }, 404);
 
   const normalizedToken = normalizeToken(tokenRow);

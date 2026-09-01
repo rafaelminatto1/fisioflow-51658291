@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "../types/env";
-import { requireAuth, type AuthVariables } from "../lib/auth";
+import { requireAuth, requireRole, type AuthVariables } from "../lib/auth";
 import { createPool } from "../lib/db";
 import { chatAiSearch, searchAiSearch, searchAiSearchExercises } from "../lib/cloudflareAiSearch";
 import { upsertWikiPageInIndex } from "../lib/wikiIndexing";
@@ -22,6 +22,18 @@ import { callAI } from "../lib/ai/callAI";
 const AUTORAG_NAME = "fisioflow-rag";
 
 const aiSearchApp = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
+
+// Debug middleware to log all requests
+aiSearchApp.use("*", async (c, next) => {
+  console.log("[AI Search] Request:", c.req.method, c.req.path);
+  await next();
+});
+
+// Debug route to test if aiSearchApp is receiving requests
+aiSearchApp.get("/debug", async (c) => {
+  console.log("[AI Search] Debug route hit");
+  return c.json({ message: "Debug route hit", path: c.req.path, method: c.req.method });
+});
 
 // ─── Query conversacional com AutoRAG ────────────────────────────────────────
 
@@ -347,27 +359,27 @@ export async function syncAutoRAGContent(
       precautions: string | null;
       benefits: string | null;
     }>(
-      `SELECT e.id, e.name, e.description, e.instructions,
+`SELECT e.id, e.name, e.description, e.instructions,
               ec.name AS category, e.difficulty,
               e.muscles_primary, e.muscles_secondary, e.body_parts,
-              e.tips, e.precautions, e.benefits
-       FROM exercises e
-       LEFT JOIN exercise_categories ec ON ec.id = e.category_id
-       WHERE e.is_public = true
-       LIMIT 500`,
+              e.tips, e.precautions, e.benefits, e.organization_id
+         FROM exercises e
+         LEFT JOIN exercise_categories ec ON ec.id = e.category_id
+         WHERE e.is_public = true
+         LIMIT 500`,
     );
     let count = 0;
-    for (let i = 0; i < res.rows.length; i += 5) {
-      await Promise.all(
-        res.rows.slice(i, i + 5).map((row) =>
-          indexChunked(
-            `exercise-${row.id}.md`,
-            buildExerciseDoc(row),
-            { status: "current", sourceType: "exercise", specialty: row.category ?? undefined },
-            { source: "exercises", id: row.id, title: row.name, category: row.category },
+for (let i = 0; i < res.rows.length; i += 5) {
+        await Promise.all(
+          res.rows.slice(i, i + 5).map((row) =>
+            indexChunked(
+              `exercise-${row.id}.md`,
+              buildExerciseDoc(row),
+              { status: "current", sourceType: "exercise", specialty: row.category ?? undefined },
+              { source: "exercises", id: row.id, title: row.name, category: row.category, organizationId: row.organization_id ?? "" },
+            ),
           ),
-        ),
-      );
+        );
       count += Math.min(5, res.rows.length - i);
     }
     results.exercises = count;
@@ -385,24 +397,24 @@ export async function syncAutoRAGContent(
       evidence_level: string | null;
       protocol_type: string | null;
     }>(
-      `SELECT id, name, description, condition_name, weeks_total,
-              objectives, contraindications, evidence_level, protocol_type
-       FROM exercise_protocols
-       WHERE is_public = true
-       LIMIT 300`,
+`SELECT id, name, description, condition_name, weeks_total,
+              objectives, contraindications, evidence_level, protocol_type, organization_id
+         FROM exercise_protocols
+         WHERE is_public = true
+         LIMIT 300`,
     );
     let count = 0;
     for (let i = 0; i < res.rows.length; i += 5) {
-      await Promise.all(
-        res.rows.slice(i, i + 5).map((row) =>
-          indexChunked(
-            `protocol-${row.id}.md`,
-            buildProtocolDoc(row),
-            { status: "current", sourceType: "protocol", specialty: row.protocol_type ?? undefined },
-            { source: "protocols", id: row.id, title: row.name, condition: row.condition_name },
+await Promise.all(
+          res.rows.slice(i, i + 5).map((row) =>
+            indexChunked(
+              `protocol-${row.id}.md`,
+              buildProtocolDoc(row),
+              { status: "current", sourceType: "protocol", specialty: row.protocol_type ?? undefined },
+              { source: "protocols", id: row.id, title: row.name, condition: row.condition_name, organizationId: row.organization_id ?? "" },
+            ),
           ),
-        ),
-      );
+        );
       count += Math.min(5, res.rows.length - i);
     }
     results.protocols = count;
@@ -414,8 +426,9 @@ export async function syncAutoRAGContent(
       title: string;
       content: string | null;
       category: string | null;
+      organization_id: string | null;
     }>(
-      `SELECT id, title, LEFT(content, 3000) AS content, category
+      `SELECT id, title, LEFT(content, 3000) AS content, category, organization_id
        FROM wiki_pages
        WHERE is_public = true
        LIMIT 200`,
@@ -428,7 +441,7 @@ export async function syncAutoRAGContent(
             `wiki/${row.id}.md`,
             buildWikiDoc(row),
             { status: "current", sourceType: "wiki", specialty: row.category ?? undefined },
-            { source: "wiki", id: row.id, title: row.title, category: row.category },
+            { source: "wiki", id: row.id, title: row.title, category: row.category, organizationId: row.organization_id ?? "" },
           ),
         ),
       );
@@ -494,40 +507,80 @@ aiSearchApp.post("/sync", requireAuth, async (c) => {
 
 // ─── Busca Semântica de Exercícios com Dicionário Clínico (AI Search) ────────
 // Usa instância dedicada AI_SEARCH_EXERCISES (fisioflow-rag-exercises)
+// Fallback para instância principal (AI_SEARCH) se a dedicada falhar ou estiver vazia
 
 aiSearchApp.get("/exercises", requireAuth, async (c) => {
-  if (!c.env.AI_SEARCH_EXERCISES) return c.json({ error: "AI Search Exercises não configurado" }, 503);
   const query = c.req.query("q");
   if (!query) return c.json({ error: "query é obrigatória" }, 400);
 
-  try {
-    const { sources } = await searchAiSearchExercises(c.env, {
-      organizationId: c.get("user").organizationId,
-      messages: [
-        {
-          role: "system",
-          content:
-            "Você é um dicionário clínico de fisioterapia. Ajude a encontrar exercícios clínicos relevantes.",
-        },
-        { role: "user", content: query },
-      ],
-      maxNumResults: 10,
-      // No filter needed — instance only contains exercises
-    });
+  // Try dedicated exercises instance first
+  if (c.env.AI_SEARCH_EXERCISES) {
+    try {
+      const { sources } = await searchAiSearchExercises(c.env, {
+        organizationId: c.get("user").organizationId ?? null,
+        messages: [
+          {
+            role: "system",
+            content:
+              "Você é um dicionário clínico de fisioterapia. Ajude a encontrar exercícios clínicos relevantes.",
+          },
+          { role: "user", content: query },
+        ],
+        maxNumResults: 10,
+        matchThreshold: 0.15,
+        // No filter needed — instance only contains exercises
+      });
 
-    return c.json({
-      query,
-      data: sources.map((s) => ({
-        id: s.id,
-        score: s.score ?? 1,
-        name: s.filename,
-        ...s.metadata,
-      })),
-    });
-  } catch (error: any) {
-    console.error("[AI Search] Search error:", error);
-    return c.json({ error: "Falha na busca semântica" }, 500);
+      console.log("[AI Search] Exercises instance returned", sources.length, "sources");
+      if (sources.length > 0) {
+        return c.json({
+          query,
+          data: sources.map((s) => ({
+            id: s.id,
+            score: s.score ?? 1,
+            name: s.filename,
+            ...s.metadata,
+          })),
+        });
+      }
+    } catch (error: any) {
+      console.warn("[AI Search] Exercises instance failed, falling back to main:", error);
+    }
   }
+
+  // Fallback to main instance with source filter
+  if (c.env.AI_SEARCH) {
+    try {
+      const { sources } = await searchAiSearch(c.env, {
+        organizationId: c.get("user").organizationId ?? null,
+        messages: [
+          {
+            role: "system",
+            content:
+              "Você é um dicionário clínico de fisioterapia. Ajude a encontrar exercícios clínicos relevantes.",
+          },
+          { role: "user", content: query },
+        ],
+        maxNumResults: 10,
+        filters: { source: "exercises" },
+      });
+
+      return c.json({
+        query,
+        data: sources.map((s) => ({
+          id: s.id,
+          score: s.score ?? 1,
+          name: s.filename,
+          ...s.metadata,
+        })),
+      });
+    } catch (error: any) {
+      console.error("[AI Search] Fallback search error:", error);
+      return c.json({ error: "Falha na busca semântica" }, 500);
+    }
+  }
+
+  return c.json({ error: "AI Search não configurado" }, 503);
 });
 
 // ─── Recomendador Automático de Condutas (AI Search) ─────────────────────────
@@ -802,12 +855,8 @@ export default aiSearchApp;
 // ─── Admin: Multi-instance AI Search management ────────────────────────────────
 
 // List items from all AI Search instances (main, exercises, patient)
-aiSearchApp.get("/admin/instances/items", requireAuth, async (c) => {
-  const user = c.get("user");
-  if (!["admin", "owner"].includes(user.role)) {
-    return c.json({ error: "Acesso restrito a admins" }, 403);
-  }
-
+aiSearchApp.get("/admin/instances/items", requireAuth, requireRole(["admin", "owner"]), async (c) => {
+  console.log("[AI Search] Admin items endpoint hit");
   const limit = Math.min(50, Math.max(1, Number(c.req.query("limit") ?? 50)));
   const status = c.req.query("status");
 
@@ -856,12 +905,10 @@ aiSearchApp.get("/admin/instances/items", requireAuth, async (c) => {
 });
 
 // Get stats for all AI Search instances
-aiSearchApp.get("/admin/instances/stats", requireAuth, async (c) => {
-  const user = c.get("user");
-  if (!["admin", "owner"].includes(user.role)) {
-    return c.json({ error: "Acesso restrito a admins" }, 403);
-  }
-
+aiSearchApp.get("/admin/instances/stats", requireAuth, requireRole(["admin", "owner"]), async (c) => {
+  console.log("[AI Search] Admin stats endpoint hit");
+  console.log("[AI Search] Request path:", c.req.path);
+  console.log("[AI Search] Request method:", c.req.method);
   const results: Record<string, any> = {};
 
   // Main instance
@@ -895,11 +942,7 @@ aiSearchApp.get("/admin/instances/stats", requireAuth, async (c) => {
 });
 
 // Delete item from specific AI Search instance
-aiSearchApp.delete("/admin/instances/:instance/items/:id", requireAuth, async (c) => {
-  const user = c.get("user");
-  if (!["admin", "owner"].includes(user.role)) {
-    return c.json({ error: "Acesso restrito a admins" }, 403);
-  }
+aiSearchApp.delete("/admin/instances/:instance/items/:id", requireAuth, requireRole(["admin", "owner"]), async (c) => {
 
   const instance = c.req.param("instance");
   const id = c.req.param("id");
