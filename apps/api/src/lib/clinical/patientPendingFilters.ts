@@ -26,7 +26,7 @@ const AVALIACAO_MIN_CHARS = 40;
 const PROPORCAO_EXERCICIO_REABILITACAO = 0.25;
 
 /** Dias sem atendimento para o paciente deixar de contar como ativo. */
-const JANELA_ATIVO_DIAS = 60;
+export const JANELA_ATIVO_DIAS = 60;
 
 /** Inatividade mínima para o paciente entrar na fila de confirmação de alta. */
 const CANDIDATO_ALTA_MIN_DIAS = 90;
@@ -49,7 +49,7 @@ const REGEX_BOILERPLATE_IMPORT =
   "sem conteúdo clínico|Navegação principal)'";
 
 /** Status de agenda futura ainda válida — o paciente tem retorno marcado. */
-const STATUS_FUTURO = "ARRAY['agendado','presenca_confirmada','avaliacao']::text[]";
+export const STATUS_FUTURO = "ARRAY['agendado','presenca_confirmada','avaliacao']::text[]";
 
 export type PatientPendingFilterKey =
   | "semTelefone"

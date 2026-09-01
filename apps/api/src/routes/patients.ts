@@ -12,8 +12,10 @@ import { triggerBackgroundEvent } from '../lib/backgroundEvents';
 import { registerPatientClinicalDetailRoutes } from './patients/clinical-details';
 import { isUuid } from '../lib/validators';
 import {
+  JANELA_ATIVO_DIAS,
   PATIENT_PENDING_FILTERS,
   PATIENT_PENDING_FILTER_KEYS,
+  STATUS_FUTURO,
   buildPatientPendingCountsSql,
   isPatientPendingFilterKey,
   patientPendingFilterClause,
@@ -764,6 +766,22 @@ app.get('/', async (c) => {
 				WHERE ps.organization_id = $1::uuid
 				GROUP BY ps.patient_id
 			),
+			-- Atividade real do paciente: a ultima sessao de fato ATENDIDA e se ha
+			-- retorno marcado. E a mesma leitura que a pendencia "ativo sem proxima
+			-- sessao" faz -- as duas respondem a mesma pergunta e nao podem divergir.
+			activity_agg AS (
+				SELECT
+					a.patient_id,
+					MAX(a.date) FILTER (WHERE a.status = 'atendido') AS ultima_sessao,
+					BOOL_OR(
+						a.date > CURRENT_DATE
+						AND a.status::text = ANY(${STATUS_FUTURO})
+					) AS tem_retorno_marcado
+				FROM appointments a
+				WHERE a.organization_id = $1::uuid
+					AND a.deleted_at IS NULL
+				GROUP BY a.patient_id
+			),
 			directory_rows AS (
 				SELECT
 					p.id,
@@ -842,23 +860,40 @@ app.get('/', async (c) => {
 						WHEN COALESCE(p.open_balance, 0::numeric) > 0 THEN 'pending_balance'
 						ELSE 'current'
 					END AS "financialStatus",
+					/*
+					 * "Em risco" quer dizer risco de ABANDONO: alguem que esta em
+					 * tratamento e pode nao voltar. A regua anterior era so
+					 * "ultima sessao < hoje - 30 dias", sem olhar alta nem retorno
+					 * marcado -- em producao isso carimbava 818 dos 1.054 pacientes
+					 * (78% da base), incluindo quem terminou o tratamento anos atras
+					 * e quem ja tem retorno na agenda. Um alerta que vale para quase
+					 * todo mundo nao e lido por ninguem.
+					 *
+					 * Agora risco = atendido na janela ativa E sem retorno marcado,
+					 * que e exatamente o predicado da pendencia "ativo sem proxima
+					 * sessao" (JANELA_ATIVO_DIAS/STATUS_FUTURO vem de la, nao sao
+					 * reescritos aqui). Quem passou da janela nao e risco: e
+					 * "inactive" -- nao some da lista, mas para de disputar atencao
+					 * com quem ainda da para reter.
+					 */
 					CASE
 						WHEN LOWER(COALESCE(p.status::text, '')) IN ('concluído', 'concluido', 'alta', 'arquivado')
 							THEN 'completed'
 						WHEN COALESCE(p.total_appointments, 0) = 0
 							AND p.created_at >= NOW() - INTERVAL '30 days'
 							THEN 'new_patient'
-						WHEN (
-							p.last_appointment_date IS NOT NULL
-							AND p.last_appointment_date < CURRENT_DATE - INTERVAL '30 days'
-						)
-							THEN 'at_risk'
-						ELSE 'active'
+						WHEN activity_agg.ultima_sessao >= CURRENT_DATE - ${JANELA_ATIVO_DIAS}
+							THEN CASE
+								WHEN COALESCE(activity_agg.tem_retorno_marcado, FALSE) THEN 'active'
+								ELSE 'at_risk'
+							END
+						ELSE 'inactive'
 					END AS classification
 				FROM patients p
 				LEFT JOIN pathology_agg ON pathology_agg.patient_id = p.id
 				LEFT JOIN protocol_agg ON protocol_agg.patient_id = p.id
 				LEFT JOIN surgery_agg ON surgery_agg.patient_id = p.id
+				LEFT JOIN activity_agg ON activity_agg.patient_id = p.id
 				WHERE p.organization_id = $1::uuid
 					AND COALESCE(p.archived, FALSE) = FALSE
 			)
@@ -1020,7 +1055,8 @@ app.get('/', async (c) => {
 						WHEN 'at_risk' THEN 0
 						WHEN 'new_patient' THEN 1
 						WHEN 'active' THEN 2
-						ELSE 3
+						WHEN 'inactive' THEN 3
+						ELSE 4
 					END,
 					directory."noShowCount" DESC,
 					directory."lastAppointmentDate" ASC NULLS LAST
@@ -1100,6 +1136,7 @@ app.get('/', async (c) => {
 						COUNT(*) FILTER (WHERE directory.classification = 'new_patient')::int AS new_patients,
 						COUNT(*) FILTER (WHERE directory.classification = 'at_risk')::int AS at_risk,
 						COUNT(*) FILTER (WHERE directory.classification = 'completed')::int AS completed,
+						COUNT(*) FILTER (WHERE directory.classification = 'inactive')::int AS inactive,
 						COUNT(*) FILTER (
 							WHERE directory."lastAppointmentDate" < CURRENT_DATE - INTERVAL '7 days'
 								AND directory.classification <> 'completed'
@@ -1227,6 +1264,7 @@ app.get('/', async (c) => {
         newPatients: Number(summaryRow.new_patients ?? 0),
         atRisk: Number(summaryRow.at_risk ?? 0),
         completed: Number(summaryRow.completed ?? 0),
+        inactive: Number(summaryRow.inactive ?? 0),
         inactive7: Number(summaryRow.inactive_7 ?? 0),
         inactive30: Number(summaryRow.inactive_30 ?? 0),
         inactive60: Number(summaryRow.inactive_60 ?? 0),
