@@ -48,7 +48,7 @@ async function forwardToNeonAuth(
 ): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (authHeader) headers["Authorization"] = authHeader;
-  if (env) headers["Origin"] = getPreferredAuthOrigin(env);
+  if (env) headers["origin"] = getPreferredAuthOrigin(env);
   return fetch(`${neonAuthUrl}${path}`, {
     method,
     headers,
@@ -124,7 +124,7 @@ async function materializeJwtToken(
   try {
     const headers: Record<string, string> = {
       Accept: "application/json",
-      Origin: getPreferredAuthOrigin(env),
+      origin: getPreferredAuthOrigin(env),
     };
 
     if (sessionCookieHeader) {
@@ -170,7 +170,7 @@ app.post("/login", loginRateLimit, async (c) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Origin": getPreferredAuthOrigin(c.env),
+        "origin": getPreferredAuthOrigin(c.env),
       },
       body: JSON.stringify({ email, password }),
     });

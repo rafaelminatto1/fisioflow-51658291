@@ -79,8 +79,8 @@ const STUDIO_CONFIG: Record<
     label: "Análise Funcional",
     description: "Tracking de pontos, checkpoints e vídeo 2D",
     icon: Layout,
-    color: "text-indigo-400",
-    bgColor: "bg-indigo-500/10 border-indigo-500/30",
+    color: "text-sky-400",
+    bgColor: "bg-sky-500/10 border-sky-500/30",
   },
   comparison: {
     label: "Evolução Visual",

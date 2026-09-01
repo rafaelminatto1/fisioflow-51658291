@@ -334,6 +334,7 @@ function mapConversationRow(row: any) {
     lastMessageAt: row.last_message_at || undefined,
     lastMessageDirection: row.last_message_direction || undefined,
     unreadCount: row.unread_count || 0,
+    inboundMessageCount: row.inbound_message_count || 0,
     tags: row.tags || [],
     priority: row.priority || undefined,
     slaDeadline: row.sla_deadline || undefined,
@@ -525,11 +526,11 @@ app.get("/conversations", requireAuth, async (c) => {
     tagId,
     includeDeleted,
     page = "1",
-    limit = "50",
+    limit = "1000",
   } = c.req.query();
 
   const pageNum = Math.max(1, parseInt(page) || 1);
-  const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 50));
+  const limitNum = Math.min(5000, Math.max(1, parseInt(limit) || 1000));
   const offset = (pageNum - 1) * limitNum;
 
   try {
@@ -1473,6 +1474,28 @@ app.post("/conversations/:id/messages", requireAuth, async (c) => {
     }
 
     const sendStatus = sendError ? "failed" : "sent";
+
+    // Resolve o nome legível do operador autenticado para auditoria interna
+    let senderName = "Equipe";
+    try {
+      const userProfileRes = await pool.query(
+        `SELECT full_name, role, roles, gender, crefito FROM profiles WHERE user_id = $1 OR id::text = $1 LIMIT 1`,
+        [user.uid],
+      );
+      const profileRow = userProfileRes.rows[0];
+      const isFisio =
+        profileRow?.role === "fisioterapeuta" ||
+        (Array.isArray(profileRow?.roles) && profileRow.roles.includes("fisioterapeuta")) ||
+        Boolean(profileRow?.crefito && String(profileRow.crefito).trim());
+      const isFemale = profileRow?.gender === "F" || profileRow?.gender === "feminino";
+      const baseName = profileRow?.full_name || user.email?.split("@")[0] || "Equipe";
+      senderName = isFisio
+        ? `${isFemale ? "Dra." : "Dr."} ${baseName.replace(/^Dr\.\s*|^Dra\.\s*/i, "")}`
+        : baseName.replace(/^Dr\.\s*|^Dra\.\s*/i, "");
+    } catch {
+      senderName = user.email?.split("@")[0] || "Equipe";
+    }
+
     const savedMsg = await addMessage(
       pool,
       id,
@@ -1488,22 +1511,25 @@ app.post("/conversations/:id/messages", requireAuth, async (c) => {
         templateName: body.templateName,
         mediaUrl: body.attachmentUrl,
         mediaType: body.attachmentUrl ? messageType : undefined,
-              status: sendStatus,
-              metadata: {
-                requestId,
-                sentVia: body.sentVia ?? "inbox",
-                whatsappSend: {
-                  channel,
-                  status: sendStatus,
-                  metaStatusCode,
-                  metaMessageId,
-                  humanAgentTagUsed: instagramHumanAgentTagUsed || undefined,
-                  error: sendError,
-                },
-              },
-            },
+        status: sendStatus,
+        metadata: {
+          requestId,
+          sentVia: body.sentVia ?? "inbox",
+          senderName,
+          senderId: user.uid,
+          whatsappSend: {
+            channel,
+            status: sendStatus,
+            metaStatusCode,
+            metaMessageId,
+            humanAgentTagUsed: instagramHumanAgentTagUsed || undefined,
+            error: sendError,
+          },
+        },
+      },
     );
     savedMsg.status = sendStatus;
+    savedMsg.sender_name = senderName;
 
     await broadcastToOrg(c.env, conv.organization_id, {
       type: sendError ? "whatsapp_message_failed" : "whatsapp_message",
@@ -1629,14 +1655,16 @@ app.patch("/conversations/:id/messages/:messageId", requireAuth, async (c) => {
       return c.json({ error: "Message not found" }, 404);
     }
 
+    const mapped = mapMessageRow(result.row);
     await broadcastToOrg(c.env, user.organizationId, {
       type: "whatsapp_message_updated",
       conversationId: id,
       messageId,
+      message: mapped,
       updatedBy: user.uid,
     });
 
-    return c.json(mapMessageRow(result.row));
+    return c.json(mapped);
   } catch (err) {
     console.error("[WhatsApp Inbox] PATCH /conversations/:id/messages/:messageId error:", err);
     return c.json({ error: "Failed to edit message" }, 500);
@@ -1689,17 +1717,19 @@ app.delete("/conversations/:id/messages/:messageId", requireAuth, async (c) => {
       return c.json({ error: "Message not found" }, 404);
     }
 
+    const mapped = mapMessageRow(result.row);
     await broadcastToOrg(c.env, user.organizationId, {
       type:
         scope === "everyone" ? "whatsapp_message_deleted_for_everyone" : "whatsapp_message_deleted",
       conversationId: id,
       messageId,
+      message: mapped,
       deletedBy: user.uid,
       scope,
     });
 
     return c.json({
-      data: mapMessageRow(result.row),
+      data: mapped,
       provider: result.provider,
     });
   } catch (err) {
@@ -1788,6 +1818,26 @@ app.post("/conversations/:id/interactive", requireAuth, async (c) => {
 
     const metaMessageId = metaResult?.messages?.[0]?.id ?? null;
 
+    let senderName = "Equipe";
+    try {
+      const userProfileRes = await pool.query(
+        `SELECT full_name, role, roles, gender, crefito FROM profiles WHERE user_id = $1 OR id::text = $1 LIMIT 1`,
+        [user.uid],
+      );
+      const profileRow = userProfileRes.rows[0];
+      const isFisio =
+        profileRow?.role === "fisioterapeuta" ||
+        (Array.isArray(profileRow?.roles) && profileRow.roles.includes("fisioterapeuta")) ||
+        Boolean(profileRow?.crefito && String(profileRow.crefito).trim());
+      const isFemale = profileRow?.gender === "F" || profileRow?.gender === "feminino";
+      const baseName = profileRow?.full_name || user.email?.split("@")[0] || "Equipe";
+      senderName = isFisio
+        ? `${isFemale ? "Dra." : "Dr."} ${baseName.replace(/^Dr\.\s*|^Dra\.\s*/i, "")}`
+        : baseName.replace(/^Dr\.\s*|^Dra\.\s*/i, "");
+    } catch {
+      senderName = user.email?.split("@")[0] || "Equipe";
+    }
+
     const savedMsg = await addMessage(
       pool,
       id,
@@ -1799,7 +1849,14 @@ app.post("/conversations/:id/interactive", requireAuth, async (c) => {
       "interactive",
       JSON.stringify({ type: body.type, bodyText: body.bodyText, metaResult }),
       metaMessageId ?? undefined,
+      {
+        metadata: {
+          senderName,
+          senderId: user.uid,
+        },
+      },
     );
+    savedMsg.sender_name = senderName;
 
     await broadcastToOrg(c.env, conv.organization_id, {
       type: "whatsapp_message",
@@ -2045,10 +2102,10 @@ app.post("/contacts/resolve", requireAuth, async (c) => {
 app.get("/contacts", requireAuth, async (c) => {
   const user = c.get("user");
   const pool = await createPool(c.env);
-  const { search, page = "1", limit = "50" } = c.req.query();
+  const { search, page = "1", limit = "1000" } = c.req.query();
 
   const pageNum = Math.max(1, parseInt(page) || 1);
-  const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 50));
+  const limitNum = Math.min(5000, Math.max(1, parseInt(limit) || 1000));
   const offset = (pageNum - 1) * limitNum;
 
   try {

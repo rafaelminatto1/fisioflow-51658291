@@ -24,10 +24,10 @@ export function ClinicalCopilotPanel({
 
   return (
     <div className="mt-3 border rounded-xl bg-slate-50/50 p-3 flex flex-col gap-2">
-      <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-        <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+      <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
+        <Sparkles className="h-3.5 w-3.5 text-primary" />
         Clinical Copilot
-        {isAnalyzing && <Loader2 className="h-3 w-3 animate-spin text-slate-400 ml-1" />}
+        {isAnalyzing && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
       </div>
 
       <div className="space-y-2">

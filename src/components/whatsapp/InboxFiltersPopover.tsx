@@ -25,6 +25,16 @@ const AWAITING_OPTIONS: Array<{ value: number | null; label: string }> = [
   { value: 24, label: "> 24h" },
 ];
 
+const TEMPLATE_FILTER_OPTIONS: Array<{
+  value: InboxFilters["templateFilter"];
+  label: string;
+}> = [
+  { value: "all", label: "Todas" },
+  { value: "only_templates", label: "De Template" },
+  { value: "templates_responded", label: "Responderam" },
+  { value: "templates_no_response", label: "Sem resposta" },
+];
+
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
@@ -174,6 +184,43 @@ export function InboxFiltersPopover({
             </div>
           </div>
         )}
+
+        <div className="mt-3 border-t border-border/50 pt-3">
+          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            Templates & Disparos
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {TEMPLATE_FILTER_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    templateFilter: option.value,
+                  })
+                }
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors",
+                  (filters.templateFilter || "all") === option.value
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border text-muted-foreground hover:bg-muted",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+            <Checkbox
+              checked={filters.hideUnresponsiveTemplates}
+              onCheckedChange={(checked) =>
+                onChange({ ...filters, hideUnresponsiveTemplates: checked === true })
+              }
+            />
+            Ocultar templates sem resposta
+          </label>
+        </div>
       </PopoverContent>
     </Popover>
   );

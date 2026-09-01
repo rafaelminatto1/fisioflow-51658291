@@ -87,6 +87,8 @@ function shouldPreloadPoseForPath(pathname: string): boolean {
   );
 }
 
+import { AppLoadingSkeleton } from "@/components/ui/AppLoadingSkeleton";
+
 /**
  * Infrastructure Layout
  * Wraps all routes and handles global services like network status, sync, and notifications.
@@ -112,7 +114,9 @@ export const InfrastructureLayout = () => {
       {!isPublicRoute && import.meta.env.DEV && !window.location.search.includes("e2e=true") && (
         <WebVitalsIndicator />
       )}
-      <Outlet />
+      <Suspense fallback={<AppLoadingSkeleton />}>
+        <Outlet />
+      </Suspense>
     </>
   );
 };
@@ -145,12 +149,18 @@ export const AppShellLayout = () => {
   const isPublicRoute = isPublicBootPath(location.pathname);
 
   if (isPublicRoute) {
-    return <Outlet />;
+    return (
+      <Suspense fallback={<AppLoadingSkeleton />}>
+        <Outlet />
+      </Suspense>
+    );
   }
 
   return (
     <AuthenticatedAppShell>
-      <Outlet />
+      <Suspense fallback={<AppLoadingSkeleton />}>
+        <Outlet />
+      </Suspense>
       <SetupWizardPortal />
       <NpsPromptPortal />
       <GlobalAIChatWidget />
@@ -158,3 +168,4 @@ export const AppShellLayout = () => {
     </AuthenticatedAppShell>
   );
 };
+

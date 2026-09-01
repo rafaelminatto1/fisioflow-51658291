@@ -38,6 +38,7 @@ export interface Conversation {
   lastMessageAt?: string;
   lastMessageDirection?: "inbound" | "outbound";
   unreadCount: number;
+  inboundMessageCount?: number;
   tags: Tag[];
   priority?: "low" | "medium" | "high" | "urgent";
   leadScore?: number;

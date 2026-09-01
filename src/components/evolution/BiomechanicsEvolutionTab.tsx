@@ -132,6 +132,7 @@ export const BiomechanicsEvolutionTab: React.FC<BiomechanicsEvolutionTabProps> =
           <CalendarDays className="h-4 w-4 text-muted-foreground" />
           <input
             type="date"
+            aria-label="Data inicial do filtro de biomecânica"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
             className="h-8 rounded-lg border bg-card px-2 text-xs"
@@ -139,6 +140,7 @@ export const BiomechanicsEvolutionTab: React.FC<BiomechanicsEvolutionTabProps> =
           <span className="text-xs text-muted-foreground">até</span>
           <input
             type="date"
+            aria-label="Data final do filtro de biomecânica"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
             className="h-8 rounded-lg border bg-card px-2 text-xs"

@@ -198,15 +198,15 @@ const FirstEvolutionBadge = memo(() => {
   if (dismissed) return null;
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800">
-      <Brain className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-      <span className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
+    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800">
+      <Brain className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+      <span className="text-sm font-medium text-sky-700 dark:text-sky-300">
         Primeira Evolução
       </span>
       <button
         type="button"
         onClick={handleDismiss}
-        className="ml-0.5 text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-200"
+        className="ml-0.5 text-sky-500 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-200"
         aria-label="Dispensar"
       >
         <X className="h-3.5 w-3.5" />

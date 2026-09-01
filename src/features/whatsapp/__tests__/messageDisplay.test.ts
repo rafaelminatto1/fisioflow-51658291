@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   friendlyMessageLabel,
   isRawPlaceholder,
+  renderFormattedMessageText,
   resolveMessageDisplayText,
 } from "../messageDisplay";
 

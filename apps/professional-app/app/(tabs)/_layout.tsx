@@ -21,8 +21,8 @@ function useUnreadBadge() {
 
   // WhatsApp unread count
   const { data: waResponse } = useQuery({
-    queryKey: ["whatsapp-conversations", { status: "all", limit: 100 }],
-    queryFn: () => fetchConversations({ status: "all", limit: 100 }),
+    queryKey: ["whatsapp-conversations", { status: "all", limit: 1000 }],
+    queryFn: () => fetchConversations({ status: "all", limit: 1000 }),
     enabled: !!user?.organizationId,
     staleTime: 1000 * 30,
   });

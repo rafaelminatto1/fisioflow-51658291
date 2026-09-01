@@ -54,6 +54,12 @@ export interface CrmConversationViewModel {
   instagramHandle?: string;
   hoursSinceLastMessage: number;
   isCoolingDown: boolean;
+  /** Identifica se o lead é fruto de template/campanha de disparo. */
+  isTemplate: boolean;
+  /** Se o lead/contato de template interagiu/respondeu. */
+  hasResponded: boolean;
+  /** Status granular de template: não é template, respondeu ou sem resposta. */
+  templateStatus: "not_template" | "responded" | "no_response";
   metadata: Record<string, unknown> | undefined;
 }
 
@@ -222,6 +228,13 @@ function formatCampaignReadable(raw: string): string {
 export function resolveSourceAndCampaign(
   metadata: Record<string, unknown> | undefined,
   channel: "whatsapp" | "instagram" | "webchat" = "whatsapp",
+  messages?: Array<{
+    type?: string;
+    templateName?: string;
+    content?: string;
+    direction?: string;
+    metadata?: Record<string, unknown>;
+  }>,
 ) {
   const attribution = (metadata?.attribution as any) || undefined;
   const utm = attribution?.utm || {};
@@ -251,13 +264,55 @@ export function resolveSourceAndCampaign(
     ]) ||
     "";
 
-  const templateName = readStringMetadata(metadata, [
+  if (
+    source.toLowerCase().trim() === "não informado" ||
+    source.toLowerCase().trim() === "nao informado"
+  ) {
+    source = "";
+  }
+  if (
+    campaign.toLowerCase().trim() === "não informado" ||
+    campaign.toLowerCase().trim() === "nao informado"
+  ) {
+    campaign = "";
+  }
+
+  let templateName = readStringMetadata(metadata, [
     "template_name",
     "templateName",
     "template_key",
     "templateKey",
     "template",
   ]);
+
+  // Se o metadata não tiver template direto, inspeciona o histórico de mensagens da conversa
+  if (!templateName && messages && messages.length > 0) {
+    for (const msg of messages) {
+      const msgMeta = msg.metadata;
+      const msgTemplate =
+        msg.templateName ||
+        (msgMeta ? (msgMeta.template_name as string) || (msgMeta.templateName as string) : undefined);
+      if (msgTemplate && typeof msgTemplate === "string" && msgTemplate.trim()) {
+        templateName = msgTemplate.trim();
+        break;
+      }
+      if (msg.type === "template" && msg.content && typeof msg.content === "string") {
+        const match = msg.content.match(/\[Modelo:\s*([^\]]+)\]/i);
+        if (match && match[1]) {
+          templateName = match[1].trim();
+          break;
+        }
+      }
+      if (
+        msg.direction === "outbound" &&
+        msg.content &&
+        /juventus|corrida|recovery|workshop|torneio|maratona/i.test(msg.content)
+      ) {
+        templateName = "juventus_reativacao_recovery";
+        break;
+      }
+    }
+  }
 
   const leadType = readStringMetadata(metadata, ["lead_type", "leadType", "category", "categoria"]);
 
@@ -315,13 +370,23 @@ export function resolveSourceAndCampaign(
   };
 }
 
-export function toCrmConversationViewModel(conversation: Conversation): CrmConversationViewModel {
+export function toCrmConversationViewModel(
+  conversation: Conversation,
+  messages?: Array<{
+    type?: string;
+    templateName?: string;
+    content?: string;
+    direction?: string;
+    metadata?: Record<string, unknown>;
+  }>,
+): CrmConversationViewModel {
   const stage = resolveStage(conversation);
   const metadata = conversation.metadata ?? undefined;
   const channelValue = conversation.channel ?? "whatsapp";
   const { source: sourceLabel, campaign: campaignLabel } = resolveSourceAndCampaign(
     metadata,
     channelValue,
+    messages,
   );
   const insurance = readStringMetadata(metadata, ["insurance", "convenio", "healthPlan"]);
   const interest = readStringMetadata(metadata, ["interest", "complaint", "serviceInterest"]);
@@ -378,6 +443,72 @@ export function toCrmConversationViewModel(conversation: Conversation): CrmConve
         (name.startsWith("@") ? name : `@${name.toLowerCase().replace(/\s+/g, ".")}`)
       : undefined;
 
+  const rawTemplateName = readStringMetadata(metadata, [
+    "template_name",
+    "templateName",
+    "template_key",
+    "templateKey",
+    "template",
+  ]);
+
+  const hasTemplateInMessages = Boolean(
+    messages &&
+      messages.some(
+        (m) =>
+          m.type === "template" ||
+          m.templateName ||
+          Boolean(m.metadata && (m.metadata.template_name || m.metadata.templateName)) ||
+          (m.direction === "outbound" && m.content && /\[Modelo:\s*[^\]]+\]/i.test(m.content)),
+      ),
+  );
+
+  const rawLastMessageType =
+    (conversation as any).lastMessageType || (conversation as any).last_message_type;
+  const isTemplateMessageType =
+    rawLastMessageType === "template" ||
+    (typeof conversation.lastMessage === "string" && conversation.lastMessage.startsWith("[Modelo:"));
+
+  const isTemplate = Boolean(
+    rawTemplateName ||
+    hasTemplateInMessages ||
+    isTemplateMessageType ||
+    sourceLabel.toLowerCase().includes("template") ||
+    Boolean(metadata?.campaign_id) ||
+    Boolean(metadata?.campaign && /juventus|evento|corrida|recovery|workshop|reativacao|maratona/i.test(String(metadata.campaign))) ||
+    Boolean((conversation as any).crm_campaign_id) ||
+    Boolean((conversation as any).crm_origin && String((conversation as any).crm_origin).toLowerCase().includes("template")),
+  );
+
+  const inboundCount =
+    conversation.inboundMessageCount ??
+    (conversation as any).inbound_message_count ??
+    0;
+  const hasInboundInMessages = Boolean(
+    messages && messages.some((m) => m.direction === "inbound"),
+  );
+  const metadataHasResponded = Boolean(
+    metadata &&
+      (metadata.has_responded === true ||
+        metadata.responded === true ||
+        metadata.has_inbound_reply === true),
+  );
+
+  const hasResponded = Boolean(
+    inboundCount > 0 ||
+    conversation.lastMessageDirection === "inbound" ||
+    (conversation.unreadCount || 0) > 0 ||
+    hasInboundInMessages ||
+    metadataHasResponded ||
+    (stage !== "lead" && stage !== "contact" ? true : false) ||
+    (stage === "contact" && (conversation.lastMessageDirection === "inbound" || inboundCount > 0 || hasInboundInMessages)),
+  );
+
+  const templateStatus: "not_template" | "responded" | "no_response" = !isTemplate
+    ? "not_template"
+    : hasResponded
+      ? "responded"
+      : "no_response";
+
   return {
     id: conversation.id,
     channel: channelValue,
@@ -424,6 +555,9 @@ export function toCrmConversationViewModel(conversation: Conversation): CrmConve
     instagramHandle,
     hoursSinceLastMessage,
     isCoolingDown,
+    isTemplate,
+    hasResponded,
+    templateStatus,
     metadata,
   };
 }

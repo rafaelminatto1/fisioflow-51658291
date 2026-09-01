@@ -22,7 +22,7 @@ const AUTH_GET_SESSION_TIMEOUT_MS = 5_000;
 const DEFAULT_AUTH_ORIGIN = "https://moocafisio.com.br";
 
 /** ID da Organização Padrão (Clínica Única) */
-export const DEFAULT_ORG_ID = "04f4477c-7833-4f96-8571-33157940787e";
+export const DEFAULT_ORG_ID = "00000000-0000-0000-0000-000000000001";
 
 function getJwks(url: string): ReturnType<typeof createRemoteJWKSet> {
   const cached = jwksCache.get(url);

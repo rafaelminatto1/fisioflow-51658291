@@ -151,6 +151,64 @@ describe("crmWhatsAppAdapter", () => {
     expect(vm.campaignLabel).toBe("Boas-vindas");
   });
 
+  it("substitui 'Não informado' quando há template de evento no metadata", () => {
+    const conversation: Conversation = {
+      id: "conv-nao-informado-subst",
+      contactId: "contact-6",
+      contactName: "Leandro Eventos",
+      contactPhone: "+55 11 98304-3545",
+      status: "open",
+      unreadCount: 1,
+      tags: [],
+      metadata: {
+        source: "Não informado",
+        campaign: "Não informado",
+        template_name: "eventos_realizados_reativacao",
+      },
+      createdAt: "2026-06-20T10:00:00.000Z",
+      updatedAt: "2026-06-20T11:19:00.000Z",
+    };
+
+    const vm = toCrmConversationViewModel(conversation);
+
+    expect(vm.sourceLabel).toBe("Template de Evento");
+    expect(vm.campaignLabel).toBe("Reativação de Eventos");
+  });
+
+  it("detecta template de evento a partir do histórico de mensagens quando metadata é vazio", () => {
+    const conversation: Conversation = {
+      id: "conv-msg-detect",
+      contactId: "contact-7",
+      contactName: "Mariana Silva",
+      contactPhone: "+55 11 98888-7777",
+      status: "open",
+      unreadCount: 0,
+      tags: [],
+      metadata: {},
+      createdAt: "2026-06-20T10:00:00.000Z",
+      updatedAt: "2026-06-20T11:00:00.000Z",
+    };
+
+    const messages = [
+      {
+        type: "template",
+        direction: "outbound",
+        content: "Olá! Vimos que você participou da Corrida Juventus! Recovery especial.",
+        metadata: { template_name: "juventus_reativacao_recovery" },
+      },
+      {
+        type: "text",
+        direction: "inbound",
+        content: "Quero agendar!",
+      },
+    ];
+
+    const vm = toCrmConversationViewModel(conversation, messages as any);
+
+    expect(vm.sourceLabel).toBe("Template de Evento");
+    expect(vm.campaignLabel).toBe("Evento Juventus (Recovery)");
+  });
+
   it("usa o title vindo da API como rótulo da resposta rápida", () => {
     const items = toCrmQuickReplies([
       { id: "q1", title: "Valores", content: "A avaliação custa..." },
@@ -251,5 +309,44 @@ describe("crmWhatsAppAdapter · card da lista", () => {
     expect(vencido.snoozedUntil).toBe("2026-06-20T11:00:00.000Z");
     expect(vencido.isSnoozeDue).toBe(true);
     expect(futuro.isSnoozeDue).toBe(false);
+  });
+
+  it("identifica corretamente conversas de template e status de resposta", () => {
+    const templateSemResposta = toCrmConversationViewModel({
+      ...base,
+      id: "conv-sem-resp",
+      lastMessageDirection: "outbound",
+      unreadCount: 0,
+      inboundMessageCount: 0,
+      metadata: { template_name: "reengajamento_2026", stage: "lead" },
+    });
+
+    const templateComResposta = toCrmConversationViewModel({
+      ...base,
+      id: "conv-com-resp",
+      lastMessageDirection: "inbound",
+      unreadCount: 1,
+      inboundMessageCount: 1,
+      metadata: { template_name: "reengajamento_2026", stage: "lead" },
+    });
+
+    const organico = toCrmConversationViewModel({
+      ...base,
+      id: "conv-org",
+      lastMessageDirection: "inbound",
+      unreadCount: 0,
+      metadata: {},
+    });
+
+    expect(templateSemResposta.isTemplate).toBe(true);
+    expect(templateSemResposta.hasResponded).toBe(false);
+    expect(templateSemResposta.templateStatus).toBe("no_response");
+
+    expect(templateComResposta.isTemplate).toBe(true);
+    expect(templateComResposta.hasResponded).toBe(true);
+    expect(templateComResposta.templateStatus).toBe("responded");
+
+    expect(organico.isTemplate).toBe(false);
+    expect(organico.templateStatus).toBe("not_template");
   });
 });

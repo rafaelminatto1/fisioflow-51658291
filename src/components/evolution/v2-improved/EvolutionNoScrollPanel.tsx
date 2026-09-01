@@ -717,7 +717,7 @@ export const EvolutionNoScrollPanel = memo(
                       "rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold",
                       arrival == null
                         ? "bg-slate-100 text-slate-500"
-                        : "bg-violet-100 text-violet-700",
+                        : "bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300",
                     )}
                   >
                     {arrival == null ? "—" : `${arrival}/10`}
@@ -743,7 +743,7 @@ export const EvolutionNoScrollPanel = memo(
                       "rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold",
                       rawDischarge == null
                         ? "bg-slate-100 text-slate-500"
-                        : "bg-violet-100 text-violet-700",
+                        : "bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300",
                     )}
                   >
                     {rawDischarge == null ? "—" : `${rawDischarge}/10`}
@@ -978,9 +978,9 @@ export const EvolutionNoScrollPanel = memo(
                         {data.isIndividualPain && (
                           <div className="pt-1.5 border-t border-slate-100 grid grid-cols-2 gap-2 text-[10px]">
                             <div>
-                              <div className="flex justify-between font-semibold text-slate-600 mb-1">
+                              <div className="flex justify-between font-semibold text-muted-foreground mb-1">
                                 <span>Chegada:</span>
-                                <span className="font-extrabold text-violet-700">{mArrival}/10</span>
+                                <span className="font-extrabold text-sky-700 dark:text-sky-400">{mArrival}/10</span>
                               </div>
                               <Slider
                                 min={0}
@@ -992,9 +992,9 @@ export const EvolutionNoScrollPanel = memo(
                               />
                             </div>
                             <div>
-                              <div className="flex justify-between font-semibold text-slate-600 mb-1">
+                              <div className="flex justify-between font-semibold text-muted-foreground mb-1">
                                 <span>Saída:</span>
-                                <span className="font-extrabold text-violet-700">{mDischarge}/10</span>
+                                <span className="font-extrabold text-sky-700 dark:text-sky-400">{mDischarge}/10</span>
                               </div>
                               <Slider
                                 min={0}
@@ -1025,7 +1025,7 @@ export const EvolutionNoScrollPanel = memo(
           <SideCard
             icon={GitCompare}
             title="VS. sessão anterior"
-            accent="border-t-violet-500"
+            accent="border-t-sky-500"
             action={
               <button
                 type="button"
@@ -1058,7 +1058,7 @@ export const EvolutionNoScrollPanel = memo(
           <SideCard
             icon={Ruler}
             title="Medições"
-            accent="border-t-[#8B5CF6]"
+            accent="border-t-primary"
             action={
               <button
                 type="button"

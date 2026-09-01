@@ -44,9 +44,11 @@ import {
   Calendar,
   ArrowLeft,
   Info,
-  Tag,
+  Tag as TagIcon,
   X,
   ExternalLink,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Instagram } from "@/components/icons/InstagramIcon";
 import { toast } from "sonner";
@@ -76,6 +78,7 @@ import {
 } from "@/components/ui/popover";
 import { TaskQuickCreateModal } from "@/components/tarefas/v2/TaskQuickCreateModal";
 import { QuickBookingCard } from "@/components/whatsapp/QuickBookingCard";
+import { DeleteMessageDialog } from "@/components/whatsapp/DeleteMessageDialog";
 import {
   addTags,
   deleteConversation,
@@ -623,6 +626,23 @@ const ConversationCard = memo(function ConversationCard({
               🌐 Site / Webchat
             </span>
           )}
+          {item.isTemplate && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-extrabold border",
+                item.hasResponded
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-slate-500/20 bg-slate-500/10 text-muted-foreground",
+              )}
+              title={
+                item.hasResponded
+                  ? "Lead de template que respondeu"
+                  : "Lead de template sem resposta"
+              }
+            >
+              {item.hasResponded ? "Template • Respondeu" : "Template • Sem resposta"}
+            </span>
+          )}
           {item.snoozedUntil && (
             <span
               className={cn(
@@ -713,11 +733,13 @@ function MessageBubble({
   text,
   timeLabel,
   isReplying,
+  isEditing,
   searchHit,
   currentSearchHit,
   channel,
   contactName,
   onContextMenu,
+  onOpenMenu,
   onPointerDown,
   onPointerUp,
   onPointerCancel,
@@ -735,11 +757,13 @@ function MessageBubble({
   text: string;
   timeLabel: string;
   isReplying: boolean;
+  isEditing?: boolean;
   searchHit?: boolean;
   currentSearchHit?: boolean;
   channel?: string;
   contactName?: string;
   onContextMenu: (e: React.MouseEvent) => void;
+  onOpenMenu?: (e: React.MouseEvent) => void;
   onPointerDown: (e: React.PointerEvent) => void;
   onPointerUp: () => void;
   onPointerCancel: () => void;
@@ -749,6 +773,39 @@ function MessageBubble({
   onReplyCollab?: (draft: string) => void;
   onOpenCollabModal?: (data: InstagramAttachmentData) => void;
 }) {
+  const isDeleted = Boolean(message.deletedAt || message.status === "deleted");
+
+  if (isDeleted) {
+    const isLocalDelete = message.deleteScope === "local";
+    const deleteLabel =
+      message.deleteScope === "everyone"
+        ? isOutbound
+          ? "Você apagou esta mensagem"
+          : "Esta mensagem foi apagada"
+        : isLocalDelete
+          ? "Mensagem apagada no atendimento"
+          : "Esta mensagem foi apagada";
+
+    return (
+      <div
+        className={cn(
+          "relative my-1 max-w-[85%] sm:max-w-[75%] md:max-w-[70%] rounded-xl px-3.5 py-2 text-[13px] italic shadow-[0_1px_1px_rgba(0,0,0,0.04)]",
+          isOutbound
+            ? "ml-auto rounded-tr-[3px] bg-muted/40 text-muted-foreground/80 border border-border/40"
+            : "rounded-tl-[3px] bg-muted/20 text-muted-foreground/80 border border-border/40",
+        )}
+      >
+        <div className="flex items-center gap-2 select-none">
+          <Trash2 className="h-3.5 w-3.5 opacity-60 shrink-0" />
+          <span className="text-[12px]">{deleteLabel}</span>
+        </div>
+        <div className="mt-1 flex items-center justify-end text-[9px] text-muted-foreground/60 not-italic">
+          {timeLabel}
+        </div>
+      </div>
+    );
+  }
+
   const isVideo = message.type === "video" || message.mediaType === "video";
   const isAudio = message.type === "audio" || message.mediaType === "audio";
   const isFile = message.type === "file" || message.mediaType === "file";
@@ -767,11 +824,27 @@ function MessageBubble({
         onPointerCancel={onPointerCancel}
         onPointerLeave={onPointerLeave}
         className={cn(
-          "relative my-1 max-w-[85%] sm:max-w-[360px]",
+          "group relative my-1 max-w-[85%] sm:max-w-[360px]",
           isOutbound ? "ml-auto" : "mr-auto",
           isReplying && "ring-2 ring-primary/35 rounded-xl",
+          isEditing && "ring-2 ring-primary ring-offset-2 rounded-xl",
         )}
       >
+        {onOpenMenu && (
+          <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenMenu(e);
+              }}
+              className="rounded-full bg-black/20 hover:bg-black/40 text-white p-1 transition-colors shadow-xs"
+              title="Opções da mensagem"
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <InstagramCollabCard
           data={igAttachment}
           isOutbound={isOutbound}
@@ -782,11 +855,14 @@ function MessageBubble({
         />
         <div
           className={cn(
-            "mt-1 flex items-center justify-end gap-1 text-[9px] text-muted-foreground",
+            "mt-1 flex items-center justify-end gap-1.5 text-[9px] text-muted-foreground select-none",
             isOutbound && "text-[hsl(142_40%_38%)]",
           )}
         >
-          {timeLabel}
+          <span>{timeLabel}</span>
+          {message.editedAt && (
+            <span className="font-medium opacity-75">· editada</span>
+          )}
           {isOutbound && message.status !== "failed" && (
             <CheckCheck className="h-[13px] w-[13px] text-sky-500" />
           )}
@@ -810,12 +886,28 @@ function MessageBubble({
         onPointerCancel={onPointerCancel}
         onPointerLeave={onPointerLeave}
         className={cn(
-          "relative ml-auto max-w-[85%] sm:max-w-[340px] overflow-hidden rounded-xl border border-[hsl(142_40%_78%)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
+          "group relative ml-auto max-w-[85%] sm:max-w-[340px] overflow-hidden rounded-xl border border-[hsl(142_40%_78%)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
           isReplying && "ring-2 ring-primary/35",
+          isEditing && "ring-2 ring-primary ring-offset-2",
           searchHit && "ring-2 ring-amber-400/60",
           currentSearchHit && "ring-2 ring-amber-500",
         )}
       >
+        {onOpenMenu && (
+          <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenMenu(e);
+              }}
+              className="rounded-full bg-black/10 hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20 p-1 text-foreground/70 hover:text-foreground transition-colors shadow-xs"
+              title="Opções da mensagem"
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {/* Template badge */}
         <div className="flex items-center gap-1.5 border-b border-[hsl(142_40%_88%)] bg-[hsl(142_50%_96%)] px-3 py-1.5">
           <Zap className="h-3 w-3 text-[hsl(142_55%_32%)]" />
@@ -872,16 +964,30 @@ function MessageBubble({
           </div>
         )}
 
-        {/* Timestamp row */}
-        <div className="flex items-center justify-end gap-1 px-3 pb-1.5 text-[9px] text-[hsl(142_40%_38%)]">
-          {timeLabel}
-          {message.status !== "failed" && (
-            <CheckCheck className="h-[13px] w-[13px] text-sky-500" />
-          )}
+        {/* Timestamp & Operator row */}
+        <div className="flex items-center justify-between gap-2 px-3 pb-1.5 text-[9px] text-[hsl(142_40%_38%)] select-none">
+          {(message.senderName || (meta as any)?.senderName) ? (
+            <span className="font-bold text-[10px] text-[hsl(142_55%_25%)] truncate max-w-[160px]">
+              {message.senderName || (meta as any)?.senderName}
+            </span>
+          ) : <span />}
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            <span>{timeLabel}</span>
+            {message.editedAt && (
+              <span className="font-medium opacity-75">· editada</span>
+            )}
+            {message.status !== "failed" && (
+              <CheckCheck className="h-[13px] w-[13px] text-sky-500" />
+            )}
+          </div>
         </div>
       </div>
     );
   }
+
+  const outboundSender =
+    message.senderName ||
+    (isRecord(message.metadata) ? (message.metadata as any).senderName : undefined);
 
   return (
     <div
@@ -893,18 +999,37 @@ function MessageBubble({
       className={cn(
         // break-words/break-all: links longos sem espaço não podem estourar a
         // largura do chat (gerava scroll horizontal na conversa).
-        "relative max-w-[85%] sm:max-w-[75%] md:max-w-[70%] whitespace-pre-wrap break-words break-all rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
+        "group relative max-w-[85%] sm:max-w-[75%] md:max-w-[70%] whitespace-pre-wrap break-words break-all rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
         isOutbound
           ? "ml-auto rounded-tr-[3px] bg-[hsl(142_65%_88%)]"
           : "rounded-tl-[3px] bg-white",
         isReplying && "ring-2 ring-primary/35",
+        isEditing && "ring-2 ring-primary ring-offset-2",
         searchHit && "ring-2 ring-amber-400/60",
         currentSearchHit && "ring-2 ring-amber-500",
       )}
     >
-      {message.editedAt && (
-        <div className="mb-1 text-[9px] font-semibold text-muted-foreground/70">
-          editada
+      {/* Botão de menu da bolha no hover (estilo WhatsApp Web) */}
+      {onOpenMenu && (
+        <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenMenu(e);
+            }}
+            className="rounded-full bg-black/10 hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20 p-1 text-foreground/70 hover:text-foreground transition-colors shadow-xs"
+            title="Opções da mensagem"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Indicador interno do operador que enviou a mensagem (somente para equipe da clínica) */}
+      {isOutbound && outboundSender && (
+        <div className="mb-1 text-[10px] font-bold text-emerald-900 dark:text-emerald-950 flex items-center gap-1 opacity-90 select-none">
+          <span>{outboundSender}</span>
         </div>
       )}
       {isImage && mediaUrl ? (
@@ -963,11 +1088,14 @@ function MessageBubble({
       )}
       <div
         className={cn(
-          "mt-1 flex items-center justify-end gap-1 text-[9px] text-muted-foreground",
+          "mt-1 flex items-center justify-end gap-1.5 text-[9px] text-muted-foreground select-none",
           isOutbound && "text-[hsl(142_40%_38%)]",
         )}
       >
-        {timeLabel}
+        <span>{timeLabel}</span>
+        {message.editedAt && (
+          <span className="font-medium opacity-75">· editada</span>
+        )}
         {isOutbound && <DeliveryReceipt status={message.status} />}
       </div>
     </div>
@@ -1040,10 +1168,20 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const [messageSearch, setMessageSearch] = useState("");
   const [messageMatchIndex, setMessageMatchIndex] = useState(0);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
-  const [editDraft, setEditDraft] = useState("");
+  const [deleteDialog, setDeleteDialog] = useState<{
+    open: boolean;
+    message: Message | null;
+    isDeleting: boolean;
+  }>({
+    open: false,
+    message: null,
+    isDeleting: false,
+  });
+  const previousComposerDraftRef = useRef<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesScrollRef = useRef<HTMLDivElement>(null);
-  const [newConversationOpen, setNewConversationOpen] = useState(false);
+  const newConversationOpenState = useState(false);
+  const [newConversationOpen, setNewConversationOpen] = newConversationOpenState;
   const [newConversationQuery, setNewConversationQuery] = useState("");
   const [startingConversation, setStartingConversation] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1075,13 +1213,15 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const { conversations, loading, refetch, newMessageIds, clearUnreadBadge } =
     useWhatsAppInbox({
       search: search || undefined,
-      limit: 100,
+      limit: 1000,
     });
   const {
     conversation,
     messages,
     loading: loadingConversation,
     sendMessage,
+    updateMessage: patchMessage,
+    deleteMessage: removeMessage,
     addNote,
     updateStatus,
     updateConversation: patchConversation,
@@ -1279,6 +1419,29 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     } satisfies Record<PlatformFilter, number>;
   }, [conversationCards, pipelineFilter]);
 
+  const templateCounts = useMemo(() => {
+    const cardsInSelectedPipeline =
+      pipelineFilter === "all"
+        ? conversationCards
+        : conversationCards.filter((item) => item.stage.key === pipelineFilter);
+
+    const platformCards =
+      platformFilter === "all"
+        ? cardsInSelectedPipeline
+        : cardsInSelectedPipeline.filter((item) => item.channel === platformFilter);
+
+    const templates = platformCards.filter((item) => item.isTemplate);
+    const responded = templates.filter((item) => item.hasResponded);
+    const noResponse = templates.filter((item) => !item.hasResponded);
+
+    return {
+      all: platformCards.length,
+      only_templates: templates.length,
+      templates_responded: responded.length,
+      templates_no_response: noResponse.length,
+    };
+  }, [conversationCards, pipelineFilter, platformFilter]);
+
   const handleDirectSend = async (textToSend: string) => {
     if (!textToSend.trim() || sending) return;
     setSending(true);
@@ -1378,12 +1541,20 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
       }
     }
 
+    if (event.key === "Escape") {
+      if (editingMessage) {
+        event.preventDefault();
+        handleCancelEdit();
+        return;
+      }
+    }
+
     if (event.key === "Enter") {
       if (event.shiftKey) {
         // Shift + Enter: insere quebra de linha normalmente
         return;
       }
-      // Enter sem Shift: envia a mensagem
+      // Enter sem Shift: envia a mensagem ou salva a edição
       event.preventDefault();
       void handleSend();
     }
@@ -1436,6 +1607,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   };
 
   const handleSend = async () => {
+    if (editingMessage) {
+      void handleSaveEdit();
+      return;
+    }
+
     if (!selectedId || (!composer.trim() && !pendingAttachment) || sending) return;
 
     // WhatsApp: texto livre fora da janela de 24h é aceito pela Meta mas não é
@@ -1617,8 +1793,13 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   };
 
   useEffect(() => {
-    // Nova conversa selecionada → limpa a sugestão de próxima ação da anterior.
+    // Nova conversa selecionada → limpa sugestões e estados de edição da anterior.
     setAiNextAction(null);
+    setEditingMessage(null);
+    previousComposerDraftRef.current = "";
+    setReplyMessage(null);
+    setPendingAttachment(null);
+    setMessageMenu(null);
   }, [selectedId]);
 
   const handleSummarize = async () => {
@@ -1911,40 +2092,90 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     setConversationMenu(null);
   };
 
-  // ─── Message edit/delete handlers ───
+  // ─── Message edit/delete handlers (estilo WhatsApp Web) ───
   const handleEditMessage = (message: Message) => {
+    // Preserva o rascunho anterior que o usuário estava digitando
+    if (!editingMessage) {
+      previousComposerDraftRef.current = composer;
+    }
     setEditingMessage(message);
-    setEditDraft(getMessageText(message.content));
+    setComposer(getMessageText(message.content));
+    setReplyMessage(null);
     setMessageMenu(null);
+    setTimeout(() => {
+      composerRef.current?.focus();
+      adjustComposerHeight();
+      // Scroll suave até a bolha da mensagem que está sendo editada
+      messageRefs.current[message.id]?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }, 50);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMessage(null);
+    // Restaura o rascunho anterior
+    setComposer(previousComposerDraftRef.current || "");
+    previousComposerDraftRef.current = "";
+    setTimeout(() => {
+      adjustComposerHeight();
+    }, 10);
   };
 
   const handleSaveEdit = async () => {
-    if (!editingMessage || !editDraft.trim()) return;
+    if (!editingMessage || !composer.trim() || sending) return;
+    setSending(true);
     try {
-      await updateMessage(editingMessage.conversationId, editingMessage.id, {
-        content: editDraft.trim(),
-      });
+      await patchMessage(editingMessage.id, composer.trim());
       toast.success("Mensagem editada");
-    } catch {
-      toast.error("Erro ao editar mensagem");
+      setEditingMessage(null);
+      // Restaura o rascunho anterior que o usuário estava digitando antes de editar
+      setComposer(previousComposerDraftRef.current || "");
+      previousComposerDraftRef.current = "";
+      await Promise.all([refetch(), refetchConversation()]);
+    } catch (error) {
+      toast.error("Não foi possível editar a mensagem.", {
+        description:
+          error instanceof Error
+            ? error.message
+            : "Tente novamente em alguns instantes.",
+      });
+    } finally {
+      setSending(false);
     }
-    setEditingMessage(null);
-    setEditDraft("");
-    await Promise.all([refetch(), refetchConversation()]);
   };
 
-  const handleDeleteMessage = async (message: Message) => {
-    if (!window.confirm("Excluir mensagem? Esta ação não pode ser desfeita.")) {
-      return;
-    }
-    try {
-      await deleteMessage(message.conversationId, message.id);
-      toast.success("Mensagem excluída");
-    } catch {
-      toast.error("Erro ao excluir mensagem");
-    }
+  const handleOpenDeleteDialog = (message: Message) => {
     setMessageMenu(null);
-    await Promise.all([refetch(), refetchConversation()]);
+    setDeleteDialog({
+      open: true,
+      message,
+      isDeleting: false,
+    });
+  };
+
+  const handleConfirmDelete = async (scope: "local" | "everyone") => {
+    if (!deleteDialog.message) return;
+    setDeleteDialog((prev) => ({ ...prev, isDeleting: true }));
+    try {
+      await removeMessage(deleteDialog.message.id, { scope });
+      toast.success(
+        scope === "everyone"
+          ? "Mensagem apagada para todos"
+          : "Mensagem apagada no atendimento",
+      );
+      setDeleteDialog({ open: false, message: null, isDeleting: false });
+      await Promise.all([refetch(), refetchConversation()]);
+    } catch (err) {
+      toast.error("Erro ao excluir mensagem", {
+        description:
+          err instanceof Error
+            ? err.message
+            : "Tente novamente em alguns instantes.",
+      });
+      setDeleteDialog((prev) => ({ ...prev, isDeleting: false }));
+    }
   };
 
   const quickReplyItems = useMemo(
@@ -1952,9 +2183,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     [quickReplies],
   );
   const selectedConversationVm = useMemo(() => {
-    if (conversation) return toCrmConversationViewModel(conversation);
+    if (conversation) return toCrmConversationViewModel(conversation, messages);
     return selectedCard ?? null;
-  }, [conversation, selectedCard]);
+  }, [conversation, selectedCard, messages]);
 
   const handleOpenEditLead = useCallback(() => {
     if (!selectedConversationVm) return;
@@ -2254,35 +2485,152 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-border/60 px-4 sm:px-6 py-2">
-              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                Plataforma
-              </span>
-              {PLATFORM_FILTERS.map(({ key, label }) => (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/60 px-4 sm:px-6 py-2">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  Plataforma
+                </span>
+                {PLATFORM_FILTERS.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPlatformFilter(key)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                      platformFilter === key
+                        ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                        platformFilter === key
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {platformCounts[key]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  Templates
+                </span>
                 <button
-                  key={key}
                   type="button"
-                  onClick={() => setPlatformFilter(key)}
+                  onClick={() =>
+                    setInboxFilters((prev) => ({
+                      ...prev,
+                      templateFilter: prev.templateFilter === "only_templates" ? "all" : "only_templates",
+                    }))
+                  }
                   className={cn(
                     "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
-                    platformFilter === key
+                    inboxFilters.templateFilter === "only_templates"
                       ? "border-primary bg-primary text-primary-foreground shadow-2xs"
                       : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
-                  {label}
+                  De Template
                   <span
                     className={cn(
                       "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
-                      platformFilter === key
+                      inboxFilters.templateFilter === "only_templates"
                         ? "bg-primary-foreground/20 text-primary-foreground"
                         : "bg-muted text-muted-foreground",
                     )}
                   >
-                    {platformCounts[key]}
+                    {templateCounts.only_templates}
                   </span>
                 </button>
-              ))}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInboxFilters((prev) => ({
+                      ...prev,
+                      templateFilter: prev.templateFilter === "templates_responded" ? "all" : "templates_responded",
+                    }))
+                  }
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                    inboxFilters.templateFilter === "templates_responded"
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow-2xs"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  Responderam
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                      inboxFilters.templateFilter === "templates_responded"
+                        ? "bg-white/20 text-white"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {templateCounts.templates_responded}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInboxFilters((prev) => ({
+                      ...prev,
+                      templateFilter: prev.templateFilter === "templates_no_response" ? "all" : "templates_no_response",
+                    }))
+                  }
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                    inboxFilters.templateFilter === "templates_no_response"
+                      ? "border-amber-600 bg-amber-600 text-white shadow-2xs"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  Sem resposta
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
+                      inboxFilters.templateFilter === "templates_no_response"
+                        ? "bg-white/20 text-white"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {templateCounts.templates_no_response}
+                  </span>
+                </button>
+
+                <div className="h-4 w-px bg-border/60 mx-0.5 hidden sm:block"></div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInboxFilters((prev) => ({
+                      ...prev,
+                      hideUnresponsiveTemplates: !prev.hideUnresponsiveTemplates,
+                    }))
+                  }
+                  title="Oculta contatos de template que ainda não responderam"
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                    inboxFilters.hideUnresponsiveTemplates
+                      ? "border-slate-800 bg-slate-800 text-white dark:bg-slate-700 dark:border-slate-600 shadow-2xs"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {inboxFilters.hideUnresponsiveTemplates ? (
+                    <EyeOff className="h-3 w-3 text-slate-200" />
+                  ) : (
+                    <Eye className="h-3 w-3 text-muted-foreground" />
+                  )}
+                  <span>Ocultar sem resposta</span>
+                </button>
+              </div>
             </div>
           </div>
           <div className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/20">
@@ -2623,12 +2971,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           ) : null;
                           const leadBanner =
                             index === 0 ? (
-                              <div className="mb-3 self-center rounded-[10px] bg-[hsl(211_100%_95%)] px-3 py-2 text-center text-[11px] font-semibold text-[hsl(211_100%_32%)] shadow-2xs">
+                              <div className="mb-3 self-center rounded-[10px] bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/50 px-3.5 py-2 text-center text-[11px] font-semibold text-sky-800 dark:text-sky-200 shadow-2xs">
                                 <span className="inline-flex items-center gap-1.5 flex-wrap justify-center">
-                                  <UserPlus className="h-[13px] w-[13px]" />
+                                  <UserPlus className="h-[13px] w-[13px] text-sky-600 dark:text-sky-400" />
                                   <span>
                                     Lead capturado via{" "}
-                                    <strong className="font-bold">
+                                    <strong className="font-bold text-sky-950 dark:text-sky-100">
                                       {selectedConversationVm.sourceLabel}
                                     </strong>
                                     {selectedConversationVm.campaignLabel !==
@@ -2639,7 +2987,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                   <button
                                     type="button"
                                     onClick={handleOpenEditLead}
-                                    className="ml-1 inline-flex items-center text-[10px] underline hover:text-[hsl(211_100%_20%)] cursor-pointer font-normal opacity-80 hover:opacity-100"
+                                    className="ml-1 inline-flex items-center text-[10px] underline hover:text-sky-950 dark:hover:text-white cursor-pointer font-medium opacity-85 hover:opacity-100 transition-opacity"
                                     title="Editar detalhes de captura do lead"
                                   >
                                     (alterar)
@@ -2692,6 +3040,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                     message.timestamp,
                                   )}
                                   isReplying={replyMessage?.id === message.id}
+                                  isEditing={editingMessage?.id === message.id}
                                   channel={selectedConversationVm?.channel}
                                   contactName={selectedConversationVm?.name}
                                   onAcceptCollab={() => {
@@ -2712,6 +3061,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                   onOpenCollabModal={(data) => {
                                     setIgModalData(data);
                                     setIgModalOpen(true);
+                                  }}
+                                  onOpenMenu={(event) => {
+                                    event.preventDefault();
+                                    const target =
+                                      event.currentTarget.getBoundingClientRect();
+                                    openMessageMenu(
+                                      message,
+                                      target.right,
+                                      target.bottom + 4,
+                                    );
                                   }}
                                   onContextMenu={(event) => {
                                     event.preventDefault();
@@ -2748,51 +3107,6 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         })
                       )}
                     </div>
-
-                    {editingMessage && (
-                      <div
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-                        onClick={() => {
-                          setEditingMessage(null);
-                          setEditDraft("");
-                        }}
-                      >
-                        <div
-                          className="w-full max-w-md rounded-2xl bg-card p-4 shadow-2xl"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="mb-2 text-sm font-bold">
-                            Editar mensagem
-                          </div>
-                          <Textarea
-                            value={editDraft}
-                            onChange={(e) => setEditDraft(e.target.value)}
-                            rows={3}
-                            autoFocus
-                            className="mb-3"
-                          />
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setEditingMessage(null);
-                                setEditDraft("");
-                              }}
-                            >
-                              Cancelar
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => void handleSaveEdit()}
-                              disabled={!editDraft.trim()}
-                            >
-                              Salvar
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
 
                     {showQuickBooking && (
                       <div className="border-t border-border bg-card p-3 flex justify-center">
@@ -2935,7 +3249,27 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           <Paperclip className="h-4 w-4 sm:h-5 sm:w-5" />
                         </button>
                         <div className="flex-1 min-w-0 rounded-[22px] bg-muted/60 px-3 sm:px-4 py-1 sm:py-1.5 focus-within:bg-muted/80 transition-colors">
-                          {replyMessage ? (
+                          {editingMessage ? (
+                            <div className="mb-1.5 flex items-start justify-between gap-2 rounded-xl bg-primary/10 border border-primary/20 px-2.5 py-1.5 animate-in fade-in duration-200">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.05em] text-primary">
+                                  <Edit3 className="h-3 w-3 shrink-0" />
+                                  <span>Editando mensagem</span>
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">
+                                  {getMessageText(editingMessage.content) || "[mensagem]"}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleCancelEdit}
+                                className="text-[10px] font-bold text-muted-foreground transition-colors hover:text-foreground shrink-0 cursor-pointer"
+                                title="Cancelar edição (Esc)"
+                              >
+                                cancelar (Esc)
+                              </button>
+                            </div>
+                          ) : replyMessage ? (
                             <div className="mb-1.5 flex items-start justify-between gap-2 rounded-xl bg-background/85 px-2.5 py-1.5">
                               <div className="min-w-0">
                                 <div className="text-[9px] font-extrabold uppercase tracking-[0.05em] text-primary">
@@ -3001,7 +3335,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               onKeyDown={handleComposerKeyDown}
                               onPaste={handleComposerPaste}
                               rows={1}
-                              placeholder="Escreva uma mensagem... (Shift+Enter para nova linha, / para respostas rápidas)"
+                              placeholder={
+                                editingMessage
+                                  ? "Edite sua mensagem... (Enter para salvar, Esc para cancelar)"
+                                  : "Escreva uma mensagem... (Shift+Enter para nova linha, / para respostas rápidas)"
+                              }
                               className="w-full resize-none border-none bg-transparent py-1.5 px-0 text-[13px] leading-relaxed outline-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground min-h-[36px] max-h-[140px] overflow-y-auto"
                             />
                           </div>
@@ -3017,10 +3355,18 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           type="button"
                           onClick={() => void handleSend()}
                           disabled={(!composer.trim() && !pendingAttachment) || sending}
-                          title="Enviar mensagem (Enter)"
+                          title={
+                            editingMessage
+                              ? "Salvar alteração (Enter)"
+                              : "Enviar mensagem (Enter)"
+                          }
                           className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 shrink-0 shadow-2xs mb-0.5 transition-transform active:scale-95"
                         >
-                          <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                          {editingMessage ? (
+                            <Check className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                          ) : (
+                            <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                          )}
                         </button>
                       </div>
                     </div>
@@ -3303,23 +3649,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               selectedConversationVm.sourceLabel
                                 .toLowerCase()
                                 .includes("evento")
-                                ? "bg-[hsl(264_60%_92%)] text-[hsl(264_50%_35%)]"
+                                ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
                                 : selectedConversationVm.sourceLabel
                                       .toLowerCase()
                                       .includes("template") ||
                                     selectedConversationVm.sourceLabel
                                       .toLowerCase()
                                       .includes("whatsapp")
-                                  ? "bg-[hsl(142_60%_92%)] text-[hsl(142_55%_28%)]"
+                                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
                                   : selectedConversationVm.sourceLabel
                                         .toLowerCase()
                                         .includes("instagram")
-                                    ? "bg-[hsl(340_70%_92%)] text-[hsl(340_70%_35%)]"
+                                    ? "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"
                                     : selectedConversationVm.sourceLabel
                                           .toLowerCase()
                                           .includes("site")
-                                      ? "bg-[hsl(211_100%_92%)] text-[hsl(211_100%_35%)]"
-                                      : "bg-secondary text-foreground",
+                                      ? "bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20"
+                                      : "bg-secondary text-foreground border border-border/50",
                             )}
                           >
                             {selectedConversationVm.sourceLabel
@@ -3339,7 +3685,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                 .includes("template") ? (
                               <Send className="h-[11px] w-[11px]" />
                             ) : (
-                              <Tag className="h-[11px] w-[11px]" />
+                              <TagIcon className="h-[11px] w-[11px]" />
                             )}
                             <span className="truncate max-w-[120px]">
                               {selectedConversationVm.sourceLabel}
@@ -3536,42 +3882,44 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
               <ListTodo className="h-4 w-4 text-muted-foreground" />
               Criar tarefa
             </button>
-            {messageMenu.message.direction === "outbound" &&
-              (() => {
-                const msgTime = new Date(
-                  messageMenu.message.timestamp,
-                ).getTime();
-                const canEdit = Date.now() - msgTime < 15 * 60 * 1000;
-                const canDelete =
-                  messageMenu.message.canDeleteForEveryone !== false;
-                return (
-                  <>
-                    <div className="my-1 border-t border-border/60" />
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => handleEditMessage(messageMenu.message)}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-left transition-colors hover:bg-secondary"
-                      >
-                        <Edit3 className="h-4 w-4 text-muted-foreground" />
-                        Editar
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDeleteMessage(messageMenu.message)
-                        }
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-left text-destructive transition-colors hover:bg-destructive/10"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Excluir
-                      </button>
-                    )}
-                  </>
-                );
-              })()}
+            {(() => {
+              const msg = messageMenu.message;
+              const isOutbound = msg.direction === "outbound";
+              const isDeleted = Boolean(
+                msg.deletedAt || msg.status === "deleted",
+              );
+              if (isDeleted) return null;
+
+              const msgTime = msg.timestamp
+                ? new Date(msg.timestamp).getTime()
+                : Date.now();
+              const canEdit =
+                isOutbound && Date.now() - msgTime < 15 * 60 * 1000;
+
+              return (
+                <>
+                  <div className="my-1 border-t border-border/60" />
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => handleEditMessage(msg)}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-left transition-colors hover:bg-secondary cursor-pointer"
+                    >
+                      <Edit3 className="h-4 w-4 text-muted-foreground" />
+                      Editar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenDeleteDialog(msg)}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-left text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Excluir
+                  </button>
+                </>
+              );
+            })()}
           </div>
         ) : null}
 
@@ -4063,6 +4411,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <DeleteMessageDialog
+          open={deleteDialog.open}
+          onOpenChange={(open) =>
+            setDeleteDialog((prev) => ({ ...prev, open }))
+          }
+          message={deleteDialog.message}
+          onConfirm={handleConfirmDelete}
+          isDeleting={deleteDialog.isDeleting}
+        />
       </div>
   );
 

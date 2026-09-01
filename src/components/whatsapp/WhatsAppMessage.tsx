@@ -106,8 +106,20 @@ export function WhatsAppMessage({ message }: WhatsAppMessageProps) {
     (typeof message.content === "string" ? message.content : parsed?.text || parsed?.body || "");
   const displayText = resolveMessageDisplayText(message.type, rawText);
 
+  const isOutbound = message.direction === "outbound";
+  const outboundSender =
+    message.senderName ||
+    (typeof message.metadata === "object" && message.metadata !== null
+      ? (message.metadata as any).senderName
+      : undefined);
+
   return (
     <div className="text-sm whitespace-pre-wrap break-words">
+      {isOutbound && outboundSender && (
+        <div className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 mb-0.5 opacity-90 select-none">
+          {outboundSender}
+        </div>
+      )}
       {renderFormattedMessageText(displayText)}
     </div>
   );

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActivePatients } from '@/hooks/patients/usePatients';
+import { useNavPreload } from '@/hooks/useIntelligentPreload';
 import { PatientHelpers } from '@/types';
 
 export default function EvolucaoClinica() {
@@ -17,6 +18,8 @@ export default function EvolucaoClinica() {
   const { data: patients = [], isLoading } = useActivePatients();
   const [patientId, setPatientId] = useState(() => searchParams.get('patientId') ?? '');
   const [query, setQuery] = useState('');
+
+  const { preloadRoute } = useNavPreload();
 
   const filteredPatients = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('pt-BR');
@@ -43,7 +46,12 @@ export default function EvolucaoClinica() {
           description="Acesse a linha do tempo real do paciente ou inicie uma sessão pela agenda."
           icon={LineChart}
           actions={
-            <Button variant="outline" className="rounded-xl" onClick={() => navigate('/agenda')}>
+            <Button
+              variant="outline"
+              className="rounded-xl"
+              onClick={() => navigate('/agenda')}
+              onMouseEnter={() => preloadRoute('/agenda')}
+            >
               <CalendarPlus className="mr-2 h-4 w-4" /> Abrir agenda
             </Button>
           }
@@ -91,11 +99,13 @@ export default function EvolucaoClinica() {
                       .map((part) => part[0])
                       .join('')
                       .toUpperCase();
+                    const targetRoute = `/patients/${patient.id}?tab=evolution`;
                     return (
                       <button
                         key={patient.id}
                         type="button"
                         onClick={() => openEvolution(patient.id)}
+                        onMouseEnter={() => preloadRoute(targetRoute)}
                         className="group flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
                         <Avatar className="h-11 w-11 border border-border">
@@ -126,6 +136,7 @@ export default function EvolucaoClinica() {
               )}
             </CardContent>
           </Card>
+
 
           <Card className="h-fit rounded-2xl border-border shadow-none lg:sticky lg:top-20">
             <CardHeader className="border-b border-border pb-4">

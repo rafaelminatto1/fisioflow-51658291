@@ -1,5 +1,12 @@
 import type { CrmConversationViewModel } from "./crmWhatsAppAdapter";
 
+export type TemplateFilterOption =
+  | "all"
+  | "only_templates"
+  | "templates_responded"
+  | "templates_no_response"
+  | "hide_unresponsive_templates";
+
 export interface InboxFilters {
   /** Só conversas com mensagens não lidas. */
   unreadOnly: boolean;
@@ -9,6 +16,10 @@ export interface InboxFilters {
   /** IDs de responsáveis; `unassigned` cobre conversas sem dono. */
   assignees: string[];
   tagIds: string[];
+  /** Filtro granular de templates de disparo / campanha. */
+  templateFilter?: TemplateFilterOption;
+  /** Se true, oculta conversas de templates que ainda não responderam. */
+  hideUnresponsiveTemplates?: boolean;
 }
 
 export const EMPTY_INBOX_FILTERS: InboxFilters = {
@@ -17,6 +28,8 @@ export const EMPTY_INBOX_FILTERS: InboxFilters = {
   channels: [],
   assignees: [],
   tagIds: [],
+  templateFilter: "all",
+  hideUnresponsiveTemplates: true,
 };
 
 export const UNASSIGNED_KEY = "unassigned";
@@ -27,7 +40,9 @@ export function countActiveFilters(filters: InboxFilters): number {
     (filters.awaitingReplyHours !== null ? 1 : 0) +
     filters.channels.length +
     filters.assignees.length +
-    filters.tagIds.length
+    filters.tagIds.length +
+    (filters.templateFilter && filters.templateFilter !== "all" ? 1 : 0) +
+    (filters.hideUnresponsiveTemplates === false ? 1 : 0)
   );
 }
 
@@ -53,6 +68,22 @@ export function applyInboxFilters<T extends CrmConversationViewModel>(
     if (filters.tagIds.length > 0) {
       const cardTagIds = new Set(card.tags.map((tag) => tag.id));
       if (!filters.tagIds.some((tagId) => cardTagIds.has(tagId))) return false;
+    }
+
+    if (filters.hideUnresponsiveTemplates) {
+      if (card.isTemplate && !card.hasResponded) return false;
+    }
+
+    if (filters.templateFilter && filters.templateFilter !== "all") {
+      if (filters.templateFilter === "only_templates") {
+        if (!card.isTemplate) return false;
+      } else if (filters.templateFilter === "templates_responded") {
+        if (!card.isTemplate || !card.hasResponded) return false;
+      } else if (filters.templateFilter === "templates_no_response") {
+        if (!card.isTemplate || card.hasResponded) return false;
+      } else if (filters.templateFilter === "hide_unresponsive_templates") {
+        if (card.isTemplate && !card.hasResponded) return false;
+      }
     }
 
     return true;

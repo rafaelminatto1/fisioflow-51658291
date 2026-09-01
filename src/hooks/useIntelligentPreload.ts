@@ -13,6 +13,8 @@ import { PatientService } from "@/services/patientService";
 // Usamos a função de import que o React.lazy usa internamente
 const routeImports: Record<string, () => Promise<unknown>> = {
   // Core pages
+  [APP_ROUTES.DASHBOARD]: () => import("@/pages/SmartDashboard"),
+  [APP_ROUTES.SMART_DASHBOARD]: () => import("@/pages/SmartDashboard"),
   [APP_ROUTES.AGENDA]: () => import("@/pages/Schedule"),
   [APP_ROUTES.PATIENTS]: () => import("@/pages/Patients"),
   [APP_ROUTES.EXERCISES]: () => import("@/pages/Exercises"),
@@ -21,6 +23,18 @@ const routeImports: Record<string, () => Promise<unknown>> = {
   [APP_ROUTES.FINANCIAL]: () => import("@/pages/Financial"),
   [APP_ROUTES.REPORTS]: () => import("@/pages/Reports"),
   [APP_ROUTES.SETTINGS]: () => import("@/pages/Profile").then((m) => ({ default: m.Profile })),
+
+  // Rotas clínicas essenciais
+  "/evolucao-clinica": () => import("@/pages/EvolucaoClinica"),
+  "/avaliacao-inicial": () => import("@/pages/AvaliacaoInicial"),
+  "/boards": () => import("@/pages/BoardsMain"),
+  "/crm-whatsapp": () => import("@/pages/CrmWhatsApp"),
+  "/crm": () => import("@/pages/crm/CRMLayout"),
+  "/automacoes": () => import("@/pages/automations/AutomationsDashboardPage"),
+  "/briefing": () => import("@/pages/briefing/BriefingDashboardPage"),
+  "/monitor": () => import("@/pages/events/EventMonitorPage"),
+  "/protocols": () => import("@/pages/Protocols"),
+  "/templates": () => import("@/pages/Templates"),
 
   // IA & Inteligência
   "/inteligencia": () => import("@/pages/IntelligenceHub"),
@@ -75,30 +89,69 @@ const routeImports: Record<string, () => Promise<unknown>> = {
 
 export const useIntelligentPreload = () => {
   useEffect(() => {
-    const preloadRoutes = () => {
-      if ("requestIdleCallback" in window) {
-        // First idle: load the 3 most visited pages
-        requestIdleCallback(() => {
-          [APP_ROUTES.AGENDA, APP_ROUTES.PATIENTS, APP_ROUTES.EXERCISES].forEach((route) =>
-            routeImports[route]?.().catch(() => {}),
-          );
-        });
-        // Second idle: load secondary pages
-        requestIdleCallback(
+    let timer1: NodeJS.Timeout | undefined;
+    let timer2: NodeJS.Timeout | undefined;
+    let timer3: NodeJS.Timeout | undefined;
+
+    const runIdlePrefetch = () => {
+      if (typeof window === "undefined" || !("requestIdleCallback" in window)) {
+        return;
+      }
+
+      // Onda 1: Rotas críticas mais acessadas (após 2.5s)
+      timer1 = setTimeout(() => {
+        window.requestIdleCallback(
           () => {
-            [APP_ROUTES.FINANCIAL, "/inteligencia", "/communications"].forEach((route) =>
-              routeImports[route]?.().catch(() => {}),
-            );
+            [
+              APP_ROUTES.AGENDA,
+              APP_ROUTES.PATIENTS,
+              APP_ROUTES.DASHBOARD,
+              APP_ROUTES.EXERCISES,
+            ].forEach((route) => routeImports[route]?.().catch(() => {}));
+          },
+          { timeout: 3000 },
+        );
+      }, 2500);
+
+      // Onda 2: Fluxos clínicos diários e financeiro (após 5s)
+      timer2 = setTimeout(() => {
+        window.requestIdleCallback(
+          () => {
+            [
+              "/evolucao-clinica",
+              "/avaliacao-inicial",
+              APP_ROUTES.FINANCIAL,
+              "/crm-whatsapp",
+            ].forEach((route) => routeImports[route]?.().catch(() => {}));
+          },
+          { timeout: 4000 },
+        );
+      }, 5000);
+
+      // Onda 3: Rotas secundárias e inteligência (após 8s)
+      timer3 = setTimeout(() => {
+        window.requestIdleCallback(
+          () => {
+            [
+              "/boards",
+              "/inteligencia",
+              "/communications",
+              "/briefing",
+              "/automacoes",
+            ].forEach((route) => routeImports[route]?.().catch(() => {}));
           },
           { timeout: 5000 },
         );
-      }
+      }, 8000);
     };
 
-    // Preload após 3 segundos (usuário já estabilizou na página)
-    const timer = setTimeout(preloadRoutes, 3000);
+    runIdlePrefetch();
 
-    return () => clearTimeout(timer);
+    return () => {
+      if (timer1) clearTimeout(timer1);
+      if (timer2) clearTimeout(timer2);
+      if (timer3) clearTimeout(timer3);
+    };
   }, []);
 };
 

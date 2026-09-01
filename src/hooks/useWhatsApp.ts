@@ -273,6 +273,59 @@ export function useWhatsAppConversation(id: string | null) {
         return;
       }
 
+      // Mensagem editada / atualizada na conversa aberta
+      if (data.type === "whatsapp_message_updated" && data.conversationId === id) {
+        queryClient.setQueryData<ConversationResult>(
+          ["whatsapp", "conversation", id],
+          (old) => {
+            if (!old) return old;
+            return {
+              ...old,
+              messages: old.messages.map((m) =>
+                m.id === data.messageId
+                  ? data.message
+                    ? { ...m, ...data.message }
+                    : { ...m, content: data.content ?? m.content, editedAt: data.editedAt ?? new Date().toISOString() }
+                  : m,
+              ),
+            };
+          },
+        );
+        return;
+      }
+
+      // Mensagem apagada (para mim ou para todos) na conversa aberta
+      if (
+        (data.type === "whatsapp_message_deleted" ||
+          data.type === "whatsapp_message_deleted_for_everyone") &&
+        data.conversationId === id
+      ) {
+        queryClient.setQueryData<ConversationResult>(
+          ["whatsapp", "conversation", id],
+          (old) => {
+            if (!old) return old;
+            return {
+              ...old,
+              messages: old.messages.map((m) =>
+                m.id === data.messageId
+                  ? data.message
+                    ? { ...m, ...data.message }
+                    : {
+                        ...m,
+                        status: "deleted",
+                        deleteScope:
+                          data.scope ??
+                          (data.type.includes("everyone") ? "everyone" : "local"),
+                        deletedAt: new Date().toISOString(),
+                      }
+                  : m,
+              ),
+            };
+          },
+        );
+        return;
+      }
+
       // Nova mensagem inbound/outbound na conversa aberta
       if (
         (data.type === "whatsapp_new_message" ||

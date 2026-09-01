@@ -333,6 +333,7 @@ export const AttachmentsBlock: React.FC<AttachmentsBlockProps> = ({
                   <input
                     id="file-upload"
                     type="file"
+                    aria-label="Upload de anexo da evolução"
                     accept="image/*,.pdf,.doc,.docx"
                     onChange={handleFileSelect}
                     className="hidden"

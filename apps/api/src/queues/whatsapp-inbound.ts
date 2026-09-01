@@ -141,9 +141,22 @@ export async function handleWhatsAppInboundQueue(
         }
 
         // 5.1 Auto-infer template/campaign attribution if not set on conversation
-        if (!conversation.metadata?.source && !conversation.metadata?.origin) {
+        const existingSource =
+          (conversation.metadata?.source as string) ||
+          (conversation.metadata?.origin as string) ||
+          "";
+        const needsSourceAttribution =
+          !existingSource ||
+          existingSource.toLowerCase().trim() === "não informado" ||
+          existingSource.toLowerCase().trim() === "nao informado";
+
+        if (needsSourceAttribution) {
           try {
             const rawPhone = (msg.from || msg.waId || "").replace(/\D/g, "");
+            let templateNameFound: string | null = null;
+            let campaignFound: string | null = null;
+
+            // 1) Busca em crm_campanha_envios (CRM campanhas)
             const campaignEnvio = await pool.query(
               `SELECT c.nome, c.template_key, c.tipo
                FROM crm_campanha_envios e
@@ -152,18 +165,72 @@ export async function handleWhatsAppInboundQueue(
                ORDER BY e.created_at DESC LIMIT 1`,
               [contact.id, rawPhone],
             );
+
             if (campaignEnvio.rows.length > 0) {
               const camp = campaignEnvio.rows[0];
+              templateNameFound = camp.template_key || camp.nome;
+              campaignFound = camp.nome || camp.template_key;
+            } else {
+              // 2) Busca em whatsapp_campaign_recipients (WhatsApp campaigns)
+              const waCamp = await pool.query(
+                `SELECT c.name AS nome, c.template_name AS template_key, c.type AS tipo
+                 FROM whatsapp_campaign_recipients r
+                 JOIN whatsapp_campaigns c ON c.id = r.campaign_id
+                 WHERE (r.phone_e164 LIKE '%' || $2 OR regexp_replace(COALESCE(r.phone_e164, ''), '[^0-9]', '', 'g') = $2)
+                 ORDER BY r.created_at DESC LIMIT 1`,
+                [contact.id, rawPhone],
+              );
+              if (waCamp.rows.length > 0) {
+                const cRow = waCamp.rows[0];
+                templateNameFound = cRow.template_key || cRow.nome;
+                campaignFound = cRow.nome || cRow.template_key;
+              } else {
+                // 3) Busca no histórico de mensagens se houve disparo outbound de template
+                const recentTemplateMsg = await pool.query(
+                  `SELECT content, metadata
+                   FROM wa_messages
+                   WHERE conversation_id = $1 AND direction = 'outbound'
+                     AND (type = 'template' OR metadata->>'templateName' IS NOT NULL OR metadata->>'template_name' IS NOT NULL)
+                   ORDER BY created_at DESC LIMIT 1`,
+                  [conversation.id],
+                );
+                if (recentTemplateMsg.rows.length > 0) {
+                  const tm = recentTemplateMsg.rows[0];
+                  templateNameFound =
+                    (tm.metadata?.templateName as string) ||
+                    (tm.metadata?.template_name as string) ||
+                    null;
+                  campaignFound = templateNameFound;
+                }
+              }
+            }
+
+            if (templateNameFound || campaignFound) {
               const isEvento = Boolean(
-                (camp.nome && /evento|juventus|corrida|torneio|maratona|recovery|reativacao/i.test(camp.nome)) ||
-                (camp.template_key && /evento|juventus/i.test(camp.template_key))
+                (campaignFound &&
+                  /evento|juventus|corrida|torneio|maratona|recovery|reativacao|workshop/i.test(
+                    campaignFound,
+                  )) ||
+                (templateNameFound &&
+                  /evento|juventus|corrida|torneio|maratona|recovery|reativacao|workshop/i.test(
+                    templateNameFound,
+                  )),
               );
               const source = isEvento ? "Template de Evento" : "Template WhatsApp";
-              const campaign = camp.nome || camp.template_key;
+              const campaign =
+                campaignFound === "juventus_reativacao_recovery"
+                  ? "Evento Juventus (Recovery)"
+                  : campaignFound === "eventos_realizados_reativacao"
+                    ? "Reativação de Eventos"
+                    : campaignFound || templateNameFound || "Template";
+
               await pool.query(
                 `UPDATE wa_conversations
-                 SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('source', $2::text, 'campaign', $3::text),
-                     updated_at = now()
+                 SET metadata = jsonb_set(
+                   jsonb_set(COALESCE(metadata, '{}'::jsonb), '{source}', to_jsonb($2::text), true),
+                   '{campaign}', to_jsonb($3::text), true
+                 ),
+                 updated_at = now()
                  WHERE id = $1`,
                 [conversation.id, source, campaign],
               );

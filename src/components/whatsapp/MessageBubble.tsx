@@ -93,24 +93,30 @@ export function MessageBubble({ message, onEdit, onDelete }: MessageBubbleProps)
   }
 
   if (isDeleted) {
+    const isLocalDelete = message.deleteScope === "local";
+    const deleteLabel =
+      message.deleteScope === "everyone"
+        ? isOutbound
+          ? "Você apagou esta mensagem"
+          : "Esta mensagem foi apagada para todos"
+        : isLocalDelete
+          ? "Mensagem apagada no atendimento"
+          : "Esta mensagem foi apagada";
+
     return (
       <div className={`flex ${isOutbound ? "justify-end" : "justify-start"} mb-3`}>
         <div
-          className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 shadow-sm relative ${
+          className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 shadow-xs relative ${
             isOutbound
-              ? "bg-muted/30 text-muted-foreground rounded-tr-sm border border-border/20"
-              : "bg-muted/10 text-muted-foreground rounded-tl-sm border border-border/20"
+              ? "bg-muted/30 text-muted-foreground rounded-tr-xs border border-border/30"
+              : "bg-muted/10 text-muted-foreground rounded-tl-xs border border-border/30"
           }`}
         >
-          <div className="flex items-center gap-2 text-[13px] italic opacity-80">
+          <div className="flex items-center gap-2 text-[13px] italic opacity-80 select-none">
             <Trash2 className="h-3.5 w-3.5 opacity-60" />
-            <span>
-              {message.deleteScope === "everyone"
-                ? "Esta mensagem foi apagada para todos"
-                : "Esta mensagem foi apagada"}
-            </span>
+            <span>{deleteLabel}</span>
           </div>
-          <div className="text-[10px] mt-1 text-muted-foreground/60 text-right">{time}</div>
+          <div className="text-[10px] mt-1 text-muted-foreground/60 text-right not-italic">{time}</div>
         </div>
       </div>
     );
@@ -142,19 +148,13 @@ export function MessageBubble({ message, onEdit, onDelete }: MessageBubbleProps)
                   </DropdownMenuItem>
                 )}
                 {canDelete && (
-                  <DropdownMenuItem onClick={() => onDelete?.(message, "local")}>
+                  <DropdownMenuItem
+                    onClick={() => onDelete?.(message, "local")}
+                    className="text-destructive focus:text-destructive"
+                  >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    Apagar no FisioFlow
+                    Apagar mensagem
                   </DropdownMenuItem>
-                )}
-                {canDeleteForEveryone && (
-                  <DropdownMenuItem onClick={() => onDelete?.(message, "everyone")}>
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Apagar para todos
-                  </DropdownMenuItem>
-                )}
-                {deleteForEveryoneExpired && (
-                  <DropdownMenuItem disabled>Prazo para todos expirado</DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>

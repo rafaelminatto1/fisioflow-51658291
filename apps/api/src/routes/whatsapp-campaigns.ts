@@ -982,6 +982,32 @@ app.post("/send-single", requireAuth, async (c) => {
         },
       );
 
+      const templateName = body.template_name || "";
+      const isEvento = Boolean(
+        templateName &&
+          /evento|juventus|corrida|torneio|maratona|recovery|reativacao|workshop/i.test(
+            templateName,
+          ),
+      );
+      const source = isEvento ? "Template de Evento" : "Template WhatsApp";
+      const campaignName =
+        templateName === "juventus_reativacao_recovery"
+          ? "Evento Juventus (Recovery)"
+          : templateName === "eventos_realizados_reativacao"
+            ? "Reativação de Eventos"
+            : templateName;
+
+      await pool.query(
+        `UPDATE wa_conversations
+         SET metadata = jsonb_set(
+           jsonb_set(COALESCE(metadata, '{}'::jsonb), '{source}', to_jsonb($2::text), true),
+           '{campaign}', to_jsonb($3::text), true
+         ),
+         updated_at = NOW()
+         WHERE id = $1 AND (metadata->>'source' IS NULL OR metadata->>'source' = '' OR metadata->>'source' = 'Não informado')`,
+        [conv.id, source, campaignName],
+      );
+
       await broadcastToOrg(c.env, user.organizationId, {
         type: "whatsapp_message",
         conversationId: conv.id,

@@ -80,6 +80,54 @@ describe("applyInboxFilters", () => {
     expect(result.map((c) => c.id)).toEqual(["b"]);
   });
 
+  it("por padrão (EMPTY_INBOX_FILTERS), oculta templates sem resposta e mantém os que responderam e orgânicos", () => {
+    const cards = [
+      card({ id: "tmpl-sem-resp", isTemplate: true, hasResponded: false }),
+      card({ id: "tmpl-com-resp", isTemplate: true, hasResponded: true }),
+      card({ id: "organico", isTemplate: false, hasResponded: false }),
+    ];
+    expect(applyInboxFilters(cards, EMPTY_INBOX_FILTERS).map((c) => c.id)).toEqual([
+      "tmpl-com-resp",
+      "organico",
+    ]);
+
+    expect(
+      applyInboxFilters(cards, { ...EMPTY_INBOX_FILTERS, hideUnresponsiveTemplates: false }).map((c) => c.id),
+    ).toEqual(["tmpl-sem-resp", "tmpl-com-resp", "organico"]);
+  });
+
+  it("filtra por status de template (apenas templates, responderam, sem resposta)", () => {
+    const cards = [
+      card({ id: "tmpl-sem-resp", isTemplate: true, hasResponded: false, templateStatus: "no_response" }),
+      card({ id: "tmpl-com-resp", isTemplate: true, hasResponded: true, templateStatus: "responded" }),
+      card({ id: "organico", isTemplate: false, hasResponded: true, templateStatus: "not_template" }),
+    ];
+
+    expect(
+      applyInboxFilters(cards, {
+        ...EMPTY_INBOX_FILTERS,
+        hideUnresponsiveTemplates: false,
+        templateFilter: "only_templates",
+      }).map((c) => c.id),
+    ).toEqual(["tmpl-sem-resp", "tmpl-com-resp"]);
+
+    expect(
+      applyInboxFilters(cards, { ...EMPTY_INBOX_FILTERS, templateFilter: "templates_responded" }).map((c) => c.id),
+    ).toEqual(["tmpl-com-resp"]);
+
+    expect(
+      applyInboxFilters(cards, {
+        ...EMPTY_INBOX_FILTERS,
+        hideUnresponsiveTemplates: false,
+        templateFilter: "templates_no_response",
+      }).map((c) => c.id),
+    ).toEqual(["tmpl-sem-resp"]);
+
+    expect(
+      applyInboxFilters(cards, { ...EMPTY_INBOX_FILTERS, hideUnresponsiveTemplates: true }).map((c) => c.id),
+    ).toEqual(["tmpl-com-resp", "organico"]);
+  });
+
   it("conta filtros ativos para o badge", () => {
     expect(countActiveFilters(EMPTY_INBOX_FILTERS)).toBe(0);
     expect(
@@ -89,8 +137,10 @@ describe("applyInboxFilters", () => {
         channels: ["whatsapp"],
         assignees: ["u1", "u2"],
         tagIds: [],
+        templateFilter: "only_templates",
+        hideUnresponsiveTemplates: false,
       }),
-    ).toBe(5);
+    ).toBe(7);
   });
 });
 

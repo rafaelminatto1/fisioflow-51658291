@@ -391,16 +391,32 @@ export async function getConversationWithMessages(
 
     if (convResult.rows.length === 0) return null;
 
-    let msgQuery = `SELECT * FROM wa_messages WHERE conversation_id = $1`;
+    let msgQuery = `
+      SELECT m.*,
+             COALESCE(
+               m.metadata->>'senderName',
+               p.full_name,
+               nu.name,
+               CASE
+                 WHEN m.sender_type IN ('system', 'bot') THEN 'Concierge IA'
+                 WHEN m.direction = 'outbound' THEN 'Equipe'
+                 ELSE NULL
+               END
+             ) AS sender_name
+      FROM wa_messages m
+      LEFT JOIN profiles p ON p.user_id = m.sender_id OR p.id::text = m.sender_id
+      LEFT JOIN neon_auth.user nu ON nu.id = m.sender_id
+      WHERE m.conversation_id = $1
+    `;
     const msgParams: any[] = [conversationId];
 
     if (beforeId) {
       msgParams.push(beforeId);
-      msgQuery += ` AND id < $${msgParams.length}`;
+      msgQuery += ` AND m.id < $${msgParams.length}`;
     }
 
     msgParams.push(limit);
-    msgQuery += ` ORDER BY created_at DESC LIMIT $${msgParams.length}`;
+    msgQuery += ` ORDER BY m.created_at DESC LIMIT $${msgParams.length}`;
 
     const msgsResult = await pool.query(msgQuery, msgParams);
 
@@ -850,7 +866,7 @@ export async function getInboxConversations(
     );
     const total = countResult.rows[0]?.total ?? 0;
 
-    const limit = filters.limit ?? 50;
+    const limit = filters.limit ?? 1000;
     const offset = filters.offset ?? 0;
     params.push(limit, offset);
 
@@ -869,6 +885,11 @@ export async function getInboxConversations(
 			           AND m.direction = 'inbound'
 			           AND (c.last_read_at IS NULL OR m.created_at > c.last_read_at)
 			        ) AS unread_count,
+			        (SELECT COUNT(*)::int
+			         FROM wa_messages m
+			         WHERE m.conversation_id = c.id
+			           AND m.direction = 'inbound'
+			        ) AS inbound_message_count,
 		              (SELECT m.content FROM wa_messages m WHERE m.conversation_id = c.id AND m.direction != 'internal' ORDER BY m.created_at DESC LIMIT 1) AS last_message,
 		              (SELECT m.message_type FROM wa_messages m WHERE m.conversation_id = c.id AND m.direction != 'internal' ORDER BY m.created_at DESC LIMIT 1) AS last_message_type,
 		              (SELECT m.created_at FROM wa_messages m WHERE m.conversation_id = c.id AND m.direction != 'internal' ORDER BY m.created_at DESC LIMIT 1) AS last_message_at,

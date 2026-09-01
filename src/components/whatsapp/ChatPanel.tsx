@@ -35,10 +35,9 @@ import {
 import { useWhatsAppConversation } from "@/hooks/useWhatsApp";
 import { useWhatsAppTemplates } from "@/hooks/useWhatsAppTemplates";
 import { fetchQuickReplies, type Message, type QuickReply } from "@/services/whatsapp-api";
-import { uploadFile } from "@/lib/storage/upload";
-import { accentIncludes } from "@/lib/utils/bilingualSearch";
 import { ptBR } from "date-fns/locale";
 import { MessageBubble } from "./MessageBubble";
+import { DeleteMessageDialog } from "./DeleteMessageDialog";
 
 const STATUS_COLORS: Record<string, string> = {
   open: "bg-green-100 text-green-700 border-green-200 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
@@ -278,23 +277,41 @@ export function ChatPanel({
     }
   };
 
-  const handleDeleteMessage = async (messageToDelete: Message, scope: "local" | "everyone") => {
-    const confirmText =
-      scope === "everyone"
-        ? "Apagar esta mensagem para todos no atendimento? O WhatsApp permite essa ação apenas dentro do prazo padrão."
-        : "Apagar esta mensagem no FisioFlow?";
-    if (!window.confirm(confirmText)) return;
+  const [deleteDialog, setDeleteDialog] = useState<{
+    open: boolean;
+    message: Message | null;
+    isDeleting: boolean;
+  }>({
+    open: false,
+    message: null,
+    isDeleting: false,
+  });
 
+  const handleDeleteMessage = (messageToDelete: Message) => {
+    setDeleteDialog({
+      open: true,
+      message: messageToDelete,
+      isDeleting: false,
+    });
+  };
+
+  const handleConfirmDelete = async (scope: "local" | "everyone") => {
+    if (!deleteDialog.message) return;
+    setDeleteDialog((prev) => ({ ...prev, isDeleting: true }));
     try {
-      await deleteMessage(messageToDelete.id, { scope });
+      await deleteMessage(deleteDialog.message.id, { scope });
       toast.success(
-        scope === "everyone" ? "Mensagem marcada como apagada para todos" : "Mensagem apagada",
+        scope === "everyone"
+          ? "Mensagem apagada para todos"
+          : "Mensagem apagada no atendimento",
       );
+      setDeleteDialog({ open: false, message: null, isDeleting: false });
       await onMessageSent?.();
     } catch (error) {
       toast.error("Não foi possível apagar a mensagem", {
         description: error instanceof Error ? error.message : undefined,
       });
+      setDeleteDialog((prev) => ({ ...prev, isDeleting: false }));
     }
   };
 
@@ -710,6 +727,16 @@ export function ChatPanel({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <DeleteMessageDialog
+        open={deleteDialog.open}
+        onOpenChange={(open) =>
+          setDeleteDialog((prev) => ({ ...prev, open }))
+        }
+        message={deleteDialog.message}
+        onConfirm={handleConfirmDelete}
+        isDeleting={deleteDialog.isDeleting}
+      />
     </div>
   );
 }

@@ -102,7 +102,7 @@ export const ExerciseAutocomplete: React.FC<ExerciseAutocompleteProps> = ({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="gap-2 w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200"
+                    className="gap-2 w-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
                     onClick={() => {
                       // Placeholder for future AI suggestion feature
                       setSearchValue("");

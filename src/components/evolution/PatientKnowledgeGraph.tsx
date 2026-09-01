@@ -712,7 +712,7 @@ export const PatientKnowledgeGraph: React.FC<PatientKnowledgeGraphProps> = ({
           id: `e-${nodeId}-session-${targetSession.id}`,
           source: `session-${targetSession.id}`,
           target: nodeId,
-          style: { stroke: "#c4b5fd", strokeWidth: 1, strokeDasharray: "4 3" },
+          style: { stroke: "#38bdf8", strokeWidth: 1, strokeDasharray: "4 3" },
           animated: false,
         });
       } else {
@@ -720,7 +720,7 @@ export const PatientKnowledgeGraph: React.FC<PatientKnowledgeGraphProps> = ({
           id: `e-patient-${nodeId}`,
           source: patientNodeId,
           target: nodeId,
-          style: { stroke: "#c4b5fd", strokeWidth: 1.5 },
+          style: { stroke: "#38bdf8", strokeWidth: 1.5 },
           animated: false,
         });
       }
@@ -736,11 +736,11 @@ export const PatientKnowledgeGraph: React.FC<PatientKnowledgeGraphProps> = ({
     <Card className={cn("overflow-hidden", className)}>
       <CardHeader className="pb-3 border-b bg-gradient-to-r from-gray-50 to-slate-50">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-semibold flex items-center gap-2 text-gray-800">
-            <Brain className="w-5 h-5 text-indigo-500" />
+          <CardTitle className="text-base font-semibold flex items-center gap-2 text-foreground">
+            <Brain className="w-5 h-5 text-primary" />
             Grafo de Conhecimento do Paciente
           </CardTitle>
-          <div className="flex items-center gap-2 text-xs text-gray-500">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <GitBranch className="w-3.5 h-3.5" />
             <span>
               {sessions.length + goals.length + pathologies.length + exercises.length} conexões
@@ -750,7 +750,7 @@ export const PatientKnowledgeGraph: React.FC<PatientKnowledgeGraphProps> = ({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="relative h-[520px] bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+        <div className="relative h-[520px] bg-card">
           {!hasData ? (
             <EmptyState />
           ) : (
