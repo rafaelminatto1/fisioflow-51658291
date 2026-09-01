@@ -396,3 +396,6 @@ docs/reimbursement-patterns/
 # Binario de build iOS — 19,6 MB versionados por engano
 build.ipa
 *.ipa
+
+# Copia temporaria gerada em tentativas de deploy.
+apps/api/wrangler-temp.toml

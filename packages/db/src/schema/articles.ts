@@ -235,12 +235,17 @@ export interface NoteMetadata {
   is_clinical_pearl: boolean;
 }
 
+export interface UploadMetadata {
+  area_clinica: string;
+}
+
 export type ArticleMetadata =
   | PdfMetadata
   | LinkMetadata
   | ProtocolMetadata
   | PresentationMetadata
-  | NoteMetadata;
+  | NoteMetadata
+  | UploadMetadata;
 
 export type Article = typeof articles.$inferSelect;
 export type NewArticle = typeof articles.$inferInsert;

@@ -7,8 +7,108 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { BoardColumn } from "@/types/boards";
-import type { Tarefa } from "@/types/tarefas";
+import type { Tarefa, TarefaPrioridade } from "@/types/tarefas";
 import { useBoardLabels } from "@/contexts/BoardLabelsContext";
+
+/** Como as tarefas sao agrupadas em faixas na lista do board. */
+export type SwimlaneGroupBy = "column" | "assignee" | "priority";
+
+export interface Swimlane {
+  id: string;
+  name: string;
+  tarefas: Tarefa[];
+  /**
+   * So existe no agrupamento por coluna: e o destino de "adicionar tarefa".
+   * Numa faixa de pessoa ou de prioridade nao ha coluna para criar dentro.
+   */
+  columnId?: string;
+  wipLimit?: number | null;
+}
+
+interface MembroDaFaixa {
+  id: string;
+  full_name?: string | null;
+  name?: string | null;
+}
+
+/** Da mais urgente para a menos — a ordem em que as faixas aparecem. */
+const PRIORIDADES: { valor: TarefaPrioridade; rotulo: string }[] = [
+  { valor: "URGENTE", rotulo: "Urgente" },
+  { valor: "ALTA", rotulo: "Alta" },
+  { valor: "MEDIA", rotulo: "Média" },
+  { valor: "BAIXA", rotulo: "Baixa" },
+];
+
+const porOrdem = (a: Tarefa, b: Tarefa) => (a.order_index ?? 0) - (b.order_index ?? 0);
+
+/**
+ * Monta as faixas da lista do board.
+ *
+ * Por COLUNA as faixas vazias sobrevivem: a coluna existe no board mesmo sem
+ * tarefa, e some-la tiraria o botao de adicionar. Por PESSOA e por PRIORIDADE
+ * a faixa vazia e so ruido, entao e descartada.
+ */
+export function buildSwimlanes(
+  groupBy: SwimlaneGroupBy,
+  columns: BoardColumn[],
+  tarefas: Tarefa[],
+  members: MembroDaFaixa[] = [],
+): Swimlane[] {
+  if (groupBy === "column") {
+    return [...columns]
+      .sort((a, b) => a.order_index - b.order_index)
+      .map((col) => ({
+        id: col.id,
+        name: col.name,
+        columnId: col.id,
+        wipLimit: col.wip_limit ?? null,
+        tarefas: tarefas.filter((t) => t.column_id === col.id).sort(porOrdem),
+      }));
+  }
+
+  if (groupBy === "assignee") {
+    const conhecidos = new Set(members.map((m) => m.id));
+    const faixas: Swimlane[] = [];
+
+    for (const membro of members) {
+      const doMembro = tarefas.filter((t) => t.responsavel_id === membro.id).sort(porOrdem);
+      if (doMembro.length === 0) continue;
+      faixas.push({
+        id: membro.id,
+        name: membro.full_name || membro.name || "Sem nome",
+        tarefas: doMembro,
+      });
+    }
+
+    // Sem responsavel e responsavel que saiu da equipe caem juntos: para quem
+    // olha o board os dois casos sao "ninguem esta tocando isto".
+    const orfas = tarefas
+      .filter((t) => !t.responsavel_id || !conhecidos.has(t.responsavel_id))
+      .sort(porOrdem);
+    if (orfas.length > 0) {
+      faixas.push({ id: "sem-responsavel", name: "Sem responsável", tarefas: orfas });
+    }
+
+    return faixas;
+  }
+
+  const faixas: Swimlane[] = [];
+  for (const { valor, rotulo } of PRIORIDADES) {
+    const daPrioridade = tarefas.filter((t) => t.prioridade === valor).sort(porOrdem);
+    if (daPrioridade.length > 0) {
+      faixas.push({ id: valor, name: rotulo, tarefas: daPrioridade });
+    }
+  }
+
+  const semPrioridade = tarefas
+    .filter((t) => !t.prioridade || !PRIORIDADES.some((p) => p.valor === t.prioridade))
+    .sort(porOrdem);
+  if (semPrioridade.length > 0) {
+    faixas.push({ id: "sem-prioridade", name: "Sem prioridade", tarefas: semPrioridade });
+  }
+
+  return faixas;
+}
 
 interface BoardListViewProps {
   columns: BoardColumn[];

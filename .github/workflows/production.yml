@@ -102,7 +102,7 @@ jobs:
           GIT_COMMIT_SHA: ${{ github.sha }}
           VITE_APP_VERSION: ${{ github.sha }}
           VITE_ENVIRONMENT: production
-          VITE_WORKERS_API_URL: ${{ vars.VITE_WORKERS_API_URL || 'https://fisioflow-api.rafalegollas.workers.dev' }}
+          VITE_WORKERS_API_URL: ${{ vars.VITE_WORKERS_API_URL || 'https://api-pro.moocafisio.com.br' }}
           VITE_STREAM_UPLOAD_ENABLED: ${{ vars.VITE_STREAM_UPLOAD_ENABLED || 'true' }}
           VITE_POSTHOG_KEY: ${{ vars.VITE_POSTHOG_KEY || 'phc_PlsGl8lTtG4ipbfRBxXfyh5TWKGdSTNXu0LDm5aK9WT' }}
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST || 'https://us.i.posthog.com' }}

@@ -29,13 +29,27 @@ done < <(find "$MIGRATIONS_DIR" -maxdepth 1 -name "*.sql" -print0 | sort -z)
 # ── 2. Duplicatas de prefixo (ignora .down.sql) ────────────────────────────
 echo "[ Verificando duplicatas de prefixo ]"
 declare -A seen_prefixes
+# Colisoes historicas de numeracao ja publicadas manualmente no Neon. Renomear
+# esses arquivos mudaria a evidencia operacional sem criar um historico de
+# migracao confiavel; por isso o validador as registra como divida conhecida,
+# mas continua falhando para qualquer nova colisao.
+declare -A legacy_duplicate_pairs=(
+  ["0200"]="0200_canonicalizar_catalogo_e_aliases.sql|0200_protocolo_por_patologia.sql"
+  ["0206"]="0206_articles_unified.sql|0206_precadastro_leitura_anonima_do_token.sql"
+)
 while IFS= read -r -d '' file; do
   base=$(basename "$file")
   [[ "$base" == *.down.sql ]] && continue
   prefix="${base:0:4}"
   if [[ -n "${seen_prefixes[$prefix]+x}" ]]; then
-    echo "  ERRO: Prefixo '$prefix' duplicado: '$base' e '${seen_prefixes[$prefix]}'"
-    ERRORS=$((ERRORS + 1))
+    pair="${seen_prefixes[$prefix]}|$base"
+    if [[ "${legacy_duplicate_pairs[$prefix]-}" == "$pair" ]]; then
+      echo "  AVISO: Prefixo '$prefix' com colisao historica conhecida: '$base' e '${seen_prefixes[$prefix]}'"
+      WARNINGS=$((WARNINGS + 1))
+    else
+      echo "  ERRO: Prefixo '$prefix' duplicado: '$base' e '${seen_prefixes[$prefix]}'"
+      ERRORS=$((ERRORS + 1))
+    fi
   else
     seen_prefixes[$prefix]="$base"
   fi

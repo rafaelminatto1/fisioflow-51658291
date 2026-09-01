@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../lib/db", () => ({
-  createPool: vi.fn(() => ({ query: vi.fn().mockResolvedValue({ rows: [] }) })),
-}));
+vi.mock("../../lib/db", () => {
+  const createMockPool = (query = vi.fn().mockResolvedValue({ rows: [] })) => ({
+    query,
+    transaction: (queries: Array<{ text: string; values?: unknown[] }>) =>
+      Promise.all(queries.map(({ text, values }) => query(text, values))),
+  });
+
+  return {
+    createPool: vi.fn(() => createMockPool()),
+    createPoolForOrg: vi.fn(() => createMockPool()),
+  };
+});
 
 async function buildApp() {
   const { Hono } = await import("hono");
@@ -117,18 +126,23 @@ describe("public booking protection", () => {
   });
 
   it("GET /booking/:slug/availability returns both slots and bookedSlots", async () => {
-    const { createPool } = await import("../../lib/db");
-    (createPool as any).mockReturnValueOnce({
-      query: vi.fn((sql: string) => {
-        if (sql.includes("FROM profiles")) {
-          return Promise.resolve({ rows: [{ id: "therapist-1", organization_id: "org-1" }] });
-        }
-        if (sql.includes("FROM appointments")) {
-          return Promise.resolve({ rows: [{ start_time: "09:00:00" }] });
-        }
-        return Promise.resolve({ rows: [] });
-      }),
+    const { createPool, createPoolForOrg } = await import("../../lib/db");
+    const query = vi.fn((sql: string, _values?: unknown[]) => {
+      if (sql.includes("FROM profiles")) {
+        return Promise.resolve({ rows: [{ id: "therapist-1", organization_id: "org-1" }] });
+      }
+      if (sql.includes("FROM appointments")) {
+        return Promise.resolve({ rows: [{ start_time: "09:00:00" }] });
+      }
+      return Promise.resolve({ rows: [] });
     });
+    const pool = {
+      query,
+      transaction: (queries: Array<{ text: string; values?: unknown[] }>) =>
+        Promise.all(queries.map(({ text, values }) => query(text, values))),
+    };
+    (createPool as any).mockReturnValueOnce(pool);
+    (createPoolForOrg as any).mockReturnValueOnce(pool);
 
     const app = await buildApp();
     const res = await app.fetch(

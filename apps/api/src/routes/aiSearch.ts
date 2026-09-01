@@ -358,6 +358,7 @@ export async function syncAutoRAGContent(
       tips: string | null;
       precautions: string | null;
       benefits: string | null;
+      organization_id: string | null;
     }>(
 `SELECT e.id, e.name, e.description, e.instructions,
               ec.name AS category, e.difficulty,
@@ -396,6 +397,7 @@ for (let i = 0; i < res.rows.length; i += 5) {
       contraindications: string | null;
       evidence_level: string | null;
       protocol_type: string | null;
+      organization_id: string | null;
     }>(
 `SELECT id, name, description, condition_name, weeks_total,
               objectives, contraindications, evidence_level, protocol_type, organization_id

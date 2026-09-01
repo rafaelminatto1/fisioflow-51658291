@@ -72,6 +72,10 @@ const { MockYProvider } = vi.hoisted(() => {
       (this.handlers["synced"] || []).forEach((h) => h(isSynced));
     }
 
+    connect() {
+      return Promise.resolve();
+    }
+
     destroy() {
       this.awareness.destroy();
     }

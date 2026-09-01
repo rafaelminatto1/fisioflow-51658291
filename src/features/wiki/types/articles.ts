@@ -60,7 +60,17 @@ export interface NoteMetadata {
   is_clinical_pearl: boolean;
 }
 
-export type ArticleMetadata = PdfMetadata | LinkMetadata | ProtocolMetadata | PresentationMetadata | NoteMetadata;
+export interface UploadMetadata {
+  area_clinica: string;
+}
+
+export type ArticleMetadata =
+  | PdfMetadata
+  | LinkMetadata
+  | ProtocolMetadata
+  | PresentationMetadata
+  | NoteMetadata
+  | UploadMetadata;
 
 export interface Article {
   id: string;

@@ -10,7 +10,7 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { UseFormReturn } from "react-hook-form";
+import { Controller, useWatch, UseFormReturn } from "react-hook-form";
 import {
   Select,
   SelectContent,
@@ -56,7 +56,6 @@ interface AppointmentInfoTabProps {
   setIsCalendarOpen: (open: boolean) => void;
   getMinCapacityForInterval: (day: number, time: string, duration: number) => number;
   conflictCount: number;
-  onAutoSchedule: () => void;
   therapists: any[];
   therapistsLoading: boolean;
   recurringConfig: RecurringConfig;
@@ -111,7 +110,6 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   setIsCalendarOpen,
   getMinCapacityForInterval,
   conflictCount,
-  onAutoSchedule,
   therapists,
   therapistsLoading,
   paymentLegacy,
@@ -121,19 +119,24 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
 }) => {
   const { statusConfig, allStatuses } = useStatusConfig();
   const { interns, isLoading: internsLoading } = useInterns();
-  const { setValue, watch } = methods;
+  const { setValue, watch, control } = methods;
 
   const [payOpen, setPayOpen] = React.useState(false);
   const [recOpen, setRecOpen] = React.useState(false);
 
-  /** Rótulos calculados para o <SelectValue>: o Radix so injeta o texto do item
-   *  quando o valor e ""/undefined; com valor sentinela ("__none__") e sem
-   *  children o gatilho fica em branco no React 19. Computar o label garante
-   *  a exibicao da selecao. */
-  const watchedTherapistId = watch("therapist_id");
-  const watchedInternId = watch("intern_id");
-  const selectedTherapist = therapists.find((t) => t.id === watchedTherapistId);
-  const selectedIntern = interns.find((i) => i.id === watchedInternId);
+  /* `useWatch` (e nao `watch()`) porque so ele assina o campo NESTE componente
+   * e forca o re-render quando o valor muda. Com `watch()` o gatilho do Select
+   * ficava preso no placeholder mesmo com a escolha ja gravada no formulario. */
+  const therapistId = useWatch({ control, name: "therapist_id" });
+  const internId = useWatch({ control, name: "intern_id" });
+
+  /* O rotulo do <SelectValue> e calculado dentro do <Controller> de cada campo,
+   * a partir do `field.value`. Derivar de `watch()` aqui no componente pai NAO
+   * funciona: o watch nao re-renderiza este componente quando o valor muda,
+   * entao o gatilho ficava preso no placeholder mesmo com a escolha ja gravada
+   * no formulario. (O <SelectValue> precisa dos children porque o Radix so
+   * injeta o texto do item sozinho quando o valor e ""/undefined, e aqui o
+   * valor vazio e a sentinela "__none__".) */
 
   const watchedPatientId = watch("patient_id");
   const watchedDateStr = watch("appointment_date");
@@ -212,7 +215,9 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
         .join(" · ")
     : paymentLegacy
       ? "Anterior ao registro de pagamento — sem informação"
-      : `Valor padrão do paciente · ${formatCurrency(sessionValue)}`;
+      : // O design mostra o desconto do Pix aqui: e a informacao que a recepcao
+        // usa na hora de oferecer a forma de pagamento, antes de abrir o dialogo.
+        `Valor padrão do paciente · ${formatCurrency(precos.pix)} no Pix`;
 
   return (
     <>
@@ -249,7 +254,6 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
             watchedDateStr={watchedDateStr}
             watchedTime={watchedTime}
             watchedDuration={watchedDuration}
-            onAutoSchedule={onAutoSchedule}
           />
 
           <SectionLabel icon={NotebookPen}>OBSERVAÇÕES</SectionLabel>
@@ -337,20 +341,40 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <FieldLabel>PROFISSIONAL RESPONSÁVEL</FieldLabel>
+              {/*
+                Controller, e nao watch() + setValue().
+                `therapist_id` nao e registrado por nenhum input: com
+                setValue() o valor era gravado em _formValues, mas o componente
+                nao re-renderizava, entao o Select continuava exibindo o
+                placeholder e voltava para "__none__". Medido no navegador: o
+                setValue acontecia com o id certo, nenhum reset o desfazia, e
+                mesmo assim a UI nao atualizava. O Controller registra o campo e
+                fecha esse ciclo.
+              */}
+              <Controller
+                name="therapist_id"
+                control={control}
+                render={({ field }) => (
               <Select
-                value={watch("therapist_id") || THERAPIST_SELECT_NONE}
+                value={field.value || THERAPIST_SELECT_NONE}
                 onValueChange={(value) =>
-                  setValue("therapist_id", value === THERAPIST_SELECT_NONE ? "" : value)
+                  field.onChange(value === THERAPIST_SELECT_NONE ? "" : value)
                 }
                 disabled={isViewMode || therapistsLoading}
               >
                 <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
                   <SelectValue>
-                    {selectedTherapist
-                      ? formatTherapistLabel(selectedTherapist)
-                      : therapistsLoading
-                        ? "Carregando..."
-                        : THERAPIST_PLACEHOLDER}
+                    {(() => {
+                      // Deriva do `field.value` do Controller, NAO de um
+                      // `watch()` do componente pai. O Controller re-renderiza
+                      // sozinho quando o campo muda; o watch do pai nao, entao
+                      // o rotulo ficava preso no placeholder mesmo com o valor
+                      // ja gravado no formulario -- era exatamente este o bug
+                      // de "escolhi o fisioterapeuta e nao aparece".
+                      const escolhido = therapists.find((t) => t.id === (field.value || therapistId));
+                      if (escolhido) return formatTherapistLabel(escolhido);
+                      return therapistsLoading ? "Carregando..." : THERAPIST_PLACEHOLDER;
+                    })()}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="rounded-lg border-slate-200">
@@ -369,26 +393,34 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                   ))}
                 </SelectContent>
               </Select>
+                )}
+              />
             </div>
 
             <div>
               <FieldLabel>ESTAGIÁRIO(A)</FieldLabel>
+              <Controller
+                name="intern_id"
+                control={control}
+                render={({ field }) => (
               <Select
-                value={watch("intern_id") || INTERN_SELECT_NONE}
+                value={field.value || INTERN_SELECT_NONE}
                 onValueChange={(value) =>
-                  setValue("intern_id", value === INTERN_SELECT_NONE ? "" : value)
+                  field.onChange(value === INTERN_SELECT_NONE ? "" : value)
                 }
                 disabled={isViewMode || internsLoading}
               >
                 <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
                   <SelectValue>
-                    {selectedIntern
-                      ? selectedIntern.selectable === false
-                        ? `${selectedIntern.name} — inativo`
-                        : selectedIntern.name
-                      : internsLoading
-                        ? "Carregando..."
-                        : INTERN_PLACEHOLDER}
+                    {(() => {
+                      const escolhido = interns.find((i) => i.id === (field.value || internId));
+                      if (escolhido) {
+                        return escolhido.selectable === false
+                          ? `${escolhido.name} — inativo`
+                          : escolhido.name;
+                      }
+                      return internsLoading ? "Carregando..." : INTERN_PLACEHOLDER;
+                    })()}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="rounded-lg border-slate-200">
@@ -407,6 +439,8 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                   ))}
                 </SelectContent>
               </Select>
+                )}
+              />
             </div>
           </div>
 

@@ -24,7 +24,6 @@ interface AppointmentModalContentProps {
   setIsCalendarOpen: (open: boolean) => void;
   getMinCapacityForInterval: (day: number, time: string, duration: number) => number;
   conflictCount: number;
-  onAutoSchedule: () => void;
   therapists: TherapistOption[];
   therapistsLoading: boolean;
   selectedEquipments: any[];
@@ -57,7 +56,6 @@ export const AppointmentModalContent: React.FC<AppointmentModalContentProps> = (
   setIsCalendarOpen,
   getMinCapacityForInterval,
   conflictCount,
-  onAutoSchedule,
   therapists,
   therapistsLoading,
   selectedEquipments,
@@ -110,7 +108,6 @@ export const AppointmentModalContent: React.FC<AppointmentModalContentProps> = (
           setIsCalendarOpen={setIsCalendarOpen}
           getMinCapacityForInterval={getMinCapacityForInterval}
           conflictCount={conflictCount}
-          onAutoSchedule={onAutoSchedule}
           therapists={therapists}
           therapistsLoading={therapistsLoading}
           paymentLegacy={paymentLegacy}

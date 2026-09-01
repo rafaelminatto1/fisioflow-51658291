@@ -35,18 +35,22 @@ test.describe("Produção - Validação de Acesso FisioFlow 2026", () => {
       { timeout: 20000 },
     );
 
-    // 5. Validar elementos logados
-    const isDashboard = page.url().includes("dashboard");
-    const isAgenda = page.url().includes("agenda");
+    // 5. Validar que navegamos para o lugar correto
+    const finalUrl = page.url();
+    console.log("URL final:", finalUrl);
+
+    // Verificar se estamos no dashboard ou agenda
+    const isDashboard = finalUrl.includes("/dashboard");
+    const isAgenda = finalUrl.includes("/agenda");
+    expect(isDashboard || isAgenda, `redirecionamento inesperado: ${finalUrl}`).toBe(true);
 
     if (isDashboard) {
-      await expect(page.locator("text=Dashboard")).toBeVisible();
+      await expect(page.getByText("Dashboard", { exact: true }).first()).toBeVisible();
+      console.log("✅ Logado no dashboard");
     } else if (isAgenda) {
-      await expect(page.locator("text=Agenda")).toBeVisible();
+      await expect(page.getByText("Agenda", { exact: true }).first()).toBeVisible();
+      console.log("✅ Logado na agenda");
     }
-
-    // Validar se o nome do usuário aparece (ajustar se necessário)
-    // await expect(page.locator('text=Rafael')).toBeVisible();
 
     console.log("✅ Validação de produção concluída com sucesso!");
   });

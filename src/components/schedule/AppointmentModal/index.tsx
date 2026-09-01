@@ -58,8 +58,22 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const { currentOrganization } = useOrganizations();
 
   // Use external props if available, otherwise fallback to hooks (for backward compatibility if needed)
-  const { therapists: hookTherapists = [], isLoading: therapistsLoading } = useTherapists();
-  const therapists = externalTherapists.length > 0 ? externalTherapists : hookTherapists;
+  //
+  // O `enabled` segue o mesmo criterio ja usado para pacientes logo abaixo:
+  // quando a lista chega por prop (o caso da agenda, que carrega os
+  // profissionais junto do resto da tela), buscar de novo e desperdicio.
+  //
+  // Mais importante que o fetch extra: `therapistsLoading` alimenta o
+  // `disabled` do Select. Preso ao hook, o campo ficava desabilitado e travado
+  // em "Carregando..." enquanto uma requisicao redundante nao resolvia -- e
+  // `useTherapists` tenta 2 vezes com backoff de ate 5s. Com a lista externa em
+  // maos, nao ha o que esperar.
+  const hasExternalTherapists = externalTherapists.length > 0;
+  const { therapists: hookTherapists = [], isLoading: hookTherapistsLoading } = useTherapists({
+    enabled: isOpen && !hasExternalTherapists,
+  });
+  const therapists = hasExternalTherapists ? externalTherapists : hookTherapists;
+  const therapistsLoading = hasExternalTherapists ? false : hookTherapistsLoading;
 
   const { data: hookPatients, isLoading: patientsLoading } = useActivePatients({
     enabled: isOpen && externalPatients.length === 0,
@@ -100,7 +114,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setWaitlistQuickAddOpen,
   } = state;
 
-  const effectiveTherapistId = user?.uid || "";
+  // Pre-seleciona o usuario logado APENAS se ele for um fisioterapeuta que a
+  // lista oferece. `user.uid` sozinho nao serve: um admin (ou qualquer perfil
+  // que nao atende) tem uid que nao existe entre as opcoes, e o Select entao
+  // ficava com um valor invalido -- `therapists.find()` nao achava nada e o
+  // campo aparecia VAZIO desde a abertura, sem nem o placeholder fazer sentido.
+  const effectiveTherapistId = React.useMemo(() => {
+    const uid = user?.uid;
+    if (!uid) return "";
+    const eu = therapists.find((t: { id?: string }) => t?.id === uid);
+    return eu && (eu as { selectable?: boolean }).selectable !== false ? uid : "";
+  }, [user?.uid, therapists]);
 
   const form = useAppointmentForm({
     appointment,
@@ -146,8 +170,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     methods,
   });
 
-  const { watchedDate, timeSlots, selectedPatientName, handleAutoSchedule, handleScheduleAnyway } =
-    logic;
+  const { watchedDate, timeSlots, selectedPatientName, handleScheduleAnyway } = logic;
 
   const watchedStatus = watch("status");
   const [optionsOpen, setOptionsOpen] = React.useState(false);
@@ -186,12 +209,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         onOpenChange={(open) => !open && onClose()}
         isMobile={isMobile}
         contentClassName="max-w-4xl"
+        hideCloseButton
       >
-        <AppointmentModalHeader
-          currentMode={currentMode}
-          onClose={onClose}
-          onOpenOptions={() => setOptionsOpen(true)}
-        />
+        <AppointmentModalHeader currentMode={currentMode} onClose={onClose} />
 
         <AppointmentModalContent
           optionsOpen={optionsOpen}
@@ -214,7 +234,6 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           setIsCalendarOpen={setIsCalendarOpen}
           getMinCapacityForInterval={getMinCapacityForInterval}
           conflictCount={conflictCheck?.totalConflictCount || 0}
-          onAutoSchedule={handleAutoSchedule}
           therapists={therapists}
           therapistsLoading={therapistsLoading}
           selectedEquipments={selectedEquipments}
@@ -244,6 +263,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           onDelete={() => (recurrenceGroupId ? setSeriesAction("delete") : handleDelete())}
           onEdit={() => setCurrentMode("edit")}
           isSeries={Boolean(recurrenceGroupId)}
+          onOpenOptions={() => setOptionsOpen(true)}
           whatsappConfirmation={whatsappConfirmation}
           onSave={() => {
             scheduleOnlyRef.current = false;

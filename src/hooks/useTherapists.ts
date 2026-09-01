@@ -46,7 +46,16 @@ async function fetchTherapists(): Promise<TherapistOption[]> {
     });
 }
 
-export function useTherapists() {
+export interface UseTherapistsOptions {
+  /**
+   * Desliga a busca quando a lista ja veio por outro caminho (a agenda carrega
+   * os profissionais junto do resto da tela e passa por prop). Padrao `true`
+   * para nao mudar o comportamento de quem chama sem argumento.
+   */
+  enabled?: boolean;
+}
+
+export function useTherapists({ enabled = true }: UseTherapistsOptions = {}) {
   const {
     data = [],
     isLoading,
@@ -54,11 +63,15 @@ export function useTherapists() {
   } = useQuery({
     queryKey: THERAPISTS_QUERY_KEY,
     queryFn: fetchTherapists,
+    enabled,
     staleTime: 1000 * 60 * 5,
     retry: 2,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000),
   });
-  return { therapists: data, isLoading, isError };
+  // `isLoading` do React Query fica `true` numa query desabilitada (ela nunca
+  // saiu de "pending"). Quem consome isso para desabilitar campo travaria a UI
+  // para sempre, entao so reportamos carregamento quando a busca esta de fato ligada.
+  return { therapists: data, isLoading: enabled && isLoading, isError };
 }
 
 /** Formata label do fisioterapeuta para dropdown (nome + CREFITO se houver) */

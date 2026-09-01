@@ -73,6 +73,18 @@ const getAppointmentPatientId = (
   fallbackPatientId?: string,
 ) => appointment?.patientId || appointment?.patient_id || fallbackPatientId || "";
 
+export const shouldApplyDelayedTherapistDefault = ({
+  hasAppointment,
+  currentTherapistId,
+  effectiveTherapistId,
+  isDirty,
+}: {
+  hasAppointment: boolean;
+  currentTherapistId: string;
+  effectiveTherapistId: string;
+  isDirty: boolean;
+}) => !hasAppointment && !currentTherapistId && Boolean(effectiveTherapistId) && !isDirty;
+
 async function invalidateAppointmentsCache(
   queryClient: ReturnType<typeof useQueryClient>,
   date?: string | Date,
@@ -91,6 +103,11 @@ export const useAppointmentForm = ({
   onOpenCapacityDialog,
   appointments,
   effectiveTherapistId,
+  // Faltava desestruturar: a prop era declarada em UseAppointmentFormProps e
+  // passada pelo index.tsx, mas o corpo do hook a referenciava sem que ela
+  // existisse no escopo. Dava `ReferenceError: onConflictCheckChange is not
+  // defined` e derrubava o modal de agendamento inteiro no error boundary.
+  onConflictCheckChange,
 }: UseAppointmentFormProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -185,6 +202,21 @@ export const useAppointmentForm = ({
       patientId: defaultPatientId,
     }),
   });
+
+  useEffect(() => {
+    const currentTherapistId = methods.getValues("therapist_id");
+    const isDirty = methods.getFieldState("therapist_id").isDirty;
+    if (
+      shouldApplyDelayedTherapistDefault({
+        hasAppointment: Boolean(appointment),
+        currentTherapistId,
+        effectiveTherapistId,
+        isDirty,
+      })
+    ) {
+      methods.setValue("therapist_id", effectiveTherapistId, { shouldDirty: false });
+    }
+  }, [appointment, effectiveTherapistId, methods]);
 
   /**
    * Verificacao de conflitos em tempo real. O banner de disponibilidade do
