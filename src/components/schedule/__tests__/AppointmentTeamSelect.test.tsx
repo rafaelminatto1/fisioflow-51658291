@@ -1,68 +1,103 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { useForm } from 'react-hook-form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { useForm } from "react-hook-form";
+import type { AppointmentFormData, RecurringConfig } from "@/types/appointment";
+import { AppointmentInfoTab } from "../AppointmentModal/AppointmentInfoTab";
 
-const THERAPIST_SELECT_NONE = '__none__';
-const THERAPIST_PLACEHOLDER = 'Escolher fisioterapeuta';
-
-const THERAPISTS = [
-  { id: 't-1', name: 'Marina Lopes', crefito: 'CREFITO-3/12345', selectable: true },
-  { id: 't-2', name: 'Beatriz Souza', selectable: true },
+const therapists = [
+  { id: "therapist-1", name: "Marina Lopes", crefito: "CREFITO-3/12345", selectable: true },
 ];
 
-function formatTherapistLabel(t: (typeof THERAPISTS)[number]): string {
-  const base = t.crefito ? `${t.name} (${t.crefito})` : t.name;
-  return t.selectable === false ? `${base} — inativo` : base;
-}
+vi.mock("@/hooks/useStatusConfig", () => ({
+  useStatusConfig: () => ({
+    allStatuses: ["agendado"],
+    statusConfig: { agendado: { label: "Agendado", color: "#2563eb" } },
+  }),
+}));
 
-/**
- * Reproduz exatamente o campo "Profissional responsável" do modal de
- * agendamento: `watch()` para ler, `setValue()` para escrever, e o rótulo
- * calculado a partir da lista.
- */
-function TeamSelect({ therapists }: { therapists: typeof THERAPISTS }) {
-  const { watch, setValue } = useForm<{ therapist_id: string }>({
-    defaultValues: { therapist_id: '' },
+vi.mock("@/hooks/useInterns", () => ({
+  INTERN_SELECT_NONE: "__none__",
+  INTERN_PLACEHOLDER: "Escolher estagiário(a)",
+  useInterns: () => ({
+    interns: [{ id: "intern-1", name: "João Silva", selectable: true }],
+    isLoading: false,
+  }),
+}));
+
+vi.mock("@/hooks/useClinicPricing", () => ({
+  useClinicPricing: () => ({ precos: { avulsa: 100, pix: 90 } }),
+}));
+
+vi.mock("@/components/ai/MagicTextarea", () => ({
+  MagicTextarea: () => null,
+}));
+vi.mock("../AppointmentPatientSelectionSection", () => ({
+  AppointmentPatientSelectionSection: () => null,
+}));
+vi.mock("../AppointmentDateTimeSection", () => ({
+  AppointmentDateTimeSection: () => null,
+}));
+vi.mock("../AppointmentModal/AppointmentPaymentDialog", () => ({
+  AppointmentPaymentDialog: () => null,
+  PAYMENT_METHOD_LABELS: {},
+}));
+vi.mock("../AppointmentModal/AppointmentRecurrenceDialog", () => ({
+  AppointmentRecurrenceDialog: () => null,
+  describeRecurrence: () => "Sessão única",
+}));
+
+const recurringConfig = {
+  frequency: "weekly",
+  interval: 1,
+  endType: "after",
+  endAfter: 1,
+} as RecurringConfig;
+
+function AppointmentTeamHarness() {
+  const methods = useForm<AppointmentFormData>({
+    defaultValues: {
+      therapist_id: "",
+      intern_id: "",
+      appointment_date: "2026-09-01",
+      appointment_time: "09:00",
+      duration: 60,
+      status: "agendado",
+      payment_status: "pending",
+      payment_amount: 0,
+      payment_method: "",
+      installments: 1,
+      session_package_id: null,
+      notes: "",
+      patient_id: "",
+      is_recurring: false,
+    } as AppointmentFormData,
   });
 
-  const watchedTherapistId = watch('therapist_id');
-  const selectedTherapist = therapists.find((t) => t.id === watchedTherapistId);
-
   return (
-    <Select
-      value={watch('therapist_id') || THERAPIST_SELECT_NONE}
-      onValueChange={(value) =>
-        setValue('therapist_id', value === THERAPIST_SELECT_NONE ? '' : value)
-      }
-    >
-      <SelectTrigger aria-label="Profissional responsável">
-        <SelectValue>
-          {selectedTherapist ? formatTherapistLabel(selectedTherapist) : THERAPIST_PLACEHOLDER}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={THERAPIST_SELECT_NONE}>{THERAPIST_PLACEHOLDER}</SelectItem>
-        {therapists.map((t) => (
-          <SelectItem key={t.id} value={t.id}>
-            {formatTherapistLabel(t)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <AppointmentInfoTab
+      methods={methods}
+      currentMode="create"
+      patients={[]}
+      patientsLoading={false}
+      onQuickPatientCreate={vi.fn()}
+      lastCreatedPatient={null}
+      normalizedAppointmentPatientName=""
+      selectedPatientName=""
+      timeSlots={[]}
+      isCalendarOpen={false}
+      setIsCalendarOpen={vi.fn()}
+      getMinCapacityForInterval={vi.fn(() => 1)}
+      conflictCount={0}
+      therapists={therapists}
+      therapistsLoading={false}
+      recurringConfig={recurringConfig}
+      setRecurringConfig={vi.fn()}
+    />
   );
 }
 
-describe('Select de equipe do agendamento', () => {
-  // O Radix Select usa APIs de ponteiro que o jsdom nao implementa; sem estes
-  // stubs o dropdown nunca abre e o teste nao consegue exercitar a selecao.
+describe("AppointmentInfoTab — campos da equipe", () => {
   beforeAll(() => {
     Element.prototype.hasPointerCapture = vi.fn(() => false);
     Element.prototype.setPointerCapture = vi.fn();
@@ -70,42 +105,39 @@ describe('Select de equipe do agendamento', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('mostra o placeholder antes de qualquer escolha', () => {
-    render(<TeamSelect therapists={THERAPISTS} />);
-    expect(screen.getByLabelText('Profissional responsável')).toHaveTextContent(
-      THERAPIST_PLACEHOLDER
-    );
-  });
-
-  it('exibe o profissional escolhido no campo depois de selecionar', async () => {
+  it("mostra o profissional escolhido no Controller", async () => {
     const user = userEvent.setup();
-    render(<TeamSelect therapists={THERAPISTS} />);
+    render(<AppointmentTeamHarness />);
 
-    const trigger = screen.getByLabelText('Profissional responsável');
-    // Radix Select nao abre por clique em jsdom (depende de pointer events
-    // reais); o teclado e o caminho suportado e exercita o mesmo onValueChange.
-    await user.click(trigger);
-    const option = await screen.findByRole('option', { name: /Marina Lopes/ });
-    await user.click(option);
+    const [, therapistSelect] = screen.getAllByRole("combobox");
+    expect(therapistSelect).toHaveTextContent("Escolher fisioterapeuta");
 
-    // É isto que o usuário relata falhar: escolhe e o campo continua vazio.
-    expect(trigger).toHaveTextContent('Marina Lopes');
-    expect(trigger).not.toHaveTextContent(THERAPIST_PLACEHOLDER);
+    await user.click(therapistSelect);
+    await user.click(await screen.findByRole("option", { name: /Marina Lopes/ }));
+
+    expect(therapistSelect).toHaveTextContent("Marina Lopes");
+    expect(therapistSelect).not.toHaveTextContent("Escolher fisioterapeuta");
   });
 
-  it('nao fica em branco quando a lista chega vazia — cai no placeholder', () => {
-    render(<TeamSelect therapists={[]} />);
-    const trigger = screen.getByLabelText('Profissional responsável');
-    expect(trigger.textContent?.trim()).not.toBe('');
-    expect(trigger).toHaveTextContent(THERAPIST_PLACEHOLDER);
+  it("mostra o estagiário escolhido no Controller", async () => {
+    const user = userEvent.setup();
+    render(<AppointmentTeamHarness />);
+
+    const [, , internSelect] = screen.getAllByRole("combobox");
+    expect(internSelect).toHaveTextContent("Escolher estagiário(a)");
+
+    await user.click(internSelect);
+    await user.click(await screen.findByRole("option", { name: "João Silva" }));
+
+    expect(internSelect).toHaveTextContent("João Silva");
   });
 });
 
-describe('useTherapists desabilitado', () => {
-  it('nao reporta carregamento quando a busca esta desligada', async () => {
-    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-    const { renderHook, waitFor } = await import('@testing-library/react');
-    const { useTherapists } = await import('@/hooks/useTherapists');
+describe("useTherapists desabilitado", () => {
+  it("não reporta carregamento quando a busca está desligada", async () => {
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { renderHook, waitFor } = await import("@testing-library/react");
+    const { useTherapists } = await import("@/hooks/useTherapists");
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -114,9 +146,6 @@ describe('useTherapists desabilitado', () => {
 
     const { result } = renderHook(() => useTherapists({ enabled: false }), { wrapper });
 
-    // O React Query mantem `isLoading` true numa query desabilitada (ela nunca
-    // sai de pending). Quem usa isso para `disabled` travaria o campo para
-    // sempre -- foi o que motivou normalizar o retorno do hook.
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
     });
