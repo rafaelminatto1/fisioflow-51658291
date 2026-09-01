@@ -399,3 +399,7 @@ build.ipa
 
 # Copia temporaria gerada em tentativas de deploy.
 apps/api/wrangler-temp.toml
+
+# Screenshots do harness visual sao regeneradas a cada execucao.
+visual-tests/__shots__/
+test-results/

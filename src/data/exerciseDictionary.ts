@@ -4,12 +4,7 @@
  * This is a FREE, LOCAL dictionary — no external APIs needed.
  */
 
-// TODO(divida-de-tipos): `ExerciseEntry extends PhysioDictionaryEntry` sem o
-// import correspondente — o extends nao resolve e a interface perde id, pt, en
-// e category, o que faz consumidores como KnowledgeActionBridge falharem.
-// Adicionar `import type { PhysioDictionaryEntry } from "./physioDictionary"`
-// destrava a checagem das ~4.400 linhas de dados e revela +75 erros nelas:
-// corrigir junto, num passo proprio.
+import type { PhysioDictionaryEntry } from "./physioDictionary";
 
 export interface ScientificReference {
   title: string;
@@ -26,7 +21,16 @@ export interface ScientificReference {
 export interface ExerciseEntry extends PhysioDictionaryEntry {
   category: "exercise";
   target_outcome?: Array<
-    "Analgesia" | "Mobilidade" | "Estabilidade" | "Força" | "Potência" | "Cardio"
+    | "Analgesia"
+    | "Mobilidade"
+    | "Estabilidade"
+    | "Força"
+    | "Potência"
+    | "Cardio"
+    // Usados pelos dados desde sempre; faltavam na uniao.
+    | "Resistência"
+    | "Prevenção"
+    | "Relaxamento"
   >;
   intensity_level?: 1 | 2 | 3 | 4 | 5; // 1: Inicial/Pós-Op, 5: Elite
   required_equipment?: string[];
@@ -55,7 +59,8 @@ function ex(
   subcategory = "",
   description_pt = "",
   description_en = "",
-  metadata: Partial<Omit<ExerciseEntry, keyof PhysioDictionaryEntry>> = {
+  metadata: Partial<Omit<ExerciseEntry, keyof PhysioDictionaryEntry>> &
+    Pick<Partial<PhysioDictionaryEntry>, "image_url"> = {
     indicated_pathologies: ["Descondicionamento", "Condicionamento Geral"],
     contraindicated_pathologies: ["Fadiga Extrema", "Instabilidade Cardiovascular"],
     precaution_level: "supervised",
@@ -84,7 +89,7 @@ function ex(
 }
 
 // ─── MEMBROS INFERIORES ─────────────────────────────────────
-const lowerBody: PhysioDictionaryEntry[] = [
+const lowerBody: ExerciseEntry[] = [
   ex(
     "exd-agachamento",
     "Agachamento",
@@ -1294,7 +1299,7 @@ const lowerBody: PhysioDictionaryEntry[] = [
 ];
 
 // ─── MEMBROS SUPERIORES ─────────────────────────────────────
-const upperBody: PhysioDictionaryEntry[] = [
+const upperBody: ExerciseEntry[] = [
   ex(
     "exd-elevacao-lateral",
     "Elevação Lateral",
@@ -1961,7 +1966,7 @@ const upperBody: PhysioDictionaryEntry[] = [
 ];
 
 // ─── CORE E COLUNA ─────────────────────────────────────
-const coreSpine: PhysioDictionaryEntry[] = [
+const coreSpine: ExerciseEntry[] = [
   ex(
     "exd-prancha-ventral",
     "Prancha Ventral",
@@ -2696,7 +2701,7 @@ const coreSpine: PhysioDictionaryEntry[] = [
 ];
 
 // ─── FUNCIONAIS E COMPOSTOS ─────────────────────────────────────
-const functional: PhysioDictionaryEntry[] = [
+const functional: ExerciseEntry[] = [
   ex(
     "exd-flexao-bracos",
     "Flexão de Braços",
@@ -3138,7 +3143,7 @@ const functional: PhysioDictionaryEntry[] = [
 ];
 
 // ─── ALONGAMENTOS ─────────────────────────────────────
-const stretching: PhysioDictionaryEntry[] = [
+const stretching: ExerciseEntry[] = [
   ex(
     "exd-along-isquiotibiais",
     "Alongamento de Isquiotibiais",
@@ -3618,7 +3623,7 @@ const stretching: PhysioDictionaryEntry[] = [
 ];
 
 // ─── MOBILIDADE ─────────────────────────────────────
-const mobility: PhysioDictionaryEntry[] = [
+const mobility: ExerciseEntry[] = [
   ex(
     "exd-mob-tornozelo",
     "Mobilização de Tornozelo",
@@ -3862,7 +3867,7 @@ const mobility: PhysioDictionaryEntry[] = [
 ];
 
 // ─── RESPIRATÓRIO ─────────────────────────────────────
-const respiratory: PhysioDictionaryEntry[] = [
+const respiratory: ExerciseEntry[] = [
   ex(
     "exd-respiracao-diafragmatica",
     "Respiração Diafragmática",
@@ -3967,7 +3972,7 @@ const respiratory: PhysioDictionaryEntry[] = [
 ];
 
 // ─── NEUROMUSCULAR ─────────────────────────────────────
-const neuromuscular: PhysioDictionaryEntry[] = [
+const neuromuscular: ExerciseEntry[] = [
   ex(
     "exd-y-balance",
     "Y-Balance",
@@ -4074,7 +4079,7 @@ const neuromuscular: PhysioDictionaryEntry[] = [
 ];
 
 // ─── VESTIBULAR ─────────────────────────────────────
-const vestibular: PhysioDictionaryEntry[] = [
+const vestibular: ExerciseEntry[] = [
   ex(
     "exd-estabilizacao-olhar",
     "Estabilização do Olhar (VOR)",
@@ -4146,7 +4151,7 @@ const vestibular: PhysioDictionaryEntry[] = [
 ];
 
 // ─── NEURODINÂMICA ─────────────────────────────────────
-const neurodynamics: PhysioDictionaryEntry[] = [
+const neurodynamics: ExerciseEntry[] = [
   ex(
     "exd-neuro-mediano",
     "Deslizamento de Nervo Mediano",
@@ -4286,7 +4291,7 @@ const neurodynamics: PhysioDictionaryEntry[] = [
 ];
 
 // ─── GERIÁTRICO / FUNCIONAL ─────────────────────────────────────
-const geriatricFunctional: PhysioDictionaryEntry[] = [
+const geriatricFunctional: ExerciseEntry[] = [
   ex(
     "exd-sentar-levantar",
     "Sentar e Levantar (5x STS)",
