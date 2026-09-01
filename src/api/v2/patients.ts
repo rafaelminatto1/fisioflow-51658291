@@ -87,6 +87,8 @@ export interface PatientsListSummary {
   newPatients: number;
   atRisk: number;
   completed: number;
+  /** Sem sessao dentro da janela ativa: nao e risco de abandono, e base parada. */
+  inactive?: number;
   inactive7: number;
   inactive30: number;
   inactive60: number;

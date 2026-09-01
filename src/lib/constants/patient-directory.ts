@@ -2,6 +2,7 @@ export const PATIENT_DIRECTORY_CLASSIFICATIONS = [
   { value: "active", label: "Ativos" },
   { value: "new_patient", label: "Novos" },
   { value: "at_risk", label: "Em risco" },
+  { value: "inactive", label: "Inativos" },
   { value: "completed", label: "Alta / Finalizados" },
 ] as const;
 

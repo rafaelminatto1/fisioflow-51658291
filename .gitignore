@@ -403,3 +403,8 @@ apps/api/wrangler-temp.toml
 # Screenshots do harness visual sao regeneradas a cada execucao.
 visual-tests/__shots__/
 test-results/
+
+# Scripts de depuracao ad-hoc na raiz (test-ai-ex3.cjs, test-stats6.cjs, ...).
+# Ancorado na raiz: os testes de verdade vivem em src/, e2e/ e apps/.
+/test-*.cjs
+/test-*.js

@@ -357,7 +357,9 @@ const Patients = () => {
                       ? summary.newPatients
                       : option.value === 'at_risk'
                         ? summary.atRisk
-                        : summary.completed,
+                        : option.value === 'inactive'
+                          ? (summary.inactive ?? 0)
+                          : summary.completed,
               })),
             ].map((chip) => {
               const isOn = filtersState.classification === chip.value;
