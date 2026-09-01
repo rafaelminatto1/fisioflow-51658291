@@ -30,7 +30,6 @@ export * from "./protocols";
 export * from "./wiki";
 export * from "./knowledge-curation";
 export * from "./articles";
-export * from "./browser-automation";
 
 // Gamification & Engagement
 export * from "./gamification";
