@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Route, createRoutesFromElements } from "react-router-dom";
+import { Route } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 const WikiDashboard = lazy(() =>
@@ -21,7 +21,20 @@ const RAGSearchPage = lazy(() =>
   import("@/features/wiki/components/RAGSearchBar").then((m) => ({ default: m.RAGSearchPage })),
 );
 
-export const wikiRoutes = createRoutesFromElements(
+/**
+ * Exporta ELEMENTOS JSX, como os outros 14 arquivos de rota.
+ *
+ * `router.tsx` ja envolve tudo no proprio `createRoutesFromElements` e
+ * interpola este valor como filho (`{wikiRoutes}`). Converter aqui tambem
+ * colocava objetos de rota crus no meio do JSX, e o React tentava
+ * renderiza-los:
+ *
+ *   Objects are not valid as a React child
+ *   (found: object with keys {id, caseSensitive, element, Component, ...})
+ *
+ * Resultado: tela branca na aplicacao inteira, nao so nas rotas da wiki.
+ */
+export const wikiRoutes = (
   <Route
     path="/wiki"
     element={
@@ -86,5 +99,5 @@ export const wikiRoutes = createRoutesFromElements(
         </ProtectedRoute>
       }
     />
-  </Route>,
+  </Route>
 );
