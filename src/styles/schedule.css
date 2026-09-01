@@ -21,7 +21,7 @@
 
 /* 2. Altura de slots e header */
 :root {
-  --agenda-slot-height: 12px; /* Compacto: 14h × 56 slots × 12px = 672px (7h–21h) */
+  --agenda-slot-height: 24px; /* Faixas de 30 min: 14h × 28 slots × 24px = 672px (7h–21h) */
   --agenda-header-height: 42px;
   --agenda-grid-hour-line: hsl(var(--foreground) / 0.16);
   --agenda-grid-day-line: hsl(var(--border) / 0.65); /* Aumentado de 0.35 → 0.65 para maior visibilidade entre dias */
@@ -311,7 +311,7 @@
 /* (Item 9) Mobile */
 @media (max-width: 640px) {
   :root {
-    --agenda-slot-height: 10px;
+    --agenda-slot-height: 20px;
     --agenda-header-height: 34px;
   }
 

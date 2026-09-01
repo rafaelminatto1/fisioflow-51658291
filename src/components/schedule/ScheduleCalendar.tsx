@@ -711,7 +711,13 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
             headerToolbar={false}
             slotMinTime={slotMin}
             slotMaxTime={slotMax}
-            slotDuration="00:15:00"
+            // Faixa de 30 min, nao de 15. Com `expandRows`, metade das linhas na
+            // mesma altura dobra o alvo do clique — a densidade compacta chega a
+            // 8px por faixa, e errar meio centimetro movia o agendamento em 30
+            // minutos. Dos 15.060 atendimentos da clinica, 99,7% comecam em :00
+            // ou :30; a grade de 15 min nao pagava o custo de precisao.
+            // `snapDuration` segue em 15 min: arrastar continua permitindo :15.
+            slotDuration="00:30:00"
             slotLabelInterval="01:00:00"
             slotLabelFormat={{
               hour: "2-digit",

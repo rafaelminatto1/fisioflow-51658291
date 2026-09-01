@@ -160,16 +160,26 @@ export function useAgendaAppearance(view: AgendaView) {
   };
 }
 
+/**
+ * Altura de uma faixa da agenda, em px, a partir da escala 1..10.
+ *
+ * Os valores dobraram quando a grade passou de faixas de 15 para 30 minutos.
+ * Como ha metade das linhas, dobrar a altura mantem a MESMA altura total de
+ * grade (escala 5: 28 faixas x 24px = 672px, igual aos antigos 56 x 12px) —
+ * ou seja, o mesmo intervalo de horas visivel sem rolar — e ao mesmo tempo
+ * dobra o alvo do clique.
+ *
+ * Isso importa: na escala 1 a faixa tinha 8px para 15 minutos, e errar meio
+ * centimetro no clique movia o agendamento em 30 minutos.
+ */
 export function slotHeightPxFromScale(scale: number): number {
-  if (scale <= 0) return 4;
-  // Scale 1 to 10. Default 5 should be ~12px to fit 7h-21h on desktop without scrolling.
+  if (scale <= 0) return 8;
   if (scale <= 5) {
-    // map 1..5 to 8..12px
-    return Math.round(8 + ((scale - 1) / 4) * 4);
-  } else {
-    // map 5..10 to 12..28px
-    return Math.round(12 + ((scale - 5) / 5) * 16);
+    // 1..5 -> 16..24px
+    return Math.round(16 + ((scale - 1) / 4) * 8);
   }
+  // 5..10 -> 24..56px
+  return Math.round(24 + ((scale - 5) / 5) * 32);
 }
 
 export type UseAgendaAppearanceResult = ReturnType<typeof useAgendaAppearance>;
