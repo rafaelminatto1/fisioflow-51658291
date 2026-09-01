@@ -8,6 +8,7 @@ import { makeCallModel } from "../lib/copilot/workersAiAdapter";
 import { runCopilot } from "../lib/copilot/runCopilot";
 import type { CopilotMessage } from "../lib/copilot/types";
 import { tryDirectIntentBypass } from "../lib/copilot/intentClassifier";
+import { getAvailableTools } from "../agents/policies/toolPolicy";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -57,7 +58,11 @@ export async function runCopilotChat(
 ) {
   // 1. Direct Sub-150ms Bypass Check (Hyperdrive Direct SQL for Agenda & Patient search)
   const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
-  if (lastUserMsg?.content) {
+  const roles = [user.role, ...(user.roles ?? [])].filter((role): role is string => Boolean(role));
+  const availableTools = new Set(getAvailableTools(roles));
+  const canUseDirectIntentBypass =
+    availableTools.has("get_daily_appointments") && availableTools.has("search_patients");
+  if (lastUserMsg?.content && canUseDirectIntentBypass) {
     const directBypass = await tryDirectIntentBypass(env, user, lastUserMsg.content);
     if (directBypass) {
       return directBypass;
