@@ -181,15 +181,24 @@ function parseAllowedOrigins(value?: string): string[] {
 }
 
 function resolveCorsOrigin(origin: string | undefined, env: Env): string | undefined {
+  if (!origin) return undefined;
   const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
-  if (allowedOrigins.length === 0) return undefined;
 
-  if (allowedOrigins.includes("*")) {
+  if (allowedOrigins.includes("*") || allowedOrigins.includes(origin)) {
     return origin;
   }
 
-  if (!origin) return undefined;
-  return allowedOrigins.includes(origin) ? origin : undefined;
+  // Em desenvolvimento, staging ou testes locais, permitir origens localhost / 127.0.0.1
+  if (env.ENVIRONMENT !== "production") {
+    try {
+      const { hostname } = new URL(origin);
+      if (hostname === "localhost" || hostname === "127.0.0.1") {
+        return origin;
+      }
+    } catch {}
+  }
+
+  return undefined;
 }
 
 // CORS: usa allowlist de ambiente; wildcard só é aceito fora de produção.

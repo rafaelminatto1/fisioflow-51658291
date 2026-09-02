@@ -15,6 +15,8 @@ dist-ssr/
 # Backups de build (dist.bak-*) — 38k avisos de JS minificado estouravam o
 # --max-warnings do lint e travavam TODO commit do repo.
 dist.bak-*/
+dist-audit-report.json
+dist-audit-screenshots/
 build/
 .turbo/
 *.local

@@ -225,7 +225,7 @@ export default function Auth() {
           title: "Login realizado com sucesso!",
           description: "Bem-vindo ao FisioFlow",
         });
-        navigate("/");
+        navigate("/agenda", { replace: true });
       }
     } catch (err: unknown) {
       logger.error("Erro no login", err, "Auth");

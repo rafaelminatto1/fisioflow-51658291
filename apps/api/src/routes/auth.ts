@@ -160,7 +160,7 @@ async function materializeJwtToken(
       headers.Cookie = sessionCookieHeader;
     } else {
       headers.Authorization = `Bearer ${rawToken}`;
-      headers.Cookie = `better-auth.session-token=${rawToken}`;
+      headers.Cookie = `__Secure-neon-auth.session_token=${rawToken}; better-auth.session-token=${rawToken}`;
     }
 
     const sessionRes = await fetch(`${neonAuthUrl}/get-session`, {
@@ -307,7 +307,7 @@ app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {
     // Set HttpOnly cookies if we have a JWT and session cookie
     if (token && sessionCookieHeader) {
       const sessionTokenMatch = sessionCookieHeader.match(/__Secure-neon-auth\.session_token=([^;]+)/);
-       const sessionToken = sessionTokenMatch ? sessionTokenMatch[1] : null;
+      const sessionToken = sessionTokenMatch ? sessionTokenMatch[1] : null;
       if (sessionToken) {
         const setCookies: string[] = [
           buildAuthCookie(ACCESS_TOKEN_COOKIE, token as string, ACCESS_TOKEN_MAX_AGE, c.env),
@@ -384,40 +384,48 @@ app.post("/reset-password", passwordResetRateLimit, turnstileVerify, async (c) =
 /**
  * POST /api/auth/refresh
  *
- * Called by the frontend on 401 responses. Reads the refresh token from the
- * HttpOnly __Secure-rt cookie and calls Neon Auth /get-session to obtain a
- * new JWT. Sets new access + refresh cookies on success (sliding session).
- *
- * Also accepts a token in the body or Authorization header for backward
- * compatibility (e.g. E2E tests, native clients).
+ * Called by the frontend on 401 responses. Reads the refresh token from
+ * HttpOnly session cookies (__Secure-rt, __Secure-neon-auth.session_token,
+ * better-auth.session-token) or request body/header, calls Neon Auth /get-session
+ * to obtain a new JWT, and sets updated access + refresh cookies (sliding session).
  */
 app.post("/refresh", async (c) => {
   const neonAuthUrl = c.env.NEON_AUTH_URL;
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
 
-  // 1. Try HttpOnly refresh cookie first
+  // 1. Try HttpOnly refresh / session cookies first
   let sessionToken: string | undefined;
 
-  // Read via raw header for reliability
+  // Read via raw header for reliability across standard Better Auth and custom cookie names
   const cookieHeader = c.req.header("Cookie");
-  const rtMatch = cookieHeader?.match(/__Secure-rt=([^;]+)/);
+  const rtMatch = cookieHeader?.match(
+    /(?:__Secure-rt|__Secure-neon-auth\.session_token|better-auth\.session-token|auth_session|__session)=([^;]+)/,
+  );
   sessionToken = rtMatch?.[1];
 
   // 2. Fallback to body / Authorization header (backward compatibility)
   if (!sessionToken) {
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
-    sessionToken = String(body.token || headerToken || "").trim() || undefined;
+    sessionToken = String(body.token || body.refreshToken || headerToken || "").trim() || undefined;
   }
 
   if (!sessionToken) return c.json({ error: "Token não informado" }, 400);
 
   try {
+    const origin = getPreferredAuthOrigin(c.env);
+    const cookieHeaderVal = [
+      `__Secure-neon-auth.session_token=${sessionToken}`,
+      `better-auth.session-token=${sessionToken}`,
+      `__Secure-rt=${sessionToken}`,
+    ].join("; ");
+
     const sessionRes = await fetch(`${neonAuthUrl}/get-session`, {
       headers: {
         Accept: "application/json",
-        origin: getPreferredAuthOrigin(c.env),
-        Cookie: `__Secure-neon-auth.session_token=${sessionToken}`,
+        origin,
+        Cookie: cookieHeaderVal,
+        Authorization: `Bearer ${sessionToken}`,
       },
     });
 
@@ -425,7 +433,22 @@ app.post("/refresh", async (c) => {
       return c.json({ error: "Sessão expirada" }, 401);
     }
 
-    const newJwt = sessionRes.headers.get("set-auth-jwt");
+    let newJwt = sessionRes.headers.get("set-auth-jwt");
+    if (!newJwt || !looksLikeJwt(newJwt)) {
+      const rawText = await sessionRes.text().catch(() => "");
+      let sessionData: any;
+      try {
+        sessionData = JSON.parse(rawText);
+      } catch {
+        sessionData = null;
+      }
+      const candidateToken =
+        sessionData?.token || sessionData?.session?.token || sessionData?.session?.access_token;
+      if (candidateToken && looksLikeJwt(candidateToken)) {
+        newJwt = candidateToken;
+      }
+    }
+
     if (!newJwt || !looksLikeJwt(newJwt)) {
       return c.json({ error: "Sessão expirada" }, 401);
     }

@@ -71,6 +71,11 @@ async function attemptRefresh(): Promise<void> {
       if (!res.ok) {
         throw new Error(`Refresh failed: ${res.status}`);
       }
+      const data = (await res.json().catch(() => null)) as { token?: string } | null;
+      if (data?.token) {
+        const { setCachedJwt } = await import("@/lib/auth/neon-token");
+        setCachedJwt(data.token);
+      }
     } catch (error) {
       console.error("[API] Token refresh failed:", error);
       try {
@@ -118,9 +123,9 @@ export async function request<T>(
     : `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
   const method = options.method || "GET";
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
-  const authHeaders = await getAuthHeader();
 
   const doFetch = async (): Promise<Response> => {
+    const authHeaders = await getAuthHeader();
     return fetch(url, {
       ...options,
       keepalive: options.keepalive,
@@ -136,7 +141,11 @@ export async function request<T>(
   try {
     let res = await doFetch();
 
-    if (res.status === 401) {
+    if (
+      res.status === 401 &&
+      !path.includes("/auth/login") &&
+      !path.includes("/auth/register")
+    ) {
       await attemptRefresh();
       res = await doFetch();
     }
@@ -174,20 +183,10 @@ export async function request<T>(
       await enqueueAction("API_REQUEST", {
         url: path,
         method,
-        body: options.body,
+        body: typeof options.body === "string" ? JSON.parse(options.body) : options.body,
+        headers: options.headers as Record<string, string>,
       });
 
-      // Notifica o usuário que a ação foi salva offline
-      try {
-        const { toast } = await import("sonner");
-        toast.info("Você está offline. A ação será sincronizada quando a conexão retornar.", {
-          duration: 5000,
-        });
-      } catch {
-        // toast pode não estar disponível em todos os contextos
-      }
-
-      // Simular retorno de sucesso para o hook não quebrar
       return { success: true, offline: true } as unknown as T;
     }
     throw error;
@@ -204,14 +203,17 @@ export async function requestBlob(path: string, options: RequestInit = {}): Prom
     ? path
     : `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 
-  const fetchBlob = async () =>
-    fetch(url, {
+  const fetchBlob = async () => {
+    const authHeaders = await getAuthHeader();
+    return fetch(url, {
       ...options,
       credentials: "include",
       headers: {
+        ...authHeaders,
         ...options.headers,
       },
     });
+  };
 
   let response = await fetchBlob();
   if (response.status === 401) {

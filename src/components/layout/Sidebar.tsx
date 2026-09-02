@@ -254,6 +254,29 @@ const SidebarSection = ({
   </div>
 );
 
+const SidebarBrandLogo = () => {
+  const [imgError, setImgError] = useState(false);
+
+  if (imgError) {
+    return (
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+        <Activity className="h-4 w-4" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-primary/15 bg-primary/10">
+      <img
+        src="/brand/activity-logo.svg"
+        alt="FisioFlow"
+        className="h-5 w-5 object-contain"
+        onError={() => setImgError(true)}
+      />
+    </div>
+  );
+};
+
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -465,9 +488,7 @@ export function Sidebar() {
         <div className="relative border-b border-border px-3.5 h-12 flex items-center shrink-0">
           <div className="flex items-center justify-between w-full">
             <Link to="/agenda" className="flex items-center gap-2.5 group">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-primary/15 bg-primary/10">
-                <img src="/brand/activity-logo.svg" alt="" className="h-5 w-5 object-contain" />
-              </div>
+              <SidebarBrandLogo />
               {!collapsed && (
                 <div className="flex flex-col animate-in fade-in slide-in-from-left-2">
                   <span className="text-base font-black tracking-tight text-foreground leading-none">

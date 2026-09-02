@@ -64,7 +64,7 @@ function getCachedJwt(): string | null {
   return cachedJwt;
 }
 
-function setCachedJwt(token: string): void {
+export function setCachedJwt(token: string): void {
   cachedJwt = token;
   const payload = decodeJwtPayload(token);
   cachedJwtExpiry = payload?.exp ?? 0;
@@ -77,7 +77,7 @@ async function fetchJwtFromSdk(): Promise<string | null> {
     const sessionData = data as SessionTokenData | null | undefined;
     const token =
       sessionData?.session?.token || sessionData?.token || sessionData?.session?.access_token;
-    if (typeof token === "string" && looksLikeJwt(token)) return token;
+    if (typeof token === "string" && looksLikeJwt(token) && !isExpired(token)) return token;
   } catch {
     // Fallback abaixo
   }
@@ -88,7 +88,7 @@ async function fetchJwtFromSdk(): Promise<string | null> {
     if (typeof tokenClient.token === "function") {
       const { data } = await tokenClient.token();
       const token = data?.token;
-      if (typeof token === "string" && looksLikeJwt(token)) return token;
+      if (typeof token === "string" && looksLikeJwt(token) && !isExpired(token)) return token;
     }
   } catch {
     // Silently continue to next fallback
@@ -117,7 +117,7 @@ async function fetchJwtFromDirectSessionFetch(): Promise<string | null> {
     });
 
     const jwt = response.headers.get("set-auth-jwt");
-    return typeof jwt === "string" && looksLikeJwt(jwt) ? jwt : null;
+    return typeof jwt === "string" && looksLikeJwt(jwt) && !isExpired(jwt) ? jwt : null;
   } catch {
     return null;
   } finally {
@@ -139,9 +139,12 @@ async function fetchJwtFromDirectSessionFetch(): Promise<string | null> {
  */
 async function fetchJwt(): Promise<string | null> {
   const sdkJwt = await fetchJwtFromSdk();
-  if (sdkJwt) return sdkJwt;
+  if (sdkJwt && !isExpired(sdkJwt)) return sdkJwt;
 
-  return fetchJwtFromDirectSessionFetch();
+  const directJwt = await fetchJwtFromDirectSessionFetch();
+  if (directJwt && !isExpired(directJwt)) return directJwt;
+
+  return null;
 }
 
 export async function getNeonAccessToken(

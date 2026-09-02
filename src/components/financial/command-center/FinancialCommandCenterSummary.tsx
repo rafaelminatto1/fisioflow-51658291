@@ -133,7 +133,28 @@ export function FinancialCommandCenterSummary({
   data,
   onNewTransaction,
 }: FinancialCommandCenterSummaryProps) {
-  const growthPositive = data.summary.monthlyGrowth >= 0;
+  const growthPositive = (data.summary?.monthlyGrowth ?? 0) >= 0;
+  const aiData = data.integrations?.ai ?? {
+    totalRequests: 0,
+    avgLatency: 0,
+    totalTokens: 0,
+    gatewayTokens: 0,
+    approximateCostBrl: 0,
+  };
+  const scheduleData = data.integrations?.schedule ?? {
+    scheduledNext7Days: 0,
+    noShowRate90d: 0,
+  };
+  const documentsData = data.documents ?? {
+    receiptsInPeriod: 0,
+    lastReceiptNumber: 0,
+    pendingNfse: 0,
+    authorizedNfse: 0,
+    failedNfse: 0,
+  };
+  const recentDocs = data.recentDocuments ?? [];
+  const suggestions = data.suggestions ?? [];
+  const periodLabel = data.period?.label?.toLowerCase() ?? "selecionado";
 
   return (
     <div className="space-y-6">
@@ -150,7 +171,7 @@ export function FinancialCommandCenterSummary({
                     O financeiro agora abre pelo que realmente exige decisão.
                   </h2>
                   <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-                    Período {data.period.label.toLowerCase()} com visão unificada de caixa,
+                    Período {periodLabel} com visão unificada de caixa,
                     cobranças, agenda, CRM e marketing.
                   </p>
                 </div>
@@ -769,11 +790,11 @@ export function FinancialCommandCenterSummary({
                   Total de Requisições
                 </p>
                 <p className="mt-2 text-2xl font-black text-slate-950 dark:text-white">
-                  {data.integrations.ai.totalRequests}
+                  {aiData.totalRequests}
                 </p>
                 <div className="mt-1 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                   <Clock className="h-3 w-3" />
-                  {data.integrations.ai.avgLatency.toFixed(0)}ms latência média
+                  {aiData.avgLatency.toFixed(0)}ms latência média
                 </div>
               </div>
               <div className="rounded-2xl bg-amber-500/8 p-4">
@@ -781,12 +802,12 @@ export function FinancialCommandCenterSummary({
                   Tokens Consumidos
                 </p>
                 <p className="mt-2 text-2xl font-black text-slate-950 dark:text-white">
-                  {(data.integrations.ai.totalTokens / 1000).toFixed(1)}k
+                  {(aiData.totalTokens / 1000).toFixed(1)}k
                 </p>
                 <div className="mt-1 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                   <Zap className="h-3 w-3" />
                   {(
-                    (data.integrations.ai.gatewayTokens / data.integrations.ai.totalTokens) * 100 ||
+                    (aiData.gatewayTokens / (aiData.totalTokens || 1)) * 100 ||
                     0
                   ).toFixed(0)}
                   % via Gateway
@@ -810,7 +831,7 @@ export function FinancialCommandCenterSummary({
                   </div>
                 </div>
                 <p className="text-lg font-black text-emerald-600">
-                  {formatCurrency(data.integrations.ai.approximateCostBrl)}
+                  {formatCurrency(aiData.approximateCostBrl)}
                 </p>
               </div>
             </div>
@@ -839,10 +860,10 @@ export function FinancialCommandCenterSummary({
                     Recibos emitidos
                   </p>
                   <p className="mt-2 text-2xl font-black text-slate-950 dark:text-white">
-                    {data.documents.receiptsInPeriod}
+                    {documentsData.receiptsInPeriod}
                   </p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Último número #{data.documents.lastReceiptNumber}
+                    Último número #{documentsData.lastReceiptNumber}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-muted p-4 dark:bg-slate-900/60">
@@ -850,15 +871,15 @@ export function FinancialCommandCenterSummary({
                     NFS-e
                   </p>
                   <p className="mt-2 text-2xl font-black text-slate-950 dark:text-white">
-                    {data.documents.pendingNfse}
+                    {documentsData.pendingNfse}
                   </p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    pendentes • {data.documents.authorizedNfse} autorizadas •{" "}
-                    {data.documents.failedNfse} com erro
+                    pendentes • {documentsData.authorizedNfse} autorizadas •{" "}
+                    {documentsData.failedNfse} com erro
                   </p>
                 </div>
               </div>
-              {data.recentDocuments.length === 0 ? (
+              {recentDocs.length === 0 ? (
                 <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   Sem documentos recentes emitidos no período.
                 </p>

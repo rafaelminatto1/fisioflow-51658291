@@ -108,15 +108,61 @@ export default function Welcome() {
               </div>
             </div>
 
-            {/* Mockup Display */}
+            {/* Mockup Display - 100% Code-Rendered Vector Preview */}
             <div className="flex-1 relative group w-full max-w-2xl mx-auto">
               <div className="absolute -inset-4 bg-gradient-to-tr from-primary to-emerald-400 rounded-3xl opacity-20 blur-2xl group-hover:opacity-30 transition-opacity duration-500" />
-              <div className="relative bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200 p-2">
-                <img
-                  src="/home/rafael/.gemini/antigravity/brain/50b79b29-6721-4127-b1c7-28d0c25370b2/fisioflow_2026_mockup_1775758529989.png"
-                  alt="FisioFlow 2026 Interface"
-                  className="w-full h-auto rounded-xl"
-                />
+              <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 p-4 space-y-4">
+                {/* Mockup Window Header */}
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-rose-400" />
+                    <div className="w-3 h-3 rounded-full bg-amber-400" />
+                    <div className="w-3 h-3 rounded-full bg-emerald-400" />
+                    <span className="text-xs font-semibold text-slate-400 ml-2">app.moocafisio.com.br</span>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] font-bold text-emerald-600 border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40">
+                    🟢 Cloudflare Edge GRU
+                  </Badge>
+                </div>
+
+                {/* Mockup KPI Row */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Adesão Clínica</p>
+                    <p className="text-lg font-black text-slate-900 dark:text-white mt-0.5">94.8%</p>
+                    <span className="text-[10px] font-bold text-emerald-600">↑ +4.2% este mês</span>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Pacientes Ativos</p>
+                    <p className="text-lg font-black text-slate-900 dark:text-white mt-0.5">184</p>
+                    <span className="text-[10px] font-bold text-primary">● 12 hoje</span>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Clinical AI</p>
+                    <p className="text-lg font-black text-indigo-600 dark:text-indigo-400 mt-0.5">Gemini 1.5</p>
+                    <span className="text-[10px] font-bold text-indigo-500">Scribe Ativo</span>
+                  </div>
+                </div>
+
+                {/* Mockup Schedule Preview */}
+                <div className="p-3.5 bg-gradient-to-r from-blue-50/70 to-indigo-50/70 dark:from-slate-800/80 dark:to-indigo-950/30 rounded-xl border border-blue-100/80 dark:border-slate-700 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-xs">
+                        FF
+                      </div>
+                      <div>
+                        <p className="text-xs font-black text-slate-900 dark:text-white">Próximo Atendimento: Ana Clara Silva</p>
+                        <p className="text-[11px] text-slate-500">Pós-Op LCA • Fisioterapia Ortopédica (10:00)</p>
+                      </div>
+                    </div>
+                    <Badge className="bg-primary text-white text-[10px] font-bold">Em andamento</Badge>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1 border-t border-blue-100/60 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
+                    <Brain className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>Sugestão IA: Protocolo de fortalecimento de cadeia cinética fechada Fase 2</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
