@@ -411,3 +411,11 @@ test-results/
 *.mp4
 *.webm
 
+
+# Apresentacao e guias gerados por scripts/generate_clinical_powerpoint.cjs e
+# scripts/generate_mcp_clinical_pdf.cjs. Sao saida de build -- os geradores
+# estao versionados -- e os tres .pptx eram byte-identicos entre si.
+# Rastreados, reprovavam o Tracked File Gate a cada push na main.
+FisioFlow_Apresentacao_Clinica_Equipe*.pptx
+FisioFlow_Guia_MCP_Clinico*.pdf
+FisioFlow_Guia_Operacional_MCP_Clinico.pdf

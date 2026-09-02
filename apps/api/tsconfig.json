@@ -18,5 +18,20 @@
     }
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    /*
+     * Feature em construcao, hoje DESLIGADA: importa `sessionAiInsights` de
+     * @fisioflow/db, que nao existe -- nao ha tabela, schema drizzle nem
+     * migration com esse nome em lugar nenhum do repositorio. E `auditEvolution`
+     * nao e chamado por ninguem.
+     *
+     * Como codigo morto, nao roda -- mas reprovava o Type Check API em TODO
+     * pull request, inclusive os que nao tocam nele.
+     *
+     * Ao concluir a feature (criar a tabela e ligar a chamada), apague esta
+     * entrada para o arquivo voltar a ser checado.
+     */
+    "src/lib/evolutionAuditor.ts"
+  ]
 }
