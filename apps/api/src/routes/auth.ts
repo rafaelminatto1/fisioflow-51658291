@@ -127,23 +127,31 @@ async function materializeJwtToken(
       origin: getPreferredAuthOrigin(env),
     };
 
+    // Use session cookie from the login response if available
     if (sessionCookieHeader) {
       headers.Cookie = sessionCookieHeader;
+      console.log("[Auth] materializeJwtToken: Using session cookie:", sessionCookieHeader.substring(0, 50) + "...");
     } else {
+      console.log("[Auth] materializeJwtToken: No session cookie, using raw token in Authorization header");
       headers.Authorization = `Bearer ${rawToken}`;
-      headers.Cookie = `better-auth.session-token=${rawToken}`;
     }
 
+    console.log("[Auth] materializeJwtToken: Calling get-session with headers:", JSON.stringify(Object.keys(headers)));
     const sessionRes = await fetch(`${neonAuthUrl}/get-session`, {
       headers,
     });
 
+    console.log("[Auth] materializeJwtToken: get-session response status:", sessionRes.status);
+    console.log("[Auth] materializeJwtToken: get-session response headers:", JSON.stringify(Object.fromEntries(sessionRes.headers.entries())));
+
     const materializedJwt = sessionRes.headers.get("set-auth-jwt");
     if (looksLikeJwt(materializedJwt)) {
+      console.log("[Auth] materializeJwtToken: Got JWT from set-auth-jwt header");
       return materializedJwt;
     }
+    console.log("[Auth] materializeJwtToken: No JWT in set-auth-jwt header");
   } catch (error: any) {
-    console.error("[Auth] Failed to materialize JWT via get-session:", error?.message || error);
+    console.error("[Auth] Failed to materialize JWT via get-session:", error?.message || error, error?.stack);
   }
 
   return null;
@@ -162,23 +170,25 @@ app.post("/login", loginRateLimit, async (c) => {
   }
 
   try {
-    console.log("[Auth] Login attempt for:", email);
-    console.log("[Auth] Neon Auth URL:", neonAuthUrl);
+    const origin = getPreferredAuthOrigin(c.env);
     
-    // Test direct fetch to Neon Auth
-    const testRes = await fetch(`${neonAuthUrl}/sign-in/email`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "origin": getPreferredAuthOrigin(c.env),
-      },
-      body: JSON.stringify({ email, password }),
-    });
-    console.log("[Auth] Direct fetch status:", testRes.status);
-    console.log("[Auth] Direct fetch headers:", JSON.stringify(Object.fromEntries(testRes.headers.entries())));
+    // Direct fetch to Neon Auth
+    let testRes: Response;
+    try {
+      testRes = await fetch(`${neonAuthUrl}/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "origin": origin,
+        },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch (fetchError: any) {
+      console.error("[Auth] Fetch to Neon Auth failed:", fetchError.message, fetchError.stack);
+      return c.json({ error: "Erro ao conectar com servidor de autenticação", details: fetchError.message }, 500);
+    }
     
-const testData = (await testRes.json()) as Record<string, any>;
-    console.log("[Auth] Direct fetch data:", JSON.stringify(testData).substring(0, 500));
+    const testData = (await testRes.json()) as Record<string, any>;
     
     if (!testRes.ok) {
       const status = testRes.status === 401 ? 401 : testRes.status === 400 ? 400 : 500;
@@ -188,17 +198,30 @@ const testData = (await testRes.json()) as Record<string, any>;
       );
     }
     
-    const rawToken = testRes.headers.get("set-auth-jwt") || testData.token || testData.access_token || null;
-    console.log("[Auth] Raw token:", rawToken ? "present" : "missing");
+    // Get token directly from sign-in response (bypass materializeJwtToken which may fail)
+    const token = testRes.headers.get("set-auth-jwt") || testData.token || testData.access_token || null;
     
-    const token = await materializeJwtToken(
-      c.env,
-      neonAuthUrl,
-      rawToken,
-      extractSessionCookieHeader(testRes),
-    );
     if (!token) {
-      return c.json({ error: "JWT não recebido do servidor de autenticação" }, 500);
+      const fallbackToken = await materializeJwtToken(
+        c.env,
+        neonAuthUrl,
+        testData.token || testData.access_token || null,
+        extractSessionCookieHeader(testRes),
+      );
+      if (!fallbackToken) {
+        return c.json({ error: "JWT não recebido do servidor de autenticação" }, 500);
+      }
+      return c.json({
+        token: fallbackToken,
+        refreshToken: null,
+        user: {
+          id: email,
+          email,
+          name: email.split("@")[0],
+          role: "fisioterapeuta",
+          organizationId: null,
+        },
+      });
     }
 
     const userId = extractSubFromJwt(token);
@@ -239,8 +262,8 @@ const testData = (await testRes.json()) as Record<string, any>;
   } catch (error: any) {
     console.error("[Auth] Login error:", error.message, error.stack);
     return c.json({ error: "Erro no servidor", details: error.message }, 500);
-}
-    });
+  }
+});
 
 // POST /api/auth/signup
 app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {

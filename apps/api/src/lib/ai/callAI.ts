@@ -5,7 +5,7 @@ import {
   type ThinkingLevel,
   type AIProvider,
 } from "./modelRegistry";
-import { zaiChat, zaiVision, zaiTranscribe, type ZAIChatResult } from "./providers/zai";
+import { zaiChat, zaiTranscribe, type ZAIChatResult } from "./providers/zai";
 import { runAi, readAiText } from "../ai-native";
 import { withAIRetry } from "./retry";
 import { calculateCost } from "./aiCost";

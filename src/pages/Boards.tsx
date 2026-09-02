@@ -287,7 +287,7 @@ function CardModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl p-0 gap-0 sm:rounded-[24px] overflow-hidden bg-background/95 backdrop-blur-sm border-border/60">
+      <DialogContent className="max-w-4xl p-0 gap-0 sm:rounded-[24px] overflow-hidden bg-background border-border">
         
         {/* Header Ribbon */}
         <div className="bg-muted/40 px-6 py-4 border-b flex items-center justify-between">

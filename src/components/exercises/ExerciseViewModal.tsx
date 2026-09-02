@@ -400,7 +400,7 @@ export function ExerciseViewModal({
                           {/* Overlays for video/youtube items */}
                           {(isVideo || isYouTube) && (
                             <div className="absolute inset-0 bg-black/40 flex items-center justify-center hover:bg-black/20 transition-colors">
-                              <div className="p-1 rounded-full bg-white/20 backdrop-blur-sm">
+                              <div className="p-1 rounded-full bg-black/60">
                                 <Play className="h-3 w-3 fill-white text-white" />
                               </div>
                             </div>

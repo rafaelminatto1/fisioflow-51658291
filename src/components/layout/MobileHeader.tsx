@@ -52,7 +52,7 @@ const menuGroups = [
       { icon: Target, label: "Protocolos", href: "/protocols" },
       { icon: FlaskConical, label: "Testes Clínicos", href: "/clinical-tests" },
       { icon: ClipboardList, label: "Avaliações", href: "/templates" },
-      { icon: BookOpen, label: "Biblioteca Clínica", href: "/clinical-library" },
+      { icon: BookOpen, label: "Wiki Clínica", href: "/wiki" },
     ],
   },
   {
@@ -63,7 +63,7 @@ const menuGroups = [
         label: "Smart Dashboard",
         href: "/smart-dashboard",
       },
-      { icon: Brain, label: "Assistente IA", href: "/smart-ai" },
+      { icon: Brain, label: "Central de IA", href: "/inteligencia" },
       { icon: BarChart3, label: "Analytics Avançado", href: "/analytics" },
     ],
   },

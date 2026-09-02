@@ -104,19 +104,19 @@ function ClinicalTestCard({
 
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
           <span
-            className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] shadow-sm backdrop-blur-sm ${getBadgeColor(test.category)}`}
+            className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] shadow-sm ${getBadgeColor(test.category)}`}
           >
             {test.category || "Geral"}
           </span>
           {!test.is_builtin && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-slate-900/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-white shadow-sm backdrop-blur-sm">
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-slate-900 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-white shadow-sm">
               Clínica
             </span>
           )}
         </div>
 
         {metrics.length > 0 && (
-          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded-xl border border-white/20 bg-slate-900/70 p-1.5 shadow-lg backdrop-blur-md">
+          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded-xl border border-white/20 bg-slate-900 p-1.5 shadow-lg">
             {metrics.map((metric, i) => (
               <div key={metric.label} className={`flex flex-col items-center px-1.5 ${i > 0 ? "border-l border-white/20" : ""}`}>
                 <span className="text-[7px] font-black uppercase tracking-widest text-white/70">{metric.label}</span>

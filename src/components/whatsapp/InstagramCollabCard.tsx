@@ -46,8 +46,8 @@ export function InstagramCollabCard({
         {/* Header: Badge + Title */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-[1px] text-white">
-              <div className="flex h-full w-full items-center justify-center rounded-full bg-black/40 backdrop-blur-xs">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 via-rose-500 to-primary p-[1px] text-white">
+              <div className="flex h-full w-full items-center justify-center rounded-full bg-black/80">
                 <Instagram className="h-3.5 w-3.5 text-white" />
               </div>
             </div>

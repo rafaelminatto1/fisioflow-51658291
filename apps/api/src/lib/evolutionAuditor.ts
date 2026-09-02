@@ -11,7 +11,6 @@ export async function auditEvolution(payload: { sessionId: string; organizationI
   
   // 1. Conecta ao banco de dados usando o pool da org
   const pool = await createPoolForOrg(env, organizationId);
-  const sql = getRawSql(env, "read");
   
   // 2. Busca a sessão e seus dados
   const sessionResult = await pool.query(

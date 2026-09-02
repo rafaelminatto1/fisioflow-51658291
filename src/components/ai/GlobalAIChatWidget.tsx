@@ -385,14 +385,14 @@ export function GlobalAIChatWidget() {
       {open && (
         <div
           className={cn(
-            "flex flex-col overflow-hidden rounded-3xl border border-white/20 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl shadow-2xl transition-all duration-300",
+            "flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl transition-all duration-300",
             minimized
               ? "h-16 w-80"
               : "h-[620px] w-[420px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-3rem)]",
           )}
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-white/10 bg-blue-600/95 backdrop-blur-md px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b border-border bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex items-center gap-2.5 min-w-0">
               {showHistory ? (
                 <button
@@ -744,7 +744,7 @@ export function GlobalAIChatWidget() {
                   </div>
 
                   {/* Quick Prompts Chips */}
-                  <div className="border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 backdrop-blur-md p-2 overflow-x-auto flex gap-1.5">
+                  <div className="border-t border-border bg-muted/40 p-2 overflow-x-auto flex gap-1.5">
                     {CATEGORY_PROMPTS[activeCategory].map((qp) => (
                       <button
                         key={qp}
@@ -789,7 +789,7 @@ export function GlobalAIChatWidget() {
                       e.preventDefault();
                       sendMessage();
                     }}
-                    className="flex items-center gap-2 border-t border-slate-200 dark:border-slate-800 p-3 bg-white dark:bg-slate-950 backdrop-blur-md"
+                    className="flex items-center gap-2 border-t border-border p-3 bg-card"
                   >
                     <input
                       type="text"

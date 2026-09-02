@@ -711,7 +711,7 @@ export function KnowledgeHubView({
       </aside>
 
       <main className="order-1 min-w-0 space-y-5">
-        <header className="sticky top-14 z-20 space-y-3 border-b border-slate-200/80 bg-background/95 pb-4 backdrop-blur-xl dark:border-slate-800">
+        <header className="sticky top-14 z-20 space-y-3 border-b border-border bg-background pb-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1 max-w-xl group">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />

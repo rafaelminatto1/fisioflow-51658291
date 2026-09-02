@@ -37,7 +37,6 @@ export async function runCloudflareGateway(
     );
   }
 
-  const gatewayId = options.gatewayId || extractGatewayId(gatewayUrl);
   const endpoint = `${gatewayUrl.replace(/\/$/, "")}/v1/chat/completions`;
 
   const headers: Record<string, string> = {
@@ -45,8 +44,10 @@ export async function runCloudflareGateway(
     Authorization: `Bearer ${apiToken}`,
   };
 
-  if (options.cacheTtl !== undefined) {
-    headers["cf-aig-cache-ttl"] = String(options.cacheTtl);
+  // Enable default 24h caching for clinical knowledge and protocols on Cloudflare Paid
+  const effectiveCacheTtl = options.cacheTtl ?? (options.taskType === "protocol" || options.taskType === "exercise" ? 86400 : undefined);
+  if (effectiveCacheTtl !== undefined) {
+    headers["cf-aig-cache-ttl"] = String(effectiveCacheTtl);
   }
 
   if (options.skipCache) {
@@ -58,7 +59,7 @@ export async function runCloudflareGateway(
     headers["cf-aig-metadata"] = JSON.stringify({
       orgId: options.organizationId || "unknown",
       task: options.taskType || "general",
-      ...(options.metadata || {}),
+      ...options.metadata,
     });
   }
 
@@ -153,7 +154,7 @@ export async function runCloudflareGatewayStream(
     headers["cf-aig-metadata"] = JSON.stringify({
       orgId: options.organizationId || "unknown",
       task: options.taskType || "general",
-      ...(options.metadata || {}),
+      ...options.metadata,
     });
   }
 

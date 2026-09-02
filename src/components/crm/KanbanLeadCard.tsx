@@ -72,10 +72,10 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           onClick={() => onSelectLead(lead)}
-          className={`group relative p-3.5 bg-card/95 backdrop-blur-sm border rounded-xl cursor-pointer transition-all duration-200 ${
+          className={`group relative p-3.5 bg-card border border-border rounded-xl cursor-pointer transition-all duration-200 ${
             snapshot.isDragging
-              ? "shadow-xl ring-2 ring-primary/60 scale-[1.02] rotate-1 z-50 bg-card"
-              : "hover:shadow-md hover:border-primary/30 hover:bg-card"
+              ? "shadow-xl ring-2 ring-primary/60 scale-[1.02] rotate-1 z-50"
+              : "hover:shadow-md hover:border-primary/30"
           }`}
         >
           {/* Cabeçalho do Card */}
