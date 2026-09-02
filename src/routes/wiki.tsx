@@ -2,20 +2,12 @@ import { lazy } from "react";
 import { Route } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
-const WikiDashboard = lazy(() =>
-  import("@/features/wiki/pages/WikiDashboard").then((m) => ({ default: m.WikiDashboard })),
-);
-const ArticlesListPage = lazy(() =>
-  import("@/features/wiki/pages/ArticlesListPage").then((m) => ({ default: m.ArticlesListPage })),
-);
-const ArticleDetailPage = lazy(() =>
-  import("@/features/wiki/pages/ArticleDetailPage").then((m) => ({ default: m.ArticleDetailPage })),
-);
-const ArticleEditorPage = lazy(() =>
-  import("@/features/wiki/components/ArticleEditor").then((m) => ({ default: m.ArticleEditor })),
-);
-const WikiAskAI = lazy(() =>
-  import("@/features/wiki/components/WikiAskAI").then((m) => ({ default: m.WikiAskAI })),
+const WikiWorkspacePage = lazy(() => import("@/pages/Wiki"));
+const ArticlesListPage = lazy(() => import("@/features/wiki/pages/ArticlesListPage"));
+const ArticleDetailPage = lazy(() => import("@/features/wiki/pages/ArticleDetailPage"));
+const ArticleEditorPage = lazy(() => import("@/features/wiki/components/ArticleEditor"));
+const AIHubView = lazy(() =>
+  import("@/features/wiki/components/AIHubView").then((m) => ({ default: m.AIHubView })),
 );
 const RAGSearchPage = lazy(() =>
   import("@/features/wiki/components/RAGSearchBar").then((m) => ({ default: m.RAGSearchPage })),
@@ -39,7 +31,7 @@ export const wikiRoutes = (
     path="/wiki"
     element={
       <ProtectedRoute>
-        <WikiDashboard />
+        <WikiWorkspacePage />
       </ProtectedRoute>
     }
   >
@@ -47,7 +39,7 @@ export const wikiRoutes = (
       index
       element={
         <ProtectedRoute>
-          <WikiDashboard />
+          <WikiWorkspacePage />
         </ProtectedRoute>
       }
     />
@@ -87,7 +79,7 @@ export const wikiRoutes = (
       path="ask"
       element={
         <ProtectedRoute>
-          <WikiAskAI />
+          <AIHubView />
         </ProtectedRoute>
       }
     />

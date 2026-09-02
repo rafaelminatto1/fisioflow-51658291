@@ -30,8 +30,8 @@ import {
   Target,
   CalendarDays,
   Package,
-  MessageCircle,
   BookOpen,
+  FileText,
 } from "lucide-react";
 
 const menuGroups = [
@@ -40,6 +40,11 @@ const menuGroups = [
     items: [
       { icon: Calendar, label: "AGENDA", href: "/agenda" },
       { icon: Users, label: "Pacientes", href: "/patients" },
+      { icon: MessageSquare, label: "Inbox WhatsApp", href: "/crm-whatsapp" },
+      { icon: Target, label: "CRM", href: "/crm" },
+      { icon: LayoutGrid, label: "Boards", href: "/boards" },
+      { icon: BookOpen, label: "Wiki Clínica", href: "/wiki" },
+      { icon: FileText, label: "Notas", href: "/notes" },
     ],
   },
   {
@@ -49,7 +54,6 @@ const menuGroups = [
       { icon: Target, label: "Protocolos", href: "/protocols" },
       { icon: FlaskConical, label: "Testes Clínicos", href: "/clinical-tests" },
       { icon: ClipboardList, label: "Avaliações", href: "/templates" },
-      { icon: BookOpen, label: "Wiki Clínica", href: "/wiki" },
     ],
   },
   {
@@ -68,10 +72,8 @@ const menuGroups = [
     label: "Gestão & Operação",
     items: [
       { icon: CalendarDays, label: "Eventos", href: "/eventos" },
-      { icon: LayoutGrid, label: "Boards", href: "/boards" },
       { icon: Package, label: "Estoque", href: "/inventory" },
       { icon: MessageSquare, label: "Comunicação", href: "/communications" },
-      { icon: MessageCircle, label: "WhatsApp", href: "/crm-whatsapp" },
       { icon: DollarSign, label: "Financeiro", href: "/financial" },
       { icon: Settings, label: "Configurações", href: "/profile" },
     ],

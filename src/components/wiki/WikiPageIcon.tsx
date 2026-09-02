@@ -4,6 +4,7 @@
  * como texto por cima do titulo da pagina.
  */
 
+import { FileText } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -20,18 +21,15 @@ export function pageHasContent(page: { content?: string; html_content?: string }
 }
 
 export function WikiPageIcon({ icon, className }: { icon: string; className?: string }) {
-  const value = icon.trim();
+  const value = icon?.trim();
   if (!value) return null;
 
   if (ICON_NAME_PATTERN.test(value)) {
     const Icon = (LucideIcons as unknown as Record<string, LucideIcon | undefined>)[value];
-    // Icones lucide sao objetos forwardRef, nao funcoes — checar por "function"
-    // reprovava todos e deixava um quadrado vazio no lugar do icone.
-    if (Icon && (typeof Icon === 'function' || typeof Icon === 'object')) {
+    if (Icon && (typeof Icon === 'function' || (typeof Icon === 'object' && ('$$typeof' in Icon || 'render' in Icon)))) {
       return <Icon className={className ?? 'h-8 w-8 text-primary'} aria-hidden="true" />;
     }
-    // Nome desconhecido: melhor nao mostrar nada do que vazar a string na UI.
-    return null;
+    return <FileText className={className ?? 'h-8 w-8 text-primary'} aria-hidden="true" />;
   }
 
   return <span aria-hidden="true">{value}</span>;
