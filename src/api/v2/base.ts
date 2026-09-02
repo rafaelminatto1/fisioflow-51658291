@@ -45,8 +45,47 @@ export function isOfflinePlaceholder<T>(
 }
 
 async function getAuthHeader(): Promise<Record<string, string>> {
-  const token = await getNeonAccessToken();
-  return { Authorization: `Bearer ${token}` };
+  try {
+    const token = await getNeonAccessToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+let isRefreshing = false;
+let refreshPromise: Promise<void> | null = null;
+
+async function attemptRefresh(): Promise<void> {
+  if (isRefreshing && refreshPromise) return refreshPromise;
+  if (isRefreshing) return Promise.resolve();
+
+  isRefreshing = true;
+  refreshPromise = (async () => {
+    try {
+      const baseUrl = getWorkersApiUrl();
+      const res = await fetch(`${baseUrl}/api/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        throw new Error(`Refresh failed: ${res.status}`);
+      }
+    } catch (error) {
+      console.error("[API] Token refresh failed:", error);
+      try {
+        const { invalidateNeonTokenCache } = await import("@/lib/auth/neon-token");
+        invalidateNeonTokenCache();
+      } catch {
+        // Silent fail
+      }
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
 }
 
 function getErrorMessage(body: unknown, fallback: string): string {
@@ -73,52 +112,33 @@ export async function request<T>(
   path: string,
   options: RequestInit & { keepalive?: boolean } = {},
 ): Promise<T> {
-  const authHeaders = await getAuthHeader();
   const baseUrl = getWorkersApiUrl();
   const url = path.startsWith("http://") || path.startsWith("https://")
     ? path
     : `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
   const method = options.method || "GET";
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const authHeaders = await getAuthHeader();
 
-  try {
-    const res = await fetch(url, {
+  const doFetch = async (): Promise<Response> => {
+    return fetch(url, {
       ...options,
       keepalive: options.keepalive,
+      credentials: "include",
       headers: {
         ...(isFormData ? {} : { "Content-Type": "application/json" }),
         ...authHeaders,
         ...options.headers,
       },
     });
+  };
+
+  try {
+    let res = await doFetch();
 
     if (res.status === 401) {
-      const refreshedToken = await getNeonAccessToken({
-        forceSessionReload: true,
-      });
-      const retry = await fetch(url, {
-        ...options,
-        headers: {
-          ...(isFormData ? {} : { "Content-Type": "application/json" }),
-          Authorization: `Bearer ${refreshedToken}`,
-          ...options.headers,
-        },
-      });
-
-      if (!retry.ok) {
-        let retryBody: Record<string, unknown> = {};
-        try {
-          retryBody = (await retry.json()) as Record<string, unknown>;
-        } catch {
-          retryBody = { error: retry.statusText, parseError: true };
-        }
-        const error = new Error(getErrorMessage(retryBody, `HTTP ${retry.status}`)) as RequestError;
-        error.status = retry.status;
-        error.payload = retryBody;
-        throw error;
-      }
-
-      return retry.json() as Promise<T>;
+      await attemptRefresh();
+      res = await doFetch();
     }
 
     if (!res.ok) {
@@ -184,19 +204,20 @@ export async function requestBlob(path: string, options: RequestInit = {}): Prom
     ? path
     : `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 
-  const fetchBlob = async (forceSessionReload = false) => {
-    const token = await getNeonAccessToken({ forceSessionReload });
-    return fetch(url, {
+  const fetchBlob = async () =>
+    fetch(url, {
       ...options,
+      credentials: "include",
       headers: {
-        Authorization: `Bearer ${token}`,
         ...options.headers,
       },
     });
-  };
 
   let response = await fetchBlob();
-  if (response.status === 401) response = await fetchBlob(true);
+  if (response.status === 401) {
+    await attemptRefresh();
+    response = await fetchBlob();
+  }
   if (!response.ok) {
     let body: unknown;
     try { body = await response.json(); } catch { body = undefined; }
@@ -216,6 +237,7 @@ export async function requestPublic<T>(path: string, options: RequestInit = {}):
 
   const res = await fetch(url, {
     ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
