@@ -50,6 +50,10 @@ describe("api v2 base request", () => {
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          // O mock devolve "jwt-token" justamente para este header sair. Ele
+          // sumiu quando base.ts perdeu o import de getNeonAccessToken: a
+          // chamada lancava, o catch engolia, e a requisicao ia sem credencial.
+          Authorization: "Bearer jwt-token",
         },
       }),
     );
@@ -89,6 +93,10 @@ describe("api v2 base request", () => {
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          // O mock devolve "jwt-token" justamente para este header sair. Ele
+          // sumiu quando base.ts perdeu o import de getNeonAccessToken: a
+          // chamada lancava, o catch engolia, e a requisicao ia sem credencial.
+          Authorization: "Bearer jwt-token",
         },
       }),
     );
