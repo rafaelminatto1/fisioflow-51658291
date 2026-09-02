@@ -248,15 +248,17 @@ app.post("/login", loginRateLimit, async (c) => {
       return c.json({ error: "Token de sessão não recebido do servidor de autenticação" }, 500);
     }
 
-    // Build all Set-Cookie headers
-    const cookies: string[] = [
+    // Build all Set-Cookie headers — Hono needs append for multiple Set-Cookie
+    const setCookies: string[] = [
       buildAuthCookie(ACCESS_TOKEN_COOKIE, token, ACCESS_TOKEN_MAX_AGE, c.env),
       buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env),
     ];
     if (sessionCookieHeader) {
-      cookies.push(sessionCookieHeader);
+      setCookies.push(sessionCookieHeader);
     }
-    c.header("Set-Cookie", cookies);
+    for (const cookie of setCookies) {
+      c.res.headers.append("Set-Cookie", cookie);
+    }
 
     return c.json({
       token,
@@ -305,14 +307,16 @@ app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {
     // Set HttpOnly cookies if we have a JWT and session cookie
     if (token && sessionCookieHeader) {
       const sessionTokenMatch = sessionCookieHeader.match(/__Secure-neon-auth\.session_token=([^;]+)/);
-      const sessionToken = sessionTokenMatch ? sessionTokenMatch[1] : null;
+       const sessionToken = sessionTokenMatch ? sessionTokenMatch[1] : null;
       if (sessionToken) {
-        const cookies: string[] = [
-          buildAuthCookie(ACCESS_TOKEN_COOKIE, token, ACCESS_TOKEN_MAX_AGE, c.env),
+        const setCookies: string[] = [
+          buildAuthCookie(ACCESS_TOKEN_COOKIE, token as string, ACCESS_TOKEN_MAX_AGE, c.env),
           buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env),
           sessionCookieHeader,
         ];
-        c.header("Set-Cookie", cookies);
+        for (const cookie of setCookies) {
+          c.res.headers.append("Set-Cookie", cookie);
+        }
       }
     }
 
@@ -392,7 +396,6 @@ app.post("/refresh", async (c) => {
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
 
   // 1. Try HttpOnly refresh cookie first
-  const refreshTokenCookie = c.get('cookie'); // Hono cookie accessor
   let sessionToken: string | undefined;
 
   // Read via raw header for reliability
@@ -439,16 +442,18 @@ app.post("/refresh", async (c) => {
     }
 
     // Set new cookies (sliding expiration)
-    const cookies: string[] = [
+    const setCookies: string[] = [
       buildAuthCookie(ACCESS_TOKEN_COOKIE, newJwt, ACCESS_TOKEN_MAX_AGE, c.env),
     ];
     // Renew the refresh cookie if Neon Auth sent a new session cookie
     const newSessionCookie = extractSessionCookieHeader(sessionRes);
     if (newSessionCookie) {
-      cookies.push(buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env));
-      cookies.push(newSessionCookie);
+      setCookies.push(buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env));
+      setCookies.push(newSessionCookie);
     }
-    c.header("Set-Cookie", cookies);
+    for (const cookie of setCookies) {
+      c.res.headers.append("Set-Cookie", cookie);
+    }
 
     return c.json({
       token: newJwt,
@@ -493,6 +498,7 @@ app.post("/change-password", async (c) => {
       "POST",
       { currentPassword, newPassword, revokeOtherSessions: true },
       authHeader,
+      c.env,
     );
 
     if (!neonRes.ok) {
@@ -513,12 +519,37 @@ app.post("/logout", async (c) => {
   const authHeader = c.req.header("Authorization");
   const neonAuthUrl = c.env.NEON_AUTH_URL;
 
-  if (neonAuthUrl && authHeader) {
+  // Read tokens from either header or cookies
+  const cookieHeader = c.req.header("Cookie");
+  const accessToken = authHeader?.replace(/^Bearer\s+/i, "") || cookieHeader?.match(/__Secure-at=([^;]+)/)?.[1];
+  const sessionToken = cookieHeader?.match(/__Secure-neon-auth\.session_token=([^;]+)/)?.[1];
+
+  if (neonAuthUrl && (authHeader || sessionToken)) {
     try {
-      await forwardToNeonAuth(neonAuthUrl, "/sign-out", "POST", {}, authHeader);
+      const headers: Record<string, string> = { origin: getPreferredAuthOrigin(c.env) };
+      if (authHeader) headers.Authorization = authHeader;
+      if (sessionToken) headers.Cookie = `__Secure-neon-auth.session_token=${sessionToken}`;
+      await fetch(`${neonAuthUrl}/sign-out`, {
+        method: "POST",
+        headers,
+        body: "{}",
+      });
     } catch {
       // Best-effort: don't fail client logout if server-side revoke fails
     }
+  }
+
+  // Clear all auth cookies
+  const setCookies: string[] = [
+    clearAuthCookie(ACCESS_TOKEN_COOKIE, c.env),
+    clearAuthCookie(REFRESH_TOKEN_COOKIE, c.env),
+  ];
+  // Also clear the Neon Auth session cookie
+  if (cookieHeader?.includes("__Secure-neon-auth.session_token")) {
+    setCookies.push("__Secure-neon-auth.session_token=; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=.moocafisio.com.br; Max-Age=0");
+  }
+  for (const cookie of setCookies) {
+    c.res.headers.append("Set-Cookie", cookie);
   }
 
   return c.json({ success: true });
@@ -526,21 +557,31 @@ app.post("/logout", async (c) => {
 
 // GET /api/auth/session
 app.get("/session", async (c) => {
-  const authHeader = c.req.header("Authorization");
   const neonAuthUrl = c.env.NEON_AUTH_URL;
 
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
-  if (!authHeader) return c.json({ session: null }, 200);
+
+  // Read token from Authorization header or HttpOnly cookies
+  const authHeader = c.req.header("Authorization");
+  const cookieHeader = c.req.header("Cookie");
+  const accessToken = authHeader?.replace(/^Bearer\s+/i, "") || cookieHeader?.match(/__Secure-at=([^;]+)/)?.[1];
+  const neonSessionToken = cookieHeader?.match(/__Secure-neon-auth\.session_token=([^;]+)/)?.[1];
+
+  if (!accessToken && !neonSessionToken) return c.json({ session: null }, 200);
 
   try {
-    const neonRes = await fetch(`${neonAuthUrl}/get-session`, {
-      headers: {
-        Accept: "application/json",
-        Authorization: authHeader,
-        Cookie: `better-auth.session-token=${authHeader.replace(/^Bearer\s+/i, "")}`,
-        Origin: getPreferredAuthOrigin(c.env),
-      },
-    });
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      origin: getPreferredAuthOrigin(c.env),
+    };
+    if (neonSessionToken) {
+      headers.Cookie = `__Secure-neon-auth.session_token=${neonSessionToken}`;
+    } else if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+      headers.Cookie = `better-auth.session-token=${accessToken}`;
+    }
+
+    const neonRes = await fetch(`${neonAuthUrl}/get-session`, { headers });
     if (!neonRes.ok) return c.json({ session: null }, 200);
     const data = (await neonRes.json()) as Record<string, unknown>;
     return c.json(data as any);
