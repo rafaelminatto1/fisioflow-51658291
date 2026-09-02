@@ -422,3 +422,28 @@ export function contaParaCapacidade(status: string | undefined | null): boolean 
   const normalizado = normalizeStatus(String(status));
   return !(STATUS_QUE_NAO_OCUPAM_CAPACIDADE as readonly string[]).includes(normalizado);
 }
+
+/**
+ * Resolve o visual de um status contra a lista configuravel da clinica.
+ *
+ * A clinica escolhe quais status existem, mas o formulario pode gravar um que
+ * ela nao cadastrou — `avaliacao` e o caso comum, definido automaticamente para
+ * paciente novo. Antes disso cair em "Agendado", tentamos o catalogo do codigo:
+ * o campo passa a dizer a verdade sobre o que sera salvo.
+ */
+export function resolverConfigDeStatus(
+  statusConfig: Record<string, { label: string } & Record<string, unknown>>,
+  chave: string | undefined | null,
+) {
+  const k = chave || "agendado";
+  return statusConfig[k] ?? APPOINTMENT_STATUS_CONFIG[k] ?? statusConfig.agendado;
+}
+
+/** Garante que o status ja gravado seja escolhivel, mesmo fora da lista da clinica. */
+export function listarStatusComAtual(
+  disponiveis: readonly string[],
+  atual: string | undefined | null,
+): string[] {
+  if (!atual || disponiveis.includes(atual)) return [...disponiveis];
+  return [...disponiveis, atual];
+}
