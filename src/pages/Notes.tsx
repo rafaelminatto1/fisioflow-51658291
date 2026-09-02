@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -37,8 +37,6 @@ import {
   useNoteBacklinks,
   useNoteComments,
   useNoteFavoriteIds,
-  useNotePermissions,
-  useNoteRevisions,
   useNoteTasks,
   useRevokeNotePermission,
   useToggleNoteFavorite,
@@ -68,12 +66,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  NotesRichTextEditor,
-  type NotesCollaborationStatus,
-} from '@/components/notes/NotesRichTextEditor';
+import type { NotesCollaborationStatus } from '@/components/notes/NotesRichTextEditor';
 import { showFeature } from '@/lib/featureFlags/envFlags';
 import type { MentionSuggestionItem } from '@/components/ui/mention-suggestion';
+
+const NotesRichTextEditor = lazy(() =>
+  import('@/components/notes/NotesRichTextEditor').then((m) => ({
+    default: m.NotesRichTextEditor,
+  }))
+);
 
 const kindByType: Record<NoteRecord['type'], NoteKind> = {
   personal: 'private',
@@ -289,15 +290,28 @@ export default function Notes() {
   const attachments = useNoteAttachments(noteId);
   const deleteAttachment = useDeleteNoteAttachment();
   const grantPermission = useGrantNotePermission();
-  const notePermissions = useNotePermissions(noteId);
+  const notePermissions = useQuery({
+    queryKey: ['workers', 'notes', noteId, 'permissions'],
+    queryFn: () => notesApi.listPermissions(noteId!),
+    enabled: Boolean(noteId) && shareOpen,
+    select: (result) => result.data.filter((permission) => !permission.revokedAt),
+    staleTime: 1000 * 30,
+  });
   const noteTasks = useNoteTasks(noteId);
   const noteComments = useNoteComments(noteId);
-  const noteRevisions = useNoteRevisions(noteId);
+  const noteRevisions = useQuery({
+    queryKey: ['workers', 'notes', noteId, 'revisions'],
+    queryFn: ({ signal }) => notesApi.listRevisions(noteId!, { signal }),
+    enabled: Boolean(noteId) && historyOpen,
+    staleTime: 1000 * 60,
+    select: (result) => result.data,
+  });
   const noteBacklinks = useNoteBacklinks(noteId);
   const portalPublications = useQuery({
     queryKey: ['workers', 'notes', noteId, 'portal-publications'],
     queryFn: () => notesApi.listPatientPortalPublications(noteId!),
-    enabled: Boolean(noteId),
+    enabled: Boolean(noteId) && portalOpen,
+    staleTime: 1000 * 30,
     select: (result) => result.data,
   });
   const revokePermission = useRevokeNotePermission();
@@ -750,7 +764,7 @@ export default function Notes() {
   };
 
   if (noteId) {
-    if (detail.isLoading) return <LoadingState label="Abrindo nota…" />;
+    if (detail.isLoading && !detail.data) return <LoadingState label="Abrindo nota…" />;
     if (!detail.data) return <LoadingState label="Não foi possível encontrar esta nota." />;
     return (
       <>
@@ -782,36 +796,49 @@ export default function Notes() {
                 title,
                 savedLabel: 'Salvamento automático ativo',
                 editorContent: (
-                  <NotesRichTextEditor
-                    contentHtml={
-                      detail.data.contentHtml ??
-                      (detail.data.contentText ? `<p>${detail.data.contentText}</p>` : '')
+                  <Suspense
+                    fallback={
+                      <div className="min-h-[22rem] animate-pulse rounded-xl border border-border bg-muted/20 p-6">
+                        <div className="h-4 w-1/4 rounded bg-muted" />
+                        <div className="mt-4 space-y-2.5">
+                          <div className="h-3.5 w-full rounded bg-muted/60" />
+                          <div className="h-3.5 w-5/6 rounded bg-muted/60" />
+                          <div className="h-3.5 w-4/6 rounded bg-muted/60" />
+                        </div>
+                      </div>
                     }
-                    onContentHtmlChange={handleContentHtmlChange}
-                    collaborationId={detail.data.id}
-                    collaborationPath={`/api/notes/${detail.data.id}/collaboration`}
-                    collaborationTicketPath={`/api/notes/${detail.data.id}/collaboration-ticket`}
-                    offlinePersistence={
-                      showFeature('notes_offline') &&
-                      !detail.data.patientId &&
-                      detail.data.sensitivity === 'internal'
-                    }
-                    offlinePersistenceKey={
-                      showFeature('notes_offline') && user?.uid && detail.data
-                        ? `notes:${user.uid}:${user.organizationId ?? 'unknown'}:${detail.data.id}`
-                        : undefined
-                    }
-                    collaboratorName="Membro da equipe"
-                    collaborationStatus={collaborationStatus}
-                    saveStatus={
-                      collaborationStatus === 'disconnected' && contentSaveStatus === 'saved'
-                        ? 'unsaved'
-                        : contentSaveStatus
-                    }
-                    onCollaborationStatusChange={(status) => setCollaborationStatus(status)}
-                    mentionItems={mentionItems}
-                    onMentionSelected={onInlineMentionSelected}
-                  />
+                  >
+                    <NotesRichTextEditor
+                      contentHtml={
+                        detail.data.contentHtml ??
+                        (detail.data.contentText ? `<p>${detail.data.contentText}</p>` : '')
+                      }
+                      onContentHtmlChange={handleContentHtmlChange}
+                      collaborationId={detail.data.id}
+                      collaborationPath={`/api/notes/${detail.data.id}/collaboration`}
+                      collaborationTicketPath={`/api/notes/${detail.data.id}/collaboration-ticket`}
+                      offlinePersistence={
+                        showFeature('notes_offline') &&
+                        !detail.data.patientId &&
+                        detail.data.sensitivity === 'internal'
+                      }
+                      offlinePersistenceKey={
+                        showFeature('notes_offline') && user?.uid && detail.data
+                          ? `notes:${user.uid}:${user.organizationId ?? 'unknown'}:${detail.data.id}`
+                          : undefined
+                      }
+                      collaboratorName="Membro da equipe"
+                      collaborationStatus={collaborationStatus}
+                      saveStatus={
+                        collaborationStatus === 'disconnected' && contentSaveStatus === 'saved'
+                          ? 'unsaved'
+                          : contentSaveStatus
+                      }
+                      onCollaborationStatusChange={(status) => setCollaborationStatus(status)}
+                      mentionItems={mentionItems}
+                      onMentionSelected={onInlineMentionSelected}
+                    />
+                  </Suspense>
                 ),
               }}
               sidebarActions={

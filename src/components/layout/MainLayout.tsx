@@ -138,11 +138,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
             ? customHeader
             : !hideDefaultHeader && (
                 <header
-                  className="hidden md:flex h-12 bg-card border-b border-border/80 items-center justify-between px-4 sm:px-6 z-40 transition-colors"
+                  className="hidden md:flex h-12 bg-card border-b border-border/80 items-center justify-between px-3 sm:px-4 md:px-6 z-40 transition-colors gap-2"
                   data-testid="main-header"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 lg:flex-initial">
+                    <div className="hidden xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 shrink-0">
                       <span className="relative flex h-1.5 w-1.5">
                         <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
                       </span>
@@ -151,57 +151,57 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                       </span>
                     </div>
 
-                    <div className="hidden lg:block h-3.5 w-px bg-border/60 shrink-0" />
+                    <div className="hidden xl:block h-3.5 w-px bg-border/60 shrink-0" />
 
                     {showBreadcrumbs && (
-                      <div className="animate-fade-in flex items-center min-w-0">
-                        <PageBreadcrumbs customLabels={customBreadcrumbLabels} className="mb-0" />
+                      <div className="animate-fade-in flex items-center min-w-0 max-w-[150px] sm:max-w-xs md:max-w-sm lg:max-w-md truncate">
+                        <PageBreadcrumbs customLabels={customBreadcrumbLabels} className="mb-0 truncate" />
                       </div>
                     )}
 
                     {totalToReengage > 0 && (
                       <div className="flex items-center shrink-0">
-                        <div className="h-3.5 w-px bg-border/60 mr-3" />
+                        <div className="h-3.5 w-px bg-border/60 mr-2 sm:mr-3" />
                         <Link
                           to="/marketing/dashboard"
-                          className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors animate-fade-in"
+                          className="flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors animate-fade-in"
                           title="Ir para dashboard de marketing"
                         >
-                          <AlertTriangle className="h-3 w-3 text-amber-500" />
+                          <AlertTriangle className="h-3 w-3 text-amber-500 shrink-0" />
                           <span className="text-[9px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider">
-                            {totalToReengage} pacientes sem retorno
+                            {totalToReengage} <span className="hidden xl:inline">pacientes sem retorno</span><span className="xl:hidden">sem retorno</span>
                           </span>
                         </Link>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                     <Button
                       onClick={handleOpenSchedule}
                       size="sm"
-                      className="h-8 px-3 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-lg shadow-xs transition-all active:scale-95 cursor-pointer"
+                      className="h-8 px-2.5 sm:px-3 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-lg shadow-xs transition-all active:scale-95 cursor-pointer shrink-0"
                       title="Agendar atendimento"
                       data-testid="header-agendar-btn"
                     >
-                      <CalendarPlus className="w-3.5 h-3.5" />
-                      <span className="hidden lg:inline">Agendar</span>
+                      <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden xl:inline">Agendar</span>
                     </Button>
 
-                    <div className="relative">
+                    <div className="relative shrink-0">
                       <GlobalSearch />
                     </div>
 
-                    <div className="h-4 w-px bg-border/60 mx-0.5" />
+                    <div className="h-4 w-px bg-border/60 mx-0.5 shrink-0" />
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <NotificationBell />
                       <ThemeControls />
                     </div>
 
                     {/* Offline Badge */}
                     {isOffline && (
-                      <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 animate-pulse transition-all">
+                      <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 animate-pulse transition-all shrink-0">
                         <div className="h-1.5 w-1.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
                         <span className="text-[9px] text-red-600 dark:text-red-400 font-black uppercase tracking-widest">
                           Modo Offline
@@ -213,7 +213,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
-                          className="flex items-center gap-2 h-8 pl-1 pr-2.5 hover:bg-muted transition-all rounded-full border border-border/60 group cursor-pointer"
+                          className="flex items-center gap-1.5 sm:gap-2 h-8 pl-1 pr-1.5 sm:pr-2.5 hover:bg-muted transition-all rounded-full border border-border/60 group cursor-pointer shrink-0"
                           data-testid="user-menu"
                         >
                           {loading ? (
@@ -229,7 +229,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                               <span className="absolute bottom-0 right-0 w-1.5 h-1.5 bg-emerald-500 border border-card rounded-full"></span>
                             </div>
                           )}
-                          <div className="hidden lg:flex flex-col items-start text-left">
+                          <div className="hidden xl:flex flex-col items-start text-left">
                             <span className="text-[11px] font-bold text-foreground leading-none">
                               {loading ? "..." : displayName}
                             </span>

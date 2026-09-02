@@ -113,14 +113,14 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
   const formattedDateRange = React.useMemo(() => {
     switch (viewType) {
       case "day":
-        return format(currentDate, "MMMM 'de' yyyy", { locale: ptBR });
+        return format(currentDate, "dd 'de' MMMM 'de' yyyy", { locale: ptBR });
       case "week": {
         const weekStart = startOfWeek(currentDate, { locale: ptBR });
         const weekEnd = endOfWeek(currentDate, { locale: ptBR });
         if (weekStart.getMonth() === weekEnd.getMonth()) {
-          return format(weekStart, "MMMM 'de' yyyy", { locale: ptBR });
+          return `${format(weekStart, "dd", { locale: ptBR })} a ${format(weekEnd, "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}`;
         }
-        return `${format(weekStart, "MMM", { locale: ptBR })} - ${format(weekEnd, "MMM 'de' yyyy", { locale: ptBR })}`;
+        return `${format(weekStart, "dd 'de' MMM", { locale: ptBR })} a ${format(weekEnd, "dd 'de' MMM 'de' yyyy", { locale: ptBR })}`;
       }
       case "month":
         return format(currentDate, "MMMM 'de' yyyy", { locale: ptBR });
@@ -161,24 +161,24 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
 
   // Desktop — 3 zonas: navegação (esq) · seletor de visão (centro) · ações (dir)
   const DesktopToolbar = () => (
-    <div className="flex items-center gap-4 px-3 py-1.5 border-b border-border bg-background sticky top-0 z-40">
+    <div className="flex items-center justify-between gap-1.5 md:gap-2 xl:gap-3 px-2 sm:px-3.5 py-1.5 border-b border-border bg-background sticky top-0 z-40 overflow-x-auto overflow-y-hidden scrollbar-hide">
       {/* Esquerda: navegação de data */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
         <Button
           variant="outline"
           size="sm"
           onClick={() => onDateChange(getAdjustedToday())}
-          className="h-8 px-3 rounded-lg font-bold text-[10px] uppercase tracking-widest shadow-sm"
+          className="h-8 px-2.5 sm:px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider shadow-xs shrink-0 cursor-pointer"
         >
           Hoje
         </Button>
 
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-0.5 shrink-0">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => handleNavigate("prev")}
-            className="h-8 w-8 p-0 rounded-md hover:bg-muted/80 transition-colors"
+            className="h-8 w-8 p-0 rounded-md hover:bg-muted/80 transition-colors shrink-0"
             aria-label="Período anterior"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -187,37 +187,40 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
             variant="ghost"
             size="icon"
             onClick={() => handleNavigate("next")}
-            className="h-8 w-8 p-0 rounded-md hover:bg-muted/80 transition-colors"
+            className="h-8 w-8 p-0 rounded-md hover:bg-muted/80 transition-colors shrink-0"
             aria-label="Próximo período"
           >
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
 
-        <SmartDatePicker
-          date={currentDate}
-          onChange={(date) => date && onDateChange(date)}
-          className="h-9 px-2 border-none bg-transparent hover:bg-muted/50 font-bold text-sm tracking-tight min-w-[150px] capitalize transition-colors"
-          placeholder={formattedDateRange}
-          enableManualInput={false}
-        />
+        <div className="shrink-0 min-w-0 max-w-[180px] sm:max-w-[240px] md:max-w-[280px] xl:max-w-[340px]">
+          <SmartDatePicker
+            date={currentDate}
+            onChange={(date) => date && onDateChange(date)}
+            displayValue={formattedDateRange}
+            className="h-8 sm:h-9 border-none bg-transparent hover:bg-muted/50 font-bold text-xs sm:text-sm tracking-tight capitalize transition-colors"
+            buttonClassName="h-8 sm:h-9 px-2 sm:px-2.5 border-none bg-transparent hover:bg-muted/50 font-bold text-xs sm:text-sm shadow-none"
+            enableManualInput={false}
+          />
+        </div>
       </div>
 
       {/* Centro: seletor de visão */}
-      <div className="flex flex-1 justify-center">
+      <div className="flex shrink-0 justify-center mx-1">
         {renderViewSwitcher({
-          activeClassName: "bg-primary text-primary-foreground shadow-sm",
-          idleClassName: "text-muted-foreground hover:text-foreground hover:bg-background/50",
+          activeClassName: "bg-primary text-primary-foreground shadow-xs font-black",
+          idleClassName: "text-muted-foreground hover:text-foreground hover:bg-background/50 font-bold",
           containerClassName:
-            "flex items-center gap-1 bg-muted/50 p-1 rounded-xl border border-border/50",
+            "flex items-center gap-0.5 sm:gap-1 bg-muted/50 p-0.5 sm:p-1 rounded-xl border border-border/50",
           buttonClassName:
-            "h-7 px-4 rounded-lg font-bold text-[10px] uppercase tracking-widest transition-all",
+            "h-7 px-2.5 sm:px-3.5 rounded-lg text-[10px] uppercase tracking-wider transition-all",
         })}
       </div>
 
       {/* Direita: busca + ações */}
-      <div className="flex items-center gap-1.5">
-        <div className="relative w-[200px] hidden xl:block">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="relative w-[140px] xl:w-[180px] 2xl:w-[200px] hidden 2xl:block">
           <Input
             id="agenda-patient-search"
             name="agendaPatientSearch"
@@ -225,7 +228,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
             onChange={(event) => onPatientFilterChange(event.target.value)}
             placeholder="Buscar paciente"
             aria-label="Buscar paciente"
-            className="h-9 pr-9 bg-muted/30 focus-visible:bg-background transition-colors"
+            className="h-8 sm:h-9 pr-8 bg-muted/30 focus-visible:bg-background transition-colors text-xs"
           />
           {patientFilter ? (
             <Button
@@ -233,12 +236,12 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
               size="icon"
               onClick={() => onPatientFilterChange("")}
               aria-label="Limpar busca de paciente"
-              className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </Button>
           ) : (
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           )}
         </div>
 
@@ -247,13 +250,14 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
           onClick={onToggleTasks}
           title={showTasks ? "Ocultar tarefas na agenda" : "Mostrar tarefas na agenda"}
           className={cn(
-            "h-9 px-3 rounded-lg font-bold text-[10px] uppercase tracking-widest shadow-sm transition-colors hidden sm:flex",
+            "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg font-bold text-[10px] uppercase tracking-wider shadow-xs transition-colors hidden md:flex items-center gap-1 shrink-0",
             showTasks
               ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
               : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50"
           )}
         >
-          Tarefas {showTasks ? "on" : "off"}
+          <span className="hidden xl:inline">Tarefas </span>
+          <span className="font-black">{showTasks ? "ON" : "OFF"}</span>
         </Button>
 
         <AdvancedFilters
@@ -263,16 +267,16 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
           therapists={therapists}
         />
 
-        <ScheduleConfigIconButton className="h-9 w-9 rounded-lg border border-border/50 bg-background/50 text-muted-foreground hover:bg-muted hover:text-primary transition-colors shadow-sm" />
+        <ScheduleConfigIconButton className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg border border-border/50 bg-background/50 text-muted-foreground hover:bg-muted hover:text-primary transition-colors shadow-xs shrink-0" />
 
         <RecurringManager />
 
         <Button
           onClick={onCreateAppointment}
-          className="h-9 px-4 gap-2 bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary text-primary-foreground rounded-lg font-bold text-[11px] uppercase tracking-widest ml-1 shadow-md hover:shadow-lg transition-all"
+          className="h-8 sm:h-9 px-2.5 sm:px-3.5 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-bold text-[10px] sm:text-[11px] uppercase tracking-wider shadow-xs transition-all shrink-0 cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5" />
-          Agendar
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden sm:inline">Agendar</span>
         </Button>
 
         <DropdownMenu>
@@ -280,7 +284,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9 rounded-lg"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg shrink-0"
               aria-label="Mais opções"
             >
               <MoreVertical className="w-4 h-4" />

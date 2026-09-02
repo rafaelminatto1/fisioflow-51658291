@@ -13,7 +13,9 @@ interface SmartDatePickerProps {
   date?: Date;
   onChange?: (date?: Date) => void;
   placeholder?: string;
+  displayValue?: string;
   className?: string;
+  buttonClassName?: string;
   disabled?: boolean;
   fromYear?: number;
   toYear?: number;
@@ -24,7 +26,9 @@ export function SmartDatePicker({
   date,
   onChange,
   placeholder = "Selecione uma data",
+  displayValue,
   className,
+  buttonClassName,
   disabled,
   fromYear = 1900,
   toYear = new Date().getFullYear() + 10,
@@ -66,8 +70,14 @@ export function SmartDatePicker({
     }
   };
 
+  const renderedText = displayValue
+    ? displayValue
+    : date
+      ? format(date, "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
+      : placeholder;
+
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <div className={cn("flex items-center gap-2 min-w-0", className)}>
       <Popover
         onOpenChange={(open) => {
           if (open && date) {
@@ -80,16 +90,13 @@ export function SmartDatePicker({
             variant={"outline"}
             disabled={disabled}
             className={cn(
-              "flex-1 justify-start text-left font-normal h-10 rounded-xl border-slate-200 hover:border-primary/50 transition-all",
-              !date && "text-muted-foreground",
+              "flex-1 justify-start text-left font-normal h-10 rounded-xl border-slate-200 hover:border-primary/50 transition-all whitespace-nowrap overflow-hidden text-ellipsis shrink-0",
+              !date && !displayValue && "text-muted-foreground",
+              buttonClassName
             )}
           >
-            <CalendarIcon className="mr-2 h-4 w-4 text-primary" />
-            {date ? (
-              format(date, "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
-            ) : (
-              <span>{placeholder}</span>
-            )}
+            <CalendarIcon className="mr-2 h-4 w-4 text-primary shrink-0" />
+            <span className="truncate">{renderedText}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0 rounded-2xl shadow-xl border-slate-200" align="start">

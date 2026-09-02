@@ -18,15 +18,33 @@ export function useWorkerNotes(patientId?: string) {
     queryKey: [...key(), patientId ?? 'all'],
     queryFn: () => notesApi.list(patientId ? { patientId } : undefined),
     select: (result) => result.data,
+    staleTime: 1000 * 60,
+    gcTime: 1000 * 60 * 10,
   });
 }
 
 export function useWorkerNote(id?: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: key(id),
     queryFn: () => notesApi.get(id!),
     select: (result) => result.data,
     enabled: Boolean(id),
+    staleTime: 1000 * 30,
+    gcTime: 1000 * 60 * 5,
+    placeholderData: () => {
+      if (!id) return undefined;
+      const listQueries = queryClient.getQueriesData<{ data: import('@/api/v2/notes').NoteRecord[] }>({
+        queryKey: key(),
+      });
+      for (const [, queryData] of listQueries) {
+        const found = queryData?.data?.find((item) => item.id === id);
+        if (found) {
+          return { data: found };
+        }
+      }
+      return undefined;
+    },
   });
 }
 
@@ -35,6 +53,8 @@ export function useNoteFavoriteIds() {
     queryKey: ['workers', 'notes', 'favorites'],
     queryFn: notesApi.listFavorites,
     select: (result) => result.data,
+    staleTime: 1000 * 60,
+    gcTime: 1000 * 60 * 10,
   });
 }
 

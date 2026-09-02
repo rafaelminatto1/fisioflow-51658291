@@ -2,9 +2,6 @@ import type { Env } from "../types/env";
 import { createPoolForOrg, getRawSql, runWithOrg } from "./db";
 import { WORKERS_AI_MODELS } from "./workersAi";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
-import { sessions } from "@fisioflow/db";
-import { sessionAiInsights } from "@fisioflow/db";
 
 export async function auditEvolution(payload: { sessionId: string; organizationId: string }, env: Env) {
   const { sessionId, organizationId } = payload;

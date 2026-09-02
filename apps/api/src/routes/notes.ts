@@ -25,6 +25,7 @@ import { isUuid } from "../lib/validators";
 import { extractRequestContext, writeAuditLog } from "../lib/auditLog";
 import { searchAiSearch } from "../lib/cloudflareAiSearch";
 import { readAiText, runAi } from "../lib/ai-native";
+import { buildEdgeCacheUrl, getOrSetEdgeCache, invalidateEdgeCache } from "../lib/edgeCache";
 import type { Env } from "../types/env";
 import { SyncOperationSchema } from "@fisioflow/core";
 
@@ -80,16 +81,16 @@ const SUPPORTED_MENTION_TYPES = new Set(["patient", "profile", "task", "appointm
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 const ATTACHMENT_CONTENT_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
 
-function normalizeNote(row: typeof notes.$inferSelect) {
+function normalizeNote(row: any) {
   return {
     ...row,
     id: String(row.id),
-    organization_id: String(row.organizationId),
-    patient_id: row.patientId ? String(row.patientId) : null,
-    appointment_id: row.appointmentId ? String(row.appointmentId) : null,
-    session_id: row.sessionId ? String(row.sessionId) : null,
-    created_at: row.createdAt.toISOString(),
-    updated_at: row.updatedAt.toISOString(),
+    organization_id: String(row.organizationId ?? row.organization_id),
+    patient_id: row.patientId || row.patient_id ? String(row.patientId ?? row.patient_id) : null,
+    appointment_id: row.appointmentId || row.appointment_id ? String(row.appointmentId ?? row.appointment_id) : null,
+    session_id: row.sessionId || row.sessionId ? String(row.sessionId ?? row.session_id) : null,
+    created_at: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt ?? row.created_at),
+    updated_at: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt ?? row.updated_at),
   };
 }
 
@@ -262,19 +263,83 @@ app.get("/", requireAuth, async (c) => {
   if (patientId && !isUuid(patientId)) return c.json({ error: "Paciente inválido" }, 400);
 
   const owned = await db
-    .select()
+    .select({
+      id: notes.id,
+      organizationId: notes.organizationId,
+      title: notes.title,
+      type: notes.type,
+      status: notes.status,
+      classification: notes.classification,
+      sensitivity: notes.sensitivity,
+      purposeOfUse: notes.purposeOfUse,
+      parentNoteId: notes.parentNoteId,
+      patientId: notes.patientId,
+      appointmentId: notes.appointmentId,
+      sessionId: notes.sessionId,
+      relatedTaskId: notes.relatedTaskId,
+      contentText: sql<string>`SUBSTRING(${notes.contentText} FROM 1 FOR 240)`,
+      icon: notes.icon,
+      coverImage: notes.coverImage,
+      tags: notes.tags,
+      ownerId: notes.ownerId,
+      createdBy: notes.createdBy,
+      updatedBy: notes.updatedBy,
+      isTemplate: notes.isTemplate,
+      templateSourceId: notes.templateSourceId,
+      aclVersion: notes.aclVersion,
+      metadataVersion: notes.metadataVersion,
+      lastAutoSaveAt: notes.lastAutoSaveAt,
+      archivedAt: notes.archivedAt,
+      deletedAt: notes.deletedAt,
+      createdAt: notes.createdAt,
+      updatedAt: notes.updatedAt,
+    })
     .from(notes)
     .where(
       withTenant(
         notes,
         user.organizationId,
-        and(eq(notes.ownerId, user.uid), patientId ? eq(notes.patientId, patientId) : undefined),
+        and(
+          eq(notes.ownerId, user.uid),
+          isNull(notes.deletedAt),
+          patientId ? eq(notes.patientId, patientId) : undefined
+        ),
       ),
     )
     .orderBy(desc(notes.updatedAt));
 
   const shared = await db
-    .select({ note: notes })
+    .select({
+      id: notes.id,
+      organizationId: notes.organizationId,
+      title: notes.title,
+      type: notes.type,
+      status: notes.status,
+      classification: notes.classification,
+      sensitivity: notes.sensitivity,
+      purposeOfUse: notes.purposeOfUse,
+      parentNoteId: notes.parentNoteId,
+      patientId: notes.patientId,
+      appointmentId: notes.appointmentId,
+      sessionId: notes.sessionId,
+      relatedTaskId: notes.relatedTaskId,
+      contentText: sql<string>`SUBSTRING(${notes.contentText} FROM 1 FOR 240)`,
+      icon: notes.icon,
+      coverImage: notes.coverImage,
+      tags: notes.tags,
+      ownerId: notes.ownerId,
+      createdBy: notes.createdBy,
+      updatedBy: notes.updatedBy,
+      isTemplate: notes.isTemplate,
+      templateSourceId: notes.templateSourceId,
+      aclVersion: notes.aclVersion,
+      metadataVersion: notes.metadataVersion,
+      lastAutoSaveAt: notes.lastAutoSaveAt,
+      archivedAt: notes.archivedAt,
+      deletedAt: notes.deletedAt,
+      createdAt: notes.createdAt,
+      updatedAt: notes.updatedAt,
+    })
     .from(notePermissions)
     .innerJoin(notes, eq(notePermissions.noteId, notes.id))
     .where(
@@ -290,7 +355,7 @@ app.get("/", requireAuth, async (c) => {
     )
     .orderBy(desc(notes.updatedAt));
 
-  const rows = [...owned, ...shared.map((item) => item.note)];
+  const rows = [...owned, ...shared];
   const deduplicated = [...new Map(rows.map((note) => [note.id, note])).values()];
   return c.json({ data: deduplicated.map(normalizeNote) });
 });
@@ -349,71 +414,124 @@ app.get("/mentionables", requireAuth, async (c) => {
     .filter((type) => SUPPORTED_MENTION_TYPES.has(type));
   const types = requested.length ? requested : [...SUPPORTED_MENTION_TYPES];
   const user = c.get("user");
-  const term = `%${query.slice(0, 120)}%`;
-  const db = createDb(c.env, "read");
-  const raw = createPool(c.env, DEFAULT_TIMEOUTS.query, "read");
-  const results: Array<{ id: string; type: string; label: string; subtitle?: string }> = [];
 
-  if (types.includes("patient")) {
-    const rows = await db.select({ id: patients.id, label: patients.fullName }).from(patients)
-      .where(withTenant(patients, user.organizationId, ilike(patients.fullName, term))).limit(10);
-    results.push(...rows.map((row) => ({ id: row.id, type: "patient", label: row.label })));
-  }
-  if (types.includes("profile")) {
-    const rows = await raw.query(
-      `SELECT id::text, COALESCE(full_name, name, email, 'Membro da equipe') AS label, role
-       FROM profiles WHERE organization_id = $1 AND is_active IS NOT FALSE
-         AND (COALESCE(full_name, name, email, '') ILIKE $2) LIMIT 10`,
-      [user.organizationId, term],
-    );
-    results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "profile", label: String(row.label), subtitle: row.role ? String(row.role) : undefined })));
-  }
-  if (types.includes("task")) {
-    const rows = await raw.query(
-      `SELECT id::text, titulo AS label, status AS subtitle FROM tarefas
-       WHERE organization_id = $1 AND deleted_at IS NULL AND titulo ILIKE $2 LIMIT 10`,
-      [user.organizationId, term],
-    );
-    results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "task", label: String(row.label), subtitle: row.subtitle ? String(row.subtitle) : undefined })));
-  }
-  if (types.includes("appointment")) {
-    const rows = await raw.query(
-      `SELECT a.id::text, ('Agendamento · ' || a.date::text || ' · ' || p.full_name) AS label, a.status AS subtitle
-       FROM appointments a JOIN patients p ON p.id = a.patient_id
-       WHERE a.organization_id = $1 AND p.organization_id = $1 AND p.deleted_at IS NULL
-         AND (p.full_name ILIKE $2 OR a.date::text ILIKE $2) LIMIT 10`,
-      [user.organizationId, term],
-    );
-    results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "appointment", label: String(row.label), subtitle: row.subtitle ? String(row.subtitle) : undefined })));
-  }
-  if (types.includes("session")) {
-    const rows = await raw.query(
-      `SELECT s.id::text, ('Evolução · ' || s.date::date::text || ' · ' || p.full_name) AS label, s.status AS subtitle
-       FROM sessions s JOIN patients p ON p.id = s.patient_id
-       WHERE s.organization_id = $1 AND p.organization_id = $1 AND p.deleted_at IS NULL
-         AND (p.full_name ILIKE $2 OR s.date::date::text ILIKE $2) LIMIT 10`,
-      [user.organizationId, term],
-    );
-    results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "session", label: String(row.label), subtitle: row.subtitle ? String(row.subtitle) : undefined })));
-  }
-  if (types.includes("note")) {
-    const candidates = await db.select().from(notes)
-      .where(withTenant(notes, user.organizationId, ilike(notes.title, term))).orderBy(desc(notes.updatedAt)).limit(20);
-    const permitted = (await Promise.all(candidates.map(async (note) => (await loadNoteForCapability(c, note.id, "view")) ? note : null)))
-      .filter((note): note is typeof notes.$inferSelect => Boolean(note));
-    results.push(...permitted.map((note) => ({ id: note.id, type: "note", label: note.title, subtitle: "Nota" })));
-  }
-  return c.json({ data: results.slice(0, 30) });
+  const cacheUrl = buildEdgeCacheUrl("/api/notes/mentionables", user.organizationId, undefined, {
+    q: query.toLowerCase(),
+    types: types.slice().sort().join(","),
+  });
+
+  return getOrSetEdgeCache(c, cacheUrl, { ttlSeconds: 30, staleWhileRevalidateSeconds: 60 }, async () => {
+    const term = `%${query.slice(0, 120)}%`;
+    const db = createDb(c.env, "read");
+    const raw = createPool(c.env, DEFAULT_TIMEOUTS.query, "read");
+    const results: Array<{ id: string; type: string; label: string; subtitle?: string }> = [];
+
+    const promises: Promise<void>[] = [];
+
+    if (types.includes("patient")) {
+      promises.push((async () => {
+        const rows = await db.select({ id: patients.id, label: patients.fullName }).from(patients)
+          .where(withTenant(patients, user.organizationId, ilike(patients.fullName, term))).limit(10);
+        results.push(...rows.map((row) => ({ id: row.id, type: "patient", label: row.label })));
+      })());
+    }
+    if (types.includes("profile")) {
+      promises.push((async () => {
+        const rows = await raw.query(
+          `SELECT id::text, COALESCE(full_name, name, email, 'Membro da equipe') AS label, role
+           FROM profiles WHERE organization_id = $1 AND is_active IS NOT FALSE
+             AND (COALESCE(full_name, name, email, '') ILIKE $2) LIMIT 10`,
+          [user.organizationId, term],
+        );
+        results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "profile", label: String(row.label), subtitle: row.role ? String(row.role) : undefined })));
+      })());
+    }
+    if (types.includes("task")) {
+      promises.push((async () => {
+        const rows = await raw.query(
+          `SELECT id::text, titulo AS label, status AS subtitle FROM tarefas
+           WHERE organization_id = $1 AND deleted_at IS NULL AND titulo ILIKE $2 LIMIT 10`,
+          [user.organizationId, term],
+        );
+        results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "task", label: String(row.label), subtitle: row.subtitle ? String(row.subtitle) : undefined })));
+      })());
+    }
+    if (types.includes("appointment")) {
+      promises.push((async () => {
+        const rows = await raw.query(
+          `SELECT a.id::text, ('Agendamento · ' || a.date::text || ' · ' || p.full_name) AS label, a.status AS subtitle
+           FROM appointments a JOIN patients p ON p.id = a.patient_id
+           WHERE a.organization_id = $1 AND p.organization_id = $1 AND p.deleted_at IS NULL
+             AND (p.full_name ILIKE $2 OR a.date::text ILIKE $2) LIMIT 10`,
+          [user.organizationId, term],
+        );
+        results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "appointment", label: String(row.label), subtitle: row.subtitle ? String(row.subtitle) : undefined })));
+      })());
+    }
+    if (types.includes("session")) {
+      promises.push((async () => {
+        const rows = await raw.query(
+          `SELECT s.id::text, ('Evolução · ' || s.date::date::text || ' · ' || p.full_name) AS label, s.status AS subtitle
+           FROM sessions s JOIN patients p ON p.id = s.patient_id
+           WHERE s.organization_id = $1 AND p.organization_id = $1 AND p.deleted_at IS NULL
+             AND (p.full_name ILIKE $2 OR s.date::date::text ILIKE $2) LIMIT 10`,
+          [user.organizationId, term],
+        );
+        results.push(...(rows.rows ?? []).map((row: any) => ({ id: String(row.id), type: "session", label: String(row.label), subtitle: row.subtitle ? String(row.subtitle) : undefined })));
+      })());
+    }
+    if (types.includes("note")) {
+      promises.push((async () => {
+        const candidates = await db.select().from(notes)
+          .where(withTenant(notes, user.organizationId, ilike(notes.title, term))).orderBy(desc(notes.updatedAt)).limit(20);
+        const permitted = (await Promise.all(candidates.map(async (note) => (await loadNoteForCapability(c, note.id, "view")) ? note : null)))
+          .filter((note): note is typeof notes.$inferSelect => Boolean(note));
+        results.push(...permitted.map((note) => ({ id: note.id, type: "note", label: note.title, subtitle: "Nota" })));
+      })());
+    }
+
+    await Promise.all(promises);
+    return { data: results.slice(0, 30) };
+  });
 });
 
-/** IDs das favoritas ainda visíveis ao usuário; ACL é reavaliada por nota. */
+/** IDs das favoritas ainda visíveis ao usuário; verificação em lote com ACL. */
 app.get("/favorites", requireAuth, async (c) => {
   const user = c.get("user");
   const db = createDb(c.env, "read");
   const rows = await db.select({ noteId: noteFavorites.noteId }).from(noteFavorites)
     .where(withTenant(noteFavorites, user.organizationId, eq(noteFavorites.userId, user.uid)));
-  const visible = await Promise.all(rows.map(async ({ noteId }) => (await loadNoteForCapability(c, noteId, "view")) ? noteId : null));
-  return c.json({ data: visible.filter((noteId): noteId is string => Boolean(noteId)) });
+  
+  if (!rows.length) return c.json({ data: [] });
+
+  const candidateIds = rows.map((r) => r.noteId);
+  const permitted = await db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(
+      and(
+        eq(notes.organizationId, user.organizationId),
+        isNull(notes.deletedAt),
+        or(
+          eq(notes.ownerId, user.uid),
+          sql`EXISTS (
+            SELECT 1 FROM note_permissions p
+            WHERE p.organization_id = ${user.organizationId}
+              AND p.note_id = ${notes.id}
+              AND p.revoked_at IS NULL
+              AND (p.expires_at IS NULL OR p.expires_at > NOW())
+              AND 'view' = ANY(p.capabilities)
+              AND (
+                (p.subject_type = 'user' AND p.subject_id = ${user.uid})
+                OR (p.subject_type = 'organization' AND p.subject_id = ${user.organizationId})
+                OR (p.subject_type = 'role' AND p.subject_id = ANY(${[user.role, ...(user.roles ?? [])].filter(Boolean)}::text[]))
+              )
+          )`
+        )
+      )
+    );
+  const permittedSet = new Set(permitted.map((p) => p.id));
+  return c.json({ data: candidateIds.filter((id) => permittedSet.has(id)) });
 });
 
 app.put("/:id/favorite", requireAuth, async (c) => {
@@ -730,8 +848,24 @@ app.get("/:id", requireAuth, async (c) => {
   if (!isUuid(id)) return c.json({ error: "Nota não encontrada" }, 404);
   const note = await loadNoteForCapability(c, id, "view");
   if (!note) return c.json({ error: "Nota não encontrada" }, 404);
-  await auditNote(c, note.id, "note.view");
+
+  const ifNoneMatch = c.req.header("If-None-Match");
+  const etag = `"${note.metadataVersion}"`;
   setVersionHeader(c, note);
+  c.header("Cache-Control", "private, no-cache");
+
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        "Cache-Control": "private, no-cache",
+        "X-FisioFlow-Version": String(note.metadataVersion),
+      },
+    });
+  }
+
+  await auditNote(c, note.id, "note.view");
   return c.json({ data: normalizeNote(note) });
 });
 
@@ -1041,18 +1175,55 @@ app.get("/:id/backlinks", requireAuth, async (c) => {
     .where(withTenant(noteRelations, user.organizationId, and(eq(noteRelations.targetType, "note"), eq(noteRelations.targetId, id))))
     .orderBy(desc(noteRelations.createdAt));
   const sourceIds = [...new Set(relations.map((relation) => relation.sourceNoteId))];
-  const visibleNotes = (await Promise.all(sourceIds.map((sourceId) => loadNoteForCapability(c, sourceId, "view")))).filter(
-    (source): source is typeof notes.$inferSelect => Boolean(source),
-  );
-  return c.json({
-    data: visibleNotes.map((source) => ({
-      id: source.id,
-      title: source.title,
-      type: source.type,
-      updatedAt: source.updatedAt,
-      relationTypes: relations.filter((relation) => relation.sourceNoteId === source.id).map((relation) => relation.relationType),
-    })),
-  });
+  if (!sourceIds.length) return c.json({ data: [] });
+
+  const visibleNotes = await db
+    .select({
+      id: notes.id,
+      title: notes.title,
+      type: notes.type,
+      updatedAt: notes.updatedAt,
+    })
+    .from(notes)
+    .where(
+      and(
+        eq(notes.organizationId, user.organizationId),
+        isNull(notes.deletedAt),
+        or(
+          eq(notes.ownerId, user.uid),
+          sql`EXISTS (
+            SELECT 1 FROM note_permissions p
+            WHERE p.organization_id = ${user.organizationId}
+              AND p.note_id = ${notes.id}
+              AND p.revoked_at IS NULL
+              AND (p.expires_at IS NULL OR p.expires_at > NOW())
+              AND 'view' = ANY(p.capabilities)
+              AND (
+                (p.subject_type = 'user' AND p.subject_id = ${user.uid})
+                OR (p.subject_type = 'organization' AND p.subject_id = ${user.organizationId})
+                OR (p.subject_type = 'role' AND p.subject_id = ANY(${[user.role, ...(user.roles ?? [])].filter(Boolean)}::text[]))
+              )
+          )`
+        )
+      )
+    );
+  
+  const visibleMap = new Map(visibleNotes.map((n) => [n.id, n]));
+  const resultData = sourceIds
+    .map((sourceId) => {
+      const source = visibleMap.get(sourceId);
+      if (!source) return null;
+      return {
+        id: source.id,
+        title: source.title,
+        type: source.type,
+        updatedAt: source.updatedAt,
+        relationTypes: relations.filter((r) => r.sourceNoteId === source.id).map((r) => r.relationType),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+  return c.json({ data: resultData });
 });
 
 app.get("/:id/tasks", requireAuth, async (c) => {

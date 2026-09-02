@@ -408,3 +408,6 @@ test-results/
 # Ancorado na raiz: os testes de verdade vivem em src/, e2e/ e apps/.
 /test-*.cjs
 /test-*.js
+*.mp4
+*.webm
+
