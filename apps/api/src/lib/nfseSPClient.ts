@@ -140,9 +140,11 @@ async function soapCall(
     return retornoMatch[1]
       .replace(/&lt;/g, "<")
       .replace(/&gt;/g, ">")
-      .replace(/&amp;/g, "&")
       .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'");
+      .replace(/&apos;/g, "'")
+      // `&amp;` por ultimo: antes de `&quot;`/`&apos;` ele transformava
+      // `&amp;quot;` em `&quot;` e dai em aspas, corrompendo o XML da PMSP.
+      .replace(/&amp;/g, "&");
   }
 
   // Handle SOAP Faults

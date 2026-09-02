@@ -24,9 +24,12 @@ function textProjection(html: string): string {
   return html
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
+    // `&amp;` por ultimo, de proposito: desescapa-lo primeiro transforma
+    // `&amp;lt;` em `&lt;`, que o replace seguinte vira `<` -- um `<` que nao
+    // existia no texto original passa a existir na projecao.
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }
