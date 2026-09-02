@@ -1,3 +1,4 @@
+import { sanitizeNoteHtml } from "../lib/sanitizeHtml";
 import { Hono, type Context } from "hono";
 import { and, arrayContains, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
 import {
@@ -106,16 +107,6 @@ function safeAttachmentName(name: string) {
   return name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 180) || "anexo";
 }
 
-/** Allowlist conservadora para HTML que pode sair da API/portal/exportação. */
-export function sanitizeNoteHtml(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  return value
-    .replace(/<\/?(script|style|iframe|object|embed|form|base|link|meta)[^>]*>/gi, "")
-    .replace(/\s+on[a-z-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\s+(href|src|action)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*'|javascript:[^\s>]+)/gi, "")
-    .replace(/javascript\s*:/gi, "")
-    .slice(0, 100_000);
-}
 
 function textAsSafeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character] ?? character)).replace(/\n/g, "<br />");
@@ -1570,3 +1561,7 @@ app.delete("/:id/permissions/:permissionId", requireAuth, async (c) => {
 });
 
 export { app as notesRoutes };
+
+// Reexportado: o sanitizador vive em lib/sanitizeHtml.ts, mas os testes e as
+// rotas ja o importavam daqui.
+export { sanitizeNoteHtml };
