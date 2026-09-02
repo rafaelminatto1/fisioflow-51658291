@@ -52,22 +52,50 @@ function isExpired(token: string): boolean {
   return payload.exp <= nowSeconds;
 }
 
-/** In-memory cache — evita chamar /token a cada request */
-let cachedJwt: string | null = null;
-let cachedJwtExpiry = 0;
+const TOKEN_STORAGE_KEY = "fisioflow_neon_token";
 
 function getCachedJwt(): string | null {
-  if (!cachedJwt) return null;
   const nowSeconds = Math.floor(Date.now() / 1000);
-  // Buffer de 30 segundos antes do vencimento
-  if (cachedJwtExpiry > 0 && nowSeconds >= cachedJwtExpiry - 30) return null;
-  return cachedJwt;
+  if (cachedJwt) {
+    if (cachedJwtExpiry > 0 && nowSeconds >= cachedJwtExpiry - 30) {
+      cachedJwt = null;
+      cachedJwtExpiry = 0;
+    } else {
+      return cachedJwt;
+    }
+  }
+
+  // Tenta restaurar do localStorage se ainda válido
+  try {
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (stored && looksLikeJwt(stored)) {
+        const payload = decodeJwtPayload(stored);
+        if (payload?.exp && payload.exp > nowSeconds + 30) {
+          cachedJwt = stored;
+          cachedJwtExpiry = payload.exp;
+          return cachedJwt;
+        }
+      }
+    }
+  } catch {
+    // Ignora erro de acesso a localStorage
+  }
+
+  return null;
 }
 
 export function setCachedJwt(token: string): void {
   cachedJwt = token;
   const payload = decodeJwtPayload(token);
   cachedJwtExpiry = payload?.exp ?? 0;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    }
+  } catch {
+    // Ignora erro de acesso a localStorage
+  }
 }
 
 async function fetchJwtFromSdk(): Promise<{ jwt: string | null; isExpiredCandidate?: boolean }> {
@@ -210,10 +238,17 @@ export async function getNeonAccessToken(
   return jwt;
 }
 
-/** Limpa o cache — chamar após login bem-sucedido */
+/** Limpa o cache — chamar após login ou logout */
 export function invalidateNeonTokenCache(): void {
   cachedJwt = null;
   cachedJwtExpiry = 0;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignora erro de acesso a localStorage
+  }
 }
 
 // Re-export para compatibilidade

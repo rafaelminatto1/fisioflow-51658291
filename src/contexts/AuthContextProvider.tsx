@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { authClient } from "@/integrations/neon/auth";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { profileApi } from "@/api/v2/system";
-import { getNeonAccessToken, invalidateNeonTokenCache } from "@/lib/auth/neon-token";
+import { getNeonAccessToken, invalidateNeonTokenCache, setCachedJwt } from "@/lib/auth/neon-token";
 import { getNeonAuthUrl } from "@/lib/config/neon";
 import { request } from "@/api/v2/base";
 import { AuthContextType, AuthContext, AuthError, AuthUser } from "./AuthContext";
@@ -196,8 +196,8 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         console.log("[AuthContext] Iniciando verificação de sessão...");
         if (!initialized) setLoading(true); // Só mostra loading na primeira vez
 
-        // Limita a 800ms para não travar a renderização inicial na ausência de backend
-        const timeout = new Promise<null>((res) => setTimeout(() => res(null), 800));
+        // Limita a 3500ms para permitir validação completa mesmo sob latência de rede
+        const timeout = new Promise<null>((res) => setTimeout(() => res(null), 3500));
         const result = (await Promise.race([
           authClient.getSession(),
           timeout,
@@ -249,7 +249,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setLoading(true);
       let userObj: AuthUser | null = null;
 
-      // Try the API login endpoint first (sets HttpOnly cookies)
+      // Try the API login endpoint first (sets HttpOnly cookies and returns token)
       try {
         const data = await request<{
           token: string;
@@ -266,6 +266,10 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
           body: JSON.stringify({ email, password }),
         });
 
+        if (data?.token) {
+          setCachedJwt(data.token);
+        }
+
         if (data?.user?.id) {
           userObj = {
             uid: data.user.id,
@@ -273,9 +277,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
             displayName: data.user.name ?? email.split("@")[0],
             photoURL: null,
             emailVerified: false,
-            getIdToken: async () => {
-              throw new Error("getIdToken not implemented - using cookie auth");
-            },
+            getIdToken: async () => getNeonAccessToken(),
           };
         }
       } catch (apiError) {
