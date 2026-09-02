@@ -16,6 +16,12 @@ on:
 # `upload: never` e devolver a permissao `security-events: write`.
 permissions:
   contents: read
+  # A codeql-action le o proprio workflow run pela API, mesmo com
+  # `upload: never` -- sem isto o job morre no fim com "Resource not
+  # accessible by integration", depois de rodar a analise inteira.
+  # Nao confundir com `security-events: write`, que so fara sentido se o
+  # GHAS for habilitado e o upload voltar a acontecer.
+  actions: read
 
 jobs:
   analyze:
