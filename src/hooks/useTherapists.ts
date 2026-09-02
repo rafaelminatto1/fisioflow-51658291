@@ -74,6 +74,22 @@ export function useTherapists({ enabled = true }: UseTherapistsOptions = {}) {
   return { therapists: data, isLoading: enabled && isLoading, isError };
 }
 
+/**
+ * Opcoes que o dropdown deve OFERECER.
+ *
+ * Inativos vem da API so para conseguir EXIBIR o responsavel de um atendimento
+ * antigo; oferecer um profissional desligado num agendamento novo e ruido — a
+ * lista da clinica ficava cheia de nomes que ninguem pode escolher. Aqui eles
+ * saem da lista, menos o que ja esta gravado neste agendamento, que precisa
+ * continuar aparecendo para a edicao nao mentir sobre quem e o responsavel.
+ */
+export function listarTherapistsSelecionaveis<T extends { id: string; selectable?: boolean }>(
+  therapists: readonly T[],
+  atualId?: string | null,
+): T[] {
+  return therapists.filter((t) => t.selectable !== false || (!!atualId && t.id === atualId));
+}
+
 /** Formata label do fisioterapeuta para dropdown (nome + CREFITO se houver) */
 export function formatTherapistLabel(t: TherapistOption): string {
   const base = t.crefito ? `${t.name} (${t.crefito})` : t.name;

@@ -104,7 +104,7 @@ const DialogContent = React.forwardRef<
           <DialogPrimitive.Content
             ref={ref}
             className={cn(
-              "pointer-events-auto relative z-50 flex flex-col w-full max-w-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-[16px] will-change-[transform,opacity] max-h-[85vh] overflow-hidden motion-reduce:animate-none motion-reduce:duration-0",
+              "pointer-events-auto relative z-50 flex flex-col w-[92vw] max-w-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-[16px] will-change-[transform,opacity] max-h-[85vh] overflow-hidden motion-reduce:animate-none motion-reduce:duration-0",
               "max-h-[calc(100dvh-2rem)] md:max-h-[85vh]",
               premium && "card-premium-hover",
               variantClasses[variant],
