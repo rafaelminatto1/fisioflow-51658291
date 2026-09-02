@@ -26,21 +26,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "api"],
-  "exclude": [
-    /*
-     * Feature em construcao, hoje DESLIGADA: o componente importa
-     * `@/hooks/useProcedureLibrary`, que nao existe no repositorio, e o unico
-     * lugar que o renderizava (SessionProceduresPanel.tsx:337) esta comentado.
-     *
-     * Como codigo morto, ele nao roda -- mas somava 8 erros ao typecheck e
-     * reprovava o ratchet em TODO pull request do repositorio, inclusive os
-     * que nao tocam nele.
-     *
-     * Excluir e reversivel numa linha e nao esconde erro de codigo ativo.
-     * Ao concluir a feature (criar o hook e descomentar o uso), apague esta
-     * entrada -- o arquivo volta a ser checado junto com o resto.
-     */
-    "src/components/evolution/v3-unified/ProcedureLibraryModal.tsx"
-  ]
+  "include": ["src", "api"]
 }
