@@ -24,6 +24,7 @@ import { useStatusConfig } from "@/hooks/useStatusConfig";
 import { listarStatusComAtual, resolverConfigDeStatus } from "../shared/appointment-status";
 import {
   formatTherapistLabel,
+  listarTherapistsSelecionaveis,
   THERAPIST_SELECT_NONE,
   THERAPIST_PLACEHOLDER,
 } from "@/hooks/useTherapists";
@@ -130,6 +131,13 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
    * ficava preso no placeholder mesmo com a escolha ja gravada no formulario. */
   const therapistId = useWatch({ control, name: "therapist_id" });
   const internId = useWatch({ control, name: "intern_id" });
+
+  /* Fisioterapeuta desligado nao entra na lista de escolha; so continua visivel
+   * se for o responsavel ja gravado neste agendamento. */
+  const therapistsOferecidos = React.useMemo(
+    () => listarTherapistsSelecionaveis(therapists, therapistId),
+    [therapists, therapistId],
+  );
 
 
   const watchedPatientId = watch("patient_id");
@@ -381,7 +389,7 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
                   <SelectItem value={THERAPIST_SELECT_NONE} className="text-sm">
                     {THERAPIST_PLACEHOLDER}
                   </SelectItem>
-                  {therapists.map((t) => (
+                  {therapistsOferecidos.map((t) => (
                     <SelectItem
                       key={t.id}
                       value={t.id}
