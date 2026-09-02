@@ -13,9 +13,21 @@ const NOTE_RESOURCE_KEYS = {
   attachments: (noteId?: string) => ['workers', 'notes', noteId, 'attachments'] as const,
 };
 
-export function useWorkerNotes(patientId?: string) {
+export type UseWorkerNotesParams =
+  | string
+  | {
+      patientId?: string;
+      filter?: string;
+      q?: string;
+    };
+
+export function useWorkerNotes(params?: UseWorkerNotesParams) {
+  const patientId = typeof params === 'string' ? params : params?.patientId;
+  const filter = typeof params === 'object' ? params?.filter : undefined;
+  const q = typeof params === 'object' ? params?.q : undefined;
+
   return useQuery({
-    queryKey: [...key(), patientId ?? 'all'],
+    queryKey: [...key(), patientId ?? 'all', filter ?? 'all', q ?? ''],
     queryFn: () => notesApi.list(patientId ? { patientId } : undefined),
     select: (result) => result.data,
     staleTime: 1000 * 60,

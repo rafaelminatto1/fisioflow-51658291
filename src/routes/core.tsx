@@ -174,6 +174,7 @@ export const coreRoutes = (
     <Route path="/clinical-library" element={<Navigate to="/wiki" replace />} />
     <Route path="/smart-ai" element={<Navigate to="/inteligencia" replace />} />
     <Route path="/tarefas" element={<Navigate to="/boards" replace />} />
+    <Route path="/dashboard" element={<Navigate to="/agenda" replace />} />
 
     {/* Core protected routes */}
     <Route
