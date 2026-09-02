@@ -594,7 +594,7 @@ const ConversationCard = memo(function ConversationCard({
         </div>
       </div>
       {item.unreadCount > 0 && (
-        <div className="self-center rounded-full bg-[hsl(142_70%_42%)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+        <div className="self-center flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 dark:bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
           {item.unreadCount}
         </div>
       )}
@@ -1053,6 +1053,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
   const unreadCards = useMemo(
     () => conversationCards.filter((card) => card.unreadCount > 0).slice(0, 20),
+    [conversationCards],
+  );
+
+  const unreadCardsCount = useMemo(
+    () => conversationCards.filter((card) => card.unreadCount > 0).length,
+    [conversationCards],
+  );
+
+  const awaitingReplyCount = useMemo(
+    () => conversationCards.filter((card) => card.awaitingReply).length,
     [conversationCards],
   );
   const selectedCard = useMemo(
@@ -1881,8 +1891,8 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
           </div>
           <div className="flex min-h-0 flex-1 overflow-hidden bg-muted/20">
             <aside className="flex min-h-0 w-full flex-col border-r border-border/50 bg-background/50 lg:w-[260px] xl:w-[280px] shrink-0">
-              <div className="p-4">
-                <div className="flex items-center gap-2.5 rounded-xl bg-muted/80 px-3.5 py-2.5 transition-colors focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
+              <div className="p-3 pb-2 space-y-2.5">
+                <div className="flex items-center gap-2.5 rounded-xl bg-muted/80 px-3.5 py-2 transition-colors focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
                   <Search className="h-4 w-4 text-muted-foreground shrink-0" />
                   <Input
                     id="crm-search-input"
@@ -1890,8 +1900,105 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Buscar conversa ou paciente..."
-                    className="h-auto border-0 bg-transparent p-0 text-[14px] shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/70"
+                    className="h-auto border-0 bg-transparent p-0 text-[13px] shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/70"
                   />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      className="text-muted-foreground hover:text-foreground text-xs p-0.5 rounded-full"
+                      aria-label="Limpar busca"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Filtros rápidos estilo WhatsApp Web */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInboxFilters((prev) => ({
+                        ...prev,
+                        unreadOnly: false,
+                        awaitingReplyHours: null,
+                      }));
+                    }}
+                    className={cn(
+                      "inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                      !inboxFilters.unreadOnly && inboxFilters.awaitingReplyHours === null
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold border border-emerald-300/60 dark:border-emerald-700/60 shadow-xs"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    Tudo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const willBeUnread = !inboxFilters.unreadOnly;
+                      setInboxFilters((prev) => ({
+                        ...prev,
+                        unreadOnly: willBeUnread,
+                        awaitingReplyHours: null,
+                      }));
+                      if (willBeUnread) {
+                        if (platformFilter !== "all") setPlatformFilter("all");
+                        if (pipelineFilter !== "all") setPipelineFilter("all");
+                      }
+                    }}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                      inboxFilters.unreadOnly
+                        ? "bg-emerald-600 text-white font-bold shadow-sm dark:bg-emerald-500"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    <span>Não lidas</span>
+                    {unreadCardsCount > 0 && (
+                      <span
+                        className={cn(
+                          "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums",
+                          inboxFilters.unreadOnly
+                            ? "bg-white text-emerald-700"
+                            : "bg-emerald-600 text-white dark:bg-emerald-500"
+                        )}
+                      >
+                        {unreadCardsCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInboxFilters((prev) => ({
+                        ...prev,
+                        unreadOnly: false,
+                        awaitingReplyHours: prev.awaitingReplyHours === null ? 0 : null,
+                      }));
+                    }}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                      inboxFilters.awaitingReplyHours !== null
+                        ? "bg-emerald-600 text-white font-bold shadow-sm dark:bg-emerald-500"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    <span>Aguardando</span>
+                    {awaitingReplyCount > 0 && (
+                      <span
+                        className={cn(
+                          "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums",
+                          inboxFilters.awaitingReplyHours !== null
+                            ? "bg-white text-emerald-700"
+                            : "bg-muted-foreground/20 text-muted-foreground"
+                        )}
+                      >
+                        {awaitingReplyCount}
+                      </span>
+                    )}
+                  </button>
                 </div>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1918,7 +2025,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                 ))}
                 {!loading && filteredConversations.length === 0 && (
                   <div className="p-6 text-center text-sm text-muted-foreground">
-                    Nenhuma conversa encontrada.
+                    {inboxFilters.unreadOnly ? (
+                      <div className="space-y-3">
+                        <p className="font-semibold text-foreground">Nenhuma conversa com mensagem não lida.</p>
+                        <p className="text-xs text-muted-foreground">Todas as conversas estão em dia!</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setInboxFilters((prev) => ({ ...prev, unreadOnly: false }))}
+                          className="h-8 rounded-lg text-xs"
+                        >
+                          Ver todas as conversas
+                        </Button>
+                      </div>
+                    ) : (
+                      "Nenhuma conversa encontrada."
+                    )}
                   </div>
                 )}
               </div>
