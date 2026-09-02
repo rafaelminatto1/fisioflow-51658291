@@ -26,7 +26,7 @@ const COLORS = {
   emerald: "#10b981",
   rose: "#f43f5e",
   amber: "#f59e0b",
-  purple: "#8b5cf6",
+  sky: "#0284c7",
   cyan: "#06b6d4",
 };
 
@@ -140,7 +140,7 @@ export function FisioBrainAnalyticsDashboard() {
         >
           <Badge
             variant="outline"
-            className="border-brand-blue/30 bg-brand-blue/10 text-brand-blue px-3 py-1 font-semibold rounded-full shadow-sm backdrop-blur-sm"
+            className="border-brand-blue/30 bg-brand-blue/10 text-brand-blue px-3 py-1 font-semibold rounded-full shadow-sm"
           >
             <span className="flex h-2 w-2 mr-2 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-blue opacity-75"></span>

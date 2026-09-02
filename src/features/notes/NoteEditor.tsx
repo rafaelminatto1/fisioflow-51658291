@@ -81,7 +81,7 @@ export function NoteEditor({
       className="min-h-full overflow-hidden bg-background text-foreground"
       aria-label="Editor de nota"
     >
-      <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur sm:px-6">
+      <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <button
             type="button"

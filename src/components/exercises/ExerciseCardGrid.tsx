@@ -64,7 +64,7 @@ export function ExerciseCardGrid({
                     e.stopPropagation();
                     onToggleFavorite(exercise.id);
                   }}
-                  className="absolute top-2 right-2 p-1.5 rounded-full bg-background/80 backdrop-blur-sm hover:bg-background text-muted-foreground hover:text-amber-500 transition-colors shadow-sm"
+                  className="absolute top-2 right-2 p-1.5 rounded-full bg-background border border-border/60 hover:bg-muted text-muted-foreground hover:text-amber-500 transition-colors shadow-sm"
                   aria-label="Favoritar exercício"
                 >
                   <Star className={`w-4 h-4 ${isFavorite ? "fill-amber-500 text-amber-500" : ""}`} />
@@ -74,7 +74,7 @@ export function ExerciseCardGrid({
               {/* Tag de Categoria */}
               {exercise.category && (
                 <div className="absolute bottom-2 left-2">
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5 bg-background/90 backdrop-blur-sm">
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5 bg-card border border-border/80 text-foreground font-semibold">
                     {exercise.category}
                   </Badge>
                 </div>

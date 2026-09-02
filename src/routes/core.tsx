@@ -170,6 +170,9 @@ export const coreRoutes = (
     />
     <Route path="/timetracking/reports" element={<Navigate to="/timetracking" replace />} />
     <Route path="/prescricoes" element={<Navigate to="/exercises" replace />} />
+    <Route path="/exercicios" element={<Navigate to="/exercises" replace />} />
+    <Route path="/clinical-library" element={<Navigate to="/wiki" replace />} />
+    <Route path="/smart-ai" element={<Navigate to="/inteligencia" replace />} />
     <Route path="/tarefas" element={<Navigate to="/boards" replace />} />
 
     {/* Core protected routes */}

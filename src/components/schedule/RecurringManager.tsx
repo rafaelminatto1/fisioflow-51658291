@@ -121,9 +121,9 @@ export function RecurringManager() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: idx * 0.05 }}
                   className={cn(
-                    "p-4 rounded-2xl border bg-card/60 backdrop-blur-sm shadow-sm transition-all group",
+                    "p-4 rounded-2xl border bg-card shadow-sm transition-all group",
                     item.status === "active"
-                      ? "border-indigo-200/50 hover:shadow-md"
+                      ? "border-primary/30 hover:shadow-md"
                       : "border-muted opacity-75",
                   )}
                 >
@@ -141,7 +141,7 @@ export function RecurringManager() {
                       variant={item.status === "active" ? "default" : "secondary"}
                       className={cn(
                         "text-[10px] uppercase font-bold",
-                        item.status === "active" ? "bg-indigo-500 hover:bg-indigo-600" : "",
+                        item.status === "active" ? "bg-primary hover:bg-primary/90 text-primary-foreground" : "",
                       )}
                     >
                       {item.status === "active" ? "Ativo" : "Pausado"}
@@ -158,7 +158,7 @@ export function RecurringManager() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="flex-1 h-8 text-[11px] font-bold rounded-xl border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                      className="flex-1 h-8 text-[11px] font-bold rounded-xl border-border text-foreground hover:bg-muted"
                     >
                       <Settings className="h-3 w-3 mr-1.5" />
                       Gerenciar

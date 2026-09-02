@@ -255,12 +255,12 @@ export function ClinicalTestDetailsModal({
                           </div>
                           
                           {/* Label overlay */}
-                          <div className="absolute top-4 left-4 inline-flex items-center rounded-full bg-slate-900/70 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-md">
+                          <div className="absolute top-4 left-4 inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
                             {item.label}
                           </div>
 
                           <div className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
-                          <div className="pointer-events-none absolute bottom-4 right-4 inline-flex translate-y-2 items-center gap-2 rounded-full border border-white/10 bg-slate-900/90 px-4 py-2 text-xs font-bold text-white opacity-0 shadow-2xl transition-all group-hover:translate-y-0 group-hover:opacity-100">
+                          <div className="pointer-events-none absolute bottom-4 right-4 inline-flex translate-y-2 items-center gap-2 rounded-full border border-white/10 bg-slate-900 px-4 py-2 text-xs font-bold text-white opacity-0 shadow-2xl transition-all group-hover:translate-y-0 group-hover:opacity-100">
                             <ZoomIn className="h-4 w-4" />
                             Ampliar
                           </div>
@@ -271,11 +271,11 @@ export function ClinicalTestDetailsModal({
                   
                   {galleryItems.length > 1 && (
                     <>
-                      <CarouselPrevious className="absolute left-2 top-1/2 h-10 w-10 -translate-y-1/2 border-slate-200 bg-white/90 text-slate-700 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:text-teal-600 disabled:opacity-0" />
-                      <CarouselNext className="absolute right-2 top-1/2 h-10 w-10 -translate-y-1/2 border-slate-200 bg-white/90 text-slate-700 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:text-teal-600 disabled:opacity-0" />
+                      <CarouselPrevious className="absolute left-2 top-1/2 h-10 w-10 -translate-y-1/2 border-border bg-card text-foreground shadow-md transition-all hover:bg-muted hover:text-primary disabled:opacity-0" />
+                      <CarouselNext className="absolute right-2 top-1/2 h-10 w-10 -translate-y-1/2 border-border bg-card text-foreground shadow-md transition-all hover:bg-muted hover:text-primary disabled:opacity-0" />
                       
                       {/* Indicador de quantidade */}
-                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full bg-slate-900/60 px-3 py-1.5 backdrop-blur-md">
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1.5">
                         {galleryItems.map((_, i) => (
                           <div key={i} className="h-1.5 w-1.5 rounded-full bg-white/40" />
                         ))}

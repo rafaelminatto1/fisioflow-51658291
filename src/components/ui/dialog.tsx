@@ -43,8 +43,8 @@ const DialogOverlay = React.forwardRef<
 >(({ className, variant = "default", premium = false, ...props }, ref) => {
   const variantClasses = {
     default: "bg-black/80",
-    glass: "bg-black/60 backdrop-blur-xl",
-    dark: "bg-slate-900/90",
+    glass: "bg-black/85",
+    dark: "bg-slate-950/90",
   };
 
   return (
@@ -53,7 +53,6 @@ const DialogOverlay = React.forwardRef<
       className={cn(
         "fixed inset-0 z-50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 will-change-[opacity] motion-reduce:animate-none motion-reduce:duration-0",
         variantClasses[variant],
-        premium && "backdrop-blur-2xl",
         className,
       )}
       {...props}
@@ -94,7 +93,7 @@ const DialogContent = React.forwardRef<
 
     const variantClasses = {
       default: "border bg-background p-6 shadow-lg ",
-      glass: "gradient-glass backdrop-blur-2xl border border-white/20 p-6 ",
+      glass: "border bg-card border-border p-6 shadow-xl ",
       dark: "gradient-dark border-none p-6 ",
     };
 

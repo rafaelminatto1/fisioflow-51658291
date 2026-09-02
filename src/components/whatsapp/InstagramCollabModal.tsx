@@ -94,7 +94,7 @@ export function InstagramCollabModal({
           {/* Simulated Instagram Post View */}
           <div className="rounded-xl border border-border/80 bg-black/5 dark:bg-black/40 overflow-hidden shadow-inner">
             {/* Post Header */}
-            <div className="flex items-center justify-between p-3 bg-background/80 backdrop-blur-xs border-b border-border/40">
+            <div className="flex items-center justify-between p-3 bg-background border-b border-border/40">
               <div className="flex items-center gap-2">
                 <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 p-[1.5px]">
                   <div className="h-full w-full rounded-full bg-background flex items-center justify-center text-[10px] font-bold">

@@ -10,7 +10,7 @@ export const QuickActionsHeader = ({ className }: { className?: string }) => {
   return (
     <div
       className={cn(
-        "flex items-center gap-1.5 bg-white/70 dark:bg-slate-950/70 backdrop-blur-md p-1 rounded-xl border border-white/20 dark:border-slate-800 shadow-sm transition-all",
+        "flex items-center gap-1.5 bg-card p-1 rounded-xl border border-border shadow-sm transition-all",
         className
       )}
     >
@@ -18,33 +18,33 @@ export const QuickActionsHeader = ({ className }: { className?: string }) => {
         variant="ghost"
         size="sm"
         onClick={() => navigate("/agenda")}
-        className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/80 hover:text-blue-600 rounded-lg transition-all"
+        className="h-8 px-2.5 text-xs font-bold text-foreground hover:bg-muted hover:text-primary rounded-lg transition-all"
         title="Ir para a Agenda Rapidamente"
       >
-        <Calendar className="h-3.5 w-3.5 mr-1 text-blue-600" />
+        <Calendar className="h-3.5 w-3.5 mr-1 text-primary" />
         <span className="hidden sm:inline">+ Agenda</span>
       </Button>
       
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => navigate("/evolucao")}
-        className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/80 hover:text-indigo-600 rounded-lg transition-all"
+        onClick={() => navigate("/evolucao-clinica")}
+        className="h-8 px-2.5 text-xs font-bold text-foreground hover:bg-muted hover:text-primary rounded-lg transition-all"
         title="Nova Evolução de Paciente (SOAP / Voz)"
       >
-        <Mic className="h-3.5 w-3.5 mr-1 text-indigo-500" />
+        <Mic className="h-3.5 w-3.5 mr-1 text-primary" />
         <span className="hidden sm:inline">Evolução</span>
       </Button>
 
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => navigate("/ai-studio")}
-        className="h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-slate-800/80 hover:text-emerald-600 rounded-lg transition-all"
-        title="AI Studio & Goniometria"
+        onClick={() => navigate("/inteligencia")}
+        className="h-8 px-2.5 text-xs font-bold text-foreground hover:bg-muted hover:text-primary rounded-lg transition-all"
+        title="AI Studio & Central de Inteligência"
       >
-        <Target className="h-3.5 w-3.5 mr-1 text-emerald-500" />
-        <span className="hidden sm:inline">AI Studio</span>
+        <Target className="h-3.5 w-3.5 mr-1 text-primary" />
+        <span className="hidden sm:inline">IA Studio</span>
       </Button>
     </div>
   );
