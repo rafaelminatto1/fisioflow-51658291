@@ -393,6 +393,7 @@ async function invalidateListCache(env: Env): Promise<void> {
 // ===== CATEGORIAS =====
 app.get("/categories", requireAuth, async (c) => {
   try {
+    c.header("Cache-Control", "private, max-age=300, stale-while-revalidate=1800");
     const cached = await kvGet(c.env, KV_CATEGORIES);
     if (cached) return c.json({ data: cached });
 
@@ -411,7 +412,9 @@ app.get("/categories", requireAuth, async (c) => {
     );
     const rows = result.rows;
 
-    c.executionCtx.waitUntil(kvSet(c.env, KV_CATEGORIES, rows));
+    if (c.executionCtx?.waitUntil) {
+      c.executionCtx.waitUntil(kvSet(c.env, KV_CATEGORIES, rows));
+    }
     return c.json({ data: rows });
   } catch (error: any) {
     console.error("[Exercises/Categories] Error:", error.message);
@@ -422,6 +425,7 @@ app.get("/categories", requireAuth, async (c) => {
 // ===== LISTA DE EXERCÍCIOS =====
 app.get("/", requireAuth, async (c) => {
   try {
+    c.header("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
     const {
       q,
       category,

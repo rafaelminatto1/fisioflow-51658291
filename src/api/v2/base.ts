@@ -1,4 +1,3 @@
-import { getNeonAccessToken } from "@/lib/auth/neon-token";
 import { getWorkersApiUrl } from "@/lib/api/config";
 type RequestError = Error & {
   status?: number;

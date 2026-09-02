@@ -18,6 +18,7 @@ const routeImports: Record<string, () => Promise<unknown>> = {
   [APP_ROUTES.EXERCISES]: () => import("@/pages/Exercises"),
   [APP_ROUTES.EVENTS]: () => import("@/pages/Eventos"),
   [APP_ROUTES.TASKS]: () => import("@/pages/TarefasV2"),
+  [APP_ROUTES.NOTES]: () => import("@/pages/Notes"),
   [APP_ROUTES.FINANCIAL]: () => import("@/pages/Financial"),
   [APP_ROUTES.REPORTS]: () => import("@/pages/Reports"),
   [APP_ROUTES.SETTINGS]: () => import("@/pages/Profile").then((m) => ({ default: m.Profile })),

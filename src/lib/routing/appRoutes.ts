@@ -20,6 +20,7 @@ export const APP_ROUTES = {
   CRM_AUTOMATIONS: "/crm/automations",
   CRM_ANALYTICS: "/crm/analytics",
   CRM_CAMPAIGNS: "/crm/campaigns",
+  NOTES: "/notes",
 } as const;
 
 export const DEFAULT_AUTHENTICATED_ROUTE = APP_ROUTES.AGENDA;

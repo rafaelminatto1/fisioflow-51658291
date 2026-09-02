@@ -240,6 +240,7 @@ app.delete("/categories/:id", requireAuth, requireKnowledgeCapability("manage_li
 
 // ===== LISTA DE PÁGINAS =====
 app.get("/", async (c) => {
+  c.header("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
   await verifyToken(c, c.env);
   const db = await createDb(c.env);
 

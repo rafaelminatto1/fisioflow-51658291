@@ -384,10 +384,16 @@ export async function verifyToken<E extends { Bindings: Env }>(
   c: Context<E>,
   env: Env,
 ): Promise<AuthUser | null> {
-  // 1. Tenta obter o token (header, query param para WebSocket, ou cookie)
-  let token = c.req.header("Authorization")?.replace("Bearer ", "");
-  let tokenSource: TokenSource | null = token ? "authorization" : null;
+  // 1. Tenta obter o token: prioriza HttpOnly cookie __Secure-at,
+  //    depois Authorization header, query param, e por fim cookies do Neon Auth
+  let token = getCookie(c, "__Secure-at");
+  let tokenSource: TokenSource | null = token ? "cookie" : null;
   let sessionCookieValue: string | undefined;
+
+  if (!token) {
+    token = c.req.header("Authorization")?.replace("Bearer ", "");
+    tokenSource = token ? "authorization" : null;
+  }
 
   if (!token) {
     token = c.req.query?.("token");
