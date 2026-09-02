@@ -21,6 +21,7 @@ import {
 import { MagicTextarea } from "@/components/ai/MagicTextarea";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useStatusConfig } from "@/hooks/useStatusConfig";
+import { listarStatusComAtual, resolverConfigDeStatus } from "../shared/appointment-status";
 import {
   formatTherapistLabel,
   THERAPIST_SELECT_NONE,
@@ -135,7 +136,23 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
   const watchedDateStr = watch("appointment_date");
   const watchedTime = watch("appointment_time");
   const watchedDuration = watch("duration");
-  const watchedStatus = watch("status") || "agendado";
+  const watchedStatus = useWatch({ control, name: "status" }) || "agendado";
+
+  /* A lista de status e configuravel por clinica. Quando o status gravado nao
+   * esta entre os cadastrados — `avaliacao` costuma faltar —, o fallback antigo
+   * caia em "Agendado" e o campo mentia sobre o que seria salvo. */
+  const configDoStatus = React.useCallback(
+    (key: string) => resolverConfigDeStatus(statusConfig as any, key),
+    [statusConfig],
+  );
+  const rotuloDoStatus = React.useCallback(
+    (key: string) => configDoStatus(key).label,
+    [configDoStatus],
+  );
+  const statusDisponiveis = React.useMemo(
+    () => listarStatusComAtual(allStatuses, watchedStatus),
+    [allStatuses, watchedStatus],
+  );
   const isRecurring = Boolean(watch("is_recurring"));
 
   const paymentStatus = watch("payment_status") || "pending";
@@ -270,13 +287,11 @@ export const AppointmentInfoTab: React.FC<AppointmentInfoTabProps> = ({
               disabled={isViewMode}
             >
               <SelectTrigger className="h-10 rounded-[10px] border-slate-200 bg-white text-[13px] font-bold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20">
-                <SelectValue>
-                  {(statusConfig[watchedStatus] || statusConfig.agendado).label}
-                </SelectValue>
+                <SelectValue>{rotuloDoStatus(watchedStatus)}</SelectValue>
               </SelectTrigger>
               <SelectContent className="max-h-[280px] rounded-lg border-slate-200">
-                {allStatuses.map((key) => {
-                  const config = statusConfig[key] || statusConfig.agendado;
+                {statusDisponiveis.map((key) => {
+                  const config = configDoStatus(key);
                   return (
                     <SelectItem key={key} value={key} className="text-sm">
                       <div className="flex items-center gap-2">
