@@ -1,4 +1,5 @@
 import { getWorkersApiUrl } from "@/lib/api/config";
+import { getNeonAccessToken } from "@/lib/auth/neon-token";
 type RequestError = Error & {
   status?: number;
   payload?: unknown;
