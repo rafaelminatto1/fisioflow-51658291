@@ -4,6 +4,7 @@ import { fisioLogger as logger } from "@/lib/errors/logger";
 import { profileApi } from "@/api/v2/system";
 import { getNeonAccessToken, invalidateNeonTokenCache } from "@/lib/auth/neon-token";
 import { getNeonAuthUrl } from "@/lib/config/neon";
+import { request } from "@/api/v2/base";
 import { AuthContextType, AuthContext, AuthError, AuthUser } from "./AuthContext";
 import { Profile, RegisterFormData, UserRole } from "@/types/auth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -219,26 +220,60 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, [adaptNeonUser, loadUserAndProfile]);
 
-  const signIn = async (email: string, password: string): Promise<{ error?: AuthError | null }> => {
+   const signIn = async (email: string, password: string): Promise<{ error?: AuthError | null }> => {
     try {
       setLoading(true);
       let userObj: AuthUser | null = null;
-      let neonUserObj: NeonUserLike | undefined = undefined;
 
+      // Try the API login endpoint first (sets HttpOnly cookies)
       try {
-        const { data, error } = await authClient.signIn.email({
-          email,
-          password,
+        const data = await request<{
+          token: string;
+          refreshToken?: string;
+          user: {
+            id: string;
+            email: string;
+            name?: string;
+            role?: string;
+            organizationId?: string;
+          };
+        }>("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
         });
 
+        if (data.user?.id) {
+          userObj = {
+            uid: data.user.id,
+            email: data.user.email ?? null,
+            displayName: data.user.name ?? email.split("@")[0],
+            photoURL: null,
+            emailVerified: false,
+            getIdToken: async () => {
+              throw new Error("getIdToken not implemented - using cookie auth");
+            },
+          };
+        }
+      } catch (apiError) {
+        logger.warn("API login failed, falling back to direct Neon Auth", apiError);
+      }
+
+      // Fallback to direct Neon Auth SDK if API login fails (e.g. offline mode)
+      if (!userObj) {
+        const { data, error } = await authClient.signIn.email({ email, password });
         if (data?.user) {
           userObj = adaptNeonUser(data.user);
-          neonUserObj = data.user;
+          // Prime the cookie-based auth by materializing a JWT
+          // The SDK has already set cookies on .moocafisio.com.br
+          try {
+            const token = await authClient.getJWT();
+            // Token will be used via HttpOnly cookie from now on
+          } catch {
+            // Non-critical - cookies are set
+          }
         } else if (error) {
           logger.warn("Neon Auth error on signIn:", error.message);
         }
-      } catch (networkErr) {
-        logger.warn("Neon Auth offline or unreachable, checking test session fallback", networkErr);
       }
 
       // E2E / Offline fallback when backend is unreachable
@@ -267,7 +302,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
 
       if (userObj) {
-        await loadUserAndProfile(userObj, neonUserObj);
+        await loadUserAndProfile(userObj);
         setupUserTracking({
           uid: userObj.uid,
           email: userObj.email,
@@ -308,15 +343,21 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const signOut = async (): Promise<void> => {
     setLoading(true);
-    // 1. SDK signOut (clears internal session cache + broadcasts to other tabs)
+    // 1. API logout (clears HttpOnly cookies)
+    try {
+      await request("/api/auth/logout", { method: "POST" });
+    } catch (e) {
+      logger.warn("API logout failed (ignorado)", e);
+    }
+
+    // 2. SDK signOut (clears internal session cache + broadcasts to other tabs)
     try {
       await authClient.signOut();
     } catch (e) {
       logger.warn("Neon Auth signOut (SDK) falhou (ignorado)", e, "AuthContextProvider");
     }
-    // 2. Direct fetch to ensure server-side session/cookie invalidation.
-    // The SDK does not always hit the network, so we call the endpoint directly.
-    // We await this before clearing local state so the cookie is cleared before navigation.
+
+    // 3. Direct fetch to ensure server-side session/cookie invalidation
     const neonAuthUrl = getNeonAuthUrl();
     if (neonAuthUrl) {
       try {
@@ -330,6 +371,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         logger.warn("Neon Auth signOut (direct) falhou (ignorado)", e, "AuthContextProvider");
       }
     }
+
     invalidateNeonTokenCache();
     await clearNotesOfflinePersistence().catch((error) => logger.warn("Limpeza do cache offline de notas falhou", error, "AuthContextProvider"));
     clearUserTracking();
