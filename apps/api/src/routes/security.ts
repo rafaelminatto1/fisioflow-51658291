@@ -30,8 +30,17 @@ function generateBackupCodes(): string[] {
 }
 
 function generateOtpCode() {
-  const n = (crypto.getRandomValues(new Uint32Array(1))[0] % 900000) + 100000;
-  return `${n}`;
+  // 2^32 nao e multiplo de 900000, entao `% 900000` deixa os primeiros 96.296
+  // valores um pouco mais provaveis que o resto. O desvio e pequeno, mas isto
+  // e codigo de 2FA e a correcao custa um laco: descarta o excedente que
+  // causaria o vies e sorteia de novo (rejection sampling).
+  const faixa = 900000;
+  const limite = Math.floor(0x100000000 / faixa) * faixa;
+  let sorteado: number;
+  do {
+    sorteado = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (sorteado >= limite);
+  return `${(sorteado % faixa) + 100000}`;
 }
 
 function generateTotpSecret(): string {
