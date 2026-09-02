@@ -63,10 +63,35 @@ async function attemptRefresh(): Promise<void> {
   isRefreshing = true;
   refreshPromise = (async () => {
     try {
+      // 1. Tentar recarregar token direto pelo browser (Better Auth / Neon Auth session)
+      try {
+        const { getNeonAccessToken, setCachedJwt } = await import("@/lib/auth/neon-token");
+        const freshJwt = await getNeonAccessToken({ forceSessionReload: true });
+        if (freshJwt) {
+          setCachedJwt(freshJwt);
+          return;
+        }
+      } catch {
+        // Fallback para endpoint de refresh da API
+      }
+
       const baseUrl = getWorkersApiUrl();
+      let currentToken: string | null = null;
+      try {
+        const { getNeonAccessToken } = await import("@/lib/auth/neon-token");
+        currentToken = await getNeonAccessToken();
+      } catch {
+        // Token pode estar ausente ou expirado
+      }
+
       const res = await fetch(`${baseUrl}/api/auth/refresh`, {
         method: "POST",
         credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+        },
+        body: JSON.stringify(currentToken ? { token: currentToken } : {}),
       });
       if (!res.ok) {
         throw new Error(`Refresh failed: ${res.status}`);
@@ -78,12 +103,6 @@ async function attemptRefresh(): Promise<void> {
       }
     } catch (error) {
       console.error("[API] Token refresh failed:", error);
-      try {
-        const { invalidateNeonTokenCache } = await import("@/lib/auth/neon-token");
-        invalidateNeonTokenCache();
-      } catch {
-        // Silent fail
-      }
     } finally {
       isRefreshing = false;
       refreshPromise = null;

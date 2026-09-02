@@ -112,6 +112,21 @@ async function proxyNeonAuth(request: Request, url: URL): Promise<Response> {
 
   const respHeaders = new Headers(upstream.headers);
   respHeaders.set("x-fisioflow-neon-auth-proxy", "true");
+  respHeaders.set("access-control-expose-headers", "set-auth-jwt, x-fisioflow-neon-auth-proxy");
+
+  // Strip Domain from set-cookie so session cookies are first-party host-only
+  const rawSetCookies = (upstream.headers as any).getSetCookie?.() as string[] | undefined;
+  if (rawSetCookies && rawSetCookies.length > 0) {
+    respHeaders.delete("set-cookie");
+    for (const cookie of rawSetCookies) {
+      respHeaders.append("set-cookie", stripCookieDomain(cookie));
+    }
+  } else {
+    const singleSetCookie = upstream.headers.get("set-cookie");
+    if (singleSetCookie) {
+      respHeaders.set("set-cookie", stripCookieDomain(singleSetCookie));
+    }
+  }
 
   // Strip content-encoding from 307/308 redirects to avoid double-encoding
   if (upstream.status === 307 || upstream.status === 308) {
