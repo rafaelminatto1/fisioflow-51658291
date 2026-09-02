@@ -101,6 +101,7 @@ import { biomechanicsRoutes } from "./routes/biomechanics";
 import { aiRoutes } from "./routes/ai";
 import { aiAgentsRoutes } from "./routes/ai-agents";
 import { aiStudioRoutes } from "./routes/ai-studio";
+import { agentChatRoutes } from "./routes/agentChat";
 import { fcmTokensRoutes } from "./routes/fcmTokens";
 import { webhooksRoutes } from "./routes/webhooks";
 import { patientPortalRoutes } from "./routes/patientPortal";
@@ -132,6 +133,8 @@ import { autocompleteRoutes } from "./routes/autocomplete";
 import evidenceRoutes from "./routes/evidence";
 import evidenceWorkspaceRoutes from "./routes/evidenceWorkspace";
 import copilotRoutes from "./routes/copilot";
+import copilotApprovalsRoutes from "./routes/copilotApprovals";
+import copilotConversationsRoutes from "./routes/copilotConversations";
 import briefingRoutes from "./routes/briefing";
 import exerciseImportRoutes from "./routes/exercise-import";
 import aiSearchApp from "./routes/aiSearch";
@@ -464,6 +467,9 @@ const apiRoutes = [
   ["/api/evidence-workspace", evidenceWorkspaceRoutes],
   ["/api/exercise-import", exerciseImportRoutes],
   ["/api/copilot", copilotRoutes],
+  ["/api/copilot/approvals", copilotApprovalsRoutes],
+  ["/api/copilot/conversations", copilotConversationsRoutes],
+  ["/api/agent", agentChatRoutes],
   ["/api/briefing", briefingRoutes],
   ["/api/benchmark", marketBenchmarkRoutes],
   ["/api/churn-prediction", churnPredictionRoutes],

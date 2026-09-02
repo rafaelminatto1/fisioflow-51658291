@@ -30,7 +30,7 @@ aiSearchApp.use("*", async (c, next) => {
 });
 
 // Debug route to test if aiSearchApp is receiving requests
-aiSearchApp.get("/debug", async (c) => {
+aiSearchApp.get("/debug", requireAuth, async (c) => {
   console.log("[AI Search] Debug route hit");
   return c.json({ message: "Debug route hit", path: c.req.path, method: c.req.method });
 });

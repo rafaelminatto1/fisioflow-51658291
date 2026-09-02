@@ -8,7 +8,7 @@ set REPO=C:\Users\rafal\Documents\PROJETOS PROGRAMACAO\FISIOFLOW\fisioflow-51658
 set CHROME_PATH=C:\Program Files\Google\Chrome\Application\chrome.exe
 set CDP_PORT=9223
 set USER_DATA_DIR=C:\Users\rafal\AppData\Local\Google\Chrome\User Data
-set DATABASE_URL=postgresql://neondb_owner:npg_4dNCP5AzamGk@ep-wandering-bonus-acj4zwvo.sa-east-1.aws.neon.tech/neondb?sslmode=require
+set DATABASE_URL=postgresql://neondb_owner:***@ep-wandering-bonus-acj4zwvo.sa-east-1.aws.neon.tech/neondb?sslmode=require
 set IMPORT_USER_EMAIL=rafael.minatto@yahoo.com.br
 
 echo [%date% %time%] Verificando Chrome CDP na porta %CDP_PORT%...

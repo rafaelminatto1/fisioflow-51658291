@@ -85,6 +85,9 @@ export * from "./userAgendaAppearance";
 
 // Audit & Compliance (LGPD)
 export * from "./audit";
+export * from "./approvalRequests";
+export * from "./copilotConversations";
+export * from "./agentChat";
 
 // Business Intelligence & Predictive Analytics
 export * from "./analytics";

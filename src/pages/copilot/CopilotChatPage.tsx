@@ -1,65 +1,66 @@
-import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Stethoscope, Wrench, Cpu } from "lucide-react";
-import { copilotApi, type CopilotChatMessage } from "@/api/v2";
-import { Badge } from "@/components/ui/badge";
+import { useState, useRef, useEffect } from 'react';
+import { Send, Sparkles, Stethoscope, Wrench, Cpu } from 'lucide-react';
+import type { CopilotApproval } from '@/api/v2';
+import { ActionDiffModal } from '@/components/ai/ActionDiffModal';
+import { Badge } from '@/components/ui/badge';
+import { useCopilotConversation } from '@/hooks/useCopilotConversation';
 
-type AIModelOption = "llama_3_3_70b" | "deepseek_r1" | "qwen_2_5_72b" | "llama_3_1_8b";
+type AIModelOption = 'llama_3_3_70b' | 'deepseek_r1' | 'qwen_2_5_72b' | 'llama_3_1_8b';
 
 const MODEL_OPTIONS: Record<AIModelOption, { label: string; badge: string; desc: string }> = {
-  llama_3_3_70b: { label: "Llama 3.3 (70B)", badge: "OURO 70B", desc: "Padrão Ouro • Cloudflare Edge" },
-  deepseek_r1: { label: "DeepSeek R1 (32B)", badge: "REASONING", desc: "Raciocínio Clínico • Cloudflare Edge" },
-  qwen_2_5_72b: { label: "Qwen 2.5 (72B)", badge: "MULTI 72B", desc: "Análise Ampla • Cloudflare Edge" },
-  llama_3_1_8b: { label: "Llama 3.1 (8B)", badge: "SPEED 8B", desc: "Respostas Ultrarrápidas" },
+  llama_3_3_70b: {
+    label: 'Llama 3.3 (70B)',
+    badge: 'OURO 70B',
+    desc: 'Padrão Ouro • Cloudflare Edge',
+  },
+  deepseek_r1: {
+    label: 'DeepSeek R1 (32B)',
+    badge: 'REASONING',
+    desc: 'Raciocínio Clínico • Cloudflare Edge',
+  },
+  qwen_2_5_72b: {
+    label: 'Qwen 2.5 (72B)',
+    badge: 'MULTI 72B',
+    desc: 'Análise Ampla • Cloudflare Edge',
+  },
+  llama_3_1_8b: { label: 'Llama 3.1 (8B)', badge: 'SPEED 8B', desc: 'Respostas Ultrarrápidas' },
 };
 
-type ChatTurn = CopilotChatMessage & { tools?: string[]; modelUsed?: AIModelOption };
-
 const SUGGESTIONS = [
-  "🦴 Protocolo Nível Ouro: Pós-operatório de Reconstrução do LCA (Semanas 1 a 4)",
-  "🎯 Evidências CPG: Exercícios isométricos vs isotônicos em Tendinopatia do Manguito Rotador",
-  "🧘 Diretrizes Clínicas: Manejo fisioterapêutico para Hérnia Discal Lumbar L4-L5 com Radiculopatia",
-  "⚡ Protocolo de Alfredson Modificado para Tendinopatia de Aquiles com Progressão de Carga",
-  "🦵 Criteriosa Avaliação de Biofeedback e Fortalecimento de Quadríceps na Osteoartrite de Joelho",
+  '🦴 Protocolo Nível Ouro: Pós-operatório de Reconstrução do LCA (Semanas 1 a 4)',
+  '🎯 Evidências CPG: Exercícios isométricos vs isotônicos em Tendinopatia do Manguito Rotador',
+  '🧘 Diretrizes Clínicas: Manejo fisioterapêutico para Hérnia Discal Lumbar L4-L5 com Radiculopatia',
+  '⚡ Protocolo de Alfredson Modificado para Tendinopatia de Aquiles com Progressão de Carga',
+  '🦵 Criteriosa Avaliação de Biofeedback e Fortalecimento de Quadríceps na Osteoartrite de Joelho',
 ];
 
 export default function CopilotChatPage() {
-  const [messages, setMessages] = useState<ChatTurn[]>([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<AIModelOption>("llama_3_3_70b");
-  const [error, setError] = useState<string | null>(null);
+  const { messages, approvals, busy, approvalBusy, error, send, updateApproval } =
+    useCopilotConversation();
+  const [selectedApproval, setSelectedApproval] = useState<CopilotApproval | null>(null);
+  const [input, setInput] = useState('');
+  const [selectedModel, setSelectedModel] = useState<AIModelOption>('llama_3_3_70b');
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, busy]);
 
-  async function send(text: string) {
-    const q = text.trim();
-    if (!q || busy) return;
-    setError(null);
-    const next: ChatTurn[] = [...messages, { role: "user", content: q }];
-    setMessages(next);
-    setInput("");
-    setBusy(true);
+  async function handleSend(text: string) {
+    if (!text.trim() || busy) return;
+    setInput('');
+    await send(text, selectedModel);
+  }
+
+  async function handleApproval(
+    approval: CopilotApproval,
+    action: 'approve' | 'reject' | 'execute'
+  ) {
     try {
-      const res = await copilotApi.chat(
-        next.map(({ role, content }) => ({ role, content })),
-        selectedModel,
-      );
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          content: res.answer || "—",
-          tools: (res.toolCalls ?? []).map((t) => t.name),
-          modelUsed: selectedModel,
-        },
-      ]);
-    } catch (e) {
-      setError((e as Error).message ?? "Falha ao falar com o copiloto");
-    } finally {
-      setBusy(false);
+      await updateApproval(approval, action);
+      setSelectedApproval(null);
+    } catch {
+      // O hook mantém a mensagem de erro e preserva a prévia aberta.
     }
   }
 
@@ -79,7 +80,8 @@ export default function CopilotChatPage() {
               </Badge>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Evidência científica, diretrizes CPG e prontuários — alimentado por Cloudflare Workers AI.
+              Evidência científica, diretrizes CPG e prontuários — alimentado por Cloudflare Workers
+              AI.
             </p>
           </div>
         </div>
@@ -103,19 +105,52 @@ export default function CopilotChatPage() {
 
       {/* Messages */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-6">
+        {approvals.length > 0 && (
+          <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+            <h2 className="text-sm font-extrabold text-amber-900 dark:text-amber-200">
+              Aprovações pendentes
+            </h2>
+            {approvals.map((approval) => (
+              <div
+                key={approval.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 dark:border-amber-900 dark:bg-slate-900"
+              >
+                <div>
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    {approval.toolName}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    {approval.status === 'pending'
+                      ? 'Aguardando aprovação independente.'
+                      : 'Aprovada; pronta para execução.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedApproval(approval)}
+                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+                >
+                  Revisar detalhes
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
         {messages.length === 0 && (
           <div className="mt-10 text-center">
             <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
               <Sparkles className="h-7 w-7" />
             </span>
             <p className="mb-5 text-slate-500 dark:text-slate-400 font-medium">
-              Pergunte algo clínico. O copiloto consulta o motor <span className="font-bold text-blue-600">{MODEL_OPTIONS[selectedModel].label}</span> e busca evidências no PubMed e prontuários.
+              Pergunte algo clínico. O copiloto consulta o motor{' '}
+              <span className="font-bold text-blue-600">{MODEL_OPTIONS[selectedModel].label}</span>{' '}
+              e busca evidências no PubMed e prontuários.
             </p>
             <div className="mx-auto flex max-w-2xl flex-col gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
-                  onClick={() => send(s)}
+                  onClick={() => void handleSend(s)}
                   className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
                 >
                   {s}
@@ -126,12 +161,12 @@ export default function CopilotChatPage() {
         )}
 
         {messages.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
+          <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
             <div
               className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm ${
-                m.role === "user"
-                  ? "bg-blue-600 text-white rounded-br-none"
-                  : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-bl-none"
+                m.role === 'user'
+                  ? 'bg-blue-600 text-white rounded-br-none'
+                  : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-bl-none'
               }`}
             >
               {m.content}
@@ -147,11 +182,13 @@ export default function CopilotChatPage() {
                       </span>
                     ))}
                   </div>
-                ) : <span />}
+                ) : (
+                  <span />
+                )}
 
-                {m.role === "assistant" && m.modelUsed && (
+                {m.role === 'assistant' && m.modelUsed && (
                   <Badge className="border-0 bg-blue-100 dark:bg-blue-900/40 text-[8px] font-black text-blue-700 dark:text-blue-300 uppercase px-1.5 py-0.5">
-                    {MODEL_OPTIONS[m.modelUsed]?.label || m.modelUsed}
+                    {MODEL_OPTIONS[m.modelUsed as AIModelOption]?.label || m.modelUsed}
                   </Badge>
                 )}
               </div>
@@ -171,12 +208,24 @@ export default function CopilotChatPage() {
         <div ref={endRef} />
       </div>
 
+      <ActionDiffModal
+        open={selectedApproval !== null}
+        approval={selectedApproval}
+        busy={approvalBusy}
+        onOpenChange={(open) => {
+          if (!open && !approvalBusy) setSelectedApproval(null);
+        }}
+        onApprove={(approval) => void handleApproval(approval, 'approve')}
+        onReject={(approval) => void handleApproval(approval, 'reject')}
+        onExecute={(approval) => void handleApproval(approval, 'execute')}
+      />
+
       {/* Composer */}
       <div className="border-t border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-950">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            send(input);
+            void handleSend(input);
           }}
           className="flex items-end gap-2"
         >
@@ -184,9 +233,9 @@ export default function CopilotChatPage() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                send(input);
+                void handleSend(input);
               }
             }}
             rows={1}
@@ -203,10 +252,10 @@ export default function CopilotChatPage() {
           </button>
         </form>
         <p className="mt-2 text-center text-[11px] text-slate-400">
-          O copiloto usa ferramentas (PubMed/evidência/exercícios/paciente) com Cloudflare Workers AI. Sempre confira condutas clínicas.
+          O copiloto usa ferramentas (PubMed/evidência/exercícios/paciente) com Cloudflare Workers
+          AI. Sempre confira condutas clínicas.
         </p>
       </div>
     </div>
   );
 }
-
