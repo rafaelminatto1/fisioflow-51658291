@@ -8,6 +8,11 @@ import type { Env } from "../types/env";
 const app = new Hono<{ Bindings: Env }>();
 const DEFAULT_AUTH_ORIGIN = "https://moocafisio.com.br";
 
+const ACCESS_TOKEN_COOKIE = "__Secure-at";
+const REFRESH_TOKEN_COOKIE = "__Secure-rt";
+const ACCESS_TOKEN_MAX_AGE = 900;        // 15 minutos
+const REFRESH_TOKEN_MAX_AGE = 2592000;   // 30 dias
+
 // 10 tentativas de login por IP por 15 minutos
 const loginRateLimit = rateLimit({
   limit: 10,
@@ -44,9 +49,13 @@ async function forwardToNeonAuth(
   method: string,
   body?: unknown,
   authHeader?: string,
+  env?: Env,
 ): Promise<Response> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (authHeader) headers["Authorization"] = authHeader;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    origin: env ? getPreferredAuthOrigin(env) : DEFAULT_AUTH_ORIGIN,
+  };
+  if (authHeader) headers.Authorization = authHeader;
   return fetch(`${neonAuthUrl}${path}`, {
     method,
     headers,
@@ -110,6 +119,28 @@ function getPreferredAuthOrigin(env: Env): string {
   );
 }
 
+function getCookieDomain(env: Env): string {
+  const origins = String(env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const prodOrigin = origins.find((o) => o === "https://moocafisio.com.br" || o === "https://www.moocafisio.com.br");
+  if (prodOrigin) return ".moocafisio.com.br";
+  return "localhost";
+}
+
+function buildAuthCookie(name: string, value: string, maxAge: number, env: Env): string {
+  const domain = getCookieDomain(env);
+  const secure = domain !== "localhost";
+  return `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=${domain}; Max-Age=${maxAge}`;
+}
+
+function clearAuthCookie(name: string, env: Env): string {
+  const domain = getCookieDomain(env);
+  const secure = domain !== "localhost";
+  return `${name}=; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=${domain}; Max-Age=0`;
+}
+
 async function materializeJwtToken(
   env: Env,
   neonAuthUrl: string,
@@ -122,7 +153,7 @@ async function materializeJwtToken(
   try {
     const headers: Record<string, string> = {
       Accept: "application/json",
-      Origin: getPreferredAuthOrigin(env),
+      origin: getPreferredAuthOrigin(env),
     };
 
     if (sessionCookieHeader) {
@@ -160,10 +191,10 @@ app.post("/login", loginRateLimit, async (c) => {
   }
 
   try {
-    const neonRes = await forwardToNeonAuth(neonAuthUrl, "/sign-in/email", "POST", {
-      email,
-      password,
-    });
+    const neonRes = await forwardToNeonAuth(
+      neonAuthUrl, "/sign-in/email", "POST",
+      { email, password }, undefined, c.env,
+    );
     const neonData = (await neonRes.json()) as Record<string, any>;
 
     if (!neonRes.ok) {
@@ -174,6 +205,8 @@ app.post("/login", loginRateLimit, async (c) => {
       );
     }
 
+    const sessionCookieHeader = extractSessionCookieHeader(neonRes);
+
     const rawToken: string | null =
       neonRes.headers.get("set-auth-jwt") || neonData.token || neonData.access_token || null;
 
@@ -181,7 +214,7 @@ app.post("/login", loginRateLimit, async (c) => {
       c.env,
       neonAuthUrl,
       rawToken,
-      extractSessionCookieHeader(neonRes),
+      sessionCookieHeader,
     );
     if (!token) {
       return c.json({ error: "JWT não recebido do servidor de autenticação" }, 500);
@@ -206,10 +239,24 @@ app.post("/login", loginRateLimit, async (c) => {
       }
     }
 
-    const sessionTokenMatch = extractSessionCookieHeader(neonRes)?.match(/__Secure-neon-auth\.session_token=([^;]+)/);
-    const sessionToken = neonData.session?.token || 
-      (neonData.token && !looksLikeJwt(neonData.token) ? neonData.token : null) || 
+    const sessionTokenMatch = sessionCookieHeader?.match(/__Secure-neon-auth\.session_token=([^;]+)/);
+    const sessionToken = neonData.session?.token ||
+      (neonData.token && !looksLikeJwt(neonData.token) ? neonData.token : null) ||
       (sessionTokenMatch ? sessionTokenMatch[1] : null);
+
+    if (!sessionToken) {
+      return c.json({ error: "Token de sessão não recebido do servidor de autenticação" }, 500);
+    }
+
+    // Build all Set-Cookie headers
+    const cookies: string[] = [
+      buildAuthCookie(ACCESS_TOKEN_COOKIE, token, ACCESS_TOKEN_MAX_AGE, c.env),
+      buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env),
+    ];
+    if (sessionCookieHeader) {
+      cookies.push(sessionCookieHeader);
+    }
+    c.header("Set-Cookie", cookies);
 
     return c.json({
       token,
@@ -241,11 +288,10 @@ app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {
   }
 
   try {
-    const neonRes = await forwardToNeonAuth(neonAuthUrl, "/sign-up/email", "POST", {
-      email,
-      password,
-      name,
-    });
+    const neonRes = await forwardToNeonAuth(
+      neonAuthUrl, "/sign-up/email", "POST",
+      { email, password, name }, undefined, c.env,
+    );
     const neonData = (await neonRes.json()) as Record<string, any>;
 
     if (!neonRes.ok) {
@@ -253,7 +299,23 @@ app.post("/signup", signupRateLimit, turnstileVerify, async (c) => {
       return c.json({ error: neonData.message || neonData.error || "Erro ao criar conta" }, status);
     }
 
+    const sessionCookieHeader = extractSessionCookieHeader(neonRes);
     const token = neonRes.headers.get("set-auth-jwt") || neonData.token || neonData.access_token;
+
+    // Set HttpOnly cookies if we have a JWT and session cookie
+    if (token && sessionCookieHeader) {
+      const sessionTokenMatch = sessionCookieHeader.match(/__Secure-neon-auth\.session_token=([^;]+)/);
+      const sessionToken = sessionTokenMatch ? sessionTokenMatch[1] : null;
+      if (sessionToken) {
+        const cookies: string[] = [
+          buildAuthCookie(ACCESS_TOKEN_COOKIE, token, ACCESS_TOKEN_MAX_AGE, c.env),
+          buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env),
+          sessionCookieHeader,
+        ];
+        c.header("Set-Cookie", cookies);
+      }
+    }
+
     return c.json({
       token,
       user: neonData.user || { email, name },
@@ -318,30 +380,54 @@ app.post("/reset-password", passwordResetRateLimit, turnstileVerify, async (c) =
 /**
  * POST /api/auth/refresh
  *
- * O app chama isto ao receber 401 em `/api/profile/me`. A rota não existia
- * (404), então o catch caía em `clearToken()` e o profissional era deslogado
- * assim que o JWT expirava — o refresh nunca teve chance de funcionar.
+ * Called by the frontend on 401 responses. Reads the refresh token from the
+ * HttpOnly __Secure-rt cookie and calls Neon Auth /get-session to obtain a
+ * new JWT. Sets new access + refresh cookies on success (sliding session).
  *
- * A sessão do Better Auth vive mais que o JWT: `/get-session` devolve um JWT
- * novo no header `set-auth-jwt` enquanto a sessão for válida. Quem valida é o
- * servidor de auth — se o token apresentado não presta, não sai JWT nenhum e
- * respondemos 401.
+ * Also accepts a token in the body or Authorization header for backward
+ * compatibility (e.g. E2E tests, native clients).
  */
 app.post("/refresh", async (c) => {
   const neonAuthUrl = c.env.NEON_AUTH_URL;
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
 
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-  const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
-  const currentToken = String(body.token || headerToken || "").trim();
+  // 1. Try HttpOnly refresh cookie first
+  const refreshTokenCookie = c.get('cookie'); // Hono cookie accessor
+  let sessionToken: string | undefined;
 
-  if (!currentToken) return c.json({ error: "Token não informado" }, 400);
+  // Read via raw header for reliability
+  const cookieHeader = c.req.header("Cookie");
+  const rtMatch = cookieHeader?.match(/__Secure-rt=([^;]+)/);
+  sessionToken = rtMatch?.[1];
+
+  // 2. Fallback to body / Authorization header (backward compatibility)
+  if (!sessionToken) {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
+    sessionToken = String(body.token || headerToken || "").trim() || undefined;
+  }
+
+  if (!sessionToken) return c.json({ error: "Token não informado" }, 400);
 
   try {
-    const token = await materializeJwtToken(c.env, neonAuthUrl, currentToken);
-    if (!token) return c.json({ error: "Sessão expirada" }, 401);
+    const sessionRes = await fetch(`${neonAuthUrl}/get-session`, {
+      headers: {
+        Accept: "application/json",
+        origin: getPreferredAuthOrigin(c.env),
+        Cookie: `__Secure-neon-auth.session_token=${sessionToken}`,
+      },
+    });
 
-    const userId = extractSubFromJwt(token);
+    if (!sessionRes.ok) {
+      return c.json({ error: "Sessão expirada" }, 401);
+    }
+
+    const newJwt = sessionRes.headers.get("set-auth-jwt");
+    if (!newJwt || !looksLikeJwt(newJwt)) {
+      return c.json({ error: "Sessão expirada" }, 401);
+    }
+
+    const userId = extractSubFromJwt(newJwt);
     let userProfile: any = null;
     if (userId) {
       try {
@@ -352,8 +438,20 @@ app.post("/refresh", async (c) => {
       }
     }
 
+    // Set new cookies (sliding expiration)
+    const cookies: string[] = [
+      buildAuthCookie(ACCESS_TOKEN_COOKIE, newJwt, ACCESS_TOKEN_MAX_AGE, c.env),
+    ];
+    // Renew the refresh cookie if Neon Auth sent a new session cookie
+    const newSessionCookie = extractSessionCookieHeader(sessionRes);
+    if (newSessionCookie) {
+      cookies.push(buildAuthCookie(REFRESH_TOKEN_COOKIE, sessionToken, REFRESH_TOKEN_MAX_AGE, c.env));
+      cookies.push(newSessionCookie);
+    }
+    c.header("Set-Cookie", cookies);
+
     return c.json({
-      token,
+      token: newJwt,
       user: {
         id: userProfile?.id || userId,
         email: userProfile?.email,

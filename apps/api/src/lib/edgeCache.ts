@@ -44,7 +44,7 @@ export async function getOrSetEdgeCache<T>(
   fetcher: () => Promise<T>,
 ): Promise<Response> {
   const ifNoneMatch = c.req.header("If-None-Match");
-  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cache = typeof caches !== "undefined" && (caches as any).default ? (caches as any).default : null;
 
   // 1. Tenta recuperar do cache de borda do Cloudflare
   if (cache) {
@@ -117,7 +117,7 @@ export async function getOrSetEdgeCache<T>(
  * Invalida uma entrada de cache na borda.
  */
 export async function invalidateEdgeCache(cacheUrl: string): Promise<boolean> {
-  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cache = typeof caches !== "undefined" && (caches as any).default ? (caches as any).default : null;
   if (!cache) return false;
   try {
     const cacheKey = new Request(cacheUrl, { method: "GET" });
