@@ -24,6 +24,7 @@ import {
   MoreVertical,
   Image as ImageIcon,
   Film,
+  Eye,
 } from "lucide-react";
 import {
   DropdownMenu,

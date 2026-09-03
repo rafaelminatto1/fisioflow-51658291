@@ -5,7 +5,7 @@
  */
 
 import React from "react";
-import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
+import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
 import { JourneyTimelapse } from "@/components/marketing/JourneyTimelapse";
 import { useAuth } from "@/contexts/AuthContext";
 

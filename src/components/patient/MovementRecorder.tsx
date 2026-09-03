@@ -30,6 +30,7 @@ import {
   Upload,
   Download,
   Camera,
+  Pause,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";

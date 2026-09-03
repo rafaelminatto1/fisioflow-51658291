@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
 import { LocalSEOTracker } from "@/components/marketing/LocalSEOTracker";
 
 export default function LocalSEOPage() {

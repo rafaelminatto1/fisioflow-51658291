@@ -8,7 +8,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { VideoOff, Mic, MicOff, PhoneOff, Monitor, Video as VideoIcon } from "lucide-react";
+import { VideoOff, Mic, MicOff, PhoneOff, Monitor, Video, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 
 interface CloudflareRealtimeKitRoomProps {

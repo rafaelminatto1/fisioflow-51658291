@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
 import { MythVsTruthGenerator } from "@/components/marketing/MythVsTruthGenerator";
 
 export default function MythVsTruthPage() {

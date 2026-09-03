@@ -43,6 +43,7 @@ import {
   Trash2,
   Users,
   BarChart3,
+  BadgeCheck,
   Loader2,
   Megaphone,
 } from "lucide-react";

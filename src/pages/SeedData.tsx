@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { clinicalApi, patientsApi } from "@/api/v2";

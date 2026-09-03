@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Camera, CameraOff, RotateCcw, Save } from "lucide-react";
+import { Activity, Camera, CameraOff, RotateCcw, Save } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export const GoniometryAnalyzer = () => {

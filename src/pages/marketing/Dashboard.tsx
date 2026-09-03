@@ -19,7 +19,7 @@ import type React from "react";
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { crmApi, type GoogleBusinessReviewRecord, integrationsApi, marketingApi } from "@/api/v2";
-import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
+import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
 import { LocalSEOTracker } from "@/components/marketing/LocalSEOTracker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

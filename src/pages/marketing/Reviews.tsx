@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

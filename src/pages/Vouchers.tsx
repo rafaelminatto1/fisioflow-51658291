@@ -9,7 +9,7 @@ import {
   MoreVertical,
   Search,
 } from "lucide-react";
-import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
+import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

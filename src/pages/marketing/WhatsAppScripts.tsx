@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { PageLayout, PageContainer } from "@/components/layout/PageLayout";
 import { WhatsAppScriptGenerator } from "@/components/marketing/WhatsAppScriptGenerator";
 
 export default function WhatsAppScriptsPage() {

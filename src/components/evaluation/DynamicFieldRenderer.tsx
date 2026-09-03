@@ -16,7 +16,7 @@ import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { TemplateField } from "./EvaluationTemplateSelector";
-import { Info, Sparkles } from "lucide-react";
+import { Info, Sparkles, History } from "lucide-react";
 import {
   Accordion,
   AccordionContent,

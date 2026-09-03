@@ -10,6 +10,7 @@ import {
   MoreVertical,
   Trash2,
   Edit3,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
