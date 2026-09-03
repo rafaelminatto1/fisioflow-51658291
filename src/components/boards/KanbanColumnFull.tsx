@@ -111,16 +111,20 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
             ref={colProvided.innerRef}
             {...colProvided.draggableProps}
             className={cn(
-              "flex w-[320px] min-w-[320px] flex-col rounded-[24px] border border-border/60 bg-[linear-gradient(180deg,rgba(255,255,255,0.84),rgba(248,250,252,0.9))] shadow-sm transition-all duration-200",
+              // Largura flexivel com piso: ate ~5 colunas elas dividem o espaco como no
+              // design; a partir dai o container rola em vez de espremer o cartao.
+              "flex w-[300px] min-w-[280px] flex-1 flex-col rounded-2xl bg-muted/40 p-2.5 transition-all duration-200",
               isOverWip && "ring-2 ring-red-500/50",
               colSnapshot.isDragging && "shadow-2xl opacity-90",
             )}
           >
             {/* Column Header */}
-            <div
-              className="flex items-center gap-2 rounded-t-[24px] p-3"
-              style={{ backgroundColor: column.color ?? "#E2E8F0" }}
-            >
+            <div className="flex items-center gap-2 px-1.5 pb-2.5 pt-1">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: column.color ?? "#94A3B8" }}
+                aria-hidden
+              />
               {/* Drag handle */}
               <div
                 {...colProvided.dragHandleProps}
@@ -148,7 +152,7 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
                 </form>
               ) : (
                 <h3
-                  className="flex-1 font-semibold text-sm truncate cursor-pointer hover:text-primary transition-colors"
+                  className="flex-1 cursor-pointer truncate text-[11px] font-extrabold uppercase tracking-[0.06em] transition-colors hover:text-primary"
                   onClick={() => setIsRenaming(true)}
                   title="Clique para renomear"
                 >
@@ -162,9 +166,9 @@ export const KanbanColumnFull = memo(function KanbanColumnFull({
                   <Badge
                     variant="secondary"
                     className={cn(
-                      "text-xs px-2 py-0.5 rounded-full",
-                      isOverWip && "bg-red-500/20 text-red-700",
-                      isAtWip && !isOverWip && "bg-yellow-500/20 text-yellow-700",
+                      "rounded-full border border-border bg-card px-1.5 py-0 text-[10px] font-extrabold tabular-nums text-muted-foreground",
+                      isOverWip && "border-red-300 bg-red-500/15 text-red-700",
+                      isAtWip && !isOverWip && "border-yellow-300 bg-yellow-500/15 text-yellow-700",
                     )}
                   >
                     {tarefas.length}

@@ -650,7 +650,10 @@ export function KanbanFull({
             <div
               ref={provided.innerRef}
               {...provided.droppableProps}
-              className="flex gap-4 overflow-x-auto pb-6"
+              // As colunas dividem o espaco enquanto couberem (o design mostra 4
+              // iguais) e o container passa a rolar quando ficarem estreitas
+              // demais para o cartao ser legivel.
+              className="flex gap-3.5 overflow-x-auto pb-6"
               style={{ minHeight: "calc(100vh - 360px)" }}
             >
               {sortedColumns.map((column, index) => (
