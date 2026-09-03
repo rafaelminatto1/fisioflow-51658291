@@ -55,6 +55,9 @@ function isExpired(token: string): boolean {
 const TOKEN_STORAGE_KEY = "fisioflow_neon_token";
 export const REFRESH_TOKEN_STORAGE_KEY = "fisioflow_refresh_token";
 
+let cachedJwt: string | null = null;
+let cachedJwtExpiry = 0;
+
 export function getStoredRefreshToken(): string | null {
   try {
     if (typeof localStorage !== "undefined") {
