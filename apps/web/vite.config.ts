@@ -203,7 +203,7 @@ export default defineConfig(({ mode }) => {
   const imageOptimizerEnabled = pluginEnabled("image_optimizer", false);
   const sentryEnabled = Boolean(isProduction && process.env.SENTRY_AUTH_TOKEN);
   const buildTime = Date.now().toString();
-  const VERSION_SUFFIX = "-v2.6.0-vite8.1.0";
+  const VERSION_SUFFIX = "-v2.6.0-vite8.2.2";
   const appVersion =
     (process.env.GIT_COMMIT_SHA || process.env.VITE_APP_VERSION || buildTime) + VERSION_SUFFIX;
 
@@ -374,9 +374,6 @@ export default defineConfig(({ mode }) => {
       __CACHE_BUSTER__: JSON.stringify(buildTime),
     },
     devtools: !isProduction,
-    experimental: {
-      bundledDev: false,
-    },
     plugins: plugins.filter(Boolean),
     worker: {
       format: "es",
@@ -435,8 +432,9 @@ export default defineConfig(({ mode }) => {
       outDir: path.resolve(import.meta.dirname, "dist"),
       emptyOutDir: true,
       target: "es2022",
-      cssTarget: "es2020",
+      cssTarget: "es2022",
       sourcemap: !isProduction,
+      chunkImportMap: true,
       // vendor-image-editor é lazy (~978 KB gzip 277 KB) — só carrega ao abrir editor de imagem.
       // Aumentado para 1000 KB para suprimir warning de chunks lazy legítimos.
       chunkSizeWarningLimit: 1000,
@@ -745,18 +743,41 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: false,
+      cors: true,
       proxy: {
         "/api": {
-          target: "http://localhost:8787",
+          target: process.env.VITE_WORKERS_API_URL || "https://api-pro.moocafisio.com.br",
           changeOrigin: true,
+          secure: true,
         },
       },
       forwardConsole: process.env.VITE_FORWARD_CONSOLE === "true",
+      warmup: {
+        clientFiles: [
+          "./src/main.tsx",
+          "./src/App.tsx",
+          "./src/App.lazy.tsx",
+          "./src/routes/index.tsx",
+        ],
+      },
       fs: {
         allow: [repoRoot],
       },
       watch: {
+        usePolling: false,
         ignored: ["**/node_modules/**", "**/dist/**", "**/.git/**", "**/*.log"],
+      },
+    },
+    preview: {
+      port: 4173,
+      strictPort: false,
+      cors: true,
+      proxy: {
+        "/api": {
+          target: process.env.VITE_WORKERS_API_URL || "https://api-pro.moocafisio.com.br",
+          changeOrigin: true,
+          secure: true,
+        },
       },
     },
   };

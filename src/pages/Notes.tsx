@@ -95,17 +95,21 @@ function toHomeModel(
       {
         id: 'mine',
         name: 'Minhas notas',
-        noteCount: allNotes.filter((note) => note.authorId === currentUserId).length,
+        // `count` e o campo que NotesHome le; `noteCount` nao existe em
+        // NotesSpace, entao os tres contadores nunca chegaram a aparecer.
+        // E o dono da nota e `ownerId` -- `authorId` nao existe em NoteRecord,
+        // entao esta comparacao era sempre falsa e o numero, sempre zero.
+        count: allNotes.filter((note) => note.ownerId === currentUserId).length,
       },
       {
         id: 'team',
         name: 'Espaço da equipe',
-        noteCount: allNotes.filter((note) => note.classification === 'team').length,
+        count: allNotes.filter((note) => note.classification === 'team').length,
       },
       {
         id: 'clinical',
         name: 'Notas clínicas',
-        noteCount: allNotes.filter((note) => Boolean(note.patientId)).length,
+        count: allNotes.filter((note) => Boolean(note.patientId)).length,
       },
     ],
     notes: notes.map((note) => ({

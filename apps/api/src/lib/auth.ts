@@ -376,6 +376,22 @@ export async function resolveJwtCandidate(env: Env, token: string): Promise<Auth
   }
 }
 
+function safeGetCookie<E extends { Bindings: Env }>(c: Context<E> | any, name: string): string | undefined {
+  try {
+    if (typeof c?.req?.header === "function") {
+      const cookieHeader = c.req.header("Cookie") || c.req.header("cookie");
+      if (typeof cookieHeader === "string") {
+        const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${escapedName}=([^;]+)`));
+        if (match) return decodeURIComponent(match[1]);
+      }
+    }
+    return getCookie(c, name as any);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Extrai e verifica o token Neon Auth.
  * Aceita Header Authorization ou Cookies do Better Auth.
@@ -386,26 +402,31 @@ export async function verifyToken<E extends { Bindings: Env }>(
 ): Promise<AuthUser | null> {
   // 1. Tenta obter o token: prioriza HttpOnly cookie __Secure-at,
   //    depois Authorization header, query param, e por fim cookies do Neon Auth
-  let token = getCookie(c, "__Secure-at");
+  let token = safeGetCookie(c, "__Secure-at");
   let tokenSource: TokenSource | null = token ? "cookie" : null;
   let sessionCookieValue: string | undefined;
 
   if (!token) {
-    token = c.req.header("Authorization")?.replace("Bearer ", "");
+    const authHeader = c.req?.header?.("Authorization") || c.req?.header?.("authorization");
+    token = typeof authHeader === "string" ? authHeader.replace(/^Bearer\s+/i, "") : undefined;
     tokenSource = token ? "authorization" : null;
   }
 
   if (!token) {
-    token = c.req.query?.("token");
-    tokenSource = token ? "query" : null;
+    try {
+      token = c.req?.query?.("token");
+      tokenSource = token ? "query" : null;
+    } catch {
+      // Ignora erro de acesso a query em mock
+    }
   }
 
   if (!token) {
     sessionCookieValue =
-      getCookie(c, "__Secure-neon-auth.session_token") ||
-      getCookie(c, "better-auth.session-token") ||
-      getCookie(c, "auth_session") ||
-      getCookie(c, "__session");
+      safeGetCookie(c, "__Secure-neon-auth.session_token") ||
+      safeGetCookie(c, "better-auth.session-token") ||
+      safeGetCookie(c, "auth_session") ||
+      safeGetCookie(c, "__session");
     token = sessionCookieValue;
     tokenSource = token ? "cookie" : null;
   }
@@ -478,9 +499,9 @@ export async function verifyToken<E extends { Bindings: Env }>(
             let sessionData: any;
             try {
               sessionData = JSON.parse(rawTextA);
-              } catch (pe) {
-                throw new Error(`Falha ao interpretar resposta de /get-session (status ${sessionRes.status})`);
-              }
+            } catch {
+              throw new Error(`Falha ao interpretar resposta de /get-session (status ${sessionRes.status})`);
+            }
             const candidate = getSessionCandidate(sessionData);
             if (candidate) {
               console.log("[Auth] Sessao validada via /get-session");
@@ -576,9 +597,9 @@ export async function verifyToken<E extends { Bindings: Env }>(
             let sessionData: any;
             try {
               sessionData = JSON.parse(rawTextB);
-              } catch (pe) {
-                throw new Error(`Falha ao interpretar resposta de /get-session (status ${sessionRes.status})`);
-              }
+            } catch {
+              throw new Error(`Falha ao interpretar resposta de /get-session (status ${sessionRes.status})`);
+            }
             const candidate = getSessionCandidate(sessionData);
             if (candidate) {
               return cacheVerifiedToken(token, await resolveAuthContext(env, candidate));

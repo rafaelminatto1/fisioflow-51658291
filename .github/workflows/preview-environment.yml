@@ -46,8 +46,11 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-        with:
-          version: "11"
+        # Sem `version:` de proposito. O package.json ja declara
+        # `packageManager: pnpm@11.0.9+sha512...`, e passar "11" aqui fazia a
+        # action abortar com "Multiple versions of pnpm specified" antes de
+        # instalar qualquer coisa -- em todas as branches. Sem o campo, ela usa
+        # a versao do packageManager, que e a fonte unica.
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -117,8 +120,11 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
-        with:
-          version: "11"
+        # Sem `version:` de proposito. O package.json ja declara
+        # `packageManager: pnpm@11.0.9+sha512...`, e passar "11" aqui fazia a
+        # action abortar com "Multiple versions of pnpm specified" antes de
+        # instalar qualquer coisa -- em todas as branches. Sem o campo, ela usa
+        # a versao do packageManager, que e a fonte unica.
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

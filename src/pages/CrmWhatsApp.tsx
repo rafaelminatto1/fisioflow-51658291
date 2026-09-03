@@ -10,6 +10,7 @@ import {
 import type { CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
+  ArrowLeft,
   Bell,
   BellOff,
   CalendarPlus,
@@ -28,6 +29,7 @@ import {
   MessageSquarePlus,
   Mic,
   MoreVertical,
+  PanelRight,
   Paperclip,
   Phone,
   Pin,
@@ -56,6 +58,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -464,6 +472,20 @@ function formatSnoozeLabel(value: string) {
   return `${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(date)} ${time}`;
 }
 
+function formatMessageTime(timestamp?: string | number | Date | null): string {
+  if (!timestamp) return "";
+  try {
+    const d = new Date(timestamp);
+    if (isNaN(d.getTime())) return "";
+    return new Intl.DateTimeFormat("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d);
+  } catch {
+    return "";
+  }
+}
+
 const ConversationCard = memo(function ConversationCard({
   item,
   isSelected,
@@ -594,7 +616,7 @@ const ConversationCard = memo(function ConversationCard({
         </div>
       </div>
       {item.unreadCount > 0 && (
-        <div className="self-center rounded-full bg-[hsl(142_70%_42%)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+        <div className="self-center flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 dark:bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
           {item.unreadCount}
         </div>
       )}
@@ -743,7 +765,7 @@ function MessageBubble({
       className={cn(
         // break-words/pre-wrap: links longos sem espaço não podem estourar a
         // largura do chat (gerava scroll horizontal na conversa).
-        "relative max-w-[64%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
+        "relative max-w-[88%] sm:max-w-[80%] md:max-w-[72%] lg:max-w-[65%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-[13px] leading-[1.45] shadow-[0_1px_1px_rgba(0,0,0,0.06)]",
         isOutbound
           ? isTemplate
             ? "ml-auto rounded-tr-[3px] border border-[hsl(142_50%_75%)] bg-white"
@@ -869,6 +891,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const [igModalData, setIgModalData] =
     useState<InstagramAttachmentData | null>(null);
   const [showQuickBooking, setShowQuickBooking] = useState(false);
+  const [showContactSidebar, setShowContactSidebar] = useState(false);
+  const [mobileContactSheetOpen, setMobileContactSheetOpen] = useState(false);
+
+  const handleToggleContactInfo = useCallback(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1280) {
+      setMobileContactSheetOpen((prev) => !prev);
+    } else {
+      setShowContactSidebar((prev) => !prev);
+    }
+  }, []);
   const [dismissedCoolingBanners, setDismissedCoolingBanners] = useState<
     Set<string>
   >(new Set());
@@ -908,6 +940,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const composerRef = useRef<HTMLInputElement>(null);
   const conversationRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const registerMessageRef = useCallback(
+    (id: string, node: HTMLDivElement | null) => {
+      messageRefs.current[id] = node;
+    },
+    [],
+  );
   const lastTypingSentAt = useRef(0);
 
   const { conversations, loading, refetch, newMessageIds, clearUnreadBadge } =
@@ -1053,6 +1091,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
   const unreadCards = useMemo(
     () => conversationCards.filter((card) => card.unreadCount > 0).slice(0, 20),
+    [conversationCards],
+  );
+
+  const unreadCardsCount = useMemo(
+    () => conversationCards.filter((card) => card.unreadCount > 0).length,
+    [conversationCards],
+  );
+
+  const awaitingReplyCount = useMemo(
+    () => conversationCards.filter((card) => card.awaitingReply).length,
     [conversationCards],
   );
   const selectedCard = useMemo(
@@ -1364,6 +1412,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+  };
+
+  const handlePointerDown = (message: Message, event: React.PointerEvent) => {
+    clearLongPress();
+    const x = event.clientX;
+    const y = event.clientY;
+    longPressTimerRef.current = setTimeout(() => {
+      openMessageMenu(message, x, y);
+    }, 500);
+  };
+
+  const handlePointerUp = () => {
+    clearLongPress();
+  };
+
+  const handlePointerCancel = () => {
+    clearLongPress();
   };
 
   const handleCopyMessage = async (message: Message) => {
@@ -1775,18 +1840,354 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     conversationRefs.current[selectedId]?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
 
+  const contactDetailsContent = selectedConversationVm ? (
+    <>
+      <div className="border-b border-border bg-card px-4 pb-4 pt-5 text-center">
+        <ContactAvatar
+          name={selectedConversationVm.name}
+          avatarUrl={
+            selectedConversationVm.channel !== "webchat"
+              ? selectedConversationVm.avatarUrl
+              : null
+          }
+          avatarGradient={selectedConversationVm.avatarGradient}
+          initials={selectedConversationVm.initials}
+          className="mx-auto mb-3 h-16 w-16"
+          fallbackClassName="text-[22px] font-extrabold"
+        />
+        <div className="text-base font-extrabold">
+          {selectedConversationVm.name}
+        </div>
+        <div className="mt-0.5 text-xs font-semibold text-muted-foreground">
+          {selectedConversationVm.phoneLabel}
+        </div>
+        <div className="mt-3 flex justify-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              navigate(
+                selectedConversationVm.patientId
+                  ? `/patients/${selectedConversationVm.patientId}`
+                  : `/patients/new?name=${encodeURIComponent(selectedConversationVm.name)}&phone=${encodeURIComponent(selectedConversationVm.phoneDigits)}`,
+              )
+            }
+            className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
+          >
+            <UserPlus className="h-[18px] w-[18px]" />
+            {selectedConversationVm.patientId
+              ? "Ver paciente"
+              : "Criar paciente"}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            title={
+              selectedConversationVm.patientId
+                ? "Agendar para este paciente"
+                : "Criar o paciente para poder agendar"
+            }
+            onClick={() =>
+              selectedConversationVm.patientId
+                ? navigate(
+                    `/schedule?patientId=${selectedConversationVm.patientId}`,
+                  )
+                : navigate(
+                    `/patients/new?name=${encodeURIComponent(selectedConversationVm.name)}&phone=${encodeURIComponent(selectedConversationVm.phoneDigits)}&next=schedule`,
+                  )
+            }
+            className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
+          >
+            <CalendarPlus className="h-[18px] w-[18px]" />
+            Agendar
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setNoteDraft("");
+              setNoteOpen(true);
+            }}
+            className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
+          >
+            <StickyNote className="h-[18px] w-[18px]" />
+            Nota
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-0">
+        <section className="border-b border-border px-4 py-4">
+          <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+            Estágio no funil
+          </h4>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between rounded-[10px] border border-border bg-card px-3 py-2.5 text-left"
+              >
+                <span className="flex items-center gap-2">
+                  <StageChip
+                    view={resolveStageView(
+                      selectedConversationVm.stage,
+                      funnelMap,
+                    )}
+                    className="px-2.5 py-1 text-[11px] font-extrabold"
+                  />
+                </span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              {CRM_PIPELINE_ORDER.map((stage) => {
+                const meta = getStageMeta(stage);
+                return (
+                  <DropdownMenuItem
+                    key={stage}
+                    onClick={() => void handleStageChange(stage)}
+                  >
+                    <StageChip
+                      view={resolveStageView(meta, funnelMap)}
+                      className="gap-2 px-2 py-1 text-[11px] font-bold"
+                    />
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <div className="mt-3 flex gap-1">
+            {progressLabels.map((label, index) => (
+              <div
+                key={`${label}-${index}`}
+                className={cn(
+                  "h-[5px] flex-1 rounded-full bg-secondary",
+                  index <= selectedConversationVm.stage.progressIndex &&
+                    "bg-primary",
+                )}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between text-[9px] font-bold text-muted-foreground">
+            {progressLabels.map((label, index) => (
+              <span
+                key={`${label}-${index}`}
+                className={cn(
+                  index === selectedConversationVm.stage.progressIndex &&
+                    "text-primary",
+                )}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+          {savingStage ? (
+            <div className="mt-2 text-[11px] text-muted-foreground">
+              Salvando estágio...
+            </div>
+          ) : null}
+        </section>
+
+        <section className="border-b border-border px-4 py-4">
+          <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+            Detalhes do lead
+          </h4>
+          {selectedConversationVm.channel === "instagram" && (
+            <div className="mb-3.5 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-3 shadow-xs">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1.5 font-bold text-xs">
+                  <Instagram className="h-4 w-4 text-primary" />
+                  <span>Perfil do Instagram</span>
+                </div>
+                <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
+                  Direct
+                </span>
+              </div>
+              <div className="text-xs space-y-1.5">
+                <div className="flex items-center justify-between font-medium border-b border-border/40 pb-1">
+                  <span className="text-muted-foreground">Handle IG:</span>
+                  <span className="font-bold text-foreground">
+                    {selectedConversationVm.instagramHandle || "@instagram_user"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between font-medium border-b border-border/40 pb-1">
+                  <span className="text-muted-foreground">Interações:</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    1 Collab · 2 Stories
+                  </span>
+                </div>
+                <a
+                  href={`https://instagram.com/${(selectedConversationVm.instagramHandle || "").replace(/^@/, "")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 flex items-center justify-center gap-1 rounded-xl bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors"
+                >
+                  <Instagram className="h-3.5 w-3.5" />
+                  Ver Perfil no Instagram
+                </a>
+              </div>
+            </div>
+          )}
+          <div className="space-y-2 text-xs">
+            {typeof selectedConversationVm.leadScore === "number" ? (
+              <div className="flex items-center justify-between border-b border-border/50 py-1.5">
+                <span className="font-semibold text-muted-foreground">
+                  Lead score
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-extrabold",
+                    selectedConversationVm.leadScore >= 70
+                      ? "bg-[hsl(142_60%_92%)] text-[hsl(142_55%_28%)]"
+                      : selectedConversationVm.leadScore >= 40
+                        ? "bg-[hsl(38_92%_92%)] text-[hsl(30_80%_35%)]"
+                        : "bg-secondary text-muted-foreground",
+                  )}
+                >
+                  <Flame className="h-[11px] w-[11px]" />
+                  {selectedConversationVm.leadScore}
+                </span>
+              </div>
+            ) : null}
+            <div className="flex items-center justify-between border-b border-border/50 py-1.5">
+              <span className="font-semibold text-muted-foreground">Origem</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(142_60%_92%)] px-2 py-0.5 font-bold text-[hsl(142_55%_28%)]">
+                <Camera className="h-[11px] w-[11px]" />
+                {selectedConversationVm.sourceLabel}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-b border-border/50 py-1.5">
+              <span className="font-semibold text-muted-foreground">
+                Campanha
+              </span>
+              <span className="font-bold">
+                {selectedConversationVm.campaignLabel}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-b border-border/50 py-1.5">
+              <span className="font-semibold text-muted-foreground">
+                Convênio
+              </span>
+              <span className="font-bold">
+                {selectedConversationVm.insuranceLabel}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-b border-border/50 py-1.5">
+              <span className="font-semibold text-muted-foreground">
+                Interesse
+              </span>
+              <span className="font-bold">
+                {selectedConversationVm.interestLabel}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-b border-border/50 py-1.5">
+              <span className="font-semibold text-muted-foreground">
+                Primeiro contato
+              </span>
+              <span className="font-bold">
+                {selectedConversationVm.firstContactLabel}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-1.5">
+              <span className="font-semibold text-muted-foreground">
+                Responsável
+              </span>
+              <span className="font-bold">{selectedConversationVm.ownerLabel}</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-b border-border px-4 py-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h4 className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+              Próxima ação
+            </h4>
+            <button
+              type="button"
+              onClick={() => void handleSuggestNextAction()}
+              disabled={aiBusy !== null}
+              className="inline-flex items-center gap-1 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-2 py-0.5 text-[10px] font-bold text-[hsl(211_80%_40%)] hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
+            >
+              <Sparkles className="h-3 w-3" />
+              {aiBusy === "nextaction" ? "Gerando…" : "Sugerir (IA)"}
+            </button>
+          </div>
+          <div className="rounded-[10px] border border-[hsl(28_80%_85%)] bg-[hsl(28_92%_95%)] px-3 py-3">
+            <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.05em] text-[hsl(25_70%_38%)]">
+              <Clock3 className="h-3 w-3" />
+              {aiNextAction
+                ? "Próxima ação (IA)"
+                : selectedConversationVm.nextActionTitle}
+            </div>
+            <div className="mt-1 text-xs font-bold text-[hsl(25_60%_25%)]">
+              {aiNextAction ?? selectedConversationVm.nextActionBody}
+            </div>
+          </div>
+        </section>
+
+        <section className="px-4 py-4">
+          <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+            Etiquetas
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {(conversation?.tags ?? []).map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                onClick={() => void handleRemoveTag(tag.id)}
+                className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+              >
+                #{tag.name}
+              </button>
+            ))}
+            {availableTagOptions.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="rounded-full px-2.5 py-1 text-[11px] font-bold text-primary"
+                  >
+                    + adicionar
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {availableTagOptions.map((tag) => (
+                    <DropdownMenuItem
+                      key={tag.id}
+                      onClick={() => void handleAddTag(tag.id)}
+                    >
+                      {tag.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </section>
+      </div>
+    </>
+  ) : (
+    <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
+      Contexto CRM disponível ao selecionar uma conversa.
+    </div>
+  );
+
   const innerContent = (
     <div className="flex h-full min-h-0 flex-col bg-background w-full">
-          <div className="z-10 border-b border-border bg-background">
-            <div className="flex items-center gap-4 px-6 py-4">
-              <h1 className="flex items-center gap-3 text-xl font-extrabold tracking-tight">
-                CRM
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 dark:bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  WhatsApp conectado
-                </span>
-              </h1>
-              <div className="ml-4 flex flex-1 flex-wrap gap-1.5">
+          <div className="z-10 border-b border-border bg-background shrink-0">
+            <div className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 md:px-6 py-2.5 sm:py-3.5">
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                <h1 className="flex items-center gap-2 sm:gap-3 text-lg sm:text-xl font-extrabold tracking-tight">
+                  CRM
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 dark:bg-emerald-500/10 px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <span className="hidden xs:inline">WhatsApp</span> conectado
+                  </span>
+                </h1>
+              </div>
+
+              {/* Pipeline filters em telas maiores (desktop) */}
+              <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto no-scrollbar mx-2 min-w-0">
                 {(Object.keys(pipelineLabels) as PipelineFilter[]).map(
                   (key) => (
                     <button
@@ -1794,16 +2195,16 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       type="button"
                       onClick={() => setPipelineFilter(key)}
                       className={cn(
-                        "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all duration-200",
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200",
                         pipelineFilter === key
-                          ? "bg-primary text-primary-foreground"
+                          ? "bg-primary text-primary-foreground shadow-xs"
                           : "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                     >
-                      {pipelineLabels[key]}
+                      <span>{pipelineLabels[key]}</span>
                       <span
                         className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition-colors",
+                          "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums transition-colors",
                           pipelineFilter === key
                             ? "bg-primary-foreground/20 text-primary-foreground"
                             : "bg-muted-foreground/10 text-muted-foreground",
@@ -1815,17 +2216,18 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   ),
                 )}
               </div>
-              <div className="flex items-center gap-2.5">
+
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => setNewConversationOpen(true)}
-                  className="h-9 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                  className="h-8 sm:h-9 rounded-xl bg-primary px-2.5 sm:px-3.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 shadow-xs"
                 >
-                  <MessageSquarePlus className="mr-2 h-4 w-4" />
-                  Nova conversa
+                  <MessageSquarePlus className="h-4 w-4 sm:mr-1.5" />
+                  <span className="hidden sm:inline">Nova conversa</span>
                 </Button>
-                <div className="h-4 w-px bg-border/50 mx-1"></div>
+                <div className="h-4 w-px bg-border/60 mx-0.5 sm:mx-1 hidden xs:block"></div>
                 <InboxFiltersPopover
                   filters={inboxFilters}
                   onChange={setInboxFilters}
@@ -1842,14 +2244,38 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   type="button"
                   onClick={() => navigate("/crm-whatsapp/configuracoes")}
                   aria-label="Configurações do CRM·WhatsApp"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
-                  <Settings className="h-[18px] w-[18px]" />
+                  <Settings className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto border-t border-border/60 px-6 py-2.5">
-              <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+
+            {/* Sub-bar horizontal: Pipeline em mobile/tablet + Filtros de Plataforma */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-border/60 px-3 sm:px-4 md:px-6 py-2 bg-muted/10">
+              {/* Pipeline filters em telas abaixo de lg */}
+              <div className="flex lg:hidden items-center gap-1 shrink-0 border-r border-border/60 pr-2 mr-1">
+                {(Object.keys(pipelineLabels) as PipelineFilter[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPipelineFilter(key)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all",
+                      pipelineFilter === key
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-background border border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span>{pipelineLabels[key]}</span>
+                    <span className="text-[10px] font-bold tabular-nums opacity-80">
+                      {pipelineCounts[key]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <span className="shrink-0 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                 Plataforma
               </span>
               {PLATFORM_FILTERS.map(({ key, label }) => (
@@ -1858,7 +2284,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   type="button"
                   onClick={() => setPlatformFilter(key)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-xs font-semibold transition-colors",
                     platformFilter === key
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -1867,7 +2293,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   {label}
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums",
                       platformFilter === key
                         ? "bg-primary-foreground/20 text-primary-foreground"
                         : "bg-muted text-muted-foreground",
@@ -1879,10 +2305,18 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
               ))}
             </div>
           </div>
+
           <div className="flex min-h-0 flex-1 overflow-hidden bg-muted/20">
-            <aside className="flex min-h-0 w-full flex-col border-r border-border/50 bg-background/50 lg:w-[260px] xl:w-[280px] shrink-0">
-              <div className="p-4">
-                <div className="flex items-center gap-2.5 rounded-xl bg-muted/80 px-3.5 py-2.5 transition-colors focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
+            {/* Lista de conversas: largura total em mobile quando sem conversa selecionada; coluna fixa a partir de md */}
+            <aside
+              className={cn(
+                "flex min-h-0 flex-col border-r border-border/50 bg-background/50 shrink-0",
+                "w-full md:w-[280px] lg:w-[320px] xl:w-[340px]",
+                selectedId ? "hidden md:flex" : "flex",
+              )}
+            >
+              <div className="p-3 pb-2 space-y-2.5">
+                <div className="flex items-center gap-2.5 rounded-xl bg-muted/80 px-3.5 py-2 transition-colors focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
                   <Search className="h-4 w-4 text-muted-foreground shrink-0" />
                   <Input
                     id="crm-search-input"
@@ -1890,8 +2324,105 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Buscar conversa ou paciente..."
-                    className="h-auto border-0 bg-transparent p-0 text-[14px] shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/70"
+                    className="h-auto border-0 bg-transparent p-0 text-[13px] shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/70"
                   />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      className="text-muted-foreground hover:text-foreground text-xs p-0.5 rounded-full"
+                      aria-label="Limpar busca"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Filtros rápidos estilo WhatsApp Web */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInboxFilters((prev) => ({
+                        ...prev,
+                        unreadOnly: false,
+                        awaitingReplyHours: null,
+                      }));
+                    }}
+                    className={cn(
+                      "inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                      !inboxFilters.unreadOnly && inboxFilters.awaitingReplyHours === null
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold border border-emerald-300/60 dark:border-emerald-700/60 shadow-xs"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    Tudo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const willBeUnread = !inboxFilters.unreadOnly;
+                      setInboxFilters((prev) => ({
+                        ...prev,
+                        unreadOnly: willBeUnread,
+                        awaitingReplyHours: null,
+                      }));
+                      if (willBeUnread) {
+                        if (platformFilter !== "all") setPlatformFilter("all");
+                        if (pipelineFilter !== "all") setPipelineFilter("all");
+                      }
+                    }}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                      inboxFilters.unreadOnly
+                        ? "bg-emerald-600 text-white font-bold shadow-sm dark:bg-emerald-500"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    <span>Não lidas</span>
+                    {unreadCardsCount > 0 && (
+                      <span
+                        className={cn(
+                          "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums",
+                          inboxFilters.unreadOnly
+                            ? "bg-white text-emerald-700"
+                            : "bg-emerald-600 text-white dark:bg-emerald-500"
+                        )}
+                      >
+                        {unreadCardsCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInboxFilters((prev) => ({
+                        ...prev,
+                        unreadOnly: false,
+                        awaitingReplyHours: prev.awaitingReplyHours === null ? 0 : null,
+                      }));
+                    }}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all",
+                      inboxFilters.awaitingReplyHours !== null
+                        ? "bg-emerald-600 text-white font-bold shadow-sm dark:bg-emerald-500"
+                        : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    <span>Aguardando</span>
+                    {awaitingReplyCount > 0 && (
+                      <span
+                        className={cn(
+                          "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums",
+                          inboxFilters.awaitingReplyHours !== null
+                            ? "bg-white text-emerald-700"
+                            : "bg-muted-foreground/20 text-muted-foreground"
+                        )}
+                      >
+                        {awaitingReplyCount}
+                      </span>
+                    )}
+                  </button>
                 </div>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1918,59 +2449,100 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                 ))}
                 {!loading && filteredConversations.length === 0 && (
                   <div className="p-6 text-center text-sm text-muted-foreground">
-                    Nenhuma conversa encontrada.
+                    {inboxFilters.unreadOnly ? (
+                      <div className="space-y-3">
+                        <p className="font-semibold text-foreground">Nenhuma conversa com mensagem não lida.</p>
+                        <p className="text-xs text-muted-foreground">Todas as conversas estão em dia!</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setInboxFilters((prev) => ({ ...prev, unreadOnly: false }))}
+                          className="h-8 rounded-lg text-xs"
+                        >
+                          Ver todas as conversas
+                        </Button>
+                      </div>
+                    ) : (
+                      "Nenhuma conversa encontrada."
+                    )}
                   </div>
                 )}
               </div>
             </aside>
 
-            <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+            {/* Seção Central: Mensagens do chat (largura total em mobile quando conversa selecionada; flex-1 em md+) */}
+            <section
+              className={cn(
+                "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
+                !selectedId ? "hidden md:flex" : "flex",
+              )}
+            >
               {selectedConversationVm ? (
                 <>
-                  <div className="flex items-center gap-3 border-b border-border bg-card px-4 py-3">
-                    <ContactAvatar
-                      name={selectedConversationVm.name}
-                      avatarUrl={
-                        selectedConversationVm.channel !== "webchat"
-                          ? selectedConversationVm.avatarUrl
-                          : null
-                      }
-                      avatarGradient={selectedConversationVm.avatarGradient}
-                      initials={selectedConversationVm.initials}
-                      className="h-10 w-10"
-                      fallbackClassName="text-sm font-extrabold"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-extrabold">
-                        {selectedConversationVm.name}
-                      </div>
-                      <div className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-muted-foreground">
-                        {selectedConversationVm.phoneLabel ? (
-                          <span>{selectedConversationVm.phoneLabel}</span>
-                        ) : null}
-                        {selectedConversationVm.phoneLabel ? (
-                          <span aria-hidden>·</span>
-                        ) : null}
-                        <span
-                          className={cn(
-                            selectedConversationVm.presenceLabel ===
-                              "Ativo agora" &&
-                              "font-bold text-[hsl(142_60%_38%)]",
-                          )}
-                        >
-                          {selectedConversationVm.presenceLabel}
-                        </span>
+                  <div className="flex items-center gap-2 sm:gap-3 border-b border-border bg-card px-3 sm:px-4 py-2.5 sm:py-3">
+                    {/* Botão Voltar (visível apenas em mobile quando há conversa ativa) */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      aria-label="Voltar para a lista de conversas"
+                      className="flex md:hidden h-8 w-8 -ml-1 mr-0.5 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 transition-colors"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+
+                    <div
+                      onClick={handleToggleContactInfo}
+                      role="button"
+                      tabIndex={0}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer hover:opacity-85 transition-opacity text-left outline-none"
+                      title="Ver detalhes do contato"
+                    >
+                      <ContactAvatar
+                        name={selectedConversationVm.name}
+                        avatarUrl={
+                          selectedConversationVm.channel !== "webchat"
+                            ? selectedConversationVm.avatarUrl
+                            : null
+                        }
+                        avatarGradient={selectedConversationVm.avatarGradient}
+                        initials={selectedConversationVm.initials}
+                        className="h-9 w-9 sm:h-10 sm:w-10 shrink-0"
+                        fallbackClassName="text-sm font-extrabold"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs sm:text-sm font-extrabold truncate">
+                          {selectedConversationVm.name}
+                        </div>
+                        <div className="flex items-center gap-1.5 truncate text-[10px] sm:text-[11px] font-semibold text-muted-foreground">
+                          {selectedConversationVm.phoneLabel ? (
+                            <span>{selectedConversationVm.phoneLabel}</span>
+                          ) : null}
+                          {selectedConversationVm.phoneLabel ? (
+                            <span aria-hidden>·</span>
+                          ) : null}
+                          <span
+                            className={cn(
+                              selectedConversationVm.presenceLabel ===
+                                "Ativo agora" &&
+                                "font-bold text-[hsl(142_60%_38%)]",
+                            )}
+                          >
+                            {selectedConversationVm.presenceLabel}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    <div className="ml-auto flex items-center gap-1">
+
+                    <div className="ml-auto flex items-center gap-0.5 sm:gap-1 shrink-0">
                       <Button
                         size="sm"
                         variant={showQuickBooking ? "default" : "outline"}
                         onClick={() => setShowQuickBooking((prev) => !prev)}
-                        className="h-8 text-xs font-semibold gap-1 px-2.5 shadow-2xs"
+                        className="h-8 text-xs font-semibold gap-1 px-2 sm:px-2.5 shadow-2xs"
                       >
                         <Calendar className="h-3.5 w-3.5" />
-                        <span>Horários</span>
+                        <span className="hidden sm:inline">Horários</span>
                       </Button>
 
                       <button
@@ -1978,11 +2550,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         onClick={() => setMessageSearchOpen((prev) => !prev)}
                         aria-label="Buscar nesta conversa"
                         className={cn(
-                          "flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary",
+                          "flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary",
                           messageSearchOpen && "bg-secondary text-foreground",
                         )}
                       >
-                        <Search className="h-[18px] w-[18px]" />
+                        <Search className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                       </button>
                       <button
                         type="button"
@@ -1994,9 +2566,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             ? `Ligar para ${selectedConversationVm.phoneLabel}`
                             : "Contato sem telefone"
                         }
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <Phone className="h-[18px] w-[18px]" />
+                        <Phone className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                       </button>
                       <button
                         type="button"
@@ -2008,17 +2580,30 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             : undefined
                         }
                         disabled={!selectedConversationVm.patientId}
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                        title="Agendar atendimento"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        <CalendarPlus className="h-[18px] w-[18px]" />
+                        <CalendarPlus className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleToggleContactInfo}
+                        aria-label="Detalhes do contato e CRM"
+                        title="Detalhes do contato e CRM"
+                        className={cn(
+                          "flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-secondary",
+                          (showContactSidebar || mobileContactSheetOpen) && "bg-secondary text-foreground",
+                        )}
+                      >
+                        <PanelRight className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                       </button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary"
+                            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary"
                           >
-                            <MoreVertical className="h-[18px] w-[18px]" />
+                            <MoreVertical className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -2049,7 +2634,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
                   {selectedConversationVm.isCoolingDown &&
                     !dismissedCoolingBanners.has(selectedConversationVm.id) && (
-                      <div className="flex items-center justify-between border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
+                      <div className="flex items-center justify-between border-b border-amber-500/30 bg-amber-500/10 px-3 sm:px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
                         <div className="flex items-center gap-2 font-medium">
                           <Clock3 className="h-4 w-4 text-amber-600 shrink-0" />
                           <span>
@@ -2095,7 +2680,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     )}
 
                   {messageSearchOpen && (
-                    <div className="flex items-center gap-2 border-b border-border bg-card px-4 py-2">
+                    <div className="flex items-center gap-2 border-b border-border bg-card px-3 sm:px-4 py-2">
                       <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <Input
                         autoFocus
@@ -2150,7 +2735,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     </div>
                   )}
 
-                  <div className="flex min-h-0 flex-1 flex-col bg-muted/20 px-5 py-4">
+                  <div className="flex min-h-0 flex-1 flex-col bg-muted/20 px-3 sm:px-4 md:px-5 py-3 sm:py-4">
                     <div
                       ref={messagesScrollRef}
                       className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
@@ -2195,7 +2780,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                   {selectedConversationVm.sourceLabel}
                                   {selectedConversationVm.campaignLabel !==
                                   "Não informado"
-                                    ? ` · ${selectedConversationVm.campaignLabel}`
+                                    ? ` · Campanha: ${selectedConversationVm.campaignLabel}`
                                     : ""}
                                 </span>
                               </div>
@@ -2206,66 +2791,61 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               <Fragment key={message.id}>
                                 {daySeparator}
                                 {leadBanner}
-                                <div className="mx-auto max-w-[80%] rounded-[10px] bg-[hsl(211_100%_95%)] px-3 py-2 text-center text-[11px] font-semibold text-[hsl(211_100%_32%)]">
-                                  <span className="inline-flex items-center gap-1">
-                                    <StickyNote className="h-[13px] w-[13px]" />
-                                    {text || "Nota interna adicionada"}
-                                  </span>
+                                <div className="mx-auto my-2 max-w-[85%] rounded-[10px] border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                                  <div className="flex items-center gap-1.5 font-bold">
+                                    <StickyNote className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                                    <span>Nota interna</span>
+                                    <span className="ml-auto text-[10px] font-normal text-muted-foreground">
+                                      {formatMessageTime(message.timestamp)}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 font-medium">{text}</div>
                                 </div>
                               </Fragment>
                             );
                           }
 
-                          const isSearchHit = messageMatches.includes(
-                            message.id,
+                          const timeLabel = formatMessageTime(
+                            message.timestamp,
                           );
-                          const isCurrentSearchHit =
-                            isSearchHit &&
-                            messageMatches[messageMatchIndex] === message.id;
+                          const isReplying = replyMessage?.id === message.id;
+                          const isSearchHit =
+                            messageSearch.trim().length > 0 &&
+                            messageMatches.some(
+                              (hit) => hit.id === message.id,
+                            );
+                          const isCurrentHit =
+                            messageMatches[messageMatchIndex]?.id ===
+                            message.id;
 
                           return (
                             <Fragment key={message.id}>
                               {daySeparator}
                               {leadBanner}
                               <div
-                                ref={(node) => {
-                                  messageRefs.current[message.id] = node;
-                                }}
+                                ref={(node) =>
+                                  registerMessageRef(message.id, node)
+                                }
+                                className={cn(
+                                  "flex w-full",
+                                  isOutbound
+                                    ? "justify-end"
+                                    : "justify-start",
+                                )}
                               >
                                 <MemoMessageBubble
                                   message={message}
-                                  searchHit={isSearchHit}
-                                  currentSearchHit={isCurrentSearchHit}
                                   isOutbound={isOutbound}
                                   isTemplate={isTemplate}
                                   isImage={isImage}
                                   mediaUrl={mediaUrl}
                                   text={text}
-                                  timeLabel={getMessageTimeLabel(
-                                    message.timestamp,
-                                  )}
-                                  isReplying={replyMessage?.id === message.id}
-                                  channel={selectedConversationVm?.channel}
-                                  contactName={selectedConversationVm?.name}
-                                  onAcceptCollab={() => {
-                                    handleDirectSend(
-                                      "Olá! Aceitamos a proposta de colaboração no post do Instagram. Vamos seguir com a parceria!",
-                                    );
-                                    toast.success(
-                                      "Confirmação enviada no Direct!",
-                                    );
-                                  }}
-                                  onDeclineCollab={() => {
-                                    handleDirectSend(
-                                      "Olá! Agradecemos a proposta de colaboração, mas no momento não conseguiremos aceitar este post. Um abraço!",
-                                    );
-                                    toast.info("Recusa enviada no Direct!");
-                                  }}
-                                  onReplyCollab={(draft) => setComposer(draft)}
-                                  onOpenCollabModal={(data) => {
-                                    setIgModalData(data);
-                                    setIgModalOpen(true);
-                                  }}
+                                  timeLabel={timeLabel}
+                                  isReplying={isReplying}
+                                  searchHit={isSearchHit}
+                                  currentSearchHit={isCurrentHit}
+                                  channel={selectedConversationVm.channel}
+                                  contactName={selectedConversationVm.name}
                                   onContextMenu={(event) => {
                                     event.preventDefault();
                                     openMessageMenu(
@@ -2274,26 +2854,34 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                                       event.clientY,
                                     );
                                   }}
-                                  onPointerDown={(event) => {
-                                    if (event.pointerType === "mouse") return;
-                                    clearLongPress();
-                                    longPressTimerRef.current = setTimeout(
-                                      () => {
-                                        const target =
-                                          event.currentTarget.getBoundingClientRect();
-                                        openMessageMenu(
-                                          message,
-                                          target.left + target.width / 2,
-                                          target.top +
-                                            Math.min(target.height, 56),
-                                        );
-                                      },
-                                      450,
+                                  onPointerDown={(event) =>
+                                    handlePointerDown(message, event)
+                                  }
+                                  onPointerUp={handlePointerUp}
+                                  onPointerCancel={handlePointerCancel}
+                                  onPointerLeave={handlePointerCancel}
+                                  onAcceptCollab={() => {
+                                    handleDirectSend(
+                                      "Olá! Aceitamos a proposta de colaboração no post do Instagram. Vamos seguir com a parceria!",
+                                    );
+                                    toast.success(
+                                      "Resposta de colaboração aceita enviada!",
                                     );
                                   }}
-                                  onPointerUp={() => clearLongPress()}
-                                  onPointerCancel={() => clearLongPress()}
-                                  onPointerLeave={() => clearLongPress()}
+                                  onDeclineCollab={() => {
+                                    handleDirectSend(
+                                      "Olá! Agradecemos a proposta de colaboração, mas no momento não conseguiremos aceitar este post. Um abraço!",
+                                    );
+                                    toast.info("Recusa enviada no Direct.");
+                                  }}
+                                  onReplyCollab={(draft) => {
+                                    setComposer(draft);
+                                    composerRef.current?.focus();
+                                  }}
+                                  onOpenCollabModal={(data) => {
+                                    setIgModalData(data);
+                                    setIgModalOpen(true);
+                                  }}
                                 />
                               </div>
                             </Fragment>
@@ -2302,58 +2890,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       )}
                     </div>
 
-                    {editingMessage && (
-                      <div
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-                        onClick={() => {
-                          setEditingMessage(null);
-                          setEditDraft("");
-                        }}
-                      >
-                        <div
-                          className="w-[92vw] max-w-md rounded-2xl bg-card p-4 shadow-2xl"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="mb-2 text-sm font-bold">
-                            Editar mensagem
-                          </div>
-                          <Textarea
-                            value={editDraft}
-                            onChange={(e) => setEditDraft(e.target.value)}
-                            rows={3}
-                            autoFocus
-                            className="mb-3"
-                          />
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setEditingMessage(null);
-                                setEditDraft("");
-                              }}
-                            >
-                              Cancelar
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => void handleSaveEdit()}
-                              disabled={!editDraft.trim()}
-                            >
-                              Salvar
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
                     {showQuickBooking && (
-                      <div className="border-t border-border bg-card p-3 flex justify-center">
+                      <div className="mt-3">
                         <QuickBookingCard
-                          onSelectSlot={(slot) => {
-                            handleDirectSend(
-                              `Olá! Confirmando o interesse no horário de ${slot.fullLabel}. Podemos agendar?`,
-                            );
+                          contactName={selectedConversationVm.name}
+                          contactPhone={selectedConversationVm.phoneDigits}
+                          patientId={selectedConversationVm.patientId}
+                          onClose={() => setShowQuickBooking(false)}
+                          onSelectSlot={(slot, professionalName) => {
+                            const dateFormatted = new Date(
+                              slot.date + "T00:00:00",
+                            ).toLocaleDateString("pt-BR", {
+                              weekday: "long",
+                              day: "numeric",
+                              month: "long",
+                            });
+                            const msg = `Olá ${selectedConversationVm.name}! Temos um horário disponível para você com ${professionalName} na ${dateFormatted} às ${slot.time}. Podemos confirmar este agendamento?`;
+                            handleDirectSend(msg);
                             setShowQuickBooking(false);
                             toast.success(
                               "Horário selecionado e enviado ao paciente!",
@@ -2370,14 +2923,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       </div>
                     )}
 
-                    <div className="mt-3 flex gap-2 overflow-x-auto border-t border-border bg-card px-4 py-2">
+                    <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar shrink-0 border-t border-border bg-card px-3 sm:px-4 py-1.5 sm:py-2">
                       {quickReplyItems.map((item) => (
                         <button
                           key={item.id}
                           type="button"
                           onClick={() => handleQuickReply(item)}
                           className={cn(
-                            "inline-flex whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors",
+                            "inline-flex shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors",
                             item.prominent
                               ? "border-[hsl(142_50%_80%)] bg-[hsl(142_60%_95%)] text-[hsl(142_55%_30%)]"
                               : "border-border bg-background text-muted-foreground hover:border-[hsl(142_50%_55%)] hover:text-[hsl(142_55%_30%)]",
@@ -2391,12 +2944,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       ))}
                     </div>
 
-                    <div className="flex gap-2 border-t border-border bg-card px-4 py-2">
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar shrink-0 border-t border-border bg-card px-3 sm:px-4 py-1.5 sm:py-2">
                       <button
                         type="button"
                         onClick={() => void handleSummarize()}
                         disabled={aiBusy !== null}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1.5 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1.5 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
                       >
                         <Sparkles className="h-3 w-3" />
                         {aiBusy === "summary"
@@ -2407,14 +2960,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         type="button"
                         onClick={() => void handleSuggestReply()}
                         disabled={aiBusy !== null}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1.5 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-3 py-1.5 text-[11px] font-bold text-[hsl(211_80%_40%)] transition-colors hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
                       >
                         <Sparkles className="h-3 w-3" />
                         {aiBusy === "suggest" ? "Gerando…" : "Sugerir resposta"}
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-3 border-t border-border bg-card px-4 py-3">
+                    <div className="flex items-center gap-1.5 sm:gap-3 border-t border-border bg-card px-2.5 sm:px-4 py-2 sm:py-3">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -2427,11 +2980,11 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         onClick={handleAttachClick}
                         disabled={sending}
                         title="Anexar mídia"
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:opacity-50"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary disabled:opacity-50 shrink-0"
                       >
-                        <Paperclip className="h-5 w-5" />
+                        <Paperclip className="h-4 w-4 sm:h-5 sm:w-5" />
                       </button>
-                      <div className="flex-1 rounded-[22px] bg-muted/60 px-4 py-2.5">
+                      <div className="flex-1 min-w-0 rounded-[22px] bg-muted/60 px-3 sm:px-4 py-2 sm:py-2.5">
                         {replyMessage ? (
                           <div className="mb-2 flex items-start justify-between gap-3 rounded-2xl bg-background/85 px-3 py-2">
                             <div className="min-w-0">
@@ -2453,7 +3006,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                           </div>
                         ) : null}
                         <div className="flex items-center gap-2">
-                          <Smile className="h-[18px] w-[18px] text-muted-foreground" />
+                          <Smile className="h-4 w-4 sm:h-[18px] sm:w-[18px] text-muted-foreground shrink-0" />
                           <input
                             ref={composerRef}
                             value={composer}
@@ -2468,383 +3021,61 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                               }
                             }}
                             placeholder="Escreva uma mensagem..."
-                            className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+                            className="w-full bg-transparent text-xs sm:text-[13px] outline-none placeholder:text-muted-foreground"
                           />
                         </div>
                       </div>
                       <button
                         type="button"
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary"
+                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary shrink-0"
                       >
-                        <Mic className="h-5 w-5" />
+                        <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleSend()}
                         disabled={!composer.trim() || sending}
-                        className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex h-8 w-8 sm:h-[42px] sm:w-[42px] items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 shrink-0"
                       >
-                        <Send className="h-[18px] w-[18px]" />
+                        <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
                       </button>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground p-6 text-center">
                   Selecione uma conversa para continuar.
                 </div>
               )}
             </section>
 
-            <aside className="flex min-h-0 w-full flex-col overflow-y-auto border-l border-border bg-muted/30 lg:w-[250px] xl:w-[270px] shrink-0">
-              {selectedConversationVm ? (
-                <>
-                  <div className="border-b border-border bg-card px-4 pb-4 pt-5 text-center">
-                    <ContactAvatar
-                      name={selectedConversationVm.name}
-                      avatarUrl={
-                        selectedConversationVm.channel !== "webchat"
-                          ? selectedConversationVm.avatarUrl
-                          : null
-                      }
-                      avatarGradient={selectedConversationVm.avatarGradient}
-                      initials={selectedConversationVm.initials}
-                      className="mx-auto mb-3 h-16 w-16"
-                      fallbackClassName="text-[22px] font-extrabold"
-                    />
-                    <div className="text-base font-extrabold">
-                      {selectedConversationVm.name}
-                    </div>
-                    <div className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                      {selectedConversationVm.phoneLabel}
-                    </div>
-                    <div className="mt-3 flex justify-center gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          navigate(
-                            selectedConversationVm.patientId
-                              ? `/patients/${selectedConversationVm.patientId}`
-                              : `/patients/new?name=${encodeURIComponent(selectedConversationVm.name)}&phone=${encodeURIComponent(selectedConversationVm.phoneDigits)}`,
-                          )
-                        }
-                        className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
-                      >
-                        <UserPlus className="h-[18px] w-[18px]" />
-                        {selectedConversationVm.patientId
-                          ? "Ver paciente"
-                          : "Criar paciente"}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        title={
-                          selectedConversationVm.patientId
-                            ? "Agendar para este paciente"
-                            : "Criar o paciente para poder agendar"
-                        }
-                        onClick={() =>
-                          selectedConversationVm.patientId
-                            ? navigate(
-                                `/schedule?patientId=${selectedConversationVm.patientId}`,
-                              )
-                            : navigate(
-                                `/patients/new?name=${encodeURIComponent(selectedConversationVm.name)}&phone=${encodeURIComponent(selectedConversationVm.phoneDigits)}&next=schedule`,
-                              )
-                        }
-                        className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
-                      >
-                        <CalendarPlus className="h-[18px] w-[18px]" />
-                        Agendar
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setNoteDraft("");
-                          setNoteOpen(true);
-                        }}
-                        className="h-auto flex-col gap-1 rounded-xl px-3 py-2 text-[10px] font-bold"
-                      >
-                        <StickyNote className="h-[18px] w-[18px]" />
-                        Nota
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-0">
-                    <section className="border-b border-border px-4 py-4">
-                      <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                        Estágio no funil
-                      </h4>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button
-                            type="button"
-                            className="flex w-full items-center justify-between rounded-[10px] border border-border bg-card px-3 py-2.5 text-left"
-                          >
-                            <span className="flex items-center gap-2">
-                              <StageChip
-                                view={resolveStageView(
-                                  selectedConversationVm.stage,
-                                  funnelMap,
-                                )}
-                                className="px-2.5 py-1 text-[11px] font-extrabold"
-                              />
-                            </span>
-                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-56">
-                          {CRM_PIPELINE_ORDER.map((stage) => {
-                            const meta = getStageMeta(stage);
-                            return (
-                              <DropdownMenuItem
-                                key={stage}
-                                onClick={() => void handleStageChange(stage)}
-                              >
-                                <StageChip
-                                  view={resolveStageView(meta, funnelMap)}
-                                  className="gap-2 px-2 py-1 text-[11px] font-bold"
-                                />
-                              </DropdownMenuItem>
-                            );
-                          })}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <div className="mt-3 flex gap-1">
-                        {progressLabels.map((label, index) => (
-                          <div
-                            key={`${label}-${index}`}
-                            className={cn(
-                              "h-[5px] flex-1 rounded-full bg-secondary",
-                              index <=
-                                selectedConversationVm.stage.progressIndex &&
-                                "bg-primary",
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <div className="mt-2 flex justify-between text-[9px] font-bold text-muted-foreground">
-                        {progressLabels.map((label, index) => (
-                          <span
-                            key={`${label}-${index}`}
-                            className={cn(
-                              index ===
-                                selectedConversationVm.stage.progressIndex &&
-                                "text-primary",
-                            )}
-                          >
-                            {label}
-                          </span>
-                        ))}
-                      </div>
-                      {savingStage ? (
-                        <div className="mt-2 text-[11px] text-muted-foreground">
-                          Salvando estágio...
-                        </div>
-                      ) : null}
-                    </section>
-
-                    <section className="border-b border-border px-4 py-4">
-                      <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                        Detalhes do lead
-                      </h4>
-                      {selectedConversationVm.channel === "instagram" && (
-                        <div className="mb-3.5 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-3 shadow-xs">
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <div className="flex items-center gap-1.5 font-bold text-xs">
-                              <Instagram className="h-4 w-4 text-primary" />
-                              <span>Perfil do Instagram</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
-                              Direct
-                            </span>
-                          </div>
-                          <div className="text-xs space-y-1.5">
-                            <div className="flex items-center justify-between font-medium border-b border-border/40 pb-1">
-                              <span className="text-muted-foreground">
-                                Handle IG:
-                              </span>
-                              <span className="font-bold text-foreground">
-                                {selectedConversationVm.instagramHandle ||
-                                  "@instagram_user"}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between font-medium border-b border-border/40 pb-1">
-                              <span className="text-muted-foreground">
-                                Interações:
-                              </span>
-                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                1 Collab · 2 Stories
-                              </span>
-                            </div>
-                            <a
-                              href={`https://instagram.com/${(selectedConversationVm.instagramHandle || "").replace(/^@/, "")}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-2 flex items-center justify-center gap-1 rounded-xl bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground shadow-xs hover:bg-primary/90 transition-colors"
-                            >
-                              <Instagram className="h-3.5 w-3.5" />
-                              Ver Perfil no Instagram
-                            </a>
-                          </div>
-                        </div>
-                      )}
-                      <div className="space-y-2 text-xs">
-                        {typeof selectedConversationVm.leadScore ===
-                        "number" ? (
-                          <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                            <span className="font-semibold text-muted-foreground">
-                              Lead score
-                            </span>
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-extrabold",
-                                selectedConversationVm.leadScore >= 70
-                                  ? "bg-[hsl(142_60%_92%)] text-[hsl(142_55%_28%)]"
-                                  : selectedConversationVm.leadScore >= 40
-                                    ? "bg-[hsl(38_92%_92%)] text-[hsl(30_80%_35%)]"
-                                    : "bg-secondary text-muted-foreground",
-                              )}
-                            >
-                              <Flame className="h-[11px] w-[11px]" />
-                              {selectedConversationVm.leadScore}
-                            </span>
-                          </div>
-                        ) : null}
-                        <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
-                            Origem
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(142_60%_92%)] px-2 py-0.5 font-bold text-[hsl(142_55%_28%)]">
-                            <Camera className="h-[11px] w-[11px]" />
-                            {selectedConversationVm.sourceLabel}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
-                            Campanha
-                          </span>
-                          <span className="font-bold">
-                            {selectedConversationVm.campaignLabel}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
-                            Convênio
-                          </span>
-                          <span className="font-bold">
-                            {selectedConversationVm.insuranceLabel}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
-                            Interesse
-                          </span>
-                          <span className="font-bold">
-                            {selectedConversationVm.interestLabel}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between border-b border-border/50 py-1.5">
-                          <span className="font-semibold text-muted-foreground">
-                            Primeiro contato
-                          </span>
-                          <span className="font-bold">
-                            {selectedConversationVm.firstContactLabel}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between py-1.5">
-                          <span className="font-semibold text-muted-foreground">
-                            Responsável
-                          </span>
-                          <span className="font-bold">
-                            {selectedConversationVm.ownerLabel}
-                          </span>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="border-b border-border px-4 py-4">
-                      <div className="mb-3 flex items-center justify-between">
-                        <h4 className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                          Próxima ação
-                        </h4>
-                        <button
-                          type="button"
-                          onClick={() => void handleSuggestNextAction()}
-                          disabled={aiBusy !== null}
-                          className="inline-flex items-center gap-1 rounded-full border border-[hsl(211_90%_85%)] bg-[hsl(211_100%_97%)] px-2 py-0.5 text-[10px] font-bold text-[hsl(211_80%_40%)] hover:bg-[hsl(211_100%_94%)] disabled:opacity-60"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          {aiBusy === "nextaction"
-                            ? "Gerando…"
-                            : "Sugerir (IA)"}
-                        </button>
-                      </div>
-                      <div className="rounded-[10px] border border-[hsl(28_80%_85%)] bg-[hsl(28_92%_95%)] px-3 py-3">
-                        <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.05em] text-[hsl(25_70%_38%)]">
-                          <Clock3 className="h-3 w-3" />
-                          {aiNextAction
-                            ? "Próxima ação (IA)"
-                            : selectedConversationVm.nextActionTitle}
-                        </div>
-                        <div className="mt-1 text-xs font-bold text-[hsl(25_60%_25%)]">
-                          {aiNextAction ??
-                            selectedConversationVm.nextActionBody}
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="px-4 py-4">
-                      <h4 className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-                        Etiquetas
-                      </h4>
-                      <div className="flex flex-wrap gap-2">
-                        {(conversation?.tags ?? []).map((tag) => (
-                          <button
-                            key={tag.id}
-                            type="button"
-                            onClick={() => void handleRemoveTag(tag.id)}
-                            className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            #{tag.name}
-                          </button>
-                        ))}
-                        {availableTagOptions.length > 0 && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                className="rounded-full px-2.5 py-1 text-[11px] font-bold text-primary"
-                              >
-                                + adicionar
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
-                              {availableTagOptions.map((tag) => (
-                                <DropdownMenuItem
-                                  key={tag.id}
-                                  onClick={() => void handleAddTag(tag.id)}
-                                >
-                                  {tag.name}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </div>
-                    </section>
-                  </div>
-                </>
-              ) : (
-                <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
-                  Contexto CRM disponível ao selecionar uma conversa.
-                </div>
-              )}
-            </aside>
+            {/* Painel lateral de detalhes do contato (Desktop xl+: retrátil) */}
+            {showContactSidebar && selectedConversationVm && (
+              <aside className="hidden xl:flex min-h-0 w-[280px] xl:w-[300px] 2xl:w-[320px] shrink-0 flex-col overflow-y-auto border-l border-border bg-muted/20">
+                {contactDetailsContent}
+              </aside>
+            )}
           </div>
+
+          {/* Drawer / Sheet deslizante de detalhes do contato (Mobile e Tablet < xl) */}
+          <Sheet
+            open={mobileContactSheetOpen}
+            onOpenChange={setMobileContactSheetOpen}
+          >
+            <SheetContent
+              side="right"
+              className="w-full sm:max-w-md p-0 overflow-y-auto bg-background"
+            >
+              <SheetHeader className="p-4 border-b border-border text-left">
+                <SheetTitle className="text-base font-bold flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-primary" />
+                  Detalhes do Contato & CRM
+                </SheetTitle>
+              </SheetHeader>
+              {contactDetailsContent}
+            </SheetContent>
+          </Sheet>
+
 
         {messageMenu ? (
           <div
@@ -3235,6 +3466,51 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                 disabled={!noteDraft.trim()}
               >
                 Salvar nota
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={Boolean(editingMessage)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setEditingMessage(null);
+              setEditDraft("");
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Editar mensagem</DialogTitle>
+              <DialogDescription>
+                Atualize o conteúdo da mensagem enviada.
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={editDraft}
+              onChange={(e) => setEditDraft(e.target.value)}
+              rows={3}
+              autoFocus
+              className="mt-2"
+            />
+            <DialogFooter>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingMessage(null);
+                  setEditDraft("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => void handleSaveEdit()}
+                disabled={!editDraft.trim()}
+              >
+                Salvar
               </Button>
             </DialogFooter>
           </DialogContent>

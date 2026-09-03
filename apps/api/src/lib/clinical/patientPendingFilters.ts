@@ -168,23 +168,23 @@ function platoConfirmadoPredicate(idExpr: string, org: string): string {
     ),
     metricas AS (
       SELECT q.patient_id,
-        (SELECT count(DISTINCT ce.value_numeric) FROM clinical_extractions ce
-          WHERE ce.source_id = ANY(q.session_ids) AND ce.category = 'carga'
-            AND ce.source_table = 'sessions'
-            AND ce.rejected = false) AS cargas_distintas,
-        (SELECT count(*) FROM clinical_extractions ce
-          WHERE ce.source_id = ANY(q.session_ids) AND ce.category = 'carga'
-            AND ce.source_table = 'sessions'
-            AND ce.rejected = false) AS cargas_total,
-        (SELECT max(ce.value_numeric) - min(ce.value_numeric) FROM clinical_extractions ce
-          WHERE ce.source_id = ANY(q.session_ids) AND ce.category = 'eva'
-            AND ce.source_table = 'sessions'
-            AND ce.rejected = false) AS amplitude_dor,
-        (SELECT count(*) FROM clinical_extractions ce
-          WHERE ce.source_id = ANY(q.session_ids) AND ce.category = 'eva'
-            AND ce.source_table = 'sessions'
-            AND ce.rejected = false) AS leituras_dor
-        FROM sequencias q
+        m.cargas_distintas,
+        m.cargas_total,
+        m.amplitude_dor,
+        m.leituras_dor
+      FROM sequencias q
+      LEFT JOIN LATERAL (
+        SELECT
+          count(DISTINCT ce.value_numeric) FILTER (WHERE ce.category = 'carga') AS cargas_distintas,
+          count(*) FILTER (WHERE ce.category = 'carga') AS cargas_total,
+          max(ce.value_numeric) FILTER (WHERE ce.category = 'eva') - min(ce.value_numeric) FILTER (WHERE ce.category = 'eva') AS amplitude_dor,
+          count(*) FILTER (WHERE ce.category = 'eva') AS leituras_dor
+        FROM clinical_extractions ce
+        WHERE ce.source_id = ANY(q.session_ids)
+          AND ce.source_table = 'sessions'
+          AND ce.rejected = false
+          AND ce.category IN ('carga', 'eva')
+      ) m ON true
     )
     SELECT DISTINCT patient_id FROM metricas
      WHERE (CASE WHEN cargas_total >= 2 AND cargas_distintas <= 1 THEN 1 ELSE 0 END

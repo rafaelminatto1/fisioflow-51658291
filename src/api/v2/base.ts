@@ -1,4 +1,13 @@
 import { getWorkersApiUrl } from "@/lib/api/config";
+import {
+  getNeonAccessToken,
+  setCachedJwt,
+  getStoredRefreshToken,
+  getRawStoredNeonToken,
+  setStoredRefreshToken,
+  invalidateNeonTokenCache,
+} from "@/lib/auth/neon-token";
+
 type RequestError = Error & {
   status?: number;
   payload?: unknown;
@@ -46,10 +55,21 @@ export function isOfflinePlaceholder<T>(
 
 async function getAuthHeader(): Promise<Record<string, string>> {
   try {
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("fisioflow_neon_token");
+      if (stored && stored.length > 20) {
+        return { Authorization: `Bearer ${stored}` };
+      }
+    }
     const token = await getNeonAccessToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   } catch {
-    return {};
+    try {
+      const stored = typeof localStorage !== "undefined" ? localStorage.getItem("fisioflow_neon_token") : null;
+      return stored ? { Authorization: `Bearer ${stored}` } : {};
+    } catch {
+      return {};
+    }
   }
 }
 
@@ -63,21 +83,69 @@ async function attemptRefresh(): Promise<void> {
   isRefreshing = true;
   refreshPromise = (async () => {
     try {
+      // 1. Tentar recarregar token direto pelo browser (Better Auth / Neon Auth session)
+      try {
+        const freshJwt = await getNeonAccessToken({ forceSessionReload: true });
+        if (freshJwt) {
+          setCachedJwt(freshJwt);
+          return;
+        }
+      } catch {
+        // Fallback para endpoint de refresh da API
+      }
+
       const baseUrl = getWorkersApiUrl();
+      const refreshToken = getStoredRefreshToken();
+      const currentToken = getRawStoredNeonToken();
+
+      if (!refreshToken && !currentToken) {
+        throw new Error("No stored credentials for refresh");
+      }
+
       const res = await fetch(`${baseUrl}/api/auth/refresh`, {
         method: "POST",
         credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+        },
+        body: JSON.stringify({
+          refreshToken: refreshToken || undefined,
+          token: currentToken || undefined,
+        }),
       });
+
       if (!res.ok) {
         throw new Error(`Refresh failed: ${res.status}`);
       }
+
+      const data = (await res.json().catch(() => null)) as {
+        token?: string;
+        refreshToken?: string;
+      } | null;
+
+      if (data?.token) {
+        setCachedJwt(data.token);
+        if (data.refreshToken) {
+          setStoredRefreshToken(data.refreshToken);
+        }
+        return;
+      }
+      throw new Error("No token returned from refresh");
     } catch (error) {
       console.error("[API] Token refresh failed:", error);
+      // Se o refresh falhar (sessão expirada), limpa caches de token e notifica a aplicação
       try {
-        const { invalidateNeonTokenCache } = await import("@/lib/auth/neon-token");
         invalidateNeonTokenCache();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("fisioflow_auth_unauthorized"));
+          const path = window.location.pathname;
+          if (!path.startsWith("/auth/") && path !== "/") {
+            window.location.href = `/auth/login?expired=1&from=${encodeURIComponent(path + window.location.search)}`;
+          }
+        }
       } catch {
-        // Silent fail
+        // Ignora erro de limpeza
       }
     } finally {
       isRefreshing = false;
@@ -118,9 +186,9 @@ export async function request<T>(
     : `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
   const method = options.method || "GET";
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
-  const authHeaders = await getAuthHeader();
 
   const doFetch = async (): Promise<Response> => {
+    const authHeaders = await getAuthHeader();
     return fetch(url, {
       ...options,
       keepalive: options.keepalive,
@@ -136,7 +204,11 @@ export async function request<T>(
   try {
     let res = await doFetch();
 
-    if (res.status === 401) {
+    if (
+      res.status === 401 &&
+      !path.includes("/auth/login") &&
+      !path.includes("/auth/register")
+    ) {
       await attemptRefresh();
       res = await doFetch();
     }
@@ -174,20 +246,10 @@ export async function request<T>(
       await enqueueAction("API_REQUEST", {
         url: path,
         method,
-        body: options.body,
+        body: typeof options.body === "string" ? JSON.parse(options.body) : options.body,
+        headers: options.headers as Record<string, string>,
       });
 
-      // Notifica o usuário que a ação foi salva offline
-      try {
-        const { toast } = await import("sonner");
-        toast.info("Você está offline. A ação será sincronizada quando a conexão retornar.", {
-          duration: 5000,
-        });
-      } catch {
-        // toast pode não estar disponível em todos os contextos
-      }
-
-      // Simular retorno de sucesso para o hook não quebrar
       return { success: true, offline: true } as unknown as T;
     }
     throw error;
@@ -204,14 +266,17 @@ export async function requestBlob(path: string, options: RequestInit = {}): Prom
     ? path
     : `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 
-  const fetchBlob = async () =>
-    fetch(url, {
+  const fetchBlob = async () => {
+    const authHeaders = await getAuthHeader();
+    return fetch(url, {
       ...options,
       credentials: "include",
       headers: {
+        ...authHeaders,
         ...options.headers,
       },
     });
+  };
 
   let response = await fetchBlob();
   if (response.status === 401) {

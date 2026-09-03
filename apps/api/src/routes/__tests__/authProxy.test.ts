@@ -275,3 +275,88 @@ describe("GET /api/auth/session", () => {
     );
   });
 });
+
+describe("POST /api/auth/refresh", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockQuery.mockReset();
+  });
+
+  it("retorna 400 quando token de sessão não é informado", async () => {
+    const app = await buildApp();
+    const res = await app.fetch(makeRequest("POST", "/api/auth/refresh"), BASE_ENV as Env);
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({ error: "Token não informado" });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("renova sessão usando cookie __Secure-neon-auth.session_token", async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ user: { id: "user-uuid-123" } }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "set-auth-jwt": FAKE_JWT,
+        },
+      }),
+    );
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: "prof-1",
+          user_id: "user-uuid-123",
+          email: "test@example.com",
+          name: "Dr. Test",
+          role: "fisioterapeuta",
+          organization_id: "org-1",
+        },
+      ],
+    });
+
+    const app = await buildApp();
+    const res = await app.fetch(
+      makeRequest("POST", "/api/auth/refresh", undefined, {
+        Cookie: "__Secure-neon-auth.session_token=session-token-xyz",
+      }),
+      BASE_ENV as Env,
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as any;
+    expect(json.token).toBe(FAKE_JWT);
+    expect(json.user.email).toBe("test@example.com");
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${BASE_ENV.NEON_AUTH_URL}/get-session`,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Cookie: expect.stringContaining("session-token-xyz"),
+        }),
+      }),
+    );
+  });
+
+  it("renova sessão usando body.token ou body.refreshToken", async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ user: { id: "user-uuid-123" } }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "set-auth-jwt": FAKE_JWT,
+        },
+      }),
+    );
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const app = await buildApp();
+    const res = await app.fetch(
+      makeRequest("POST", "/api/auth/refresh", { refreshToken: "custom-refresh-token" }),
+      BASE_ENV as Env,
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as any;
+    expect(json.token).toBe(FAKE_JWT);
+  });
+});
+

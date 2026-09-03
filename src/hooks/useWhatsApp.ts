@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
   fetchConversations,
@@ -39,84 +39,44 @@ function sortConversationsByInteraction(conversations: Conversation[]) {
 }
 
 export function useWhatsAppInbox(filters?: ConversationFilters) {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState({
+  const [newMessageIds, setNewMessageIds] = useState<Set<string>>(new Set());
+  const queryClient = useQueryClient();
+  const filtersKey = JSON.stringify(filters ?? {});
+
+  const {
+    data: result,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey: ["whatsapp", "inbox", filtersKey],
+    queryFn: async () => {
+      const parsedFilters = JSON.parse(filtersKey) as ConversationFilters;
+      return fetchConversations(parsedFilters);
+    },
+    staleTime: 10_000,
+    refetchInterval: 20_000,
+  });
+
+  const conversations = useMemo(
+    () => sortConversationsByInteraction(result?.data ?? []),
+    [result?.data],
+  );
+
+  const pagination = result?.pagination ?? {
     page: 1,
     limit: 50,
     total: 0,
     totalPages: 0,
-  });
-  const [newMessageIds, setNewMessageIds] = useState<Set<string>>(new Set());
-  const queryClient = useQueryClient();
-
-  // Callers frequently pass an inline `filters` object, which has a new identity
-  // on every render. Depending on the object reference would recreate `refetch`
-  // each render and retrigger the fetch effect in an infinite loop
-  // (ERR_INSUFFICIENT_RESOURCES). Depend on the serialized content instead so
-  // equal filters collapse to a single, stable fetch.
-  const filtersKey = JSON.stringify(filters ?? {});
-
-  const refetch = useCallback(async () => {
-    setLoading(true);
-    try {
-      const parsedFilters = JSON.parse(filtersKey) as ConversationFilters;
-      const result = await fetchConversations(parsedFilters);
-      setConversations(sortConversationsByInteraction(result.data));
-      setPagination(result.pagination);
-      setError(null);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to load conversations";
-      const isAuthError =
-        errorMessage.includes("401") ||
-        errorMessage.includes("token") ||
-        errorMessage.includes("authorized") ||
-        errorMessage.includes("sessao");
-      if (!isAuthError) {
-        setError(errorMessage);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [filtersKey]);
-
-  // Fetch on mount and when filters change
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
-
-  // Poll como fallback do WebSocket — só quando a aba está visível (evita
-  // refetch desnecessário em segundo plano). Atualiza ao reabrir a aba.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      void refetch();
-    }, 20_000);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refetch();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [refetch]);
+  };
+  const error = queryError instanceof Error ? queryError.message : null;
 
   // Zera o badge de não lidas da conversa imediatamente (WhatsApp Web-like):
   // ao abrir a conversa o backend marca last_read_at, mas a lista só refletiria
-  // isso no próximo poll. Atualiza o estado local e o cache na hora.
+  // isso no próximo poll. Atualiza o cache do React Query na hora.
   const clearUnreadBadge = useCallback(
     (conversationId: string) => {
-      setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === conversationId && (conv.unreadCount || 0) > 0
-            ? { ...conv, unreadCount: 0 }
-            : conv,
-        ),
-      );
-
-      queryClient.setQueryData(["whatsapp", "inbox"], (old: any) => {
+      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
         if (!old?.data) return old;
         return {
           ...old,
@@ -128,7 +88,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
 
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "unread-count"] });
     },
-    [queryClient],
+    [queryClient, filtersKey],
   );
 
   // Espelha a leitura feita em outra aba/dispositivo (broadcast `whatsapp_read`).

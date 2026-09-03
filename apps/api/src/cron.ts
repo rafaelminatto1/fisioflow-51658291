@@ -34,12 +34,19 @@ export async function handleScheduled(event: ScheduledEvent, env: Env, ctx: Exec
         break;
 
       case "30 9 * * 1-6": {
-        // UTC 09:30 = BRT 06:30, Seg-Sáb — warm-up leve: acorda o Neon antes da
-        // abertura (7h) para o primeiro acesso do dia não pegar cold-start.
+        // UTC 09:30 = BRT 06:30, Seg-Sáb — warm-up leve + lead scoring: acorda o Neon antes da
+        // abertura (7h) para o primeiro acesso do dia não pegar cold-start e processa o batch de leads.
         try {
           const pool = createPool(env);
           await pool.query("SELECT 1");
           console.log("[Cron] warm-up 6:30 BRT — Neon aquecido");
+
+          try {
+            const out = await scoreContacts(env, pool, { batchSize: 50 });
+            console.log(`[Cron] Lead scoring: scored=${out.scored} failed=${out.failed}`);
+          } catch (err) {
+            console.warn("[Cron] Lead scoring failed:", err);
+          }
         } catch (err) {
           console.warn("[Cron] warm-up failed:", err);
         }
@@ -47,14 +54,8 @@ export async function handleScheduled(event: ScheduledEvent, env: Env, ctx: Exec
       }
 
       case "0 6 * * *": {
-        // 03:00 BRT — Lead scoring batch
-        try {
-          const pool = createPool(env);
-          const out = await scoreContacts(env, pool, { batchSize: 50 });
-          console.log(`[Cron] Lead scoring: scored=${out.scored} failed=${out.failed}`);
-        } catch (err) {
-          console.warn("[Cron] Lead scoring failed:", err);
-        }
+        // Legado (03:00 BRT): consolidado com o warm-up das 06:30 BRT para manter
+        // o Neon em scale-to-zero durante toda a madrugada (21:30 às 06:30).
         break;
       }
 

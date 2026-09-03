@@ -153,7 +153,7 @@ export const EvolutionHeaderV3 = memo(
     })();
 
     return (
-      <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-card shrink-0 min-h-[50px]">
+      <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-4 py-2 border-b border-border bg-card shrink-0 min-h-[50px] overflow-x-auto no-scrollbar">
         {/* Voltar */}
         <button
           onClick={() => navigate("/agenda")}
@@ -164,26 +164,24 @@ export const EvolutionHeaderV3 = memo(
         </button>
 
         {/* Avatar Iniciais */}
-        <div className="w-[36px] h-[36px] rounded-full bg-teal-50 text-teal-800 border border-teal-200/50 flex items-center justify-center font-extrabold text-[13px] shrink-0">
+        <div className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] rounded-full bg-teal-50 text-teal-800 border border-teal-200/50 flex items-center justify-center font-extrabold text-[12px] sm:text-[13px] shrink-0">
           {getPatientInitials(patient)}
         </div>
 
         {/* Info Paciente */}
-        <div className="flex flex-col gap-[1px] min-w-0">
-          <div className="flex items-center gap-2">
-            <strong className="text-[15px] tracking-tight whitespace-nowrap truncate text-slate-900">
+        <div className="flex flex-col gap-[1px] min-w-0 max-w-[160px] sm:max-w-[240px] md:max-w-[320px] lg:max-w-none">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <strong className="text-xs sm:text-[15px] tracking-tight whitespace-nowrap truncate text-slate-900">
               {PatientHelpers.getName(patient)}
             </strong>
-            <span className="inline-flex px-[9px] py-[2px] rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/40 text-[9.5px] font-extrabold tracking-wider">
-              SESSÃO #{sessionNumber}
+            <span className="inline-flex px-[6px] sm:px-[9px] py-[1px] sm:py-[2px] rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/40 text-[8.5px] sm:text-[9.5px] font-extrabold tracking-wider shrink-0">
+              #{sessionNumber}
             </span>
           </div>
-          <div className="text-[11px] text-muted-foreground font-semibold tabular-nums truncate">
-            {sessionNumber}ª sessão · {evolutionStats.totalEvolutions} evoluções ·{" "}
-            {evolutionStats.totalMeasurements} medições ·{" "}
-            <span className="text-[#059669]">100% sucesso</span>
+          <div className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold tabular-nums truncate">
+            {sessionNumber}ª sessão · {evolutionStats.totalEvolutions} evoluções
             {sessionWhen && (
-              <span className="ml-1 inline-flex items-center gap-1 text-slate-600">
+              <span className="ml-1 hidden md:inline-flex items-center gap-1 text-slate-600">
                 <span className="text-muted-foreground/50">·</span>
                 <Clock className="h-3 w-3" />
                 {sessionWhen}
@@ -193,77 +191,83 @@ export const EvolutionHeaderV3 = memo(
         </div>
 
         {/* Ações da Direita */}
-        <div className="ml-auto flex items-center gap-2.5">
-          {/* Fisioterapeuta responsável — quem assina a conduta */}
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Fisioterapeuta responsável — visível a partir de telas médias (lg) */}
           {onTherapistChange && (
-            <Select
-              value={selectedTherapistId || THERAPIST_SELECT_NONE}
-              onValueChange={(v) => onTherapistChange(v === THERAPIST_SELECT_NONE ? "" : v)}
-            >
-              <SelectTrigger
-                aria-label="Selecionar fisioterapeuta responsável"
-                className="h-[30px] w-[190px] rounded-[14px] border-border bg-card text-[12px] font-semibold text-slate-600 shadow-none"
+            <div className="hidden lg:flex">
+              <Select
+                value={selectedTherapistId || THERAPIST_SELECT_NONE}
+                onValueChange={(v) => onTherapistChange(v === THERAPIST_SELECT_NONE ? "" : v)}
               >
-                <div className="flex items-center gap-1.5 truncate">
-                  <UserCog className="h-3.5 w-3.5 text-brand-blue shrink-0" />
-                  <SelectValue placeholder={THERAPIST_PLACEHOLDER} />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
+                <SelectTrigger
+                  aria-label="Selecionar fisioterapeuta responsável"
+                  className="h-[30px] w-[140px] xl:w-[180px] rounded-[14px] border-border bg-card text-[11px] xl:text-[12px] font-semibold text-slate-600 shadow-none"
+                >
+                  <div className="flex items-center gap-1.5 truncate">
+                    <UserCog className="h-3.5 w-3.5 text-brand-blue shrink-0" />
+                    <SelectValue placeholder={THERAPIST_PLACEHOLDER} />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
                   <SelectItem value={THERAPIST_SELECT_NONE}>{THERAPIST_PLACEHOLDER}</SelectItem>
-                {visibleTherapists.map((t) => (
-                  <SelectItem
-                    key={t.id}
-                    value={t.id}
-                    disabled={t.selectable === false}
-                    className="text-[12px] font-medium"
-                  >
-                    {formatTherapistLabel(t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {visibleTherapists.map((t) => (
+                    <SelectItem
+                      key={t.id}
+                      value={t.id}
+                      disabled={t.selectable === false}
+                      className="text-[12px] font-medium"
+                    >
+                      {formatTherapistLabel(t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
 
-          {/* Estagiário que executa o atendimento */}
+          {/* Estagiário que executa o atendimento — visível em telas amplas (xl) */}
           {onInternChange && (
-            <Select
-              value={selectedInternId || INTERN_SELECT_NONE}
-              onValueChange={(v) => onInternChange(v === INTERN_SELECT_NONE ? "" : v)}
-            >
-              <SelectTrigger
-                aria-label="Selecionar estagiário"
-                className="h-[30px] w-[170px] rounded-[14px] border-border bg-card text-[12px] font-semibold text-slate-600 shadow-none"
+            <div className="hidden xl:flex">
+              <Select
+                value={selectedInternId || INTERN_SELECT_NONE}
+                onValueChange={(v) => onInternChange(v === INTERN_SELECT_NONE ? "" : v)}
               >
-                <div className="flex items-center gap-1.5 truncate">
-                  <GraduationCap className="h-3.5 w-3.5 text-brand-blue shrink-0" />
-                  <SelectValue placeholder={INTERN_PLACEHOLDER} />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
-                {interns.map((i) => (
-                  <SelectItem
-                    key={i.id}
-                    value={i.id}
-                    disabled={i.selectable === false}
-                    className="text-[12px] font-medium"
-                  >
-                    {i.selectable === false ? `${i.name} — inativo` : i.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  aria-label="Selecionar estagiário"
+                  className="h-[30px] w-[130px] 2xl:w-[160px] rounded-[14px] border-border bg-card text-[11px] xl:text-[12px] font-semibold text-slate-600 shadow-none"
+                >
+                  <div className="flex items-center gap-1.5 truncate">
+                    <GraduationCap className="h-3.5 w-3.5 text-brand-blue shrink-0" />
+                    <SelectValue placeholder={INTERN_PLACEHOLDER} />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
+                  {interns.map((i) => (
+                    <SelectItem
+                      key={i.id}
+                      value={i.id}
+                      disabled={i.selectable === false}
+                      className="text-[12px] font-medium"
+                    >
+                      {i.selectable === false ? `${i.name} — inativo` : i.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
+
           <Button
             onClick={onShowAIScribe}
             variant="outline"
             title="Ditar evolução por voz (Voice Scribe)"
-            className="h-[30px] px-3 rounded-[14px] border-border text-[13px] font-semibold text-brand-blue hover:bg-brand-blue/10 transition-colors"
+            className="h-[30px] px-2 sm:px-3 rounded-[14px] border-border text-xs sm:text-[13px] font-semibold text-brand-blue hover:bg-brand-blue/10 transition-colors shrink-0"
           >
-            <Mic className="w-3.5 h-3.5 mr-1.5" />
-            DITAR
+            <Mic className="w-3.5 h-3.5 sm:mr-1.5" />
+            <span className="hidden sm:inline">DITAR</span>
           </Button>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -312,14 +316,14 @@ export const EvolutionHeaderV3 = memo(
           <Button
             onClick={onComplete}
             disabled={isSaving || isCompleting}
-            className="h-[30px] px-4 rounded-[14px] bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[13px] tracking-wider transition-all"
+            className="h-[30px] px-2.5 sm:px-4 rounded-[14px] bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-[13px] tracking-wider transition-all shrink-0 cursor-pointer"
           >
             {isCompleting ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin sm:mr-1.5" />
             ) : (
-              <Check className="w-3.5 h-3.5 mr-1.5" />
+              <Check className="w-3.5 h-3.5 sm:mr-1.5" />
             )}
-            CONCLUIR
+            <span className="hidden xs:inline">CONCLUIR</span>
           </Button>
         </div>
       </div>

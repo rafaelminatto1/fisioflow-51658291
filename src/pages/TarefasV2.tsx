@@ -466,43 +466,46 @@ export default function TarefasV2() {
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="flex flex-col gap-6 mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="h-14 w-14 rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center shadow-xl shadow-slate-900/20 rotate-3">
-                  <ClipboardList className="h-7 w-7 text-white -rotate-3" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center shadow-xl shadow-slate-900/20 rotate-3 shrink-0">
+                  <ClipboardList className="h-5 w-5 sm:h-7 sm:w-7 text-white -rotate-3" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-400 uppercase tracking-[0.1em] mt-1">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    Tarefas
+                  </h1>
+                  <p className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-[0.08em] mt-0.5">
                     Controle de Responsabilidade e Fluxo de Trabalho
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={handleRefresh}
                   disabled={isRefetching}
-                  className="h-12 w-12 rounded-2xl hover:bg-slate-100 transition-all active:scale-95"
+                  className="h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl hover:bg-slate-100 transition-all active:scale-95"
                 >
                   <RefreshCw
-                    className={cn("h-5 w-5 text-slate-400", isRefetching && "animate-spin")}
+                    className={cn("h-4 w-4 sm:h-5 sm:w-5 text-slate-400", isRefetching && "animate-spin")}
                   />
                 </Button>
                 <Button
                   onClick={() => setQuickCreateOpen(true)}
-                  className="h-12 px-6 rounded-2xl bg-slate-900 text-white font-bold shadow-xl shadow-slate-900/20 hover:scale-[1.02] active:scale-95 transition-all gap-2"
+                  className="h-10 sm:h-12 px-3 sm:px-6 rounded-xl sm:rounded-2xl bg-slate-900 text-white font-bold shadow-xl shadow-slate-900/20 hover:scale-[1.02] active:scale-95 transition-all gap-1.5 sm:gap-2 text-xs sm:text-sm cursor-pointer"
                 >
-                  <Plus className="h-5 w-5" />
-                  Criar Nova Tarefa
+                  <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span>Nova Tarefa</span>
                 </Button>
               </div>
             </div>
 
             {/* Stats Cards */}
             {stats && (
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
                 <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center justify-between">
@@ -613,7 +616,7 @@ export default function TarefasV2() {
                   </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="col-span-2 sm:col-span-3 lg:col-span-6 xl:hidden">
                   <CardContent className="pt-4">
                     <div className="flex items-center justify-between">
                       <div>
@@ -627,16 +630,67 @@ export default function TarefasV2() {
               </div>
             )}
 
-            {/* Toolbar */}
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="relative w-64">
+            {/* Toolbar — 2 Níveis Fluidos */}
+            <div className="flex flex-col gap-3">
+              {/* Nível 1: View Toggle com rolagem horizontal contínua */}
+              <div className="overflow-x-auto no-scrollbar pb-1">
+                <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)}>
+                  <TabsList className="bg-slate-100/70 p-1 h-10 sm:h-11 rounded-xl flex flex-nowrap w-max">
+                    <TabsTrigger
+                      value="kanban"
+                      className="rounded-lg h-8 sm:h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold px-3"
+                    >
+                      <LayoutGrid className="h-4 w-4 mr-1.5 sm:mr-2" />
+                      Kanban
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="table"
+                      className="rounded-lg h-8 sm:h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold px-3"
+                    >
+                      <LayoutList className="h-4 w-4 mr-1.5 sm:mr-2" />
+                      Tabela
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="minhas"
+                      className="rounded-lg h-8 sm:h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold px-3"
+                    >
+                      <Users className="h-4 w-4 mr-1.5 sm:mr-2" />
+                      Minhas Tarefas
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="timeline"
+                      className="rounded-lg h-8 sm:h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold px-3"
+                    >
+                      <GanttChart className="h-4 w-4 mr-1.5 sm:mr-2" />
+                      Cronograma
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="insights"
+                      className="rounded-lg h-8 sm:h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold px-3"
+                    >
+                      <BarChart3 className="h-4 w-4 mr-1.5 sm:mr-2" />
+                      Insights
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="workload"
+                      className="rounded-lg h-8 sm:h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold px-3"
+                    >
+                      <TrendingUp className="h-4 w-4 mr-1.5 sm:mr-2" />
+                      Carga do Time
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+
+              {/* Nível 2: Busca + Filtros Flexíveis */}
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     placeholder="Buscar tarefas..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 rounded-xl"
+                    className="pl-9 h-9 sm:h-10 rounded-xl text-xs sm:text-sm"
                   />
                 </div>
 
@@ -645,25 +699,25 @@ export default function TarefasV2() {
                   size="sm"
                   onClick={() => setFilterPendingAck(!filterPendingAck)}
                   className={cn(
-                    "rounded-xl gap-2 h-10 px-4 transition-all duration-300",
+                    "rounded-xl gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 transition-all duration-300 shrink-0",
                     filterPendingAck
-                      ? "bg-orange-100 text-orange-700 border-orange-200 hover:bg-orange-200 shadow-sm"
+                      ? "bg-orange-100 text-orange-700 border-orange-200 hover:bg-orange-200 shadow-xs"
                       : "text-slate-500",
                   )}
                 >
                   <ShieldAlert
                     className={cn(
-                      "h-4 w-4",
+                      "h-3.5 w-3.5 sm:h-4 sm:w-4",
                       filterPendingAck ? "text-orange-600" : "text-slate-400",
                     )}
                   />
-                  <span className="text-xs font-bold uppercase tracking-tight">
-                    Aguardando Ciente
+                  <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">
+                    <span className="hidden xs:inline">Aguardando </span>Ciente
                   </span>
                   {filterPendingAck && (
                     <Badge
                       variant="secondary"
-                      className="bg-orange-200 text-orange-800 ml-1 border-none px-1.5 h-4 min-w-[16px] flex items-center justify-center"
+                      className="bg-orange-200 text-orange-800 ml-1 border-none px-1.5 h-4 min-w-[16px] flex items-center justify-center text-[10px]"
                     >
                       {filteredTarefas.length}
                     </Badge>
@@ -673,11 +727,11 @@ export default function TarefasV2() {
                 {/* Priority Filter */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="rounded-xl gap-2 h-10 px-4 text-slate-500">
-                      <Filter className="h-4 w-4" />
-                      <span className="text-xs font-bold uppercase tracking-tight">Prioridade</span>
+                    <Button variant="outline" className="rounded-xl gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 text-slate-500 shrink-0">
+                      <Filter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Prioridade</span>
                       {filterPriority.length > 0 && (
-                        <Badge variant="secondary" className="ml-1 h-4 px-1">
+                        <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">
                           {filterPriority.length}
                         </Badge>
                       )}
@@ -705,11 +759,11 @@ export default function TarefasV2() {
                 {/* Type Filter */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="rounded-xl gap-2 h-10 px-4 text-slate-500">
-                      <Tag className="h-4 w-4" />
-                      <span className="text-xs font-bold uppercase tracking-tight">Tipo</span>
+                    <Button variant="outline" className="rounded-xl gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 text-slate-500 shrink-0">
+                      <Tag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Tipo</span>
                       {filterType.length > 0 && (
-                        <Badge variant="secondary" className="ml-1 h-4 px-1">
+                        <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">
                           {filterType.length}
                         </Badge>
                       )}
@@ -740,12 +794,12 @@ export default function TarefasV2() {
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
-                        className="rounded-xl gap-2 h-10 px-4 text-slate-500"
+                        className="rounded-xl gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 text-slate-500 shrink-0"
                       >
-                        <Users className="h-4 w-4" />
-                        <span className="text-xs font-bold uppercase tracking-tight">Membros</span>
+                        <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Membros</span>
                         {filterAssignee.length > 0 && (
-                          <Badge variant="secondary" className="ml-1 h-4 px-1">
+                          <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">
                             {filterAssignee.length}
                           </Badge>
                         )}
@@ -774,11 +828,11 @@ export default function TarefasV2() {
                 {/* Views salvas */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="rounded-xl gap-2 h-10 px-4 text-slate-500">
-                      <Bookmark className="h-4 w-4" />
-                      <span className="text-xs font-bold uppercase tracking-tight">Views</span>
+                    <Button variant="outline" className="rounded-xl gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 text-slate-500 shrink-0">
+                      <Bookmark className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Views</span>
                       {savedViews.length > 0 && (
-                        <Badge variant="secondary" className="ml-1 h-4 px-1">
+                        <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">
                           {savedViews.length}
                         </Badge>
                       )}
@@ -813,54 +867,6 @@ export default function TarefasV2() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-
-              {/* View Toggle */}
-              <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)}>
-                <TabsList className="bg-slate-100/50 p-1 h-11 rounded-xl">
-                  <TabsTrigger
-                    value="kanban"
-                    className="rounded-lg h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  >
-                    <LayoutGrid className="h-4 w-4 mr-2" />
-                    Kanban
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="table"
-                    className="rounded-lg h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  >
-                    <LayoutList className="h-4 w-4 mr-2" />
-                    Tabela
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="minhas"
-                    className="rounded-lg h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  >
-                    <Users className="h-4 w-4 mr-2" />
-                    Minhas
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="timeline"
-                    className="rounded-lg h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  >
-                    <GanttChart className="h-4 w-4 mr-2" />
-                    Timeline
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="insights"
-                    className="rounded-lg h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  >
-                    <BarChart3 className="h-4 w-4 mr-2" />
-                    Insights
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="workload"
-                    className="rounded-lg h-9 data-[state=active]:bg-white data-[state=active]:shadow-sm"
-                  >
-                    <Users className="h-4 w-4 mr-2" />
-                    Carga da Equipe
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
             </div>
           </div>
 

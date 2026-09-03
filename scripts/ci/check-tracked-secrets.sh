@@ -66,16 +66,30 @@ blocked_ext=()
 blocked_size=()
 debt_found=()
 
-while IFS= read -r -d '' f; do
+# Tudo aqui e builtin de shell de proposito. A versao anterior rodava `wc -c` e
+# `grep` UMA VEZ POR ARQUIVO: com ~8 mil arquivos rastreados, sao 16 mil
+# processos, e no Git Bash do Windows isso levava mais de 10 minutos -- tempo
+# que inviabiliza rodar o gate num hook de pre-push. Agora leva ~6 segundos.
+#
+# `ls-tree -l HEAD` ja traz o tamanho do blob, entao nao e preciso ler arquivo
+# nenhum; e HEAD e o alvo certo, porque o gate julga o que sera enviado.
+while IFS=$'	' read -r meta f; do
+  [ -n "$f" ] || continue
+  # `set --` faz o word splitting no proprio shell, sem gerar processo.
+  # shellcheck disable=SC2086
+  set -- $meta
+  size=${4:-}
+
   # --- tipo proibido ---
-  if printf '%s' "$f" | grep -qiE "$BLOCKED_EXT_RE"; then
-    blocked_ext+=("$f")
-    continue
-  fi
+  case "${f,,}" in
+    *.dump|*.pgdump|*.key|*.pem|*.p12|*.pfx|*.jks|*.keystore)
+      blocked_ext+=("$f")
+      continue
+      ;;
+  esac
 
   # --- tamanho ---
-  [ -f "$f" ] || continue
-  size=$(wc -c <"$f" 2>/dev/null || echo 0)
+  case "$size" in ''|*[!0-9]*) continue ;; esac
   if [ "$size" -gt "$MAX_BYTES" ]; then
     if in_list "$f" "${SIZE_ALLOWLIST[@]}"; then
       continue
@@ -85,7 +99,7 @@ while IFS= read -r -d '' f; do
       blocked_size+=("$f ($size bytes)")
     fi
   fi
-done < <(git ls-files -z)
+done < <(git ls-tree -r -l HEAD)
 
 status=0
 

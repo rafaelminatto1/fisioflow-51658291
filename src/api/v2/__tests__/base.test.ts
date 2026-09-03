@@ -33,7 +33,7 @@ describe("api v2 base request", () => {
     vi.unstubAllGlobals();
   });
 
-  it("anexa Authorization header e parseia JSON em sucesso", async () => {
+  it("envia credentials: include e parseia JSON em sucesso", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true }), {
         status: 200,
@@ -47,22 +47,29 @@ describe("api v2 base request", () => {
     expect(fetch).toHaveBeenCalledWith(
       "https://workers.example.com/api/test",
       expect.objectContaining({
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          // O mock devolve "jwt-token" justamente para este header sair. Ele
+          // sumiu quando base.ts perdeu o import de getNeonAccessToken: a
+          // chamada lancava, o catch engolia, e a requisicao ia sem credencial.
           Authorization: "Bearer jwt-token",
         },
       }),
     );
   });
 
-  it("refaz a chamada com token recarregado quando recebe 401", async () => {
-    getNeonAccessTokenMock
-      .mockResolvedValueOnce("stale-token")
-      .mockResolvedValueOnce("fresh-token");
+  it("refaz a chamada após refresh quando recebe 401", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ error: "unauthorized" }), {
           status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
           headers: { "Content-Type": "application/json" },
         }),
       )
@@ -76,16 +83,20 @@ describe("api v2 base request", () => {
     const { request } = await import("../base");
 
     await expect(request("/api/test")).resolves.toEqual({ ok: true });
-    expect(getNeonAccessTokenMock).toHaveBeenNthCalledWith(2, {
-      forceSessionReload: true,
-    });
+    // First call: failed request
+    // Second call: refresh (POST to /api/auth/refresh)
+    // Third call: retried original request
     expect(fetch).toHaveBeenNthCalledWith(
-      2,
+      3,
       "https://workers.example.com/api/test",
       expect.objectContaining({
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer fresh-token",
+          // O mock devolve "jwt-token" justamente para este header sair. Ele
+          // sumiu quando base.ts perdeu o import de getNeonAccessToken: a
+          // chamada lancava, o catch engolia, e a requisicao ia sem credencial.
+          Authorization: "Bearer jwt-token",
         },
       }),
     );
@@ -139,6 +150,7 @@ describe("api v2 base request", () => {
     expect(fetch).toHaveBeenCalledWith(
       "https://workers.example.com/api/public/resource",
       expect.objectContaining({
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },

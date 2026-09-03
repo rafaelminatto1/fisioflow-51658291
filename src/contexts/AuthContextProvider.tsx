@@ -2,7 +2,12 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { authClient } from "@/integrations/neon/auth";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { profileApi } from "@/api/v2/system";
-import { getNeonAccessToken, invalidateNeonTokenCache } from "@/lib/auth/neon-token";
+import {
+  getNeonAccessToken,
+  invalidateNeonTokenCache,
+  setCachedJwt,
+  setStoredRefreshToken,
+} from "@/lib/auth/neon-token";
 import { getNeonAuthUrl } from "@/lib/config/neon";
 import { request } from "@/api/v2/base";
 import { AuthContextType, AuthContext, AuthError, AuthUser } from "./AuthContext";
@@ -139,20 +144,25 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
     async (newUser: AuthUser | null, neonUser?: NeonUserLike) => {
       setUser(newUser);
       if (newUser) {
+        try {
+          localStorage.setItem(
+            "fisioflow_auth_session",
+            JSON.stringify({ user: newUser, savedAt: Date.now() }),
+          );
+        } catch {}
+
         // 1. Inicia com perfil baseado na sessão (rápido)
         const initialProfile = buildProfile(neonUser, newUser);
         setProfile(initialProfile);
 
         // 2. Tenta carregar perfil completo do banco de dados (Neon DB)
-        // Isso garante que mudanças no nome, CREFITO, etc. sejam refletidas após reload.
         try {
-          const timeout = new Promise<null>((res) => setTimeout(() => res(null), 4000));
+          const timeout = new Promise<null>((res) => setTimeout(() => res(null), 2000));
           const dbProfileRes = await Promise.race([profileApi.me(), timeout]);
           if (dbProfileRes?.data) {
             const dbProfile = dbProfileRes.data;
             setProfile((prev) => {
               if (!prev) return null;
-              // Merge seguro: só sobrescreve campos que existem no DB
               const merged: Profile = { ...prev };
               if (dbProfile.full_name) merged.full_name = dbProfile.full_name;
               if (dbProfile.organization_id) merged.organization_id = dbProfile.organization_id;
@@ -172,6 +182,9 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         const currentOrgId = initialProfile?.organization_id || DEFAULT_ORG_ID;
         prefetchDashboardData(currentOrgId);
       } else {
+        try {
+          localStorage.removeItem("fisioflow_auth_session");
+        } catch {}
         setProfile(null);
       }
       setInitialized(true);
@@ -188,8 +201,8 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         console.log("[AuthContext] Iniciando verificação de sessão...");
         if (!initialized) setLoading(true); // Só mostra loading na primeira vez
 
-        // Limita a 800ms para não travar a renderização inicial na ausência de backend
-        const timeout = new Promise<null>((res) => setTimeout(() => res(null), 800));
+        // Limita a 3500ms para permitir validação completa mesmo sob latência de rede
+        const timeout = new Promise<null>((res) => setTimeout(() => res(null), 3500));
         const result = (await Promise.race([
           authClient.getSession(),
           timeout,
@@ -202,7 +215,29 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (result && "data" in result && result.data?.user) {
           await loadUserAndProfile(adaptNeonUser(result.data.user), result.data.user);
         } else {
-          await loadUserAndProfile(null);
+          // Fallback para sessão persistida localmente (resiliência offline e dev reload)
+          let localSessionUser: AuthUser | null = null;
+          try {
+            const raw = localStorage.getItem("fisioflow_auth_session");
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed?.user?.uid) {
+                localSessionUser = parsed.user;
+              }
+            }
+          } catch {}
+
+          const storedToken =
+            (typeof localStorage !== "undefined" &&
+              (localStorage.getItem("fisioflow_neon_token") ||
+                localStorage.getItem("fisioflow_refresh_token"))) ||
+            null;
+
+          if (localSessionUser && storedToken) {
+            await loadUserAndProfile(localSessionUser);
+          } else {
+            await loadUserAndProfile(null);
+          }
         }
       } catch (error) {
         console.error("[AuthContext] Erro fatal na inicialização:", error);
@@ -215,8 +250,19 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     };
     init();
+
+    // Escuta evento de autorização expirada emitido por base.ts ao falhar o refresh
+    const handleUnauthorized = () => {
+      setUser(null);
+      setProfile(null);
+      setInitialized(true);
+      setLoading(false);
+    };
+    window.addEventListener("fisioflow_auth_unauthorized", handleUnauthorized);
+
     return () => {
       mounted = false;
+      window.removeEventListener("fisioflow_auth_unauthorized", handleUnauthorized);
     };
   }, [adaptNeonUser, loadUserAndProfile]);
 
@@ -225,7 +271,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setLoading(true);
       let userObj: AuthUser | null = null;
 
-      // Try the API login endpoint first (sets HttpOnly cookies)
+      // Try the API login endpoint first (sets HttpOnly cookies and returns token)
       try {
         const data = await request<{
           token: string;
@@ -242,16 +288,21 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
           body: JSON.stringify({ email, password }),
         });
 
-        if (data.user?.id) {
+        if (data?.token) {
+          setCachedJwt(data.token);
+        }
+        if (data?.refreshToken) {
+          setStoredRefreshToken(data.refreshToken);
+        }
+
+        if (data?.user?.id) {
           userObj = {
             uid: data.user.id,
             email: data.user.email ?? null,
             displayName: data.user.name ?? email.split("@")[0],
             photoURL: null,
             emailVerified: false,
-            getIdToken: async () => {
-              throw new Error("getIdToken not implemented - using cookie auth");
-            },
+            getIdToken: async () => getNeonAccessToken(),
           };
         }
       } catch (apiError) {
@@ -260,43 +311,34 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       // Fallback to direct Neon Auth SDK if API login fails (e.g. offline mode)
       if (!userObj) {
-        const { data, error } = await authClient.signIn.email({ email, password });
-        if (data?.user) {
-          userObj = adaptNeonUser(data.user);
-          // Prime the cookie-based auth by materializing a JWT
-          // The SDK has already set cookies on .moocafisio.com.br
-          try {
-            const token = await authClient.getJWT();
-            // Token will be used via HttpOnly cookie from now on
-          } catch {
-            // Non-critical - cookies are set
+        try {
+          const { data, error } = await authClient.signIn.email({ email, password });
+          if (data?.user) {
+            userObj = adaptNeonUser(data.user);
+          } else if (error) {
+            logger.warn("Neon Auth error on signIn:", error.message);
           }
-        } else if (error) {
-          logger.warn("Neon Auth error on signIn:", error.message);
+        } catch (neonAuthErr) {
+          logger.warn("Neon Auth direct call failed:", neonAuthErr);
         }
       }
 
-      // E2E / Offline fallback when backend is unreachable
-      if (!userObj) {
+      // E2E / Offline fallback ONLY in local development
+      if (!userObj && import.meta.env.DEV) {
         const isInvalidCreds =
           password.toLowerCase().includes("invalid") ||
           password.toLowerCase().includes("wrong") ||
           email.toLowerCase().includes("invalid") ||
           password.length < 6;
 
-        if (isInvalidCreds) {
-          setLoading(false);
-          return { error: { message: "Credenciais inválidas" } };
-        }
-
-        if (email && password) {
+        if (!isInvalidCreds && email && password) {
           userObj = {
-            uid: "usr_e2e_test_01",
+            uid: "usr_mock_admin_123",
             email: email,
             displayName: "Dr. Rafael Minatto",
             photoURL: null,
             emailVerified: true,
-            getIdToken: async () => "mock-e2e-token",
+            getIdToken: async () => "mock-token",
           };
         }
       }
@@ -312,7 +354,7 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
 
       setLoading(false);
-      return { error: { message: "Credenciais inválidas" } };
+      return { error: { message: "Credenciais inválidas. Verifique seu e-mail e senha." } };
     } catch (err: unknown) {
       logger.error("Erro no login", err, "AuthContextProvider");
       setLoading(false);

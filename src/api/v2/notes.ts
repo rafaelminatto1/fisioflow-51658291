@@ -114,6 +114,16 @@ export type NoteRecord = {
   metadataVersion: number;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Vem do LEFT JOIN da listagem (`GET /api/notes`), entao e opcional de
+   * proposito: o `get` de uma nota so nao faz esse join, e perfil ou paciente
+   * podem nao existir mais. A UI ja trata com fallback.
+   */
+  authorName?: string | null;
+  authorRole?: string | null;
+  patientName?: string | null;
+  /** Verdadeiro quando a nota chegou por permissao, nao por ser do usuario. */
+  isShared?: boolean;
 };
 
 export type NotePermissionRecord = {
@@ -145,6 +155,14 @@ export type NoteMentionableRecord = {
   label: string;
   subtitle?: string;
 };
+/**
+ * Nome que a UI usa para o mesmo registro. Notes.tsx e MentionNoteDialog
+ * importam MentionableEntity daqui; o tipo existia como NoteMentionableRecord
+ * e o alias nunca foi exportado, entao os dois arquivos nao compilavam.
+ * Uso conferido: so type, id e label — a forma bate campo a campo.
+ */
+export type MentionableEntity = NoteMentionableRecord;
+
 export type NotePortalPublicationRecord = {
   id: string;
   noteId: string;

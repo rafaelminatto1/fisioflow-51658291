@@ -181,15 +181,24 @@ function parseAllowedOrigins(value?: string): string[] {
 }
 
 function resolveCorsOrigin(origin: string | undefined, env: Env): string | undefined {
+  if (!origin) return undefined;
   const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
-  if (allowedOrigins.length === 0) return undefined;
 
-  if (allowedOrigins.includes("*")) {
+  if (allowedOrigins.includes("*") || allowedOrigins.includes(origin)) {
     return origin;
   }
 
-  if (!origin) return undefined;
-  return allowedOrigins.includes(origin) ? origin : undefined;
+  // Em desenvolvimento, staging ou testes locais, permitir origens localhost / 127.0.0.1
+  if (env.ENVIRONMENT !== "production") {
+    try {
+      const { hostname } = new URL(origin);
+      if (hostname === "localhost" || hostname === "127.0.0.1") {
+        return origin;
+      }
+    } catch {}
+  }
+
+  return undefined;
 }
 
 // CORS: usa allowlist de ambiente; wildcard só é aceito fora de produção.
@@ -539,21 +548,38 @@ async function handleRealtimeWS(request: Request, env: Env): Promise<Response> {
   if (!token)
     return new Response(JSON.stringify({ error: "Token required" }), {
       status: 401,
+      headers: { "Content-Type": "application/json" },
     });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const authUser = await verifyToken(
-    {
-      req: {
-        header: () => undefined,
-        query: (k: string) => (k === "token" ? token : undefined),
-      },
-    } as any,
-    env,
-  );
+  let authUser = null;
+  try {
+    const { resolveJwtCandidate, verifyToken } = await import("./lib/auth");
+    if (token.split(".").length === 3) {
+      authUser = await resolveJwtCandidate(env, token);
+    }
+    if (!authUser) {
+      authUser = await verifyToken(
+        {
+          req: {
+            header: (h: string) =>
+              h.toLowerCase() === "cookie"
+                ? request.headers.get("cookie") || undefined
+                : request.headers.get(h) || undefined,
+            query: (k: string) => (k === "token" ? token : undefined),
+            raw: request,
+          },
+        } as any,
+        env,
+      );
+    }
+  } catch (err) {
+    console.error("[RealtimeWS] Verification failed:", err);
+  }
+
   if (!authUser)
     return new Response(JSON.stringify({ error: "Invalid token" }), {
       status: 401,
+      headers: { "Content-Type": "application/json" },
     });
 
   const id = env.ORGANIZATION_STATE.idFromName(authUser.organizationId);
@@ -626,7 +652,7 @@ export default {
     if (agentResponse) return agentResponse;
 
     // WebSocket upgrades: bypass Hono middleware (evita corrupção da resposta 101)
-    if (request.headers.get("Upgrade") === "websocket") {
+    if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       if (pathname === "/api/realtime") {
         return handleRealtimeWS(request, env);
       }

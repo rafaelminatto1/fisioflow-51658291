@@ -472,52 +472,52 @@ export default function Protocols() {
           }
         />
 
-        <div className="grid gap-4 md:grid-cols-4">
-          <Card className="border-border bg-card p-4 shadow-none">
-            <div className="text-xs font-black uppercase tracking-widest text-slate-400">Total</div>
-            <div className="mt-2 text-2xl font-black text-slate-950">{stats.total}</div>
-            <div className="mt-1 text-xs font-medium text-slate-500">protocolos cadastrados</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Card className="border-border bg-card p-3.5 sm:p-4 shadow-none">
+            <div className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400">Total</div>
+            <div className="mt-1 sm:mt-2 text-xl sm:text-2xl font-black text-slate-950">{stats.total}</div>
+            <div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-medium text-slate-500">protocolos cadastrados</div>
           </Card>
-          <Card className="border-border bg-card p-4 shadow-none">
-            <div className="text-xs font-black uppercase tracking-widest text-slate-400">
+          <Card className="border-border bg-card p-3.5 sm:p-4 shadow-none">
+            <div className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400">
               Evidência
             </div>
-            <div className="mt-2 text-2xl font-black text-emerald-600">{stats.highEvidence}</div>
-            <div className="mt-1 text-xs font-medium text-slate-500">nível A ou B</div>
+            <div className="mt-1 sm:mt-2 text-xl sm:text-2xl font-black text-emerald-600">{stats.highEvidence}</div>
+            <div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-medium text-slate-500">nível A ou B</div>
           </Card>
-          <Card className="border-border bg-card p-4 shadow-none">
-            <div className="text-xs font-black uppercase tracking-widest text-slate-400">
+          <Card className="border-border bg-card p-3.5 sm:p-4 shadow-none">
+            <div className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400">
               Pós-op
             </div>
-            <div className="mt-2 text-2xl font-black text-brand-blue">{stats.postOp}</div>
-            <div className="mt-1 text-xs font-medium text-slate-500">protocolos cirúrgicos</div>
+            <div className="mt-1 sm:mt-2 text-xl sm:text-2xl font-black text-brand-blue">{stats.postOp}</div>
+            <div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-medium text-slate-500">protocolos cirúrgicos</div>
           </Card>
-          <Card className="border-border bg-card p-4 shadow-none">
-            <div className="text-xs font-black uppercase tracking-widest text-slate-400">
+          <Card className="border-border bg-card p-3.5 sm:p-4 shadow-none">
+            <div className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400">
               Segurança
             </div>
-            <div className="mt-2 text-2xl font-black text-amber-600">{stats.withSafety}</div>
-            <div className="mt-1 text-xs font-medium text-slate-500">
-              com restrições registradas
+            <div className="mt-1 sm:mt-2 text-xl sm:text-2xl font-black text-amber-600">{stats.withSafety}</div>
+            <div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-medium text-slate-500">
+              com restrições
             </div>
           </Card>
         </div>
 
-        <Card className="sticky top-0 z-20 mt-5 border-border bg-card p-4 shadow-none">
+        <Card className="sticky top-0 z-20 mt-4 sm:mt-5 border-border bg-card p-3 sm:p-4 shadow-none">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
             <div className="relative min-w-0 flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 value={rawSearch}
                 onChange={(event) => setParam('q', event.target.value)}
-                placeholder="Buscar por protocolo, condição, CID, tag, teste ou referência..."
-                className="h-11 rounded-xl border-input bg-background pl-10 font-medium"
+                placeholder="Buscar por protocolo, condição, CID, tag..."
+                className="h-10 sm:h-11 rounded-xl border-input bg-background pl-10 font-medium text-xs sm:text-sm"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-5 xl:flex xl:w-auto">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 w-full xl:w-auto flex-nowrap shrink-0">
               <Select value={type} onValueChange={(value) => setParam('type', value)}>
-                <SelectTrigger className="h-11 rounded-xl border-input bg-background xl:w-[170px]">
+                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -530,7 +530,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={region} onValueChange={(value) => setParam('region', value)}>
-                <SelectTrigger className="h-11 rounded-xl border-input bg-background xl:w-[170px]">
+                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -543,7 +543,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={evidence} onValueChange={(value) => setParam('evidence', value)}>
-                <SelectTrigger className="h-11 rounded-xl border-input bg-background xl:w-[160px]">
+                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[145px] xl:w-[155px] text-xs sm:text-sm shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -556,7 +556,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={duration} onValueChange={(value) => setParam('duration', value)}>
-                <SelectTrigger className="h-11 rounded-xl border-input bg-background xl:w-[165px]">
+                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -569,7 +569,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={sort} onValueChange={(value) => setParam('sort', value)}>
-                <SelectTrigger className="h-11 rounded-xl border-input bg-background xl:w-[165px]">
+                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
