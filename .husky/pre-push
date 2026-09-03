@@ -54,15 +54,27 @@ if [ -z "$base" ]; then
   base=$(git merge-base origin/main HEAD 2>/dev/null || echo "")
 fi
 
+# `base_conhecida` separa dois estados que NAO sao a mesma coisa:
+#
+#   base desconhecida            -> nao sei o que mudou, rodo tudo
+#   base conhecida, lista vazia  -> sei que nada mudou, nao ha o que verificar
+#
+# Deixar os dois colidirem em "lista vazia" fazia o hook rodar a bateria
+# inteira num push sem commits novos: medi 7m22s onde o certo eram 0s. E a
+# mesma armadilha do tsc que imprime zero linhas e e lido como "zero erros" --
+# ausencia de informacao tratada como informacao.
+base_conhecida=0
+alterados=""
 if [ -n "$base" ]; then
+  base_conhecida=1
   alterados=$(git diff --name-only "$base"..HEAD 2>/dev/null || echo "")
-else
-  # Sem base confiavel, roda tudo: e o caso conservador.
-  alterados=""
 fi
 
 tocou() {
-  [ -z "$alterados" ] && return 0   # sem base: assume que tocou
+  if [ "$base_conhecida" -eq 0 ]; then
+    return 0                          # sem base: assume que tocou
+  fi
+  [ -z "$alterados" ] && return 1     # base conhecida e nada mudou
   printf '%s\n' "$alterados" | grep -qE "$1"
 }
 
