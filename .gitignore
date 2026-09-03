@@ -33,6 +33,8 @@ build/
 .env.dev-run
 .env.yaml
 .env*.local
+.env.sync
+.sync-secrets.env
 **/.dev.vars
 apps/api/.dev.vars
 apps/jules-bot/.dev.vars

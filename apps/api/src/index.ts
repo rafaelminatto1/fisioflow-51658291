@@ -158,13 +158,19 @@ import { postDischargeReactivationRoutes } from "./routes/postDischargeReactivat
 import { journalClubRoutes } from "./routes/journalClub";
 import { scientificRadarRoutes } from "./routes/scientificRadar";
 import externalPortalsRoutes from "./routes/externalPortals";
+import supervisorRoutes from "./routes/supervisor";
+import { patientPortalWebRoutes } from "./routes/patientPortalWeb";
 import { evidenceToProtocolRoutes } from "./routes/evidenceToProtocol";
+import { dataApiRoutes } from "./routes/dataApi";
 import { clinicalMcpRoutes } from "./mcp/clinicalMcpAgent";
 import { verifyToken } from "./lib/auth";
 import { getRawSql } from "./lib/db";
 import { routeAgentRequest } from "agents";
 import { getServerByName } from "partyserver";
 import { analyticsMiddleware } from "./lib/analytics";
+import { observabilityMiddleware } from "./lib/observability/tracing";
+import { healthRoutes } from "./routes/health";
+import { adminMetricsRoutes } from "./routes/adminMetrics";
 import { logEvent } from "./lib/logger";
 
 import { cors } from "hono/cors";
@@ -274,43 +280,12 @@ app.use("*", async (c, next) => {
 // Analytics Engine — instrumentação automática de todas as rotas (fire-and-forget)
 app.use("*", (c, next) => analyticsMiddleware(c.env)(c, next));
 
+// R5 Fase 4 — tracing + métricas automáticas (api.request.count / duration_ms)
+app.use("*", observabilityMiddleware());
+
 // ===== HEALTH & DB DIAGNOSTIC =====
-
-// Liveness — resposta imediata, sem dependências externas
-app.get("/api/health", (c) =>
-  c.json({ status: "ok", time: new Date().toISOString(), env: c.env.ENVIRONMENT ?? "unknown" }),
-);
-
-// Readiness — verifica Neon DB + KV; usado por alertas de disponibilidade
-app.get("/api/health/ready", async (c) => {
-  const checks: Record<string, "ok" | "error"> = {};
-  let httpStatus = 200;
-
-  // Neon DB via Hyperdrive
-  try {
-    const sql = getRawSql(c.env);
-    await sql("SELECT 1");
-    checks.db = "ok";
-  } catch {
-    checks.db = "error";
-    httpStatus = 503;
-  }
-
-  // Cloudflare KV
-  try {
-    if (!c.env.FISIOFLOW_CONFIG) throw new Error("KV not bound");
-    await c.env.FISIOFLOW_CONFIG.get("__healthcheck__");
-    checks.kv = "ok";
-  } catch {
-    checks.kv = "error";
-    httpStatus = 503;
-  }
-
-  return c.json(
-    { status: httpStatus === 200 ? "ready" : "degraded", checks, time: new Date().toISOString() },
-    httpStatus as 200 | 503,
-  );
-});
+// /api/health, /api/health/ready e /api/health/metrics vêm de ./routes/health (R5).
+// /api/health/db continua inline (diagnóstico de conexão SQL, fora do RLS).
 
 app.get("/api/health/db", async (c) => {
   try {
@@ -332,6 +307,8 @@ const apiRoutes = [
   ["/api/admin/trigger-session-archive", triggerSessionArchiveRoutes],
   ["/api/admin/slo-metrics", sloMetricsRoutes],
   ["/api/admin/cloudflare-control", cloudflareControlRoutes],
+  ["/api/admin/metrics", adminMetricsRoutes],
+  ["/api/health", healthRoutes],
   ["/api/ai-clinical-search", aiClinicalSearchRoutes],
   ["/api/exercises", exercisesRoutes],
   ["/api/procedures", proceduresRoutes],
@@ -483,13 +460,20 @@ const apiRoutes = [
   ["/api/journal-club", journalClubRoutes],
   ["/api/mcp", clinicalMcpRoutes],
   ["/api/scientific-radar", scientificRadarRoutes],
+  ["/api/supervisor", supervisorRoutes],
   ["/api/external-portals", externalPortalsRoutes],
-  ["/api/evidence-to-protocol", evidenceToProtocolRoutes],
+    ["/api/evidence-to-protocol", evidenceToProtocolRoutes],
+    ["/api/data-api", dataApiRoutes],
 ] as const;
 
 apiRoutes.forEach(([path, router]) => {
   app.route(path, router as any);
 });
+
+// Portal público do paciente (R5): /portal/:slug, /portal/:slug/magic-link e
+// /portal/mutate. NÃO passa por /api/* porque é rota pública sem auth —
+// fica na raiz pra que o prefixo /api não apareça em URLs compartilháveis.
+app.route("/portal", patientPortalWebRoutes as any);
 
 // REALTIME
 app.get("/api/realtime", async (c) => {

@@ -90,6 +90,9 @@ export * from "./copilotConversations";
 export * from "./agentChat";
 export * from "./browserRun";
 
+// Supervisor Portal (R5 Fase 2) — audit log + MFA secrets
+export * from "./supervisor";
+
 // Business Intelligence & Predictive Analytics
 export * from "./analytics";
 
@@ -106,3 +109,6 @@ export * from "./ml";
 
 // Partnerships & Convênios
 export * from "./partnerships";
+
+// Patient Portal (R5) — sessões de magic-link do portal público
+export * from "./patientPortal";

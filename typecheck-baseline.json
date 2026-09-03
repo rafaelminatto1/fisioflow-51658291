@@ -1,9 +1,9 @@
 {
-  "total": 3423,
+  "total": 3415,
   "porArea": {
     "src/api": 31,
     "src/App.lazy.tsx": 3,
-    "src/components": 1489,
+    "src/components": 1481,
     "src/contexts": 3,
     "src/data": 34,
     "src/features": 34,
@@ -73,11 +73,9 @@
     "src/components/automation/builder/nodes.tsx": 2,
     "src/components/automation/builder/parts.tsx": 1,
     "src/components/biofeedback/MovementAnalysis.tsx": 1,
-    "src/components/boards/ArchivedBoardsDialog.tsx": 4,
     "src/components/boards/AutomationCenter.tsx": 3,
     "src/components/boards/BoardLabelManager.tsx": 1,
     "src/components/boards/CreateBoardModal.tsx": 1,
-    "src/components/boards/GanttView.tsx": 1,
     "src/components/boards/KanbanColumnFull.tsx": 1,
     "src/components/charts/LazyCharts.tsx": 4,
     "src/components/clinical/ClinicalTestFormModal.tsx": 6,
@@ -181,7 +179,7 @@
     "src/components/exercises/ExerciseCoachAI.tsx": 1,
     "src/components/exercises/ExerciseComparisonModal.tsx": 12,
     "src/components/exercises/ExerciseExecutionScreen.tsx": 2,
-    "src/components/exercises/ExerciseLibrary.tsx": 6,
+    "src/components/exercises/ExerciseLibrary.tsx": 3,
     "src/components/exercises/ExerciseMediaEditModal.test.tsx": 8,
     "src/components/exercises/ExerciseMediaEditModal.tsx": 5,
     "src/components/exercises/ExerciseMediaGalleryModal.tsx": 1,
@@ -795,5 +793,5 @@
     "src/utils/pdfGenerator.ts": 2,
     "src/utils/userHelpers.ts": 1
   },
-  "atualizadoEm": "2026-09-01"
+  "atualizadoEm": "2026-09-03"
 }

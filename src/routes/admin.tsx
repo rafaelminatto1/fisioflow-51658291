@@ -56,6 +56,33 @@ const VisualQAHistoryPage = lazy(
     ),
 );
 
+const ObservabilityPage = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "admin-observability" */ "@/features/admin/pages/ObservabilityPage"
+    ),
+);
+
+// Supervisor (R5 Fase 2)
+const SupervisorDashboardPage = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "supervisor-dashboard" */ "@/features/supervisor/pages/SupervisorDashboardPage"
+    ),
+);
+const SupervisorMfaSetupPage = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "supervisor-mfa" */ "@/features/supervisor/pages/SupervisorMfaSetupPage"
+    ),
+);
+const RequireSupervisorMfa = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "supervisor-mfa-guard" */ "@/features/supervisor/components/RequireSupervisorMfa"
+    ),
+);
+
 // Goals Admin
 const GoalProfileListPage = lazy(
   () => import(/* webpackChunkName: "goals-list" */ "@/pages/admin/goals/GoalProfileListPage"),
@@ -234,10 +261,38 @@ export const adminRoutes = (
       }
     />
     <Route
-      path="/admin/visual-qa"
+          path="/admin/visual-qa"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <VisualQAHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/observability"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <ObservabilityPage />
+            </ProtectedRoute>
+          }
+        />
+
+    {/* Supervisor Portal (R5 Fase 2) — MFA gate antes do dashboard */}
+    <Route
+      path="/supervisor/mfa-setup"
       element={
-        <ProtectedRoute allowedRoles={["admin"]}>
-          <VisualQAHistoryPage />
+        <ProtectedRoute allowedRoles={["admin", "supervisor"]}>
+          <SupervisorMfaSetupPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/supervisor/dashboard"
+      element={
+        <ProtectedRoute allowedRoles={["admin", "supervisor"]}>
+          <RequireSupervisorMfa>
+            <SupervisorDashboardPage />
+          </RequireSupervisorMfa>
         </ProtectedRoute>
       }
     />

@@ -29,7 +29,7 @@ const App = () => {
         "/notes",
         "/evolucao-clinica", "/avaliacao-inicial", "/eventos",
         "/tarefas", "/cadastros", "/communications", "/reports", "/goals",
-        "/prescricoes", "/agendar", "/satisfacao", "/checkin", "/assinar",
+        "/prescricoes", "/agendar", "/portal", "/satisfacao", "/checkin", "/assinar",
         "/nps", "/install", "/seed-data", "/error", "/inteligencia",
         "/biomechanics", "/clinical", "/clinical-tests", "/computer-vision", "/augmented-reality",
         "/boards", "/gamification", "/enterprise", "/marketing", "/wiki",

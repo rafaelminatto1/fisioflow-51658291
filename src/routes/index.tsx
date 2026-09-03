@@ -33,3 +33,6 @@ export { enterpriseRoutes } from "./enterprise";
 export { whatsappRoutes } from "./whatsapp";
 export { crmRoutes } from "./crm";
 export { wikiRoutes } from "./wiki";
+
+// Portal público do paciente (R5)
+export { portalRoutes } from "./portal";

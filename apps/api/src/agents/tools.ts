@@ -6,11 +6,12 @@ import { runAi } from "../lib/ai-native";
 import { WORKERS_AI_MODELS } from "../lib/workersAi";
 import type { CopilotTool } from "../lib/copilot/types";
 import type { Env } from "../types/env";
+import { executeReadOnlySqlTool } from "./tools/executeReadOnlySql";
 
 /**
- * PubMed é indexado em inglês. O modelo de chat frequentemente envia a query em
+ * PubMed e indexado em ingles. O modelo de chat frequentemente envia a query em
  * PT-BR (com ou sem acentos), retornando zero resultados. Normalizamos sempre para
- * keywords clínicas em inglês via um modelo rápido antes de consultar.
+ * keywords clinicas em ingles via um modelo rapido antes de consultar.
  */
 async function toEnglishQuery(env: Env, q: string): Promise<string> {
   try {
@@ -20,7 +21,7 @@ async function toEnglishQuery(env: Env, q: string): Promise<string> {
           role: "system",
           content:
             "You translate a medical search query into concise English keywords for a PubMed search. " +
-            "If the input is already English, return it unchanged. Output ONLY the query text — no quotes, no explanation.",
+            "If the input is already English, return it unchanged. Output ONLY the query text - no quotes, no explanation.",
         },
         { role: "user", content: q },
       ],
@@ -37,7 +38,7 @@ export function buildRegistry(): CopilotTool[] {
   return [
     {
       name: "search_evidence",
-      description: "Busca evidência científica (PubMed) por palavra-chave clínica.",
+      description: "Busca evidencia cientifica (PubMed) por palavra-chave clinica.",
       parameters: z.object({
         q: z.string().min(3),
         limit: z.coerce.number().int().min(1).max(20).optional(),
@@ -50,8 +51,8 @@ export function buildRegistry(): CopilotTool[] {
     {
       name: "search_clinical_knowledge",
       description:
-        "Busca na base de conhecimento clínico da clínica (wiki e protocolos indexados). " +
-        "Use para fundamentar condutas em protocolos internos. Retorna trechos com o título da fonte para citação.",
+        "Busca na base de conhecimento clinico da clinica (wiki e protocolos indexados). " +
+        "Use para fundamentar condutas em protocolos internos. Retorna trechos com o titulo da fonte para citacao.",
       parameters: z.object({
         q: z.string().min(3),
         limit: z.coerce.number().int().min(1).max(10).optional(),
@@ -108,7 +109,7 @@ export function buildRegistry(): CopilotTool[] {
     },
     {
       name: "search_exercises",
-      description: "Busca exercícios na biblioteca da clínica.",
+      description: "Busca exercicios na biblioteca da clinica.",
       parameters: z.object({
         q: z.string().min(2),
         limit: z.coerce.number().int().min(1).max(20).optional(),
@@ -130,7 +131,7 @@ export function buildRegistry(): CopilotTool[] {
     },
     {
       name: "get_patient_history",
-      description: "Histórico clínico de um paciente (dados + últimas sessões).",
+      description: "Historico clinico de um paciente (dados + ultimas sessoes).",
       parameters: z.object({ patientId: z.string().uuid() }),
       execute: async (ctx, args) => {
         const sql = getRawSql(ctx.env, "read");
@@ -153,8 +154,8 @@ export function buildRegistry(): CopilotTool[] {
     {
       name: "get_daily_appointments",
       description:
-        "Consulta agendamentos e consultas da clínica para uma data específica ou para hoje (se data não for informada). " +
-        "Retorna a lista de consultas com horário, paciente, status e observações.",
+        "Consulta agendamentos e consultas da clinica para uma data especifica ou para hoje (se data nao for informada). " +
+        "Retorna a lista de consultas com horario, paciente, status e observacoes.",
       parameters: z.object({
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         status: z.string().optional(),
@@ -205,7 +206,7 @@ export function buildRegistry(): CopilotTool[] {
     },
     {
       name: "search_patients",
-      description: "Busca pacientes da clínica por nome ou telefone.",
+      description: "Busca pacientes da clinica por nome ou telefone.",
       parameters: z.object({
         q: z.string().min(1),
         limit: z.coerce.number().int().min(1).max(20).optional(),
@@ -226,7 +227,7 @@ export function buildRegistry(): CopilotTool[] {
     },
     {
       name: "schedule_session",
-      description: "Agenda uma sessão/consulta para um paciente.",
+      description: "Agenda uma sessao/consulta para um paciente.",
       parameters: z.object({
         patientId: z.string().uuid(),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -245,5 +246,6 @@ export function buildRegistry(): CopilotTool[] {
         return data;
       },
     },
+    executeReadOnlySqlTool,
   ];
 }

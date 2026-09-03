@@ -14,6 +14,7 @@ import {
   gamificationRoutes,
   marketingRoutes,
   patientsRoutes,
+  portalRoutes,
   reportsRoutes,
   whatsappRoutes,
   wikiRoutes,
@@ -56,6 +57,7 @@ export const router = createBrowserRouter(
         {whatsappRoutes}
         {crmRoutes}
         {wikiRoutes}
+        {portalRoutes}
 
         <Route path="/prescricoes/publica/:qrCode" element={<PublicPrescriptionPage />} />
         <Route path="/agendar/:slug" element={<BookingPage />} />

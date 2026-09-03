@@ -300,3 +300,65 @@ export const publicBookingApi = {
       body: JSON.stringify(body),
     }),
 };
+
+// ---- Patient Portal Web (R5) — rotas públicas -----------------------------
+// Sem auth: o token mágico é o que autentica as mutações. O endpoint vive em
+// /portal (não /api/portal) porque é compartilhável fora do app.
+
+export type PatientPortalPayload = {
+  requestId: string;
+  patient: { id: string; name: string; photoUrl: string | null; organizationId: string };
+  upcomingAppointments: Array<{
+    id: string;
+    date: string;
+    time: string;
+    professional: string;
+    modality: string;
+    status: string;
+  }>;
+  recentEvolutions: Array<{ id: string; date: string; summary: string; professional: string }>;
+  pendingForms: Array<{ id: string; title: string; dueDate: string | null }>;
+  media: Array<{
+    id: string;
+    url: string;
+    thumbnailUrl: string;
+    createdAt: string;
+    type: "image" | "video";
+  }>;
+};
+
+export type PatientPortalMutateResult =
+  | { ok: true; operation: "confirmAppointment"; appointmentId: string; patientId: string }
+  | { ok: true; operation: "cancelAppointment"; appointmentId: string; patientId: string }
+  | { ok: true; operation: "submitForm"; formId: string; patientId: string }
+  | {
+      ok: true;
+      operation: "uploadMedia";
+      patientId: string;
+      uploadUrl: string;
+      publicUrl: string;
+      key: string;
+    };
+
+export const patientPortalWebApi = {
+  getPortal: (slug: string) =>
+    requestPublic<PatientPortalPayload>(`/portal/${encodeURIComponent(slug)}`),
+  requestMagicLink: (slug: string, body: { patientId: string; purpose?: string }) =>
+    requestPublic<{ ok: true }>(`/portal/${encodeURIComponent(slug)}/magic-link`, {
+      method: "POST",
+      body: JSON.stringify({ purpose: "portal_access", ...body }),
+    }),
+  mutate: (body: {
+    magic_token: string;
+    operation: "confirmAppointment" | "cancelAppointment" | "submitForm" | "uploadMedia";
+    appointmentId?: string;
+    formId?: string;
+    payload?: Record<string, unknown>;
+    contentType?: string;
+    sizeBytes?: number;
+  }) =>
+    requestPublic<PatientPortalMutateResult>(`/portal/mutate`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+};

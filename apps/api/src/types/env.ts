@@ -160,6 +160,9 @@ export interface Env {
   NEON_AUTH_ISSUER?: string;
   NEON_AUTH_AUDIENCE?: string;
   NEON_DATA_API_URL?: string;
+  // R5 release-e — provisionado por /api/data-api/provision
+  NEON_DATA_API_ENDPOINT?: string;
+  NEON_DATA_API_JWT?: string;
   ML_SALT?: string;
   VITE_ML_SALT?: string;
   FISIOFLOW_AI_GATEWAY_URL?: string;
@@ -172,6 +175,8 @@ export interface Env {
   NOTES_CLINICAL_AI_ENABLED?: string;
   NOTES_OFFLINE_ENABLED?: string;
   NOTES_PUBLIC_LINKS_ENABLED?: string;
+  /** R5 Fase 2 — bypass do TOTP do Portal Supervisor (1/0). Aceita "000000" como codigo valido. */
+  MFA_DEV_BYPASS?: string;
 
   // Cloudflare Images API (transform, resize, WebP/AVIF, watermark)
   IMAGES?: {

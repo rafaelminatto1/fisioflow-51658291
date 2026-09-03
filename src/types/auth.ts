@@ -8,6 +8,7 @@ export type UserRole =
   | "paciente"
   | "parceiro"
   | "recepcionista"
+  | "supervisor"
   | "pending";
 
 export interface AvailableHours {

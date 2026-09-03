@@ -24,14 +24,15 @@ describe("copilot tools registry", () => {
       .map((t) => t.name)
       .sort();
     expect(names).toEqual([
-      "get_daily_appointments",
-      "get_patient_history",
-      "schedule_session",
-      "search_clinical_knowledge",
-      "search_evidence",
-      "search_exercises",
-      "search_patients",
-    ]);
+          "execute_read_only_sql",
+          "get_daily_appointments",
+          "get_patient_history",
+          "schedule_session",
+          "search_clinical_knowledge",
+          "search_evidence",
+          "search_exercises",
+          "search_patients",
+        ]);
   });
 
   it("get_daily_appointments queries appointments by date", async () => {

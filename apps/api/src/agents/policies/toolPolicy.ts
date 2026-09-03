@@ -1,4 +1,11 @@
-export type AssistantToolClass = "read" | "draft" | "write" | "external" | "destructive" | "unknown";
+export type AssistantToolClass =
+  | "read"
+  | "draft"
+  | "write"
+  | "external"
+  | "destructive"
+  | "read_approval"
+  | "unknown";
 
 const TOOL_CLASSES = {
   search_evidence: "read",
@@ -8,6 +15,12 @@ const TOOL_CLASSES = {
   get_daily_appointments: "read",
   search_patients: "read",
   schedule_session: "write",
+  // Ferramenta read-only sobre dados sensíveis (qualquer SELECT via Data API
+  // exfiltra schema, contagens e PII em potencial). Permanece read-only do
+  // ponto de vista do banco (sem `;`/palavras destrutivas), mas exige
+  // aprovação humana antes de executar (tool_approval_required=true,
+  // fail-closed).
+  execute_read_only_sql: "read_approval",
 } as const satisfies Record<string, Exclude<AssistantToolClass, "unknown">>;
 
 export type AssistantToolName = keyof typeof TOOL_CLASSES;
@@ -15,6 +28,17 @@ export type AssistantToolName = keyof typeof TOOL_CLASSES;
 const ROLE_TOOLS: Record<string, readonly AssistantToolName[]> = {
   admin: Object.keys(TOOL_CLASSES) as AssistantToolName[],
   owner: Object.keys(TOOL_CLASSES) as AssistantToolName[],
+  // Supervisor precisa de execute_read_only_sql para os dashboards
+  // analíticos (R5 release-e). Não recebe schedule_session.
+  supervisor: [
+    "search_evidence",
+    "search_clinical_knowledge",
+    "search_exercises",
+    "get_patient_history",
+    "get_daily_appointments",
+    "search_patients",
+    "execute_read_only_sql",
+  ],
   fisioterapeuta: Object.keys(TOOL_CLASSES) as AssistantToolName[],
   estagiario: [
     "search_evidence",
@@ -32,7 +56,10 @@ export function classifyTool(toolName: string): AssistantToolClass {
 }
 
 export function requiresApproval(toolName: string): boolean {
-  return !["read", "draft"].includes(classifyTool(toolName));
+  const klass = classifyTool(toolName);
+  // read_approval e classes write/external/destructive exigem aprovação
+  // humana via approvalService. Apenas `read` e `draft` puros são livres.
+  return !["read", "draft"].includes(klass);
 }
 
 export function getAvailableTools(roles: readonly string[]): AssistantToolName[] {
