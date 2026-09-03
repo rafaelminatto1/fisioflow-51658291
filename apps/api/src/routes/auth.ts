@@ -436,13 +436,9 @@ app.post("/refresh", async (c) => {
       },
     });
 
-    if (!sessionRes.ok) {
-      return c.json({ error: "Sessão expirada" }, 401);
-    }
-
-    let newJwt = sessionRes.headers.get("set-auth-jwt");
+    let newJwt = sessionRes.ok ? sessionRes.headers.get("set-auth-jwt") : null;
     if (!newJwt || !looksLikeJwt(newJwt)) {
-      const rawText = await sessionRes.text().catch(() => "");
+      const rawText = sessionRes.ok ? await sessionRes.text().catch(() => "") : "";
       let sessionData: any;
       try {
         sessionData = JSON.parse(rawText);
@@ -457,6 +453,37 @@ app.post("/refresh", async (c) => {
     }
 
     if (!newJwt || !looksLikeJwt(newJwt)) {
+      // Fallback: consulta direta à tabela neon_auth.session no banco de dados
+      try {
+        const pool = createPool(c.env);
+        const sessionResult = await pool.query(
+          `SELECT s."userId", u.email, u.name, u.role, p.organization_id
+           FROM neon_auth.session s
+           JOIN neon_auth."user" u ON s."userId" = u.id
+           LEFT JOIN public.profiles p ON s."userId"::text = p.user_id
+           WHERE s.token = $1 AND s."expiresAt" > now()
+           LIMIT 1`,
+          [sessionToken],
+        );
+
+        if (sessionResult.rows && sessionResult.rows.length > 0) {
+          const row = sessionResult.rows[0];
+          return c.json({
+            token: sessionToken,
+            refreshToken: sessionToken,
+            user: {
+              id: row.userId,
+              email: row.email,
+              name: row.name,
+              role: row.role || "fisioterapeuta",
+              organizationId: row.organization_id || null,
+            },
+          });
+        }
+      } catch (dbErr) {
+        console.error("[Auth] Erro ao consultar sessão no banco durante refresh:", dbErr);
+      }
+
       return c.json({ error: "Sessão expirada" }, 401);
     }
 
