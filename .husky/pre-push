@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+#
+# Gate local de pre-push.
+#
+# POR QUE ISTO EXISTE
+#
+# O CI do GitHub nao roda: a cota de Actions esta esgotada e nao ha intencao de
+# pagar por ela. Enquanto os workflows nao rodavam, nada barrava commit
+# incompleto -- e o resultado foi concreto na main: um import removido com a
+# chamada mantida (`zaiVision`) derrubando o type-check da API, um componente
+# importando um hook que nunca foi commitado, um modulo de tipos inteiro
+# faltando, e binarios regeraveis de 5,6 MB versionados.
+#
+# Todos passariam por um dos checks abaixo. Entao os checks mudaram de lugar:
+# rodam aqui, na maquina, antes do push.
+#
+# POR QUE E SELETIVO
+#
+# A primeira versao rodava tudo sempre e levava 12 MINUTOS. Um hook desses e
+# pulado com --no-verify na primeira semana, e um gate que ninguem executa nao
+# protege nada -- protege menos que nao existir, porque da sensacao de rede.
+#
+# Entao cada check roda so quando o push mexe na area dele:
+#
+#   arquivos rastreados  -- sempre (~6s, e o risco e justamente o arquivo
+#                           inesperado)
+#   type-check da API    -- so se apps/api/ ou packages/ mudou
+#   testes da API        -- idem
+#   ratchet de tipos     -- so se src/ ou apps/web/ mudou
+#
+# Um push que so mexe em documentacao custa 6 segundos.
+#
+# COMO PULAR
+#
+#   git push --no-verify
+#
+# Legitimo para trabalho em andamento numa branch sua. Nao use para a main --
+# foi exatamente assim que os quatro casos acima entraram.
+
+set -uo pipefail
+
+VERDE='\033[0;32m'; VERMELHO='\033[0;31m'; AMARELO='\033[1;33m'; CINZA='\033[0;90m'; NEUTRO='\033[0m'
+falhou=0
+inicio=$(date +%s)
+
+# Base de comparacao: o upstream da branch quando existe; senao origin/main.
+# Numa branch nova o upstream ainda nao existe, e comparar com a main e o que
+# aproxima "o que este push introduz".
+base=""
+if upstream=$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null); then
+  base=$(git merge-base "$upstream" HEAD 2>/dev/null || echo "")
+fi
+if [ -z "$base" ]; then
+  base=$(git merge-base origin/main HEAD 2>/dev/null || echo "")
+fi
+
+if [ -n "$base" ]; then
+  alterados=$(git diff --name-only "$base"..HEAD 2>/dev/null || echo "")
+else
+  # Sem base confiavel, roda tudo: e o caso conservador.
+  alterados=""
+fi
+
+tocou() {
+  [ -z "$alterados" ] && return 0   # sem base: assume que tocou
+  printf '%s\n' "$alterados" | grep -qE "$1"
+}
+
+etapa() {
+  local titulo="$1"; shift
+  local t0 t1
+  t0=$(date +%s)
+  printf '%b\n' "${AMARELO}[gate]${NEUTRO} $titulo"
+  if "$@"; then
+    t1=$(date +%s)
+    printf '%b\n' "${VERDE}[gate] ok${NEUTRO} $titulo ${CINZA}($((t1 - t0))s)${NEUTRO}"
+  else
+    t1=$(date +%s)
+    printf '%b\n' "${VERMELHO}[gate] FALHOU${NEUTRO} $titulo ${CINZA}($((t1 - t0))s)${NEUTRO}"
+    falhou=1
+  fi
+}
+
+pulou() {
+  printf '%b\n' "${CINZA}[gate] pulado${NEUTRO} $1 ${CINZA}(nada mudou na area)${NEUTRO}"
+}
+
+# --- sempre: o risco e o arquivo que ninguem esperava ---
+etapa "arquivos rastreados (dump, chave, blob grande)" bash scripts/ci/check-tracked-secrets.sh
+
+# --- backend ---
+if tocou '^(apps/api/|packages/)'; then
+  # O tsc estoura o heap padrao neste monorepo. Sem isto ele morre com exit 134
+  # e imprime ZERO linhas -- que parece "nenhum erro" e ja enganou gente aqui.
+  etapa "type-check da API" env NODE_OPTIONS=--max-old-space-size=4096 \
+    pnpm --filter @fisioflow/api type-check
+  etapa "testes unitarios da API" pnpm --filter @fisioflow/api test:unit
+else
+  pulou "type-check e testes da API"
+fi
+
+# --- frontend ---
+if tocou '^(src/|apps/web/)'; then
+  etapa "ratchet de tipos (web)" env TSC_HEAP_MB=12288 \
+    node scripts/typecheck-ratchet.mjs
+else
+  pulou "ratchet de tipos (web)"
+fi
+
+duracao=$(( $(date +%s) - inicio ))
+
+if [ "$falhou" -ne 0 ]; then
+  printf '\n%b\n' "${VERMELHO}Push bloqueado.${NEUTRO} (${duracao}s)"
+  echo
+  echo "Se a divida de tipos cresceu por um refactor legitimo e ainda incompleto:"
+  echo "  TSC_HEAP_MB=12288 node scripts/typecheck-ratchet.mjs --update"
+  echo "e commite o baseline com a justificativa -- nao pule o gate."
+  echo
+  echo "Para enviar assim mesmo: git push --no-verify"
+  exit 1
+fi
+
+printf '\n%b\n' "${VERDE}Tudo certo.${NEUTRO} (${duracao}s)"
