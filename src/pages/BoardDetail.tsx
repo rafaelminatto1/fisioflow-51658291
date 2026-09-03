@@ -51,13 +51,6 @@ import { CreateBoardModal } from "@/components/boards/CreateBoardModal";
 import { ArchivedBoardsDialog } from "@/components/boards/ArchivedBoardsDialog";
 import { BoardLabelManager } from "@/components/boards/BoardLabelManager";
 import { AutomationCenter } from "@/components/boards/AutomationCenter";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { boardQueryKeys } from "@/lib/boards/queryKeys";
 
 export default function BoardDetail() {
@@ -209,45 +202,15 @@ export default function BoardDetail() {
           onArchive={() => setArchiveConfirmOpen(true)}
           onRefresh={handleRefreshAll}
           onOpenSidebar={() => setSidebarOpen(true)}
+          boards={boards}
+          onSelectBoard={(id) => navigate(`/boards/${id}`)}
+          onCreateBoard={() => setCreateBoardOpen(true)}
+          onOpenArchived={() => setArchivedOpen(true)}
           onManageLabels={() => setLabelManagerOpen(true)}
           onManageAutomations={() => setAutomationOpen(true)}
           labelCount={labels.length}
           stats={boardStats}
         />
-
-        <div className="mx-auto flex max-w-[1600px] items-center gap-3 border-b border-border bg-background px-4 py-3 sm:px-6 lg:px-8">
-          <span className="text-sm font-medium text-muted-foreground">Board atual</span>
-          <Select value={board.id} onValueChange={(id) => navigate(`/boards/${id}`)}>
-            <SelectTrigger className="h-9 w-full max-w-xs rounded-xl bg-card">
-              <SelectValue aria-label={board.name}>{board.icon} {board.name}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {boards.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.icon} {option.name}{option.is_starred ? " ★" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto h-9 rounded-xl"
-            onClick={() => setArchivedOpen(true)}
-          >
-            <Inbox className="mr-2 h-4 w-4" />
-            Arquivados
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 rounded-xl"
-            onClick={() => setCreateBoardOpen(true)}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Novo board
-          </Button>
-        </div>
 
         <div className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6 lg:px-8">
           <div className="overflow-hidden rounded-[28px] border border-border/60 bg-card shadow-sm lg:hidden">
