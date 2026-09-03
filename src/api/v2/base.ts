@@ -1,5 +1,13 @@
 import { getWorkersApiUrl } from "@/lib/api/config";
-import { getNeonAccessToken } from "@/lib/auth/neon-token";
+import {
+  getNeonAccessToken,
+  setCachedJwt,
+  getStoredRefreshToken,
+  getRawStoredNeonToken,
+  setStoredRefreshToken,
+  invalidateNeonTokenCache,
+} from "@/lib/auth/neon-token";
+
 type RequestError = Error & {
   status?: number;
   payload?: unknown;
@@ -66,7 +74,6 @@ async function attemptRefresh(): Promise<void> {
     try {
       // 1. Tentar recarregar token direto pelo browser (Better Auth / Neon Auth session)
       try {
-        const { getNeonAccessToken, setCachedJwt } = await import("@/lib/auth/neon-token");
         const freshJwt = await getNeonAccessToken({ forceSessionReload: true });
         if (freshJwt) {
           setCachedJwt(freshJwt);
@@ -77,13 +84,6 @@ async function attemptRefresh(): Promise<void> {
       }
 
       const baseUrl = getWorkersApiUrl();
-      const {
-        getStoredRefreshToken,
-        getRawStoredNeonToken,
-        setCachedJwt,
-        setStoredRefreshToken,
-      } = await import("@/lib/auth/neon-token");
-
       const refreshToken = getStoredRefreshToken();
       const currentToken = getRawStoredNeonToken();
 
@@ -125,7 +125,6 @@ async function attemptRefresh(): Promise<void> {
       console.error("[API] Token refresh failed:", error);
       // Se o refresh falhar (sessão expirada), limpa caches de token e notifica a aplicação
       try {
-        const { invalidateNeonTokenCache } = await import("@/lib/auth/neon-token");
         invalidateNeonTokenCache();
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("fisioflow_auth_unauthorized"));
