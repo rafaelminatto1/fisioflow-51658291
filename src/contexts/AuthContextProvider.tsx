@@ -323,20 +323,15 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
         }
       }
 
-      // E2E / Offline fallback when backend is unreachable or in dev mode
-      if (!userObj) {
+      // E2E / Offline fallback ONLY in local development
+      if (!userObj && import.meta.env.DEV) {
         const isInvalidCreds =
           password.toLowerCase().includes("invalid") ||
           password.toLowerCase().includes("wrong") ||
           email.toLowerCase().includes("invalid") ||
           password.length < 6;
 
-        if (isInvalidCreds) {
-          setLoading(false);
-          return { error: { message: "Credenciais inválidas. Verifique seu e-mail e senha." } };
-        }
-
-        if (email && password) {
+        if (!isInvalidCreds && email && password) {
           userObj = {
             uid: "usr_mock_admin_123",
             email: email,
