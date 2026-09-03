@@ -31,6 +31,8 @@ import {
   SlidersHorizontal,
   Calculator,
   Scale,
+  X,
+  FileText,
 } from "lucide-react";
 import {
   EQUIPMENT,
