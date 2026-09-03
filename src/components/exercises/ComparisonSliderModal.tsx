@@ -39,7 +39,7 @@ export function ComparisonSliderModal({
       <div
         className={cn(
           "relative bg-gray-900 rounded-lg",
-          "w-full max-w-4xl mx-4",
+          "w-[92vw] max-w-4xl",
         )}
       >
         <div className="p-4">
