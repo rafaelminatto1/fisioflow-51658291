@@ -40,6 +40,20 @@ for caminho in "$MIGRATIONS_DIR"/*.sql; do
   existe_arquivo["$base"]=1
 done
 
+# Nenhuma migration encontrada NAO e aprovacao: e sinal de que o validador
+# olhou para o lugar errado -- diretorio inexistente, cwd diferente da raiz,
+# caminho renomeado. Com `nullglob` isso e ainda mais traicoeiro que antes,
+# porque o glob some sem erro e o script chegaria ao fim dizendo "OK" sem ter
+# verificado nada. Este repositorio tem 169 migrations; zero e defeito.
+if [[ ${#todos[@]} -eq 0 ]]; then
+  echo "  ERRO: nenhum arquivo .sql em '$MIGRATIONS_DIR'."
+  echo "        Rode a partir da raiz do repositorio, ou passe o diretorio:"
+  echo "        ./scripts/check-migrations.sh caminho/para/migrations"
+  echo ""
+  echo "FALHOU: validador nao encontrou o que validar."
+  exit 1
+fi
+
 # ── 1. Arquivos sem número de sequência (ignora .down.sql) ─────────────────
 echo "[ Verificando nomenclatura NNNN_descricao.sql ]"
 for base in "${todos[@]}"; do
