@@ -940,6 +940,12 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const composerRef = useRef<HTMLInputElement>(null);
   const conversationRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const registerMessageRef = useCallback(
+    (id: string, node: HTMLDivElement | null) => {
+      messageRefs.current[id] = node;
+    },
+    [],
+  );
   const lastTypingSentAt = useRef(0);
 
   const { conversations, loading, refetch, newMessageIds, clearUnreadBadge } =
@@ -1406,6 +1412,23 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+  };
+
+  const handlePointerDown = (message: Message, event: React.PointerEvent) => {
+    clearLongPress();
+    const x = event.clientX;
+    const y = event.clientY;
+    longPressTimerRef.current = setTimeout(() => {
+      openMessageMenu(message, x, y);
+    }, 500);
+  };
+
+  const handlePointerUp = () => {
+    clearLongPress();
+  };
+
+  const handlePointerCancel = () => {
+    clearLongPress();
   };
 
   const handleCopyMessage = async (message: Message) => {
