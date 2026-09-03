@@ -55,6 +55,29 @@ Qualquer feature > 3 tasks:
 - Tests: Vitest + Testing Library; Playwright p/ E2E
 - RLS pattern: `current_setting('app.org_id', true)` para Worker; `current_setting('request.jwt.claim.sub', true)` para Data API
 
+### Typecheck: `tsc -p tsconfig.json` NÃO verifica nada
+
+O `tsconfig.json` da raiz é solution-style (`"files": []` + `references`). Rodar
+`npx tsc --noEmit -p tsconfig.json` sai com **0 erros checando 0 arquivos** —
+confirme com `--listFilesOnly`. É um falso verde: já levou a reportar "tsc
+limpo" em cima de código que nunca foi verificado.
+
+Use um destes:
+
+```bash
+pnpm type-check                              # tsc -p apps/web/tsconfig.app.json
+node scripts/typecheck-ratchet.mjs           # compara com typecheck-baseline.json
+node scripts/typecheck-ratchet.mjs --update  # trava um ganho; commite o baseline
+```
+
+O frontend tem ~3.4k erros de tipo herdados, então "0 erros" não é a meta: o
+gate é o **ratchet**, que só falha se o número SUBIR. Baixou? Rode `--update` e
+commite o baseline, senão o ganho não fica travado.
+
+Nem todo arquivo está no escopo do `tsconfig.app.json` — `ExerciseLibrary.tsx`
+ficou de fora e acumulou `<X />` e `<FileText />` usados sem import, que são
+ReferenceError em runtime e nenhum typecheck pegaria.
+
 ## Áreas críticas
 
 - `apps/api/src/lib/workersAi.ts` — registry centralizado de modelos AI (não hardcode strings `@cf/...`)
