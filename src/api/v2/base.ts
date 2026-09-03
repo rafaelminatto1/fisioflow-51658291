@@ -55,10 +55,21 @@ export function isOfflinePlaceholder<T>(
 
 async function getAuthHeader(): Promise<Record<string, string>> {
   try {
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("fisioflow_neon_token");
+      if (stored && stored.length > 20) {
+        return { Authorization: `Bearer ${stored}` };
+      }
+    }
     const token = await getNeonAccessToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   } catch {
-    return {};
+    try {
+      const stored = typeof localStorage !== "undefined" ? localStorage.getItem("fisioflow_neon_token") : null;
+      return stored ? { Authorization: `Bearer ${stored}` } : {};
+    } catch {
+      return {};
+    }
   }
 }
 
