@@ -13,7 +13,32 @@ import { checkAudioTranscriptionBudget } from "../lib/audioTranscriptionBudget";
 // conversacional inteiro por frase (thinking/TTS vazio/"No response generated"/
 // barge-in abortando pipelines) e persistia histórico de chat — causa de trechos
 // perdidos e de texto velho reaparecendo ao regravar.
-const VoiceAgentBase = withVoiceInput(Agent);
+/**
+ * Espelho local de VoiceInputMixinMembers, do @cloudflare/voice.
+ *
+ * O pacote declara essa interface — o comentario dele diz textualmente que ela
+ * existe "as an explicit return type to satisfy TS6 declaration emit" — mas nao
+ * a exporta. Sem um nome alcancavel, o tsc recusa emitir a declaracao desta
+ * classe com TS4023, e sem essa declaracao o dist-types nao e gerado. O front
+ * importa AppType de la (src/lib/api/rpc-client.ts), entao a cadeia inteira
+ * quebrava por um tipo que o proprio pacote criou para evitar isso.
+ *
+ * Copiado campo a campo do .d.ts instalado, nao inferido. Se o pacote passar a
+ * exportar o tipo, troque este espelho pelo import.
+ */
+interface VoiceInputMembers {
+  transcriber?: unknown;
+  onTranscript(text: string, connection: unknown): void | Promise<void>;
+  createTranscriber(connection: unknown): unknown;
+  beforeCallStart(connection: unknown): boolean | Promise<boolean>;
+  onCallStart(connection: unknown): void | Promise<void>;
+  onCallEnd(connection: unknown): void | Promise<void>;
+  onInterrupt(connection: unknown): void | Promise<void>;
+  afterTranscribe(transcript: string, connection: unknown): string | null | Promise<string | null>;
+}
+
+const VoiceAgentBase = withVoiceInput(Agent) as typeof Agent &
+  (new (...args: never[]) => VoiceInputMembers);
 
 type ScribeState = {
   organizationId: string | null;
