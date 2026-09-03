@@ -123,25 +123,10 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
         });
       }, 5000);
 
-      // Update conversation in local state immediately
-      setConversations((prev) => {
-        const updated = prev.map((conv) => {
-          if (conv.id === data.conversationId) {
-            return {
-              ...conv,
-              lastMessage: data.message?.content || conv.lastMessage,
-              lastMessageAt: data.message?.createdAt || new Date().toISOString(),
-              unreadCount: (conv.unreadCount || 0) + 1,
-            };
-          }
-          return conv;
-        });
-
-        return sortConversationsByInteraction(updated);
-      });
-
-      // Also update React Query cache
-      queryClient.setQueryData(["whatsapp", "inbox"], (old: any) => {
+      // A chave PRECISA carregar os filtros: a lista e cacheada por filtro
+      // (["whatsapp","inbox",filtersKey]) e escrever em ["whatsapp","inbox"]
+      // criava uma entrada que ninguem le — a mensagem nova nunca aparecia.
+      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
         if (!old?.data) return old;
         const updatedData = old.data.map((conv: any) => {
           if (conv.id === data.conversationId) {
@@ -168,7 +153,9 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     return () => {
       window.removeEventListener("websocket_message", handleNewMessage);
     };
-  }, [queryClient]);
+    // `filtersKey` entra nas dependencias: o handler escreve nessa chave, e sem
+    // isso o listener ficaria preso na chave do primeiro filtro.
+  }, [queryClient, filtersKey]);
 
   return { 
     conversations, 

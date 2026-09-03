@@ -83,11 +83,12 @@ describe("api v2 base request", () => {
     const { request } = await import("../base");
 
     await expect(request("/api/test")).resolves.toEqual({ ok: true });
-    // First call: failed request
-    // Second call: refresh (POST to /api/auth/refresh)
-    // Third call: retried original request
+    // Duas chamadas, nao tres: o refresh passou a vir do Neon Auth
+    // (`getNeonAccessToken`, mockado aqui), sem POST em /api/auth/refresh. O
+    // que este teste garante e o retry — e que ele leva a credencial nova.
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenNthCalledWith(
-      3,
+      2,
       "https://workers.example.com/api/test",
       expect.objectContaining({
         credentials: "include",

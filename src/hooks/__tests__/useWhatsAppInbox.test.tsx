@@ -85,7 +85,12 @@ describe("useWhatsAppInbox", () => {
       result.current.clearUnreadBadge("c1");
     });
 
-    expect(result.current.conversations.find((c) => c.id === "c1")?.unreadCount).toBe(0);
+    // `waitFor` e obrigatorio: o React Query v5 avisa os observadores num
+    // microtask, entao o valor novo chega no tique seguinte ao `act`. Sem isso o
+    // teste lia o valor velho e acusava um bug que nao existia.
+    await waitFor(() =>
+      expect(result.current.conversations.find((c) => c.id === "c1")?.unreadCount).toBe(0),
+    );
     expect(result.current.conversations.find((c) => c.id === "c2")?.unreadCount).toBe(2);
   });
 
@@ -109,6 +114,37 @@ describe("useWhatsAppInbox", () => {
       );
     });
 
-    expect(result.current.conversations[0].unreadCount).toBe(0);
+    await waitFor(() => expect(result.current.conversations[0].unreadCount).toBe(0));
+  });
+
+  /* Regressao: o handler de mensagem nova chamava `setConversations`, que nao
+   * existia no hook — cada mensagem recebida estourava ReferenceError e o
+   * `setQueryData` logo abaixo nunca rodava. E esse `setQueryData` escrevia em
+   * ["whatsapp","inbox"], sem os filtros, uma chave que ninguem le. */
+  it("incrementa o badge quando chega mensagem nova pelo WebSocket", async () => {
+    mockFetchConversations.mockResolvedValue({
+      data: [
+        { id: "c1", unreadCount: 1, createdAt: "2026-07-28T11:00:00Z", lastMessageAt: "2026-07-28T11:26:00Z" },
+      ],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    });
+
+    const { result } = renderHook(() => useWhatsAppInbox({ limit: 100 }), { wrapper });
+    await waitFor(() => expect(result.current.conversations).toHaveLength(1));
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("websocket_message", {
+          detail: {
+            type: "whatsapp_new_message",
+            conversationId: "c1",
+            message: { content: "oi", createdAt: "2026-07-28T11:30:00Z" },
+          },
+        }),
+      );
+    });
+
+    await waitFor(() => expect(result.current.conversations[0].unreadCount).toBe(2));
+    expect(result.current.conversations[0].lastMessage).toBe("oi");
   });
 });
