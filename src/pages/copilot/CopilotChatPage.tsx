@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Stethoscope, Wrench, Cpu } from "lucide-react";
+import { Send, Sparkles, Stethoscope, Wrench, Cpu, GraduationCap } from "lucide-react";
 import { copilotApi, type CopilotChatMessage } from "@/api/v2";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/useAuth";
 
 type AIModelOption = "llama_3_3_70b" | "deepseek_r1" | "qwen_2_5_72b" | "llama_3_1_8b";
 
@@ -17,9 +18,17 @@ type ChatTurn = CopilotChatMessage & { tools?: string[]; modelUsed?: AIModelOpti
 const SUGGESTIONS = [
   "🦴 Protocolo Nível Ouro: Pós-operatório de Reconstrução do LCA (Semanas 1 a 4)",
   "🎯 Evidências CPG: Exercícios isométricos vs isotônicos em Tendinopatia do Manguito Rotador",
-  "🧘 Diretrizes Clínicas: Manejo fisioterapêutico para Hérnia Discal Lumbar L4-L5 com Radiculopatia",
+  "🧘 Diretrizes Clínicas: Manejo fisioterapêutico para Hérnia Discal Lombar L4-L5 com Radiculopatia",
   "⚡ Protocolo de Alfredson Modificado para Tendinopatia de Aquiles com Progressão de Carga",
   "🦵 Criteriosa Avaliação de Biofeedback e Fortalecimento de Quadríceps na Osteoartrite de Joelho",
+];
+
+const INTERN_STUDY_SUGGESTIONS = [
+  "📚 Raciocínio Clínico: Mecanismo de lesão, anatomia funcional e testes para LCA (Lachman, Pivot-Shift)",
+  "⚡ Prescrição Baseada em Evidências: Critérios de progressão de carga na Tendinopatia Patelar",
+  "🔍 Diagnóstico Diferencial: Síndrome do Túnel do Carpo vs Radiculopatia Cervical C6-C7",
+  "📋 Guia de Redação SOAP: Como descrever palpação, ADM goniométrica e conduta de forma clara",
+  "🩺 Checklist de Testes Especiais: Testes ortopédicos para ombro (Neer, Hawkins, Jobe, Speed)",
 ];
 
 export default function CopilotChatPage() {
@@ -28,6 +37,9 @@ export default function CopilotChatPage() {
   const [busy, setBusy] = useState(false);
   const [selectedModel, setSelectedModel] = useState<AIModelOption>("llama_3_3_70b");
   const [error, setError] = useState<string | null>(null);
+  const { profile } = useAuth();
+  const isEstagiario = profile?.role === "estagiario" || profile?.roles?.includes("estagiario");
+  const [activeTab, setActiveTab] = useState<"clinical" | "study">(isEstagiario ? "study" : "clinical");
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -104,19 +116,46 @@ export default function CopilotChatPage() {
       {/* Messages */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-6">
         {messages.length === 0 && (
-          <div className="mt-10 text-center">
-            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
-              <Sparkles className="h-7 w-7" />
+          <div className="mt-6 text-center">
+            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+              <Sparkles className="h-6 w-6" />
             </span>
-            <p className="mb-5 text-slate-500 dark:text-slate-400 font-medium">
+            <p className="mb-4 text-slate-500 dark:text-slate-400 font-medium text-sm">
               Pergunte algo clínico. O copiloto consulta o motor <span className="font-bold text-blue-600">{MODEL_OPTIONS[selectedModel].label}</span> e busca evidências no PubMed e prontuários.
             </p>
+
+            {/* Abas de Sugestões */}
+            <div className="mx-auto mb-4 flex max-w-md items-center justify-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-900 p-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab("clinical")}
+                className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
+                  activeTab === "clinical"
+                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                🩺 Diretrizes & CPG
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("study")}
+                className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                  activeTab === "study"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <GraduationCap className="h-3.5 w-3.5" /> Modo Estudo & Preceptoria
+              </button>
+            </div>
+
             <div className="mx-auto flex max-w-2xl flex-col gap-2">
-              {SUGGESTIONS.map((s) => (
+              {(activeTab === "study" ? INTERN_STUDY_SUGGESTIONS : SUGGESTIONS).map((s) => (
                 <button
                   key={s}
                   onClick={() => send(s)}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition shadow-2xs"
                 >
                   {s}
                 </button>

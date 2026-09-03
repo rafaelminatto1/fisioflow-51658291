@@ -28,6 +28,12 @@ vi.mock("../AdvancedFilters", () => ({
   AdvancedFilters: () => <div data-testid="advanced-filters" />,
 }));
 
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({
+    profile: { id: "test-user", role: "admin", roles: ["admin"] },
+  }),
+}));
+
 vi.mock("../ScheduleConfigButton", () => ({
   ScheduleConfigIconButton: () => <button type="button">Config</button>,
 }));
@@ -127,5 +133,30 @@ describe("ScheduleToolbar", () => {
 
     fireEvent.change(input, { target: { value: "João" } });
     expect(onPatientFilterChange).toHaveBeenCalledWith("João");
+  });
+
+  it("does not render the standalone Pacotes button on the main toolbar", () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ScheduleToolbar
+            currentDate={new Date("2026-04-22T10:00:00")}
+            viewType="week"
+            onViewChange={vi.fn()}
+            onDateChange={vi.fn()}
+            isSelectionMode={false}
+            onToggleSelection={vi.fn()}
+            onCreateAppointment={vi.fn()}
+            filters={{ status: [], types: [], therapists: [] }}
+            onFiltersChange={vi.fn()}
+            onClearFilters={vi.fn()}
+            patientFilter=""
+            onPatientFilterChange={vi.fn()}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByRole("button", { name: /pacotes/i })).not.toBeInTheDocument();
   });
 });

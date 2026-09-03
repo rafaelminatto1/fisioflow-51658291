@@ -1313,16 +1313,50 @@ export interface WhatsAppWebhookLog {
 
 export interface Lead {
   id: string;
-  organization_id: string;
-  name: string;
-  status: string;
+  organization_id?: string;
+  nome: string;
+  telefone?: string | null;
+  email?: string | null;
+  origem?: string | null;
+  estagio:
+    | "aguardando"
+    | "em_contato"
+    | "avaliacao_agendada"
+    | "avaliacao_realizada"
+    | "efetivado"
+    | "nao_efetivado"
+    | string;
+  responsavel_id?: string | null;
+  valor_estimado?: number | string | null;
+  data_primeiro_contato?: string | null;
+  data_ultimo_contato?: string | null;
+  interesse?: string | null;
+  observacoes?: string | null;
+  motivo_nao_efetivacao?: string | null;
+  contact_id?: string | null;
+  conversation_id?: string | null;
+  channel?: "whatsapp" | "instagram" | "webchat" | string | null;
+  conversation_status?: string | null;
+  unread_count?: number;
+  last_message?: string | null;
+  avatar_url?: string | null;
+  instagram_username?: string | null;
+  contact_score?: number | null;
+  contact_score_temperature?: "quente" | "morno" | "frio" | "hot" | "warm" | "cold" | string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface LeadHistorico {
   id: string;
   lead_id: string;
-  notes: string;
-  created_at: string;
+  tipo_contato?: string | null;
+  descricao?: string | null;
+  resultado?: string | null;
+  proximo_contato?: string | null;
+  notes?: string;
+  created_by?: string | null;
+  created_at?: string;
 }
 
 export interface CrmTarefa {

@@ -176,19 +176,29 @@ export function LeadDetailSheet({ lead, onClose, onEdit, estagios }: LeadDetailS
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <Phone className="h-4 w-4 text-slate-400" />
-                    {lead.telefone || "Sem telefone"}
+                    {lead.telefone || (lead as any).contact_wa_id || "Sem telefone"}
                   </div>
-                  {lead.telefone && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleWhatsApp}
-                      className="h-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                    >
-                      <MessageSquare className="h-3.5 w-3.5 mr-1" />
-                      WhatsApp
-                    </Button>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {lead.conversation_id ? (
+                      <a
+                        href={`/crm/inbox?conversation=${lead.conversation_id}`}
+                        className="inline-flex items-center h-8 px-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                        Ver no Inbox
+                      </a>
+                    ) : lead.telefone ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleWhatsApp}
+                        className="h-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5 mr-1" />
+                        WhatsApp
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                   <Mail className="h-4 w-4 text-slate-400" />
@@ -207,7 +217,12 @@ export function LeadDetailSheet({ lead, onClose, onEdit, estagios }: LeadDetailS
               <CardContent className="p-4 space-y-2">
                 <div className="flex items-center gap-2 text-xs">
                   <span className="text-slate-400 font-bold uppercase">Origem:</span>
-                  <LeadOriginBadge origem={lead.origem} />
+                  <LeadOriginBadge origem={lead.origem || (lead as any).channel} />
+                  {lead.instagram_username && (
+                    <span className="text-pink-600 font-semibold">
+                      @{lead.instagram_username.replace("@", "")}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="text-slate-400 font-bold uppercase">Interesse:</span>

@@ -913,6 +913,51 @@ export function Sidebar() {
         {/* Footer */}
         <div className="shrink-0 p-3 flex flex-col gap-2 border-t border-border/40">
           <GamificationMiniProfile collapsed={collapsed} />
+
+          {sidebarProfile && (
+            <div
+              className={cn(
+                "flex items-center gap-2.5 rounded-2xl bg-muted/60 p-2 text-xs transition-colors border border-border/50",
+                collapsed ? "justify-center p-1.5" : "px-3 py-2.5"
+              )}
+              title={`${sidebarProfile.full_name || sidebarProfile.email} (${sidebarProfile.role || "usuário"})`}
+            >
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-black text-primary text-[11px]">
+                {((sidebarProfile.full_name || sidebarProfile.email || "?")[0] || "?").toUpperCase()}
+              </div>
+              {!collapsed && (
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className="truncate font-bold text-foreground text-[11px] leading-tight">
+                    {sidebarProfile.full_name || sidebarProfile.email?.split("@")[0] || "Usuário"}
+                  </span>
+                  <div className="flex items-center gap-1 mt-0.5">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-[9px] px-1.5 py-0 h-4 font-black uppercase border-0 rounded-md",
+                        sidebarProfile.role === "estagiario"
+                          ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                          : sidebarProfile.role === "fisioterapeuta"
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                            : sidebarProfile.role === "admin"
+                              ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300"
+                              : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {sidebarProfile.role === "estagiario"
+                        ? "Estagiário"
+                        : sidebarProfile.role === "fisioterapeuta"
+                          ? "Fisioterapeuta"
+                          : sidebarProfile.role === "admin"
+                            ? "Admin"
+                            : sidebarProfile.role || "Membro"}
+                    </Badge>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <Button
             variant="ghost"
             onClick={handleLogout}

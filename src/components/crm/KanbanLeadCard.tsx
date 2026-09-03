@@ -1,12 +1,23 @@
 import React from "react";
 import { Draggable } from "@hello-pangea/dnd";
-import { Phone, Mail, Clock, MessageSquare, CalendarPlus, FileText, DollarSign, UserCheck } from "lucide-react";
+import {
+  Phone,
+  Mail,
+  Clock,
+  MessageSquare,
+  CalendarPlus,
+  FileText,
+  DollarSign,
+  UserCheck,
+  ExternalLink,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ContactTemperatureBadge } from "@/components/crm/ContactTemperatureBadge";
 import { LeadOriginBadge } from "@/components/crm/LeadOriginBadge";
 import { Lead } from "@/hooks/useLeads";
 import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 interface KanbanLeadCardProps {
   lead: Lead;
@@ -16,9 +27,12 @@ interface KanbanLeadCardProps {
 }
 
 export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProps) {
+  const navigate = useNavigate();
+
   // Cálculo de SLA (Tempo sem contato)
   const calcSla = () => {
-    const rawDate = lead.data_ultimo_contato || lead.data_primeiro_contato || (lead as any).created_at;
+    const rawDate =
+      lead.data_ultimo_contato || lead.data_primeiro_contato || (lead as any).created_at;
     if (!rawDate) return { label: "Novo", hours: 0, status: "ok" };
 
     const lastContact = new Date(rawDate);
@@ -36,17 +50,21 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
 
   const sla = calcSla();
 
-  // Ações Rápidas em 1 Clique
-  const handleWhatsAppAction = (e: React.MouseEvent) => {
+  // Abertura do Inbox do WhatsApp / Instagram / Webchat
+  const handleOpenInbox = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!lead.telefone) {
-      toast.error("Lead sem telefone cadastrado.");
+    if (lead.conversation_id) {
+      navigate(`/crm/inbox?conversation=${lead.conversation_id}`);
       return;
     }
-    const cleanPhone = lead.telefone.replace(/\D/g, "");
-    const formattedPhone = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
-    const text = encodeURIComponent(`Olá ${lead.nome}, tudo bem? Sou da equipe FisioFlow!`);
-    window.open(`https://wa.me/${formattedPhone}?text=${text}`, "_blank");
+    if (lead.telefone) {
+      const cleanPhone = lead.telefone.replace(/\D/g, "");
+      const formattedPhone = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
+      const text = encodeURIComponent(`Olá ${lead.nome}, tudo bem? Sou da equipe FisioFlow!`);
+      window.open(`https://wa.me/${formattedPhone}?text=${text}`, "_blank");
+      return;
+    }
+    navigate(`/crm/inbox`);
   };
 
   const handleScheduleAction = (e: React.MouseEvent) => {
@@ -63,6 +81,7 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
   const rawValor = (lead as any).valor_estimado;
   const parsedVal = Number(rawValor);
   const valorEstimado = rawValor && !isNaN(parsedVal) ? parsedVal : null;
+  const unreadCount = Number(lead.unread_count) || 0;
 
   return (
     <Draggable draggableId={lead.id} index={index}>
@@ -91,24 +110,39 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
                   </span>
                 )}
               </div>
-              <div className="mt-1 flex items-center gap-1">
-                <LeadOriginBadge origem={lead.origem} />
+              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                <LeadOriginBadge origem={lead.origem || (lead as any).channel} />
+                {lead.instagram_username && (
+                  <span className="text-[10px] text-pink-600 dark:text-pink-400 font-medium">
+                    @{lead.instagram_username.replace("@", "")}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* SLA Badge */}
-            <div
-              title={`Tempo sem contato: ${sla.hours}h`}
-              className={`px-2 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-1 border shrink-0 transition-colors ${
-                sla.status === "ok"
-                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
-                  : sla.status === "warning"
-                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
-                  : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30 animate-pulse"
-              }`}
-            >
-              <Clock className="w-2.5 h-2.5" />
-              <span>{sla.label}</span>
+            {/* SLA Badge & Unread Messages */}
+            <div className="flex items-center gap-1 shrink-0">
+              {unreadCount > 0 && (
+                <span
+                  title={`${unreadCount} mensagem(ns) não lida(s)`}
+                  className="h-4 min-w-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center animate-bounce shadow-xs"
+                >
+                  {unreadCount}
+                </span>
+              )}
+              <div
+                title={`Tempo sem contato: ${sla.hours}h`}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-1 border transition-colors ${
+                  sla.status === "ok"
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                    : sla.status === "warning"
+                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                      : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30 animate-pulse"
+                }`}
+              >
+                <Clock className="w-2.5 h-2.5" />
+                <span>{sla.label}</span>
+              </div>
             </div>
           </div>
 
@@ -117,7 +151,7 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground flex items-center gap-1 truncate text-[11px]">
                 <Phone className="h-3 w-3 shrink-0" />
-                {lead.telefone || "Sem telefone"}
+                {lead.telefone || (lead as any).contact_wa_id || "Sem telefone"}
               </span>
               <ContactTemperatureBadge
                 temperature={(lead as any).contact_score_temperature}
@@ -131,28 +165,47 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
                 {lead.email}
               </p>
             )}
+            {lead.last_message && (
+              <p className="text-[10px] text-muted-foreground/80 italic truncate pt-0.5 border-t border-border/20">
+                💬 {typeof lead.last_message === "string" ? lead.last_message : JSON.stringify(lead.last_message)}
+              </p>
+            )}
           </div>
 
           {/* Rodapé: Interesses & Hover Action Bar */}
           <div className="flex items-center justify-between mt-2.5 pt-1">
             {lead.interesse ? (
-              <Badge variant="secondary" className="text-[10px] font-normal truncate max-w-[130px] bg-secondary/60">
+              <Badge
+                variant="secondary"
+                className="text-[10px] font-normal truncate max-w-[130px] bg-secondary/60"
+              >
                 {lead.interesse}
               </Badge>
+            ) : lead.conversation_id ? (
+              <span
+                onClick={handleOpenInbox}
+                className="text-[10px] text-primary/80 hover:text-primary hover:underline flex items-center gap-0.5 cursor-pointer font-medium"
+              >
+                <MessageSquare className="w-2.5 h-2.5" />
+                Abrir conversa
+              </span>
             ) : (
-              <span className="text-[10px] text-muted-foreground/60 italic">Sem interesse especificado</span>
+              <span className="text-[10px] text-muted-foreground/60 italic">Sem interesse</span>
             )}
 
             {/* Hover Action Bar (Atalhos Rápidos com Integração ao Sistema) */}
-            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-0.5 bg-background/95 backdrop-blur-md rounded-lg p-0.5 border shadow-xs">
+            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-0.5 bg-background/95 rounded-lg p-0.5 border shadow-xs">
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-6 w-6 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700"
-                title="Disparo Rápido WhatsApp"
-                onClick={handleWhatsAppAction}
+                className="h-6 w-6 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700 relative"
+                title={lead.conversation_id ? "Abrir Conversa no Inbox" : "Disparo Rápido WhatsApp"}
+                onClick={handleOpenInbox}
               >
                 <MessageSquare className="h-3 w-3" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-emerald-500" />
+                )}
               </Button>
               <Button
                 size="icon"
@@ -170,7 +223,9 @@ export function KanbanLeadCard({ lead, index, onSelectLead }: KanbanLeadCardProp
                 title="Lançar Cobrança no Hub Financeiro"
                 onClick={(e) => {
                   e.stopPropagation();
-                  toast.success(`Iniciando faturamento de R$ ${valorEstimado || 0} para ${lead.nome}`);
+                  toast.success(
+                    `Iniciando faturamento de R$ ${valorEstimado || 0} para ${lead.nome}`,
+                  );
                 }}
               >
                 <DollarSign className="h-3 w-3" />

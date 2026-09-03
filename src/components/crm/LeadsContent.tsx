@@ -15,8 +15,9 @@ import {
   TrendingUp,
   Sparkles,
   ArrowUpDown,
+  RefreshCw,
 } from "lucide-react";
-import { useLeads, useLeadMetrics, useUpdateLead, Lead } from "@/hooks/useLeads";
+import { useLeads, useLeadMetrics, useUpdateLead, useSyncInboxLeads, Lead } from "@/hooks/useLeads";
 import { LeadDialog } from "@/components/crm/LeadDialog";
 import { LeadDetailSheet } from "@/components/crm/LeadDetailSheet";
 import { LeadFunnel } from "@/components/crm/LeadFunnel";
@@ -24,6 +25,7 @@ import { PostConversionDialog } from "@/components/crm/PostConversionDialog";
 import { KanbanLeadCard } from "@/components/crm/KanbanLeadCard";
 import { DragDropContext, Droppable, DropResult } from "@hello-pangea/dnd";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 const ESTAGIOS = [
   { value: "aguardando", label: "Aguardando", color: "bg-slate-500" },
@@ -57,6 +59,7 @@ export function LeadsContent() {
   const { data: leads = [] } = useLeads();
   const { data: metrics } = useLeadMetrics();
   const updateMutation = useUpdateLead();
+  const syncInboxMutation = useSyncInboxLeads();
 
   // Filtrar e Ordenar Leads
   const filteredLeads = useMemo(() => {
@@ -194,6 +197,19 @@ export function LeadsContent() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => syncInboxMutation.mutate()}
+            disabled={syncInboxMutation.isPending}
+            className="rounded-xl gap-1.5"
+            title="Sincronizar conversas do WhatsApp, Instagram e Site com o CRM"
+          >
+            <RefreshCw
+              className={cn("h-4 w-4", syncInboxMutation.isPending && "animate-spin text-primary")}
+            />
+            {syncInboxMutation.isPending ? "Sincronizando..." : "Sincronizar Inbox"}
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExportCSV} className="rounded-xl">
             <Download className="h-4 w-4 mr-1.5" />
             Exportar CSV

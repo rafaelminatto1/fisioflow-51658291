@@ -148,8 +148,15 @@ export async function findOrCreateConversation(
            RETURNING *`,
           [conv.id],
         );
-        return reopened.rows[0] ?? conv;
+        const active = reopened.rows[0] ?? conv;
+        syncConversationToLead(pool, orgId, active.id, contactId, channel).catch((e) =>
+          console.warn("[whatsapp-conversations] sync lead on reopen failed:", e),
+        );
+        return active;
       }
+      syncConversationToLead(pool, orgId, conv.id, contactId, channel).catch((e) =>
+        console.warn("[whatsapp-conversations] sync lead on existing failed:", e),
+      );
       return conv;
     }
 
@@ -160,13 +167,164 @@ export async function findOrCreateConversation(
       [orgId, contactId, channel],
     );
 
-    // Roteamento automático (gated por settings.crm_whatsapp.routing.enabled).
-    await autoAssignNewConversation(pool, orgId, created.rows[0].id);
+    const newConv = created.rows[0];
 
-    return created.rows[0];
+    // Sincroniza imediatamente com CRM Leads & Contacts
+    syncConversationToLead(pool, orgId, newConv.id, contactId, channel).catch((e) =>
+      console.warn("[whatsapp-conversations] sync lead on create failed:", e),
+    );
+
+    // Roteamento automático (gated por settings.crm_whatsapp.routing.enabled).
+    await autoAssignNewConversation(pool, orgId, newConv.id);
+
+    return newConv;
   } catch (error) {
     console.error("[whatsapp-conversations] findOrCreateConversation error:", error);
     throw error;
+  }
+}
+
+/**
+ * Sincroniza conversa do Inbox com a tabela unificada contacts e leads do CRM
+ */
+export async function syncConversationToLead(
+  pool: Pool,
+  orgId: string,
+  conversationId: string,
+  contactId: string,
+  channel: "whatsapp" | "instagram" | "webchat" = "whatsapp",
+) {
+  try {
+    const convRes = await pool.query(
+      `SELECT c.*, wc.wa_id, wc.display_name, wc.username, wc.avatar_url, wc.patient_id
+       FROM wa_conversations c
+       JOIN whatsapp_contacts wc ON wc.id = c.contact_id
+       WHERE c.id = $1 AND c.organization_id = $2
+       LIMIT 1`,
+      [conversationId, orgId],
+    );
+    if (!convRes.rows.length) return;
+    const conv = convRes.rows[0];
+
+    let phone: string | null = null;
+    if (conv.wa_id && /^\d{10,14}$/.test(conv.wa_id)) {
+      phone = conv.wa_id;
+    }
+
+    const leadName =
+      conv.display_name ||
+      conv.username ||
+      phone ||
+      `Lead ${channel === "instagram" ? "Instagram" : channel === "webchat" ? "Site" : "WhatsApp"}`;
+    const stage = conv.patient_id ? "efetivado" : conv.status === "assigned" ? "em_contato" : "aguardando";
+    const lifecycle = conv.patient_id ? "customer" : conv.status === "assigned" ? "mql" : "lead";
+
+    // 1. Garante contato unificado
+    let unifiedContactId: string | null = null;
+    if (conv.patient_id) {
+      const pRes = await pool.query(
+        `SELECT id FROM contacts WHERE organization_id = $1 AND primary_patient_id = $2 AND deleted_at IS NULL LIMIT 1`,
+        [orgId, conv.patient_id],
+      );
+      if (pRes.rows[0]) unifiedContactId = pRes.rows[0].id;
+    }
+    if (!unifiedContactId && phone) {
+      const phRes = await pool.query(
+        `SELECT id FROM contacts WHERE organization_id = $1 AND telefone = $2 AND deleted_at IS NULL LIMIT 1`,
+        [orgId, phone],
+      );
+      if (phRes.rows[0]) unifiedContactId = phRes.rows[0].id;
+    }
+    if (!unifiedContactId) {
+      const nRes = await pool.query(
+        `SELECT id FROM contacts WHERE organization_id = $1 AND nome = $2 AND deleted_at IS NULL LIMIT 1`,
+        [orgId, leadName],
+      );
+      if (nRes.rows[0]) unifiedContactId = nRes.rows[0].id;
+    }
+
+    if (!unifiedContactId) {
+      const insCt = await pool.query(
+        `INSERT INTO contacts (
+           organization_id, nome, telefone, lifecycle_stage,
+           origem_first_touch, origem_last_touch, primary_patient_id,
+           created_at, updated_at
+         ) VALUES ($1, $2, $3, $4::contact_lifecycle_stage, $5, $5, $6, $7, $8)
+         RETURNING id`,
+        [
+          orgId,
+          leadName,
+          phone,
+          lifecycle,
+          channel,
+          conv.patient_id || null,
+          conv.created_at || new Date().toISOString(),
+          conv.last_message_at || conv.created_at || new Date().toISOString(),
+        ],
+      );
+      unifiedContactId = insCt.rows[0]?.id;
+    } else {
+      await pool.query(
+        `UPDATE contacts SET
+           telefone = COALESCE(telefone, $2),
+           primary_patient_id = COALESCE(primary_patient_id, $3),
+           updated_at = NOW()
+         WHERE id = $1`,
+        [unifiedContactId, phone, conv.patient_id || null],
+      );
+    }
+
+    // 2. Garante lead no CRM Pipeline
+    const leadRes = await pool.query(
+      `SELECT id FROM leads 
+       WHERE organization_id = $1 
+         AND (conversation_id = $2 OR (contact_id = $3 AND conversation_id IS NULL))
+       LIMIT 1`,
+      [orgId, conversationId, unifiedContactId],
+    );
+
+    let leadId: string | null = null;
+    if (leadRes.rows.length > 0) {
+      leadId = leadRes.rows[0].id;
+      await pool.query(
+        `UPDATE leads SET
+           conversation_id = COALESCE(conversation_id, $2),
+           data_ultimo_contato = COALESCE($3, data_ultimo_contato, NOW()),
+           updated_at = NOW()
+         WHERE id = $1`,
+        [leadId, conversationId, conv.last_message_at || conv.updated_at],
+      );
+    } else {
+      const insLead = await pool.query(
+        `INSERT INTO leads (
+           organization_id, nome, telefone, origem, estagio,
+           data_primeiro_contato, data_ultimo_contato,
+           contact_id, conversation_id, created_at, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $6, NOW())
+         RETURNING id`,
+        [
+          orgId,
+          leadName,
+          phone,
+          channel,
+          stage,
+          conv.created_at || new Date().toISOString(),
+          conv.last_message_at || conv.created_at || new Date().toISOString(),
+          unifiedContactId,
+          conversationId,
+        ],
+      );
+      leadId = insLead.rows[0]?.id;
+    }
+
+    if (leadId && unifiedContactId) {
+      await pool.query(
+        `UPDATE contacts SET primary_lead_id = $1 WHERE id = $2 AND primary_lead_id IS NULL`,
+        [leadId, unifiedContactId],
+      );
+    }
+  } catch (err) {
+    console.warn("[whatsapp-conversations] syncConversationToLead failed:", err);
   }
 }
 
@@ -985,6 +1143,14 @@ export async function addMessage(
        WHERE id = $1`,
       [conversationId, direction],
     );
+
+    // Sincroniza data de último contato com o Lead no CRM
+    if (direction === "inbound" || direction === "outbound") {
+      pool.query(
+        `UPDATE leads SET data_ultimo_contato = now(), updated_at = now() WHERE conversation_id = $1`,
+        [conversationId],
+      ).catch(() => {});
+    }
 
     return result.rows[0];
   } catch (error) {

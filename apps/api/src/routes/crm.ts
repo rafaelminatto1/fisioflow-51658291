@@ -45,7 +45,7 @@ const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 app.get("/leads", requireAuth, async (c) => {
   const user = c.get("user");
   const pool = await createPool(c.env);
-  const { estagio, responsavelId, limit = "50", offset = "0" } = c.req.query();
+  const { estagio, responsavelId, origem, limit = "500", offset = "0" } = c.req.query();
 
   const conditions: string[] = ["leads.organization_id = $1"];
   const params: unknown[] = [user.organizationId];
@@ -58,6 +58,10 @@ app.get("/leads", requireAuth, async (c) => {
     params.push(responsavelId);
     conditions.push(`leads.responsavel_id = $${params.length}`);
   }
+  if (origem) {
+    params.push(origem);
+    conditions.push(`leads.origem = $${params.length}`);
+  }
 
   // Filtro opcional por temperatura (via JOIN com contacts)
   const { score_temperature } = c.req.query();
@@ -68,12 +72,38 @@ app.get("/leads", requireAuth, async (c) => {
     );
   }
 
-  params.push(Number(limit), Number(offset));
+  const limitNum = Math.min(1000, Math.max(1, parseInt(String(limit)) || 500));
+  const offsetNum = Math.max(0, parseInt(String(offset)) || 0);
+
+  params.push(limitNum, offsetNum);
   const result = await pool.query(
-    `SELECT leads.*, ct.score AS contact_score, ct.score_temperature AS contact_score_temperature
-       FROM leads LEFT JOIN contacts ct ON ct.id = leads.contact_id
+    `SELECT 
+        leads.*, 
+        ct.score AS contact_score, 
+        ct.score_temperature AS contact_score_temperature,
+        wc.avatar_url AS avatar_url,
+        wc.username AS instagram_username,
+        wc.wa_id AS contact_wa_id,
+        c.channel AS channel,
+        c.status AS conversation_status,
+        COALESCE(leads.conversation_id, c.id) AS conversation_id,
+        COALESCE(
+          (SELECT COUNT(*)::int FROM wa_messages m 
+            WHERE m.conversation_id = COALESCE(leads.conversation_id, c.id) 
+              AND m.direction = 'inbound' 
+              AND (c.last_read_at IS NULL OR m.created_at > c.last_read_at)),
+          0
+        ) AS unread_count,
+        (SELECT m.content FROM wa_messages m 
+          WHERE m.conversation_id = COALESCE(leads.conversation_id, c.id) 
+            AND m.direction != 'internal' 
+          ORDER BY m.created_at DESC LIMIT 1) AS last_message
+       FROM leads 
+       LEFT JOIN contacts ct ON ct.id = leads.contact_id
+       LEFT JOIN wa_conversations c ON c.id = leads.conversation_id
+       LEFT JOIN whatsapp_contacts wc ON wc.id = c.contact_id
       WHERE ${conditions.join(" AND ")}
-      ORDER BY leads.created_at DESC
+      ORDER BY COALESCE(leads.data_ultimo_contato, leads.updated_at, leads.created_at) DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
@@ -84,15 +114,53 @@ app.get("/leads", requireAuth, async (c) => {
   }
 });
 
+app.post("/leads/sync-inbox", requireAuth, async (c) => {
+  const user = c.get("user");
+  const pool = await createPool(c.env);
+
+  const convs = await pool.query(
+    `SELECT c.id, c.contact_id, c.channel FROM wa_conversations c WHERE c.organization_id = $1`,
+    [user.organizationId],
+  );
+
+  const { syncConversationToLead } = await import("../lib/whatsapp-conversations");
+  let synced = 0;
+  for (const conv of convs.rows) {
+    await syncConversationToLead(
+      pool,
+      user.organizationId,
+      conv.id,
+      conv.contact_id,
+      conv.channel || "whatsapp",
+    );
+    synced++;
+  }
+
+  return c.json({ data: { synced, total: convs.rows.length } });
+});
+
 app.get("/leads/:id", requireAuth, async (c) => {
   const user = c.get("user");
   const pool = await createPool(c.env);
   const { id } = c.req.param();
 
-  const result = await pool.query("SELECT * FROM leads WHERE id = $1 AND organization_id = $2", [
-    id,
-    user.organizationId,
-  ]);
+  const result = await pool.query(
+    `SELECT leads.*, 
+            ct.score AS contact_score, 
+            ct.score_temperature AS contact_score_temperature,
+            wc.avatar_url AS avatar_url,
+            wc.username AS instagram_username,
+            wc.wa_id AS contact_wa_id,
+            c.channel AS channel,
+            c.status AS conversation_status,
+            COALESCE(leads.conversation_id, c.id) AS conversation_id
+       FROM leads
+       LEFT JOIN contacts ct ON ct.id = leads.contact_id
+       LEFT JOIN wa_conversations c ON c.id = leads.conversation_id
+       LEFT JOIN whatsapp_contacts wc ON wc.id = c.contact_id
+      WHERE leads.id = $1 AND leads.organization_id = $2`,
+    [id, user.organizationId],
+  );
   if (!result.rows.length) return c.json({ error: "Lead não encontrado" }, 404);
   return c.json({ data: result.rows[0] });
 });
@@ -110,6 +178,7 @@ app.post("/leads", requireAuth, async (c) => {
   const origem = (body.origem as string | null) ?? null;
   const estagio = (body.estagio as string) ?? "aguardando";
   const responsavelId = (body.responsavel_id as string | null) ?? user.uid;
+  const valorEstimado = Number(body.valor_estimado) || 0;
 
   // 1. Upsert do contact (dedup por phone/email/cpf)
   const contact = await upsertContact(pool, {
@@ -128,9 +197,9 @@ app.post("/leads", requireAuth, async (c) => {
   const result = await pool.query(
     `INSERT INTO leads
        (organization_id, nome, telefone, email, origem, estagio, responsavel_id,
-        data_primeiro_contato, data_ultimo_contato, interesse, observacoes,
+        valor_estimado, data_primeiro_contato, data_ultimo_contato, interesse, observacoes,
         motivo_nao_efetivacao, contact_id, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW())
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW())
      RETURNING *`,
     [
       user.organizationId,
@@ -140,8 +209,9 @@ app.post("/leads", requireAuth, async (c) => {
       origem,
       estagio,
       responsavelId,
-      body.data_primeiro_contato ?? null,
-      body.data_ultimo_contato ?? null,
+      valorEstimado,
+      body.data_primeiro_contato ?? new Date().toISOString(),
+      body.data_ultimo_contato ?? new Date().toISOString(),
       body.interesse ?? null,
       body.observacoes ?? null,
       body.motivo_nao_efetivacao ?? null,
@@ -208,6 +278,10 @@ app.put("/leads/:id", requireAuth, async (c) => {
     params.push(body.estagio);
     sets.push(`estagio = $${params.length}`);
   }
+  if (body.valor_estimado !== undefined) {
+    params.push(Number(body.valor_estimado) || 0);
+    sets.push(`valor_estimado = $${params.length}`);
+  }
   if (body.responsavel_id !== undefined) {
     params.push(body.responsavel_id);
     sets.push(`responsavel_id = $${params.length}`);
@@ -232,6 +306,10 @@ app.put("/leads/:id", requireAuth, async (c) => {
     params.push(body.motivo_nao_efetivacao);
     sets.push(`motivo_nao_efetivacao = $${params.length}`);
   }
+  if (body.conversation_id !== undefined) {
+    params.push(body.conversation_id);
+    sets.push(`conversation_id = $${params.length}`);
+  }
 
   params.push(id, user.organizationId);
   const result = await pool.query(
@@ -242,9 +320,9 @@ app.put("/leads/:id", requireAuth, async (c) => {
   );
   if (!result.rows.length) return c.json({ error: "Lead não encontrado" }, 404);
 
-  // Sync leve no contact (nome/telefone/email). Lifecycle/conversão são
-  // tratados pelos triggers em 0085_lead_conversion_trigger.sql.
   const lead = result.rows[0];
+
+  // Sync no contact
   if (lead.contact_id) {
     await pool.query(
       `UPDATE contacts SET
@@ -255,6 +333,17 @@ app.put("/leads/:id", requireAuth, async (c) => {
        WHERE id = $1`,
       [lead.contact_id, lead.nome, lead.telefone, lead.email],
     );
+  }
+
+  // Sincroniza estágio na conversa se houver vínculo
+  if (body.estagio !== undefined && lead.conversation_id) {
+    await pool.query(
+      `UPDATE wa_conversations 
+         SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{stage}', to_jsonb($2::text)),
+             updated_at = NOW()
+       WHERE id = $1`,
+      [lead.conversation_id, body.estagio],
+    ).catch(() => {});
   }
 
   // Se o estágio mudou, dispara automações stage_changed

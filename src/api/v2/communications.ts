@@ -266,7 +266,12 @@ export const whatsappApi = {
 
 export const crmApi = {
   leads: {
-    list: (p?: { estagio?: string }) => crm(withQuery("/leads", p)),
+    list: (p?: { estagio?: string; origem?: string; limit?: number; offset?: number }) =>
+      crm(withQuery("/leads", p)),
+    syncInbox: () =>
+      crm("/leads/sync-inbox", { method: "POST" }) as Promise<{
+        data: { synced: number; total: number };
+      }>,
     get: (id: string) => crm(`/leads/${id}`),
     create: (d: Partial<Lead>) => crm("/leads", { method: "POST", body: JSON.stringify(d) }),
     update: (id: string, d: Partial<Lead>) =>

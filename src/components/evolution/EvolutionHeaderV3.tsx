@@ -43,6 +43,7 @@ import {
 } from "@/hooks/useTherapists";
 import { PatientHelpers } from "@/types";
 import type { Patient, Appointment } from "@/types";
+import { useAuth } from "@/hooks/useAuth";
 
 interface EvolutionHeaderV3Props {
   patient: Patient;
@@ -119,6 +120,8 @@ export const EvolutionHeaderV3 = memo(
     onInternChange,
   }: EvolutionHeaderV3Props) => {
     const navigate = useNavigate();
+    const { profile } = useAuth();
+    const isEstagiario = profile?.role === "estagiario" || profile?.roles?.includes("estagiario");
 
     // Oculta fisioterapeutas inativos do dropdown, mantendo o responsavel
     // atual caso seja inativo (edicao de evolucao antiga).
@@ -316,6 +319,11 @@ export const EvolutionHeaderV3 = memo(
           <Button
             onClick={onComplete}
             disabled={isSaving || isCompleting}
+            title={
+              isEstagiario
+                ? "Salvar e submeter evolução para revisão do fisioterapeuta responsável"
+                : "Concluir atendimento e salvar evolução"
+            }
             className="h-[30px] px-2.5 sm:px-4 rounded-[14px] bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-[13px] tracking-wider transition-all shrink-0 cursor-pointer"
           >
             {isCompleting ? (
@@ -323,7 +331,9 @@ export const EvolutionHeaderV3 = memo(
             ) : (
               <Check className="w-3.5 h-3.5 sm:mr-1.5" />
             )}
-            <span className="hidden xs:inline">CONCLUIR</span>
+            <span className="hidden xs:inline">
+              {isEstagiario ? "SUBMETER P/ REVISÃO" : "CONCLUIR"}
+            </span>
           </Button>
         </div>
       </div>

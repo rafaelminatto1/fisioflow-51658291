@@ -30,6 +30,24 @@ export function useLeadHistorico(leadId: string | undefined) {
   });
 }
 
+export function useSyncInboxLeads() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await crmApi.leads.syncInbox();
+      return res?.data ?? res;
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      queryClient.invalidateQueries({ queryKey: ["lead-metrics"] });
+      toast.success(
+        `Sincronização concluída! ${data?.synced || 0} leads do Inbox atualizados.`,
+      );
+    },
+    onError: () => toast.error("Erro ao sincronizar leads do Inbox."),
+  });
+}
+
 export function useCreateLead() {
   const queryClient = useQueryClient();
   return useMutation({

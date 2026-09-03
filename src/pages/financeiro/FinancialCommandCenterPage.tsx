@@ -42,6 +42,7 @@ import { AnalyticsFiltersProvider } from "@/contexts/AnalyticsFiltersContext";
 import { useFinancialCommandCenterLogic } from "@/hooks/useFinancialCommandCenterLogic";
 import { SectionSkeleton, PageShellFallback } from "./components/FinancialUIUtils";
 import { BillingOperationsTable } from "./components/BillingOperationsTable";
+import { PaidSessionsButton } from "@/components/schedule/PaidSessionsModal";
 
 // Lazy Components
 const PackagesManager = lazy(() =>
@@ -212,6 +213,10 @@ const FinancialCommandCenterPage = () => {
             <FileText className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Emitir NFS-e
           </Button>
+          <PaidSessionsButton
+            className="h-8 sm:h-9 rounded-full border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-500/20 shrink-0 text-xs sm:text-sm shadow-none"
+            label="Sessões Pagas Hoje"
+          />
           <Button
             variant="outline"
             className="h-8 sm:h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 shrink-0 text-xs sm:text-sm"

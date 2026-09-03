@@ -71,3 +71,9 @@ export function requireRole(allowedRoles: string[]): MiddlewareHandler<{ Binding
  * relatórios/painéis financeiros globais (DEC-020).
  */
 export const requireFinancialAccess = requireRole([...FINANCIAL_ROLES]);
+
+/**
+ * Middleware para garantir que apenas perfis clínicos (admin, fisioterapeuta, estagiário)
+ * acessem prontuários e evoluções confidenciais.
+ */
+export const requireClinicalAccess = requireRole([...CLINICAL_ROLES]);

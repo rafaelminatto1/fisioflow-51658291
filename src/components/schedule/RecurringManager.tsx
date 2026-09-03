@@ -26,8 +26,21 @@ import { EmptyStateEnhanced } from "@/components/ui/EmptyStateEnhanced";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 
-export function RecurringManager() {
-  const [isOpen, setIsOpen] = useState(false);
+export interface RecurringManagerProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  trigger?: React.ReactNode;
+}
+
+export function RecurringManager({
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+  trigger,
+}: RecurringManagerProps = {}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const isOpen = isControlled ? controlledOpen : internalOpen;
+  const setIsOpen = isControlled ? (setControlledOpen ?? (() => {})) : setInternalOpen;
   const queryClient = useQueryClient();
 
   const { data: recurringSchedules, isLoading } = useQuery({
@@ -78,16 +91,20 @@ export function RecurringManager() {
 
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
-      <SheetTrigger asChild>
-        <Button
-          variant="outline"
-          className="h-8 sm:h-9 px-2 sm:px-3 gap-1.5 border-border/60 text-foreground hover:bg-muted rounded-lg font-bold text-[10px] sm:text-[11px] uppercase tracking-wider shadow-xs transition-all shrink-0 cursor-pointer"
-        >
-          <Repeat className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-          <span className="hidden xl:inline">Pacotes</span>
-        </Button>
-      </SheetTrigger>
-      <SheetContent className="w-full sm:max-w-md bg-background/95 backdrop-blur-xl border-l-border overflow-y-auto">
+      {trigger !== undefined ? (
+        trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>
+      ) : (
+        <SheetTrigger asChild>
+          <Button
+            variant="outline"
+            className="h-8 sm:h-9 px-2 sm:px-3 gap-1.5 border-border/60 text-foreground hover:bg-muted rounded-lg font-bold text-[10px] sm:text-[11px] uppercase tracking-wider shadow-xs transition-all shrink-0 cursor-pointer"
+          >
+            <Repeat className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="hidden xl:inline">Recorrentes</span>
+          </Button>
+        </SheetTrigger>
+      )}
+      <SheetContent className="w-full sm:max-w-md bg-background border-l-border overflow-y-auto">
         <SheetHeader className="mb-6">
           <SheetTitle className="flex items-center gap-2 text-xl font-black text-indigo-600">
             <CalendarRange className="h-5 w-5" /> Agendamentos Recorrentes

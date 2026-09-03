@@ -12,10 +12,10 @@ export const testUsers = {
     expectedOrganizationId: "00000000-0000-0000-0000-000000000001",
   },
   estagiario: {
-    email: (process.env.E2E_LOGIN_EMAIL || process.env.TEST_USER_EMAIL || ""),
-    password: (process.env.E2E_LOGIN_PASSWORD || process.env.TEST_USER_PASSWORD || ""),
+    email: process.env.E2E_INTERN_EMAIL || process.env.TEST_USER_EMAIL || "estagiario.teste@moocafisio.com.br",
+    password: process.env.E2E_INTERN_PASSWORD || process.env.TEST_USER_PASSWORD || "",
     role: "estagiario",
-    expectedOrganizationId: null,
+    expectedOrganizationId: "00000000-0000-0000-0000-000000000001",
   },
   // User for specialized tests
   rafael: {

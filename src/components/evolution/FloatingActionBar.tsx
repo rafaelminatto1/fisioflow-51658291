@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 import { Save, CheckCircle2, Keyboard, Cloud, Loader2, Download, Receipt } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
 
 const SCROLL_THRESHOLD_PX = 200;
 const MOBILE_BREAKPOINT_PX = 768;
@@ -38,6 +39,8 @@ export const FloatingActionBar: React.FC<FloatingActionBarProps> = ({
   className,
 }) => {
   const [showFab, setShowFab] = useState(true);
+  const { profile } = useAuth();
+  const isEstagiario = profile?.role === "estagiario" || profile?.roles?.includes("estagiario");
 
   // Desktop: ocultar FAB quando header visível (scroll no topo). Mobile: sempre visível.
   useEffect(() => {
@@ -203,11 +206,17 @@ export const FloatingActionBar: React.FC<FloatingActionBarProps> = ({
                   ) : (
                     <CheckCircle2 className="h-4 w-4" />
                   )}
-                  <span className="ml-2">{isCompleting ? "Concluindo" : "Concluir"}</span>
+                  <span className="ml-2">
+                    {isCompleting
+                      ? "Salvando"
+                      : isEstagiario
+                        ? "Submeter p/ Revisão"
+                        : "Concluir"}
+                  </span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent className="bg-slate-800 text-white border-none text-[10px] font-bold">
-                <p>CONCLUIR (CTRL+ENTER)</p>
+                <p>{isEstagiario ? "SUBMETER (CTRL+ENTER)" : "CONCLUIR (CTRL+ENTER)"}</p>
               </TooltipContent>
             </Tooltip>
           </div>

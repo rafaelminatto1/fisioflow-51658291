@@ -34,6 +34,7 @@ export function SmartDatePicker({
   toYear = new Date().getFullYear() + 10,
   enableManualInput = true,
 }: SmartDatePickerProps) {
+  const [isOpen, setIsOpen] = React.useState(false);
   const [inputValue, setInputValue] = React.useState(date ? format(date, "dd/MM/yyyy") : "");
   const [month, setMonth] = React.useState<Date>(date || new Date());
 
@@ -79,7 +80,9 @@ export function SmartDatePicker({
   return (
     <div className={cn("flex items-center gap-2 min-w-0", className)}>
       <Popover
+        open={isOpen}
         onOpenChange={(open) => {
+          setIsOpen(open);
           if (open && date) {
             setMonth(date);
           }
@@ -90,7 +93,7 @@ export function SmartDatePicker({
             variant={"outline"}
             disabled={disabled}
             className={cn(
-              "flex-1 justify-start text-left font-normal h-10 rounded-xl border-slate-200 hover:border-primary/50 transition-all whitespace-nowrap overflow-hidden text-ellipsis shrink-0",
+              "flex-1 justify-start text-left font-normal h-10 rounded-xl border-border hover:border-primary/50 transition-all whitespace-nowrap overflow-hidden text-ellipsis shrink-0",
               !date && !displayValue && "text-muted-foreground",
               buttonClassName
             )}
@@ -99,25 +102,24 @@ export function SmartDatePicker({
             <span className="truncate">{renderedText}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0 rounded-2xl shadow-xl border-slate-200" align="start">
+        <PopoverContent
+          className="w-auto p-0 rounded-2xl shadow-xl border border-border bg-popover text-popover-foreground"
+          align="start"
+        >
           <Calendar
             mode="single"
             selected={date}
             onSelect={(newDate) => {
-              onChange?.(newDate);
+              if (newDate) {
+                onChange?.(newDate);
+                setIsOpen(false);
+              }
             }}
             month={month}
             onMonthChange={setMonth}
             initialFocus
-            captionLayout="dropdown"
             fromYear={fromYear}
             toYear={toYear}
-            classNames={{
-              caption_dropdowns: "flex justify-center gap-1 mb-2",
-              dropdown:
-                "flex items-center bg-slate-50 dark:bg-slate-900 rounded-md px-1 py-0.5 text-xs font-medium",
-              vhidden: "hidden", // react-day-picker dropdown label
-            }}
           />
         </PopoverContent>
       </Popover>
@@ -126,7 +128,7 @@ export function SmartDatePicker({
           placeholder="DD/MM/AAAA"
           value={inputValue}
           onChange={handleInputChange}
-          className="w-[120px] h-10 rounded-xl border-slate-200 text-center text-sm"
+          className="w-[120px] h-10 rounded-xl border-border text-center text-sm"
           maxLength={10}
           disabled={disabled}
         />

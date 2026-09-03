@@ -229,12 +229,18 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                               <span className="absolute bottom-0 right-0 w-1.5 h-1.5 bg-emerald-500 border border-card rounded-full"></span>
                             </div>
                           )}
-                          <div className="hidden xl:flex flex-col items-start text-left">
+                          <div className="hidden md:flex flex-col items-start text-left">
                             <span className="text-[11px] font-bold text-foreground leading-none">
                               {loading ? "..." : displayName}
                             </span>
-                            <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-wider mt-0.5">
-                              {profile?.role || "User"}
+                            <span className="text-[8px] text-muted-foreground font-black uppercase tracking-wider mt-0.5">
+                              {profile?.role === "estagiario"
+                                ? "Estagiário"
+                                : profile?.role === "fisioterapeuta"
+                                  ? "Fisioterapeuta"
+                                  : profile?.role === "admin"
+                                    ? "Admin"
+                                    : profile?.role || "Usuário"}
                             </span>
                           </div>
                           <ChevronDown className="w-3 h-3 text-muted-foreground group-hover:text-foreground transition-colors ml-0.5" />
