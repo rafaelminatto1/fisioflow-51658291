@@ -253,16 +253,7 @@ export default function BoardDetail() {
               )}
 
               {view === "gantt" && (
-                <GanttView
-                  items={tarefas.map((t) => ({
-                    id: t.id,
-                    title: t.titulo,
-                    due_date: t.data_vencimento,
-                    is_completed: t.status === "CONCLUIDO",
-                    priority: t.prioridade,
-                    assignee_name: teamMembers?.find((m) => m.id === t.responsavel_id)?.full_name,
-                  }))}
-                />
+                <GanttView tarefas={tarefas} teamMembers={teamMembers} onViewTask={handleViewTask} />
               )}
             </div>
           </div>
@@ -303,16 +294,7 @@ export default function BoardDetail() {
                     )}
 
                     {view === "gantt" && (
-                      <GanttView
-                        items={tarefas.map((t) => ({
-                          id: t.id,
-                          title: t.titulo,
-                          due_date: t.data_vencimento,
-                          is_completed: t.status === "CONCLUIDO",
-                          priority: t.prioridade,
-                          assignee_name: teamMembers?.find((m) => m.id === t.responsavel_id)?.full_name,
-                        }))}
-                      />
+                      <GanttView tarefas={tarefas} teamMembers={teamMembers} onViewTask={handleViewTask} />
                     )}
                   </div>
                 </div>
