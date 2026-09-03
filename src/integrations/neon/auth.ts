@@ -1,6 +1,15 @@
 import { createAuthClient } from "@neondatabase/neon-js/auth";
 import { getNeonAuthUrl, isNeonAuthConfigured } from "@/lib/config/neon";
-import { invalidateNeonTokenCache } from "@/lib/auth/neon-token";
+
+function clearLocalTokenCache(): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem("fisioflow_neon_token");
+      localStorage.removeItem("fisioflow_refresh_token");
+      localStorage.removeItem("fisioflow_auth_session");
+    }
+  } catch {}
+}
 
 export interface NeonUser {
   id: string;
@@ -52,7 +61,7 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   }
   const { data, error } = await authClient.signIn.email({ email, password });
   if (error) throw new Error(error.message);
-  invalidateNeonTokenCache();
+  clearLocalTokenCache();
   return { user: data.user as unknown as NeonUser };
 }
 
@@ -74,7 +83,7 @@ export async function signInWithOAuth(
   }
   const { data, error } = await authClient.signIn.social({ provider });
   if (error) throw new Error(error.message);
-  invalidateNeonTokenCache();
+  clearLocalTokenCache();
   return { user: data.user as unknown as NeonUser };
 }
 
@@ -91,7 +100,7 @@ export async function signUp(email: string, password: string, name: string): Pro
     name,
   });
   if (error) throw new Error(error.message);
-  invalidateNeonTokenCache();
+  clearLocalTokenCache();
   return { user: data.user as unknown as NeonUser };
 }
 
@@ -103,7 +112,7 @@ export async function signOut(): Promise<void> {
     throw new Error("Neon Auth não configurado. Defina VITE_NEON_AUTH_URL.");
   }
   await authClient.signOut();
-  invalidateNeonTokenCache();
+  clearLocalTokenCache();
 }
 
 /**
