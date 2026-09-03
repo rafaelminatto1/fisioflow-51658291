@@ -88,6 +88,17 @@ pulou() {
 # --- sempre: o risco e o arquivo que ninguem esperava ---
 etapa "arquivos rastreados (dump, chave, blob grande)" bash scripts/ci/check-tracked-secrets.sh
 
+# --- migrations ---
+# So quando o push mexe em migration, mas custa 0,4s: um numero repetido cria
+# ambiguidade de ordem de aplicacao, e isso ja aconteceu duas vezes aqui (0200
+# e 0206). O validador aceita essas duas como divida historica e falha em
+# qualquer colisao nova.
+if tocou '^apps/api/migrations/'; then
+  etapa "migrations (numeracao e pares .down)" bash scripts/check-migrations.sh
+else
+  pulou "validacao de migrations"
+fi
+
 # --- backend ---
 if tocou '^(apps/api/|packages/)'; then
   # O tsc estoura o heap padrao neste monorepo. Sem isto ele morre com exit 134
