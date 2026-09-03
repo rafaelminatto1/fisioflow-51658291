@@ -100,8 +100,10 @@ function extractSessionCookieHeader(response: Response): string | null {
   const setCookie = response.headers.get("set-cookie");
   if (!setCookie) return null;
 
-  const secureSessionCookie = setCookie.match(/__Secure-neon-auth\.session_token=[^;]+/);
-  return secureSessionCookie?.[0] ?? null;
+  const sessionCookie = setCookie.match(
+    /(?:__Secure-)?(?:neon-auth|better-auth)\.session[-_]token=[^;]+/,
+  );
+  return sessionCookie?.[0] ?? null;
 }
 
 function getPreferredAuthOrigin(env: Env): string {
@@ -416,8 +418,13 @@ app.post("/refresh", async (c) => {
     const origin = getPreferredAuthOrigin(c.env);
     const cookieHeaderVal = [
       `__Secure-neon-auth.session_token=${sessionToken}`,
+      `neon-auth.session_token=${sessionToken}`,
+      `__Secure-better-auth.session_token=${sessionToken}`,
+      `better-auth.session_token=${sessionToken}`,
+      `__Secure-better-auth.session-token=${sessionToken}`,
       `better-auth.session-token=${sessionToken}`,
       `__Secure-rt=${sessionToken}`,
+      `auth_session=${sessionToken}`,
     ].join("; ");
 
     const sessionRes = await fetch(`${neonAuthUrl}/get-session`, {
