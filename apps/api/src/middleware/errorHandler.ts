@@ -1,6 +1,12 @@
 import { logEvent, redactPII } from "../lib/logger";
+import { writeEvent, normalizeAnalyticsRoute } from "../lib/analytics";
 import { QueryTimeoutError, DatabaseError } from "../lib/dbWrapper";
 import type { CustomContext } from "./requestId";
+
+// AuthVariables (de ../lib/auth) define `user` no contexto; o analyticsMiddleware
+// usa a mesma chave. Usamos `get: (key: string) => any` para o TS aceitar
+// `c.get("user")` sem importar o tipo estrito aqui.
+type ErrorContext = CustomContext & { get: (key: string) => any };
 
 export enum ErrorType {
   DATABASE = "DATABASE_ERROR",
@@ -82,11 +88,15 @@ export function classifyError(error: Error): AppError {
     ErrorType.INTERNAL,
     "An unexpected error occurred. Please try again.",
     500,
+    // S9 fix: preservar a mensagem original em details para diagnóstico.
+    // A mensagem para o CLIENTE continua genérica (errorResponse.message acima);
+    // a original só vai para logEvent + writeEvent (blob5 do Analytics Engine)
+    // + details (não exposto em prod — só em dev).
     { originalError: error.message, stack: error.stack },
   );
 }
 
-export async function errorHandler(err: Error, c: CustomContext) {
+export async function errorHandler(err: Error, c: ErrorContext) {
   const requestId = c.get("requestId") || "unknown";
   const appError = classifyError(err);
   appError.requestId = requestId;
@@ -140,6 +150,21 @@ export async function errorHandler(err: Error, c: CustomContext) {
       userAgent: c.req.header("User-Agent"),
       details: appError.details,
       stack: isProduction ? undefined : err.stack,
+    });
+
+    // S9 fix: enviar o erro para o Analytics Engine (blob5 = detail),
+    // para que surtos 5xx sejam diagnosticáveis via SQL.
+    // O middleware normal (analyticsMiddleware) só registra a request sem
+    // contexto do erro — sem isto, todo 5xx aparece com detail vazio.
+    // Usa `err.message` (original) em vez de `appError.message` (sanitizado
+    // para o cliente em prod) — o Analytics Engine é interno, não vai pro cliente.
+    writeEvent(c.env, {
+      route: normalizeAnalyticsRoute(c.req.path),
+      method: c.req.method,
+      status: appError.statusCode,
+      orgId: c.get("user")?.organizationId,
+      event: "error",
+      detail: `[${appError.type}] ${err.message || "unknown"} | req=${requestId}`,
     });
   }
 

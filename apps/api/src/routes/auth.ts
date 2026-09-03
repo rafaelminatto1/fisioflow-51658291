@@ -332,10 +332,16 @@ app.post("/refresh", async (c) => {
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
 
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-  const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
+  // IMPORTANTE: fetch trims trailing whitespace do header, então
+  // "Authorization: Bearer " chega aqui como "Bearer" (sem espaço).
+  // O regex /^Bearer\s*/i remove tanto "Bearer " quanto "Bearer" sozinho.
+  const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s*/i, "").trim();
   const currentToken = String(body.token || headerToken || "").trim();
 
-  if (!currentToken) return c.json({ error: "Token não informado" }, 400);
+  // S9 fix: cliente sem token (sessão expirada, cache limpo) é 401, não 400.
+  // 401 faz o SPA chamar clearToken() e mostrar tela de login corretamente;
+  // 400 deixava a UI em estado inconsistente (sem re-login, sem retry).
+  if (!currentToken) return c.json({ error: "Sessão expirada" }, 401);
 
   try {
     const token = await materializeJwtToken(c.env, neonAuthUrl, currentToken);
