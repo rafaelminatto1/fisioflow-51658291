@@ -124,6 +124,11 @@ fi
 
 # --- frontend ---
 if tocou '^(src/|apps/web/)'; then
+  # O ratchet le apps/api/dist-types, que e gerado e nao versionado. Sem gerar
+  # antes, um clone novo acusa +1 erro fixo em rpc-client.ts e reprova todo push
+  # que toque src/ -- por arquivo ausente, nao por codigo errado.
+  etapa "tipos da API (dist-types)" node scripts/emit-api-types.mjs
+
   etapa "ratchet de tipos (web)" env TSC_HEAP_MB=12288 \
     node scripts/typecheck-ratchet.mjs
 else
