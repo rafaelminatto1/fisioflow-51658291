@@ -31,6 +31,11 @@ export const CRON_DATA_API_RECONCILE = '0 */6 * * *';
  * Domingo 03:00 UTC: rotacao do token de magic-link do Portal do Paciente.
  * Janela 03:00 UTC foi escolhida porque e' o menor trafego semanal na clinica
  * e maximiza o tempo entre rotacao e o primeiro envio de magic-link na segunda.
+ *
+ * Sintaxe: o Cloudflare Workers usa cron Vixie-like e aceita `0` ou `7` para
+ * domingo no campo dia-da-semana. O literal `SUN` TAMBEM e' aceito pela API
+ * (foi o que passou em deploy) mas NAO pelo `isValidCron` abaixo — usamos
+ * a forma numerica `0` para manter coerencia com o validador e o teste.
  */
 export const CRON_PORTAL_TOKEN_ROTATION = '0 3 * * 0';
 
