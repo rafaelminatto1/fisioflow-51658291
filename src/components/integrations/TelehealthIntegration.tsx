@@ -477,7 +477,7 @@ export const TelehealthIntegration: React.FC = () => {
       {/* Modal de detalhes da sala */}
       {selectedRoom && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="w-full max-w-lg bg-background rounded-2xl shadow-2xl">
+          <div className="w-[92vw] max-w-lg bg-background rounded-2xl shadow-2xl">
             <div className="px-6 py-4 border-b flex items-center justify-between">
               <h2 className="text-xl font-semibold">Detalhes da Sala</h2>
               <button

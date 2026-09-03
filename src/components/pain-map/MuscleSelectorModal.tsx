@@ -63,7 +63,7 @@ export function MuscleSelectorModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200">
       <div
         className={cn(
-          "bg-background rounded-xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col transition-all duration-300",
+          "bg-background rounded-xl shadow-2xl w-[92vw] max-w-md max-h-[80vh] flex flex-col transition-all duration-300",
           isVisible ? "scale-100 opacity-100" : "scale-95 opacity-0",
         )}
       >

@@ -93,7 +93,12 @@ export const CustomModal: React.FC<CustomModalProps> = ({
 
   const modalContentClass = isMobile
     ? "bg-background w-full rounded-t-2xl shadow-2xl flex flex-col h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] min-h-0 overflow-hidden overscroll-contain"
-    : "bg-background rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden";
+    // `w-[92vw]` no lugar de `w-full`: com `w-full` o modal so parava no
+    // `max-w-*` e, em janela estreita, encostava nas bordas com os 16px do
+    // container — parecia colado na tela em vez de encolher junto. Agora a
+    // largura acompanha a janela mantendo a folga, e o `max-w-*` segue mandando
+    // nas telas grandes.
+    : "bg-background rounded-xl shadow-2xl w-[92vw] max-w-3xl max-h-[90vh] flex flex-col overflow-hidden";
 
   const modal = (
     <div
