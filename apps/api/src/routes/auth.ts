@@ -395,22 +395,18 @@ app.post("/refresh", async (c) => {
   const neonAuthUrl = c.env.NEON_AUTH_URL;
   if (!neonAuthUrl) return c.json({ error: "Configuração de auth ausente no servidor" }, 500);
 
-  // 1. Try HttpOnly refresh / session cookies first
-  let sessionToken: string | undefined;
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
+  const bodyRefreshToken = String(body.refreshToken || "").trim() || undefined;
+  const bodyToken = String(body.token || headerToken || "").trim() || undefined;
 
-  // Read via raw header for reliability across standard Better Auth and custom cookie names
   const cookieHeader = c.req.header("Cookie");
   const rtMatch = cookieHeader?.match(
     /(?:__Secure-rt|__Secure-neon-auth\.session_token|better-auth\.session-token|auth_session|__session)=([^;]+)/,
   );
-  sessionToken = rtMatch?.[1];
+  const cookieToken = rtMatch?.[1];
 
-  // 2. Fallback to body / Authorization header (backward compatibility)
-  if (!sessionToken) {
-    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
-    sessionToken = String(body.refreshToken || body.token || headerToken || "").trim() || undefined;
-  }
+  let sessionToken = bodyRefreshToken || cookieToken || bodyToken;
 
   if (!sessionToken) return c.json({ error: "Token não informado" }, 400);
 
