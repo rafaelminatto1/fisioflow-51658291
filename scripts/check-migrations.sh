@@ -2,8 +2,24 @@
 # Valida convenção de nomenclatura e integridade das migrations manuais.
 # Uso: ./scripts/check-migrations.sh
 # Exit 0 = OK; Exit 1 = erro crítico (duplicatas, sem número, conflito).
+#
+# DESEMPENHO: uma única listagem, sem processo por arquivo.
+#
+# A versão anterior fazia cinco varreduras com `find` sobre o mesmo diretório e
+# chamava `basename` uma vez por arquivo -- com ~340 arquivos são ~1.700
+# processos, e no Git Bash do Windows isso levava mais de dois minutos. Tempo
+# que impede o gate de rodar num hook de pre-push, que é onde ele precisa viver
+# agora que o CI do GitHub não roda.
+#
+# Aqui o glob do bash lista uma vez (já ordenado), `${var##*/}` substitui o
+# `basename`, e a existência do `.down.sql` sai de um índice montado nessa mesma
+# passagem em vez de um `test -f` por migration.
 
 set -euo pipefail
+shopt -s nullglob
+
+# Ordenação determinística do glob, independente do locale da máquina.
+export LC_ALL=C
 
 MIGRATIONS_DIR="${1:-apps/api/migrations}"
 ERRORS=0
@@ -13,10 +29,20 @@ echo "=== Migration Validator ==="
 echo "Dir: $MIGRATIONS_DIR"
 echo ""
 
+# ── Listagem única ─────────────────────────────────────────────────────────
+# `todos` guarda os nomes-base já sem diretório; `existe_arquivo` é o índice
+# usado depois para achar o par .down.sql sem tocar no disco de novo.
+declare -a todos=()
+declare -A existe_arquivo=()
+for caminho in "$MIGRATIONS_DIR"/*.sql; do
+  base="${caminho##*/}"
+  todos+=("$base")
+  existe_arquivo["$base"]=1
+done
+
 # ── 1. Arquivos sem número de sequência (ignora .down.sql) ─────────────────
 echo "[ Verificando nomenclatura NNNN_descricao.sql ]"
-while IFS= read -r -d '' file; do
-  base=$(basename "$file")
+for base in "${todos[@]}"; do
   # Ignora scripts de rollback (.down.sql) e arquivos de documentação (.md)
   [[ "$base" == *.down.sql ]] && continue
   [[ "$base" == *.md ]] && continue
@@ -24,7 +50,7 @@ while IFS= read -r -d '' file; do
     echo "  ERRO: '$base' não segue padrão NNNN_descricao.sql"
     ERRORS=$((ERRORS + 1))
   fi
-done < <(find "$MIGRATIONS_DIR" -maxdepth 1 -name "*.sql" -print0 | sort -z)
+done
 
 # ── 2. Duplicatas de prefixo (ignora .down.sql) ────────────────────────────
 echo "[ Verificando duplicatas de prefixo ]"
@@ -37,9 +63,9 @@ declare -A legacy_duplicate_pairs=(
   ["0200"]="0200_canonicalizar_catalogo_e_aliases.sql|0200_protocolo_por_patologia.sql"
   ["0206"]="0206_articles_unified.sql|0206_precadastro_leitura_anonima_do_token.sql"
 )
-while IFS= read -r -d '' file; do
-  base=$(basename "$file")
+for base in "${todos[@]}"; do
   [[ "$base" == *.down.sql ]] && continue
+  [[ "$base" =~ ^[0-9]{4}_ ]] || continue
   prefix="${base:0:4}"
   if [[ -n "${seen_prefixes[$prefix]+x}" ]]; then
     pair="${seen_prefixes[$prefix]}|$base"
@@ -53,13 +79,15 @@ while IFS= read -r -d '' file; do
   else
     seen_prefixes[$prefix]="$base"
   fi
-done < <(find "$MIGRATIONS_DIR" -maxdepth 1 -name "[0-9][0-9][0-9][0-9]_*.sql" -print0 | sort -z)
+done
 
 # ── 3. Gaps > 5 na sequência (aviso) ───────────────────────────────────────
+# Inclui .down.sql de propósito, como na versão anterior: o par tem o mesmo
+# número, então o gap é 0 e a contagem não muda.
 echo "[ Verificando gaps na sequência ]"
 prev=-1
-while IFS= read -r -d '' file; do
-  base=$(basename "$file")
+for base in "${todos[@]}"; do
+  [[ "$base" =~ ^[0-9]{4}_ ]] || continue
   num=$((10#${base:0:4}))
   if [[ $prev -ge 0 ]]; then
     gap=$((num - prev))
@@ -69,18 +97,18 @@ while IFS= read -r -d '' file; do
     fi
   fi
   prev=$num
-done < <(find "$MIGRATIONS_DIR" -maxdepth 1 -name "[0-9][0-9][0-9][0-9]_*.sql" -print0 | sort -z)
+done
 
 # ── 4. Migrations sem script down ──────────────────────────────────────────
 echo "[ Verificando scripts down ]"
 MISSING_DOWN=0
-while IFS= read -r -d '' file; do
-  base=$(basename "$file")
-  down_file="${MIGRATIONS_DIR}/${base%.sql}.down.sql"
-  if [[ ! -f "$down_file" ]]; then
-    MISSING_DOWN=$((MISSING_DOWN + 1))
-  fi
-done < <(find "$MIGRATIONS_DIR" -maxdepth 1 -name "[0-9][0-9][0-9][0-9]_*.sql" ! -name "*.down.sql" -print0 | sort -z)
+TOTAL=0
+for base in "${todos[@]}"; do
+  [[ "$base" == *.down.sql ]] && continue
+  [[ "$base" =~ ^[0-9]{4}_ ]] || continue
+  TOTAL=$((TOTAL + 1))
+  [[ -n "${existe_arquivo["${base%.sql}.down.sql"]+x}" ]] || MISSING_DOWN=$((MISSING_DOWN + 1))
+done
 if [[ $MISSING_DOWN -gt 0 ]]; then
   echo "  AVISO: $MISSING_DOWN migration(s) sem script .down.sql"
   WARNINGS=$((WARNINGS + 1))
@@ -89,7 +117,6 @@ fi
 # ── Resultado ──────────────────────────────────────────────────────────────
 echo ""
 echo "=== Resultado ==="
-TOTAL=$(find "$MIGRATIONS_DIR" -maxdepth 1 -name "[0-9][0-9][0-9][0-9]_*.sql" ! -name "*.down.sql" | wc -l | tr -d ' ')
 echo "Migrations encontradas: $TOTAL"
 echo "Erros críticos:  $ERRORS"
 echo "Avisos:          $WARNINGS"
