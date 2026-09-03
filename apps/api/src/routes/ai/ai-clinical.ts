@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AuthVariables } from "../../lib/auth";
+import { requireAuth, type AuthVariables } from "../../lib/auth";
 import type { Env } from "../../types/env";
 
 import { unifiedThinking, unifiedStructured } from "../../lib/ai/unifiedAI";
@@ -18,6 +18,7 @@ import { createPool } from "../../lib/db";
 import { hasTable } from "../analytics/shared";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
+app.use("*", requireAuth);
 
 const soapSummaryRequestSchema = z.object({
   patientId: z.string().uuid(),
