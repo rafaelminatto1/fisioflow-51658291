@@ -88,6 +88,7 @@ export * from "./audit";
 export * from "./approvalRequests";
 export * from "./copilotConversations";
 export * from "./agentChat";
+export * from "./browserRun";
 
 // Business Intelligence & Predictive Analytics
 export * from "./analytics";

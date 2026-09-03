@@ -135,6 +135,7 @@ import evidenceWorkspaceRoutes from "./routes/evidenceWorkspace";
 import copilotRoutes from "./routes/copilot";
 import copilotApprovalsRoutes from "./routes/copilotApprovals";
 import copilotConversationsRoutes from "./routes/copilotConversations";
+import { qaRoutes } from "./routes/qa";
 import briefingRoutes from "./routes/briefing";
 import exerciseImportRoutes from "./routes/exercise-import";
 import aiSearchApp from "./routes/aiSearch";
@@ -470,6 +471,7 @@ const apiRoutes = [
   ["/api/copilot/approvals", copilotApprovalsRoutes],
   ["/api/copilot/conversations", copilotConversationsRoutes],
   ["/api/agent", agentChatRoutes],
+  ["/api/qa", qaRoutes],
   ["/api/briefing", briefingRoutes],
   ["/api/benchmark", marketBenchmarkRoutes],
   ["/api/churn-prediction", churnPredictionRoutes],
