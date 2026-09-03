@@ -50,9 +50,25 @@ function coletarErros() {
   } catch (e) {
     const saida = `${e.stdout ?? ""}${e.stderr ?? ""}`;
     const erros = extrairErros(saida);
+    // Saida vazia NUNCA e "zero erros". Estamos no catch, entao o tsc terminou
+    // com falha; um tsc que falhou por causa do CODIGO sempre imprime ao menos
+    // uma linha `error TS`. Se nao imprimiu nenhuma, ele nao chegou a checar:
+    // estouro de heap (exit 134), binario ausente ("This is not the tsc command
+    // you are looking for", que sai com exit 1 e nenhuma linha), tsconfig
+    // invalido.
+    //
+    // A versao anterior so desconfiava quando o status NAO era 1 nem 2, entao o
+    // binario ausente passava como sucesso e o script anunciava
+    // "DIMINUIRAM 3476 -> 0" -- e um `--update` nesse estado congelaria o
+    // baseline em zero, desligando o gate para sempre.
+    //
+    // Nao procure a mensagem do erro de execucao no texto: strings como
+    // "Cannot find module" aparecem tambem em diagnostico legitimo (TS2307), e
+    // usa-las como sinal reprova uma checagem que funcionou. A contagem de
+    // diagnosticos ja separa os dois casos sem ambiguidade.
     const crashou =
       /FATAL ERROR|out of memory|Killed|Segmentation fault/i.test(saida) ||
-      (erros.length === 0 && e.status !== 1 && e.status !== 2);
+      erros.length === 0;
 
     if (crashou) {
       console.error("✘ O tsc nao terminou — isto NAO e 'zero erros'.");
@@ -60,8 +76,10 @@ function coletarErros() {
       const pista = saida.split("\n").find((l) => /FATAL ERROR|out of memory|Killed/i.test(l));
       if (pista) console.error(`  ${pista.trim()}`);
       console.error("");
-      console.error("  Se for falta de memoria, suba o heap e rode de novo:");
-      console.error("    TSC_HEAP_MB=12288 node scripts/typecheck-ratchet.mjs");
+      console.error("  Causas comuns:");
+      console.error("   - falta de memoria: TSC_HEAP_MB=12288 node scripts/typecheck-ratchet.mjs");
+      console.error("   - tsc nao encontrado (ex.: node_modules por symlink/junction):");
+      console.error("     rode a partir da raiz do repositorio, com as dependencias instaladas");
       process.exit(2);
     }
 
