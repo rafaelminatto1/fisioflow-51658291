@@ -1,5 +1,6 @@
-import { useState, useMemo, useCallback, Suspense } from "react";
+import { useState, useMemo, useCallback, useRef, Suspense } from "react";
 import { DragDropContext, Droppable, DropResult } from "@hello-pangea/dnd";
+import { useSearchParams } from "react-router-dom";
 import {
   Filter,
   Plus,
@@ -61,6 +62,12 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { buildTaskReorderUpdates } from "@/lib/boards/taskReorder";
 import { boardQueryKeys } from "@/lib/boards/queryKeys";
+import { beginBoardInteraction, endBoardInteraction } from "@/lib/boards/liveSync";
+import {
+  hasFilterParams,
+  readFiltersFromParams,
+  writeFiltersToParams,
+} from "@/lib/boards/boardFilterParams";
 import { useAuth } from "@/hooks/useAuth";
 
 interface KanbanFullProps {
@@ -106,12 +113,40 @@ export function KanbanFull({
     }
   }, [storageKey]);
 
-  const [search, setSearch] = useState<string>(savedFilters.search ?? "");
-  const [filterLabelIds, setFilterLabelIds] = useState<string[]>(savedFilters.filterLabelIds ?? []);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // A URL manda quando traz filtros (link compartilhado); senao cai no que
+  // ficou salvo no localStorage deste board.
+  const initialFilters = useMemo(() => {
+    if (hasFilterParams(searchParams)) return readFiltersFromParams(searchParams);
+    return {
+      search: savedFilters.search ?? "",
+      filterLabelIds: savedFilters.filterLabelIds ?? [],
+      filterPendingChecklist: savedFilters.filterPendingChecklist ?? false,
+      quickFilter: savedFilters.quickFilter ?? null,
+    };
+    // Intencional: so na montagem. Depois disso o estado local e a fonte da
+    // verdade e e ele que escreve na URL — reagir a searchParams criaria laco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [search, setSearch] = useState<string>(initialFilters.search);
+  const [filterLabelIds, setFilterLabelIds] = useState<string[]>(initialFilters.filterLabelIds);
   const [filterPendingChecklist, setFilterPendingChecklist] = useState<boolean>(
-    savedFilters.filterPendingChecklist ?? false,
+    initialFilters.filterPendingChecklist,
   );
-  const [quickFilter, setQuickFilter] = useState<string | null>(savedFilters.quickFilter ?? null);
+  const [quickFilter, setQuickFilter] = useState<string | null>(initialFilters.quickFilter);
+
+  // Espelhos em ref para syncUrl ler sempre o valor atual sem ser recriado (e
+  // sem recriar os setters) a cada tecla digitada na busca.
+  const searchRef = useRef(search);
+  const filterLabelIdsRef = useRef(filterLabelIds);
+  const filterPendingChecklistRef = useRef(filterPendingChecklist);
+  const quickFilterRef = useRef(quickFilter);
+  searchRef.current = search;
+  filterLabelIdsRef.current = filterLabelIds;
+  filterPendingChecklistRef.current = filterPendingChecklist;
+  quickFilterRef.current = quickFilter;
 
   // Persist filter changes
   const persistFilters = useCallback(
@@ -126,33 +161,65 @@ export function KanbanFull({
     [storageKey],
   );
 
+  // Reflete os filtros na URL para a visao poder ser compartilhada. `replace`
+  // evita encher o historico do navegador a cada tecla digitada.
+  const syncUrl = useCallback(
+    (patch: Partial<{
+      search: string;
+      filterLabelIds: string[];
+      filterPendingChecklist: boolean;
+      quickFilter: string | null;
+    }>) => {
+      setSearchParams(
+        (current) =>
+          writeFiltersToParams(
+            {
+              search: patch.search ?? searchRef.current,
+              filterLabelIds: patch.filterLabelIds ?? filterLabelIdsRef.current,
+              filterPendingChecklist:
+                patch.filterPendingChecklist ?? filterPendingChecklistRef.current,
+              quickFilter:
+                patch.quickFilter !== undefined ? patch.quickFilter : quickFilterRef.current,
+            },
+            current,
+          ),
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   const setSearchPersisted = useCallback(
     (v: string) => {
       setSearch(v);
       persistFilters({ search: v });
+      syncUrl({ search: v });
     },
-    [persistFilters],
+    [persistFilters, syncUrl],
   );
   const setFilterLabelIdsPersisted = useCallback(
     (v: string[]) => {
       setFilterLabelIds(v);
       persistFilters({ filterLabelIds: v });
+      syncUrl({ filterLabelIds: v });
     },
-    [persistFilters],
+    [persistFilters, syncUrl],
   );
   const setFilterPendingChecklistPersisted = useCallback(
     (v: boolean) => {
       setFilterPendingChecklist(v);
       persistFilters({ filterPendingChecklist: v });
+      syncUrl({ filterPendingChecklist: v });
     },
-    [persistFilters],
+    [persistFilters, syncUrl],
   );
   const setQuickFilterPersisted = useCallback(
     (v: string | null) => {
       setQuickFilter(v);
       persistFilters({ quickFilter: v });
+      syncUrl({ quickFilter: v });
     },
-    [persistFilters],
+    [persistFilters, syncUrl],
   );
   const [detailOpen, setDetailOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -328,6 +395,23 @@ export function KanbanFull({
       setDeleteTaskId(null);
     }
   };
+
+  // Pausa o polling de sincronizacao enquanto ha um arraste em andamento: um
+  // refetch no meio do drag devolveria o cartao para a posicao antiga.
+  const handleDragStart = useCallback(() => {
+    beginBoardInteraction();
+  }, []);
+
+  const handleDragEndWithSync = useCallback(
+    async (result: DropResult) => {
+      try {
+        await handleDragEnd(result);
+      } finally {
+        endBoardInteraction();
+      }
+    },
+    [handleDragEnd],
+  );
 
   const handleRenameColumn = (id: string, name: string) => {
     updateColumn.mutate({ id, name });
@@ -598,7 +682,7 @@ export function KanbanFull({
       )}
 
       {/* Kanban board */}
-      <DragDropContext onDragEnd={handleDragEnd}>
+      <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEndWithSync}>
         <Droppable droppableId="board-columns" type="COLUMN" direction="horizontal">
           {(provided) => (
             <div
