@@ -18,7 +18,7 @@ import path from 'node:path';
 
 const REPO = 'C:/Users/rafal/Documents/PROJETOS PROGRAMACAO/FISIOFLOW/fisioflow-51658291';
 const TEMP = process.env.ZENFISIO_TEMP_DIR || 'C:/Users/rafal/AppData/Local/Temp/zenfisio-catchup-future';
-const CDP_PORT = process.env.CDP_PORT || '9222';
+const CDP_PORT = process.env.CDP_PORT || '9223'; // alinhado com run-sync-with-chrome.bat
 const DATABASE_URL = process.env.DATABASE_URL;
 const IMPORT_USER_EMAIL = process.env.IMPORT_USER_EMAIL;
 
@@ -31,7 +31,7 @@ const today = new Date();
 const start = ISO(today);
 const endExclusive = '2028-01-01';
 
-function run(cmd, args, label, extraEnv = {}) {
+function run(cmd, args, label, extraEnv = {}, timeoutMs = 30 * 60 * 1000) {
   console.log(`[${new Date().toISOString()}] ${label}`);
   try {
     const out = execFileSync(cmd, args, {
@@ -39,12 +39,15 @@ function run(cmd, args, label, extraEnv = {}) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, CDP_PORT, DATABASE_URL, IMPORT_USER_EMAIL, ...extraEnv },
+      timeout: timeoutMs,
+      killSignal: 'SIGTERM',
     });
     console.log(out.split('\n').filter((l) => l.trim()).slice(-12).join('\n'));
     return true;
   } catch (e) {
     const msg = e.stdout?.toString() || e.stderr?.toString() || e.message;
-    console.error(`[ERRO] ${label}: ${msg.split('\n').slice(-5).join('\n')}`);
+    const timedOut = e.signal === 'SIGTERM' || /SIGTERM|ETIMEDOUT/.test(String(e.message));
+    console.error(`[ERRO${timedOut ? ' (timeout)' : ''}] ${label}: ${msg.split('\n').slice(-5).join('\n')}`);
     return false;
   }
 }
@@ -78,15 +81,33 @@ import('node:fs/promises').then(async (fs) => {
   ], 'Importação de agendamentos (batch)', { SOURCE_FILE: apptFile });
 
   // 4) Extração clínica (escaneia pacientes, filtra por data)
-  const okClinical = run('node', [
-    'C:/Users/rafal/AppData/Local/Temp/zenfisio-extract-august.cjs',
-  ], `Extração clínica ${start}..${endExclusive}`, { START_DATE_ISO: start, END_DATE_ISO: endExclusive, OUT_DIR: TEMP });
-  if (okClinical) {
-    // 5) Importação incremental (evoluções -> sessões)
-    run('node', [
-      'scripts/import-zenfisio-incremental.mjs',
-    ], 'Importação incremental (evoluções)', { SOURCE_DIR: TEMP, APPLY_IMPORT: '1' });
-  }
+    // Para catch-up diário: extrair SÓ os pacientes que têm eventos depois da
+    // última extração bem-sucedida. Sem isso, varre todos os 1.048 pacientes
+    // desde 2010 (~9h) quando se quer apenas "o que mudou desde ontem".
+    const lastClinicalMarker = path.join(TEMP, 'last_clinical_sync.txt');
+    let clinicalStart = start;
+    try {
+      const prev = (await fs.readFile(lastClinicalMarker, 'utf8')).trim();
+      if (prev && prev < start) {
+        clinicalStart = prev; // continua de onde parou — idempotente
+        console.log(`[${new Date().toISOString()}] Catch-up clínico desde ${clinicalStart} (última sync: ${prev})`);
+      }
+    } catch { /* primeira execução — usa hoje */ }
+    const okClinical = run('node', [
+      'C:/Users/rafal/AppData/Local/Temp/zenfisio-extract-august.cjs',
+    ], `Extração clínica ${clinicalStart}..${endExclusive}`, {
+      START_DATE_ISO: clinicalStart,
+      END_DATE_ISO: endExclusive,
+      OUT_DIR: TEMP,
+    }, 45 * 60 * 1000); // 45 min — cobre ~1.048 pacientes
+    if (okClinical) {
+      // 5) Importação incremental (evoluções -> sessões)
+      run('node', [
+        'scripts/import-zenfisio-incremental.mjs',
+      ], 'Importação incremental (evoluções)', { SOURCE_DIR: TEMP, APPLY_IMPORT: '1' });
+      // Marca sucesso pra próximo catch-up
+      await fs.writeFile(lastClinicalMarker, endExclusive);
+    }
 
   // 6) Corrige "Reunião" -> blocked_slots
   run('node', [

@@ -43,4 +43,10 @@ node --env-file="%SECRETS_FILE%" scripts/sync-zenfisio-daily.mjs
 
 set "EXIT_CODE=%errorlevel%"
 echo [%date% %time%] Sincronizacao finalizada com codigo: %EXIT_CODE%
+
+REM Notificacao desktop (toast) - funciona com Windows 10/11
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
+  "[void][System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms');" ^
+  "$n = New-Object System.Windows.Forms.NotifyIcon; $n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true; $n.ShowBalloonTip(10000, 'ZenFisio Sync', 'Codigo %EXIT_CODE% - ' + (if(%EXIT_CODE% -eq 0){'OK'} else {'FALHA - veja log'}), [System.Windows.Forms.ToolTipIcon]::Info);" 2>nul
+
 exit /b %EXIT_CODE%

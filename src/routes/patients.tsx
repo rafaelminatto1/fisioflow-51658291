@@ -35,6 +35,9 @@ const PatientPortal = lazy(
 const ProntuarioEletronico = lazy(
   () => import(/* webpackChunkName: "prontuario-eletronico" */ "@/pages/ProntuarioEletronico"),
 );
+const PatientSearchPage = lazy(
+  () => import(/* webpackChunkName: "patient-search" */ "@/pages/PatientSearchPage"),
+);
 
 export const patientsRoutes = (
   <>
@@ -116,6 +119,16 @@ export const patientsRoutes = (
       element={
         <ProtectedRoute>
           <PatientPortal />
+        </ProtectedRoute>
+      }
+    />
+
+    {/* Patient Semantic Search (R8.1) */}
+    <Route
+      path="/patients/search"
+      element={
+        <ProtectedRoute allowedRoles={["admin", "fisioterapeuta", "supervisor"]}>
+          <PatientSearchPage />
         </ProtectedRoute>
       }
     />

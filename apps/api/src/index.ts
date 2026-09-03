@@ -163,6 +163,7 @@ import { patientPortalWebRoutes } from "./routes/patientPortalWeb";
 import { recurrenceRoutes } from "./routes/recurrence";
 import { evidenceToProtocolRoutes } from "./routes/evidenceToProtocol";
 import { dataApiRoutes } from "./routes/dataApi";
+import { patientSearchRoutes } from "./routes/patientSearch";
 import { clinicalMcpRoutes } from "./mcp/clinicalMcpAgent";
 import { verifyToken } from "./lib/auth";
 import { getRawSql } from "./lib/db";
@@ -466,7 +467,8 @@ const apiRoutes = [
   ["/api/external-portals", externalPortalsRoutes],
     ["/api/evidence-to-protocol", evidenceToProtocolRoutes],
     ["/api/data-api", dataApiRoutes],
-] as const;
+    ["/api/patient-search", patientSearchRoutes],
+  ] as const;
 
 apiRoutes.forEach(([path, router]) => {
   app.route(path, router as any);
