@@ -22,6 +22,7 @@ import {
   Sparkles,
   Target,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -504,20 +505,49 @@ export default function Protocols() {
         </div>
 
         <Card className="sticky top-0 z-20 mt-4 sm:mt-5 border-border bg-card p-3 sm:p-4 shadow-none">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={rawSearch}
-                onChange={(event) => setParam('q', event.target.value)}
-                placeholder="Buscar por protocolo, condição, CID, tag..."
-                className="h-10 sm:h-11 rounded-xl border-input bg-background pl-10 font-medium text-xs sm:text-sm"
-              />
+          <div className="flex flex-col gap-3">
+            {/* Linha de Busca e Ordenação */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={rawSearch}
+                  onChange={(event) => setParam('q', event.target.value)}
+                  placeholder="Buscar por protocolo, condição, CID, tag..."
+                  className="h-10 sm:h-11 w-full rounded-xl border-input bg-background pl-10 pr-9 font-medium text-xs sm:text-sm"
+                />
+                {rawSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setParam('q', '')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                    title="Limpar busca"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Select value={sort} onValueChange={(value) => setParam('sort', value)}>
+                  <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background w-full sm:w-[170px] text-xs sm:text-sm shrink-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SORT_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 w-full xl:w-auto flex-nowrap shrink-0">
+            {/* Grid de Filtros Rápidos / Dropdowns */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               <Select value={type} onValueChange={(value) => setParam('type', value)}>
-                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
+                <SelectTrigger className="h-9 sm:h-10 rounded-xl border-input bg-background w-full text-xs sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -530,7 +560,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={region} onValueChange={(value) => setParam('region', value)}>
-                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
+                <SelectTrigger className="h-9 sm:h-10 rounded-xl border-input bg-background w-full text-xs sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -543,7 +573,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={evidence} onValueChange={(value) => setParam('evidence', value)}>
-                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[145px] xl:w-[155px] text-xs sm:text-sm shrink-0">
+                <SelectTrigger className="h-9 sm:h-10 rounded-xl border-input bg-background w-full text-xs sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -556,7 +586,7 @@ export default function Protocols() {
               </Select>
 
               <Select value={duration} onValueChange={(value) => setParam('duration', value)}>
-                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
+                <SelectTrigger className="h-9 sm:h-10 rounded-xl border-input bg-background w-full text-xs sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -567,83 +597,71 @@ export default function Protocols() {
                   ))}
                 </SelectContent>
               </Select>
-
-              <Select value={sort} onValueChange={(value) => setParam('sort', value)}>
-                <SelectTrigger className="h-10 sm:h-11 rounded-xl border-input bg-background min-w-[130px] sm:w-[150px] xl:w-[160px] text-xs sm:text-sm shrink-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {QUICK_FILTERS.map((item) => {
-                const Icon = item.icon;
-                const active = quick === item.value;
-
-                return (
-                  <Button
-                    key={item.value}
-                    variant={active ? 'default' : 'outline'}
-                    size="sm"
-                    className={cn(
-                      'h-9 shrink-0 rounded-2xl font-bold',
-                      active
-                        ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                        : 'border-input bg-background text-muted-foreground hover:bg-muted'
-                    )}
-                    onClick={() => setParam('quick', item.value)}
-                  >
-                    <Icon className="mr-2 h-4 w-4" />
-                    {item.label}
-                  </Button>
-                );
-              })}
             </div>
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400">
-                <ListFilter className="h-4 w-4" />
-                {filteredProtocols.length} resultados
+            {/* Linha de Filtros Rápidos (Chips) e Controles de Visualização */}
+            <div className="flex flex-col gap-3 pt-2 border-t border-border/40 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {QUICK_FILTERS.map((item) => {
+                  const Icon = item.icon;
+                  const active = quick === item.value;
+
+                  return (
+                    <Button
+                      key={item.value}
+                      variant={active ? 'default' : 'outline'}
+                      size="sm"
+                      className={cn(
+                        'h-8 sm:h-9 shrink-0 rounded-xl font-bold text-xs',
+                        active
+                          ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                          : 'border-input bg-background text-muted-foreground hover:bg-muted'
+                      )}
+                      onClick={() => setParam('quick', item.value)}
+                    >
+                      <Icon className="mr-1.5 h-3.5 w-3.5" />
+                      {item.label}
+                    </Button>
+                  );
+                })}
               </div>
-              {hasFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 rounded-2xl"
-                  onClick={clearFilters}
-                >
-                  <RotateCcw className="mr-2 h-4 w-4" />
-                  Limpar
-                </Button>
-              )}
-              <div className="flex rounded-xl border border-input bg-muted/50 p-1">
-                <Button
-                  variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-8 w-8 rounded-xl"
-                  onClick={() => setViewMode('grid')}
-                  title="Grade"
-                >
-                  <Grid3X3 className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-8 w-8 rounded-xl"
-                  onClick={() => setViewMode('list')}
-                  title="Lista"
-                >
-                  <Filter className="h-4 w-4" />
-                </Button>
+
+              <div className="flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-slate-400">
+                  <ListFilter className="h-3.5 w-3.5" />
+                  {filteredProtocols.length} {filteredProtocols.length === 1 ? 'resultado' : 'resultados'}
+                </div>
+                {hasFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 rounded-xl text-xs font-semibold text-muted-foreground hover:text-destructive"
+                    onClick={clearFilters}
+                  >
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    Limpar
+                  </Button>
+                )}
+                <div className="flex rounded-xl border border-input bg-muted/50 p-0.5">
+                  <Button
+                    variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+                    size="icon"
+                    className="h-7 w-7 rounded-lg"
+                    onClick={() => setViewMode('grid')}
+                    title="Grade"
+                  >
+                    <Grid3X3 className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+                    size="icon"
+                    className="h-7 w-7 rounded-lg"
+                    onClick={() => setViewMode('list')}
+                    title="Lista"
+                  >
+                    <Filter className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
