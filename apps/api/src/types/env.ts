@@ -328,6 +328,11 @@ export interface Env {
   // TEMPORARY: token for /api/exercises/content/backfill/preview (dry-run only)
   ADMIN_PREVIEW_TOKEN?: string;
 
+  // Token estático comparado contra o header `X-Internal-Token` em
+  // endpoints internos (ex: POST /api/visual-qa/trigger). Gerado via
+  // `wrangler secret put INTERNAL_TRIGGER_TOKEN`; ausente => 503.
+  INTERNAL_TRIGGER_TOKEN?: string;
+
   // URL base da API (ex: https://api-pro.moocafisio.com.br)
   API_BASE_URL?: string;
 

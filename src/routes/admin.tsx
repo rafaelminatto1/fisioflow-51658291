@@ -49,6 +49,13 @@ const SystemHealthPage = lazy(
   () => import(/* webpackChunkName: "admin-system-health" */ "@/pages/admin/SystemHealthPage"),
 );
 
+const VisualQAHistoryPage = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "admin-visual-qa" */ "@/features/admin/pages/VisualQAHistoryPage"
+    ),
+);
+
 // Goals Admin
 const GoalProfileListPage = lazy(
   () => import(/* webpackChunkName: "goals-list" */ "@/pages/admin/goals/GoalProfileListPage"),
@@ -223,6 +230,14 @@ export const adminRoutes = (
       element={
         <ProtectedRoute allowedRoles={["admin"]}>
           <SystemHealthPage />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="/admin/visual-qa"
+      element={
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <VisualQAHistoryPage />
         </ProtectedRoute>
       }
     />

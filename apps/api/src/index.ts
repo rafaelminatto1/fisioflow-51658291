@@ -136,6 +136,7 @@ import copilotRoutes from "./routes/copilot";
 import copilotApprovalsRoutes from "./routes/copilotApprovals";
 import copilotConversationsRoutes from "./routes/copilotConversations";
 import { qaRoutes } from "./routes/qa";
+import { visualQARoutes } from "./routes/visualQA";
 import briefingRoutes from "./routes/briefing";
 import exerciseImportRoutes from "./routes/exercise-import";
 import aiSearchApp from "./routes/aiSearch";
@@ -155,6 +156,7 @@ import { lgpdRoutes } from "./routes/lgpd";
 import { importRoutes } from "./routes/import";
 import { postDischargeReactivationRoutes } from "./routes/postDischargeReactivation";
 import { journalClubRoutes } from "./routes/journalClub";
+import { scientificRadarRoutes } from "./routes/scientificRadar";
 import { clinicalMcpRoutes } from "./mcp/clinicalMcpAgent";
 import { verifyToken } from "./lib/auth";
 import { getRawSql } from "./lib/db";
@@ -472,11 +474,13 @@ const apiRoutes = [
   ["/api/copilot/conversations", copilotConversationsRoutes],
   ["/api/agent", agentChatRoutes],
   ["/api/qa", qaRoutes],
+  ["/api/visual-qa", visualQARoutes],
   ["/api/briefing", briefingRoutes],
   ["/api/benchmark", marketBenchmarkRoutes],
   ["/api/churn-prediction", churnPredictionRoutes],
   ["/api/journal-club", journalClubRoutes],
   ["/api/mcp", clinicalMcpRoutes],
+  ["/api/scientific-radar/topics", scientificRadarRoutes],
 ] as const;
 
 apiRoutes.forEach(([path, router]) => {
