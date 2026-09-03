@@ -49,10 +49,8 @@ const PatientObjectivesPage = lazy(
       /* webpackChunkName: "cadastros-objectives" */ "@/pages/cadastros/PatientObjectivesPage"
     ),
 );
-const DoctorManagement = lazy(() =>
-  import(/* webpackChunkName: "cadastros-doctors" */ "@/pages/DoctorManagement").then((module) => ({
-    default: module.DoctorManagement,
-  })),
+const DoctorManagement = lazy(
+  () => import(/* webpackChunkName: "cadastros-doctors" */ "@/pages/DoctorManagement"),
 );
 const FormasPagamentoPage = lazy(
   () =>

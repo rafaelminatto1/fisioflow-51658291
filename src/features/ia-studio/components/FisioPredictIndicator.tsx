@@ -8,11 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const FisioPredictIndicator: React.FC<{ patientId: string }> = ({ patientId }) => {
+  const isValidUuid = !!patientId && UUID_REGEX.test(patientId);
   const { data, isLoading } = useQuery({
     queryKey: ["ia-studio", "predict", patientId],
     queryFn: () => iaStudioApi.getDischargePrediction(patientId),
-    enabled: !!patientId,
+    enabled: isValidUuid,
   });
 
   if (isLoading) return <Skeleton className="h-40 w-full rounded-3xl" />;

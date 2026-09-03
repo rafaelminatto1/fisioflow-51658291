@@ -28,11 +28,11 @@ const App = () => {
         "/settings", "/profile", "/organization", "/admin", "/base-conhecimento", "/configuracoes",
         "/notes",
         "/evolucao-clinica", "/avaliacao-inicial", "/eventos",
-        "/tarefas", "/cadastros", "/communications", "/reports", "/goals",
+        "/tarefas", "/cadastros", "/communications", "/reports", "/relatorios", "/goals",
         "/prescricoes", "/agendar", "/satisfacao", "/checkin", "/assinar",
-        "/nps", "/install", "/seed-data", "/error", "/inteligencia",
-        "/biomechanics", "/clinical", "/clinical-tests", "/computer-vision", "/augmented-reality",
-        "/boards", "/gamification", "/enterprise", "/marketing", "/wiki",
+        "/nps", "/install", "/seed-data", "/error", "/inteligencia", "/ia-studio", "/smart-dashboard", "/smart-ai", "/bi",
+        "/biomecanica", "/biomechanics", "/clinical", "/clinical-tests", "/computer-vision", "/augmented-reality",
+        "/boards", "/gamification", "/enterprise", "/marketing", "/wiki", "/vouchers", "/indicacao", "/tv",
       ];
 
       const isKnown = knownPrefixes.some(

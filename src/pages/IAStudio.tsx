@@ -28,10 +28,13 @@ import { PremiumReportGenerator } from "@/features/ia-studio/components/PremiumR
 import { IAInsightsBar } from "@/features/ia-studio/components/IAInsightsBar";
 import { AgentHub } from "@/features/ia-studio/components/AgentHub";
 import { request } from "@/api/v2";
+import { usePatients } from "@/hooks/patients/usePatients";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { patients } = usePatients();
+  const selectedPatient = patients?.[0];
   const { data: usageData } = useQuery({
     queryKey: ["ai-usage-weekly"],
     queryFn: () =>
@@ -141,10 +144,15 @@ export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded =
                 >
                   <X className="w-5 h-5" />
                 </Button>
-                {activeFeatureTab === "predict" && <FisioPredictIndicator patientId="test" />}
+                {activeFeatureTab === "predict" && (
+                  <FisioPredictIndicator patientId={selectedPatient?.id || ""} />
+                )}
                 {activeFeatureTab === "retention" && <FisioRetention />}
                 {activeFeatureTab === "report" && (
-                  <PremiumReportGenerator patientId="test" patientName="Paciente Teste" />
+                  <PremiumReportGenerator
+                    patientId={selectedPatient?.id || ""}
+                    patientName={selectedPatient?.fullName || "Paciente Selecionado"}
+                  />
                 )}
               </motion.div>
             ) : (

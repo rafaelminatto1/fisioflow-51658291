@@ -231,3 +231,6 @@ export function DoctorManagement() {
     </PageLayout>
   );
 }
+
+export default DoctorManagement;
+

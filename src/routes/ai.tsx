@@ -89,6 +89,8 @@ export const aiRoutes = (
   <>
     <Route path="/ia-studio" element={<Navigate to="/inteligencia?tab=studio" replace />} />
     <Route path="/ai-hub" element={<Navigate to="/inteligencia?tab=analytics" replace />} />
+    <Route path="/biomecanica" element={<Navigate to="/clinical/biomechanics/posture" replace />} />
+    <Route path="/biomechanics" element={<Navigate to="/clinical/biomechanics/posture" replace />} />
 
     {/* Intelligence Hub & Legacy Redirects */}
     <Route

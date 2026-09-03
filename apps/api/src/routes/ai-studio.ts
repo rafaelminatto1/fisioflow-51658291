@@ -135,19 +135,19 @@ app.get("/retention/at-risk", requireAuth, async (c) => {
         AND p.is_active = true
         AND p.id NOT IN (
           SELECT patient_id FROM appointments
-          WHERE date >= CURRENT_DATE
+          WHERE patient_id IS NOT NULL
+            AND date >= CURRENT_DATE
             AND status::text IN ('agendado', 'presenca_confirmada', 'avaliacao')
         )
-      GROUP BY p.id
-      HAVING MAX(a.date) < CURRENT_DATE - INTERVAL '10 days'
+      GROUP BY p.id, p.full_name, p.phone, p.status
+      HAVING MAX(a.date) IS NOT NULL AND MAX(a.date) < CURRENT_DATE - INTERVAL '10 days'
       ORDER BY MAX(a.date) DESC
       LIMIT 10
     `);
 
     const data = result.rows.map((row: any) => {
-      const daysAbsent = Math.floor(
-        (Date.now() - new Date(row.lastSession).getTime()) / (1000 * 60 * 60 * 24),
-      );
+      const lastSessionTime = row.lastSession ? new Date(row.lastSession).getTime() : Date.now();
+      const daysAbsent = Math.max(0, Math.floor((Date.now() - lastSessionTime) / (1000 * 60 * 60 * 24)));
       return {
         ...row,
         riskScore: Math.min(95, 40 + daysAbsent),
@@ -168,6 +168,12 @@ app.get("/retention/at-risk", requireAuth, async (c) => {
 app.get("/predict/discharge/:patientId", requireAuth, async (c) => {
   const user = c.get("user");
   const { patientId } = c.req.param();
+
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!UUID_REGEX.test(patientId)) {
+    return c.json({ error: "ID de paciente inválido" }, 400);
+  }
+
   const db = await createDb(c.env);
 
   try {
