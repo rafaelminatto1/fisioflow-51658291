@@ -77,12 +77,18 @@ async function attemptRefresh(): Promise<void> {
       }
 
       const baseUrl = getWorkersApiUrl();
-      let currentToken: string | null = null;
-      try {
-        const { getNeonAccessToken } = await import("@/lib/auth/neon-token");
-        currentToken = await getNeonAccessToken();
-      } catch {
-        // Token pode estar ausente ou expirado
+      const {
+        getStoredRefreshToken,
+        getRawStoredNeonToken,
+        setCachedJwt,
+        setStoredRefreshToken,
+      } = await import("@/lib/auth/neon-token");
+
+      const refreshToken = getStoredRefreshToken();
+      const currentToken = getRawStoredNeonToken();
+
+      if (!refreshToken && !currentToken) {
+        throw new Error("No stored credentials for refresh");
       }
 
       const res = await fetch(`${baseUrl}/api/auth/refresh`, {
@@ -92,18 +98,45 @@ async function attemptRefresh(): Promise<void> {
           "Content-Type": "application/json",
           ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
         },
-        body: JSON.stringify(currentToken ? { token: currentToken } : {}),
+        body: JSON.stringify({
+          refreshToken: refreshToken || undefined,
+          token: currentToken || undefined,
+        }),
       });
+
       if (!res.ok) {
         throw new Error(`Refresh failed: ${res.status}`);
       }
-      const data = (await res.json().catch(() => null)) as { token?: string } | null;
+
+      const data = (await res.json().catch(() => null)) as {
+        token?: string;
+        refreshToken?: string;
+      } | null;
+
       if (data?.token) {
-        const { setCachedJwt } = await import("@/lib/auth/neon-token");
         setCachedJwt(data.token);
+        if (data.refreshToken) {
+          setStoredRefreshToken(data.refreshToken);
+        }
+        return;
       }
+      throw new Error("No token returned from refresh");
     } catch (error) {
       console.error("[API] Token refresh failed:", error);
+      // Se o refresh falhar (sessão expirada), limpa caches de token e notifica a aplicação
+      try {
+        const { invalidateNeonTokenCache } = await import("@/lib/auth/neon-token");
+        invalidateNeonTokenCache();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("fisioflow_auth_unauthorized"));
+          const path = window.location.pathname;
+          if (!path.startsWith("/auth/") && path !== "/") {
+            window.location.href = `/auth/login?expired=1&from=${encodeURIComponent(path + window.location.search)}`;
+          }
+        }
+      } catch {
+        // Ignora erro de limpeza
+      }
     } finally {
       isRefreshing = false;
       refreshPromise = null;

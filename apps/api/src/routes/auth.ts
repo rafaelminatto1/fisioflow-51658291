@@ -407,7 +407,7 @@ app.post("/refresh", async (c) => {
   if (!sessionToken) {
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const headerToken = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
-    sessionToken = String(body.token || body.refreshToken || headerToken || "").trim() || undefined;
+    sessionToken = String(body.refreshToken || body.token || headerToken || "").trim() || undefined;
   }
 
   if (!sessionToken) return c.json({ error: "Token não informado" }, 400);
@@ -480,6 +480,7 @@ app.post("/refresh", async (c) => {
 
     return c.json({
       token: newJwt,
+      refreshToken: sessionToken,
       user: {
         id: userProfile?.id || userId,
         email: userProfile?.email,

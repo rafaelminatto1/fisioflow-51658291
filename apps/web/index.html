@@ -224,10 +224,21 @@
       const currentVersion = window.__APP_VERSION__;
 
       if (lastVersion && lastVersion !== currentVersion) {
-        console.log("[Cache] Versão alterada, limpando caches...");
-        // Limpar caches que podem causar problemas
+        console.log("[Cache] Versão atualizada: " + (lastVersion || "none") + " -> " + currentVersion);
+        // Preserva autenticação no sessionStorage se existir
+        const preserveAuth = {};
+        for (const key of ["fisioflow_neon_token", "fisioflow_refresh_token", "fisioflow_auth_session"]) {
+          try {
+            const val = sessionStorage.getItem(key);
+            if (val) preserveAuth[key] = val;
+          } catch {}
+        }
         sessionStorage.clear();
-        // Não limpar localStorage completamente para preservar preferências
+        for (const [k, v] of Object.entries(preserveAuth)) {
+          try {
+            sessionStorage.setItem(k, v);
+          } catch {}
+        }
       }
 
       localStorage.setItem("app_version", currentVersion);

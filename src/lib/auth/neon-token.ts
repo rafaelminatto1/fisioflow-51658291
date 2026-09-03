@@ -53,6 +53,33 @@ function isExpired(token: string): boolean {
 }
 
 const TOKEN_STORAGE_KEY = "fisioflow_neon_token";
+export const REFRESH_TOKEN_STORAGE_KEY = "fisioflow_refresh_token";
+
+export function getStoredRefreshToken(): string | null {
+  try {
+    if (typeof localStorage !== "undefined") {
+      return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+    }
+  } catch {}
+  return null;
+}
+
+export function setStoredRefreshToken(refreshToken: string): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+    }
+  } catch {}
+}
+
+export function getRawStoredNeonToken(): string | null {
+  try {
+    if (typeof localStorage !== "undefined") {
+      return localStorage.getItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {}
+  return null;
+}
 
 function getCachedJwt(): string | null {
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -245,6 +272,8 @@ export function invalidateNeonTokenCache(): void {
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+      localStorage.removeItem("fisioflow_auth_session");
     }
   } catch {
     // Ignora erro de acesso a localStorage

@@ -2,7 +2,12 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { authClient } from "@/integrations/neon/auth";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { profileApi } from "@/api/v2/system";
-import { getNeonAccessToken, invalidateNeonTokenCache, setCachedJwt } from "@/lib/auth/neon-token";
+import {
+  getNeonAccessToken,
+  invalidateNeonTokenCache,
+  setCachedJwt,
+  setStoredRefreshToken,
+} from "@/lib/auth/neon-token";
 import { getNeonAuthUrl } from "@/lib/config/neon";
 import { request } from "@/api/v2/base";
 import { AuthContextType, AuthContext, AuthError, AuthUser } from "./AuthContext";
@@ -222,7 +227,13 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
             }
           } catch {}
 
-          if (localSessionUser) {
+          const storedToken =
+            (typeof localStorage !== "undefined" &&
+              (localStorage.getItem("fisioflow_neon_token") ||
+                localStorage.getItem("fisioflow_refresh_token"))) ||
+            null;
+
+          if (localSessionUser && storedToken) {
             await loadUserAndProfile(localSessionUser);
           } else {
             await loadUserAndProfile(null);
@@ -239,8 +250,19 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     };
     init();
+
+    // Escuta evento de autorização expirada emitido por base.ts ao falhar o refresh
+    const handleUnauthorized = () => {
+      setUser(null);
+      setProfile(null);
+      setInitialized(true);
+      setLoading(false);
+    };
+    window.addEventListener("fisioflow_auth_unauthorized", handleUnauthorized);
+
     return () => {
       mounted = false;
+      window.removeEventListener("fisioflow_auth_unauthorized", handleUnauthorized);
     };
   }, [adaptNeonUser, loadUserAndProfile]);
 
@@ -268,6 +290,9 @@ export const AuthContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
         if (data?.token) {
           setCachedJwt(data.token);
+        }
+        if (data?.refreshToken) {
+          setStoredRefreshToken(data.refreshToken);
         }
 
         if (data?.user?.id) {
