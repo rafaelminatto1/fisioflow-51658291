@@ -16,6 +16,7 @@ import {
   notes,
   appointments,
   patients,
+  profiles,
   sessions,
 } from "@fisioflow/db";
 import { requireAuth, type AuthVariables } from "../lib/auth";
@@ -284,8 +285,16 @@ app.get("/", requireAuth, async (c) => {
       deletedAt: notes.deletedAt,
       createdAt: notes.createdAt,
       updatedAt: notes.updatedAt,
+      // A lista mostra quem escreveu e de qual paciente e a nota. Sem estes
+      // tres, a UI caia no fallback e exibia "Membro da equipe" para todo
+      // mundo, silenciosamente.
+      authorName: sql<string | null>`COALESCE(${profiles.fullName}, ${profiles.name}, ${profiles.email})`,
+      authorRole: profiles.role,
+      patientName: patients.fullName,
     })
     .from(notes)
+    .leftJoin(profiles, eq(profiles.id, notes.ownerId))
+    .leftJoin(patients, eq(patients.id, notes.patientId))
     .where(
       withTenant(
         notes,
@@ -330,9 +339,14 @@ app.get("/", requireAuth, async (c) => {
       deletedAt: notes.deletedAt,
       createdAt: notes.createdAt,
       updatedAt: notes.updatedAt,
+      authorName: sql<string | null>`COALESCE(${profiles.fullName}, ${profiles.name}, ${profiles.email})`,
+      authorRole: profiles.role,
+      patientName: patients.fullName,
     })
     .from(notePermissions)
     .innerJoin(notes, eq(notePermissions.noteId, notes.id))
+    .leftJoin(profiles, eq(profiles.id, notes.ownerId))
+    .leftJoin(patients, eq(patients.id, notes.patientId))
     .where(
       and(
         eq(notePermissions.organizationId, user.organizationId),
@@ -346,7 +360,14 @@ app.get("/", requireAuth, async (c) => {
     )
     .orderBy(desc(notes.updatedAt));
 
-  const rows = [...owned, ...shared];
+  // `isShared` nao precisa de consulta extra: e saber de qual lista a nota
+  // veio. O dedup mantem a primeira ocorrencia, entao nota propria que tambem
+  // foi compartilhada continua contando como propria -- que e o esperado para
+  // um filtro "compartilhadas comigo".
+  const rows = [
+    ...owned.map((note) => ({ ...note, isShared: false })),
+    ...shared.map((note) => ({ ...note, isShared: true })),
+  ];
   const deduplicated = [...new Map(rows.map((note) => [note.id, note])).values()];
   return c.json({ data: deduplicated.map(normalizeNote) });
 });
