@@ -565,6 +565,9 @@ max_batch_timeout = 60
 max_retries = 0
 
 # ===== CRON TRIGGERS =====
+# Cron triggers (R6a) — health monitor a cada 5min, Data API reconcile a cada 6h,
+# rotacao de secrets do portal do paciente aos domingos 03:00 UTC.
+# Ver apps/api/src/lib/observability/cronSchedule.ts (guard rail de tipo).
 [triggers]
 crons = [
   "*/5 * * * *",
@@ -582,6 +585,8 @@ crons = [
   "0 9 1,15 * *",
   "15 * * * *",
   "0 21 * * *",
+  "0 */6 * * *",
+  "0 3 * * 0",
 ]
 
 # ===== OBSERVABILIDADE =====
