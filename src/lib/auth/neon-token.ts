@@ -69,11 +69,11 @@ function getCachedJwt(): string | null {
   try {
     if (typeof localStorage !== "undefined") {
       const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
-      if (stored && looksLikeJwt(stored)) {
+      if (stored && (looksLikeJwt(stored) || stored.length > 20)) {
         const payload = decodeJwtPayload(stored);
-        if (payload?.exp && payload.exp > nowSeconds + 30) {
+        if (!payload || !payload.exp || payload.exp > nowSeconds + 30) {
           cachedJwt = stored;
-          cachedJwtExpiry = payload.exp;
+          cachedJwtExpiry = payload?.exp ?? 0;
           return cachedJwt;
         }
       }
