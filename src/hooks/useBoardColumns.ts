@@ -6,6 +6,7 @@ import type { Tarefa } from "@/types/tarefas";
 import { tarefasApi } from "@/api/v2";
 import { useAuth } from "@/hooks/useAuth";
 import { boardQueryKeys } from "@/lib/boards/queryKeys";
+import { boardRefetchInterval } from "@/lib/boards/liveSync";
 
 export function useBoardColumns(boardId: string | undefined) {
   const { organizationId } = useAuth();
@@ -156,8 +157,10 @@ export function useBoardTarefas(boardId: string | undefined) {
       return (result.data ?? []) as unknown as Tarefa[];
     },
     enabled: Boolean(boardId && organizationId),
-    staleTime: 1000 * 60 * 2,
-    refetchOnWindowFocus: false,
+    staleTime: 1000 * 30,
+    refetchOnWindowFocus: true,
+    refetchInterval: boardRefetchInterval,
+    refetchIntervalInBackground: false,
   });
 }
 

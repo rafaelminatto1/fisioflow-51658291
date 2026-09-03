@@ -4,6 +4,7 @@ import { boardsApi } from "@/api/v2";
 import type { Board } from "@/types/boards";
 import { useAuth } from "@/hooks/useAuth";
 import { boardQueryKeys } from "@/lib/boards/queryKeys";
+import { boardRefetchInterval } from "@/lib/boards/liveSync";
 
 export function useBoards() {
   const { organizationId } = useAuth();
@@ -29,9 +30,11 @@ export function useBoard(id: string | undefined) {
       return result.data as unknown as Board;
     },
     enabled: Boolean(id && organizationId),
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30,
     gcTime: 1000 * 60 * 30,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: boardRefetchInterval,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -58,6 +61,66 @@ export function useCreateBoard() {
     },
     onError: (error: Error) => {
       toast.error("Erro ao criar board: " + error.message);
+    },
+  });
+}
+
+export function useArchivedBoards(enabled = true) {
+  const { organizationId } = useAuth();
+  return useQuery({
+    queryKey: boardQueryKeys.list(organizationId ?? "pending", true),
+    queryFn: async () => {
+      const result = await boardsApi.list(true);
+      return (result.data ?? []) as unknown as Board[];
+    },
+    staleTime: 1000 * 60,
+    enabled: Boolean(organizationId) && enabled,
+  });
+}
+
+export function useRestoreBoard() {
+  const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const orgId = organizationId ?? "pending";
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await boardsApi.update(id, { is_archived: false });
+      return result.data as unknown as Board;
+    },
+    onSuccess: (board) => {
+      queryClient.setQueryData(boardQueryKeys.list(orgId, true), (old: Board[] | undefined) =>
+        old ? old.filter((b) => b.id !== board.id) : old,
+      );
+      queryClient.setQueryData(boardQueryKeys.list(orgId), (old: Board[] | undefined) =>
+        old ? [board, ...old.filter((b) => b.id !== board.id)] : [board],
+      );
+      toast.success(`Board "${board.name}" restaurado.`);
+    },
+    onError: (error: Error) => {
+      toast.error("Erro ao restaurar board: " + error.message);
+    },
+  });
+}
+
+export function useCreateBoardFromTemplate() {
+  const queryClient = useQueryClient();
+  const { organizationId } = useAuth();
+  const listKey = boardQueryKeys.list(organizationId ?? "pending");
+
+  return useMutation({
+    mutationFn: async (template: "financial" | "goals") => {
+      const result = await boardsApi.createFromTemplate(template);
+      return result.data as unknown as Board;
+    },
+    onSuccess: (board) => {
+      queryClient.setQueryData(listKey, (old: Board[] | undefined) =>
+        old ? [board, ...old] : [board],
+      );
+      toast.success("Board criado a partir do modelo!");
+    },
+    onError: (error: Error) => {
+      toast.error("Erro ao criar board pelo modelo: " + error.message);
     },
   });
 }
@@ -103,6 +166,9 @@ export function useDeleteBoard() {
       queryClient.setQueryData(boardQueryKeys.list(orgId), (old: Board[] | undefined) =>
         old ? old.filter((b) => b.id !== id) : old,
       );
+      // A lista de arquivados precisa ser refeita para o board aparecer la e
+      // poder ser restaurado.
+      queryClient.invalidateQueries({ queryKey: boardQueryKeys.list(orgId, true) });
       toast.success("Board arquivado.");
     },
     onError: (error: Error) => {
