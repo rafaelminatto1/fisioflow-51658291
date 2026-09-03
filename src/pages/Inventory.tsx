@@ -243,7 +243,7 @@ export default function Inventory() {
 
       <PageContainer maxWidth="full">
         {/* Bento Grid Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <Card className="border-none shadow-sm bg-white overflow-hidden group">
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-2">
@@ -321,32 +321,34 @@ export default function Inventory() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="bg-slate-100 p-1 rounded-xl mb-4">
-            <TabsTrigger
-              value="items"
-              className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm"
-            >
-              Itens
-            </TabsTrigger>
-            <TabsTrigger
-              value="movements"
-              className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm"
-            >
-              Movimentações
-            </TabsTrigger>
-            <TabsTrigger
-              value="forecast"
-              className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm flex gap-2"
-            >
-              <Brain className="h-3.5 w-3.5" /> Previsão IA
-            </TabsTrigger>
-            <TabsTrigger
-              value="alerts"
-              className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm"
-            >
-              Alertas
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto no-scrollbar pb-1">
+            <TabsList className="bg-slate-100 p-1 rounded-xl mb-4 flex flex-nowrap w-max">
+              <TabsTrigger
+                value="items"
+                className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold"
+              >
+                Itens
+              </TabsTrigger>
+              <TabsTrigger
+                value="movements"
+                className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold"
+              >
+                Movimentações
+              </TabsTrigger>
+              <TabsTrigger
+                value="forecast"
+                className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm flex gap-2 text-xs sm:text-sm font-semibold"
+              >
+                <Brain className="h-3.5 w-3.5" /> Previsão IA
+              </TabsTrigger>
+              <TabsTrigger
+                value="alerts"
+                className="rounded-lg data-[state=active]:bg-white data-[state=active]:text-brand-blue data-[state=active]:shadow-sm text-xs sm:text-sm font-semibold"
+              >
+                Alertas
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="forecast" className="space-y-4">
             {isLoadingForecast ? (
@@ -429,21 +431,21 @@ export default function Inventory() {
 
           <TabsContent value="items" className="space-y-4">
             {/* Filters */}
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Buscar item..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 h-10 rounded-xl text-xs sm:text-sm"
                 />
               </div>
               <Select
                 value={categoryFilter || "all"}
                 onValueChange={(v) => setCategoryFilter(v === "all" ? "" : v)}
               >
-                <SelectTrigger className="w-[200px]">
+                <SelectTrigger className="w-full sm:w-[200px] h-10 rounded-xl text-xs sm:text-sm">
                   <SelectValue placeholder="Todas categorias" />
                 </SelectTrigger>
                 <SelectContent>
@@ -458,134 +460,138 @@ export default function Inventory() {
             </div>
 
             {/* Items Table */}
-            <Card>
+            <Card className="rounded-2xl overflow-hidden border border-border">
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Categoria</TableHead>
-                      <TableHead className="text-center">Quantidade</TableHead>
-                      <TableHead className="text-center">Mínimo</TableHead>
-                      <TableHead className="text-right">Custo Unit.</TableHead>
-                      <TableHead>Local</TableHead>
-                      <TableHead className="text-right">Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {isLoading ? (
+                <div className="overflow-x-auto w-full">
+                  <Table className="min-w-[640px]">
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8">
-                          Carregando...
-                        </TableCell>
+                        <TableHead>Item</TableHead>
+                        <TableHead>Categoria</TableHead>
+                        <TableHead className="text-center">Quantidade</TableHead>
+                        <TableHead className="text-center">Mínimo</TableHead>
+                        <TableHead className="text-right">Custo Unit.</TableHead>
+                        <TableHead>Local</TableHead>
+                        <TableHead className="text-right">Ações</TableHead>
                       </TableRow>
-                    ) : filteredInventory.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                          Nenhum item encontrado
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredInventory.map((item) => {
-                        const isLow = item.current_quantity <= item.minimum_quantity;
-                        return (
-                          <TableRow key={item.id}>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                {isLow && <AlertTriangle className="h-4 w-4 text-amber-500" />}
-                                <span className="font-medium">{item.item_name}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="outline">{item.category || "Sem categoria"}</Badge>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <span className={isLow ? "text-amber-500 font-medium" : ""}>
-                                {item.current_quantity} {item.unit}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-center">{item.minimum_quantity}</TableCell>
-                            <TableCell className="text-right">
-                              {item.cost_per_unit
-                                ? `R$ ${Number(item.cost_per_unit).toFixed(2)}`
-                                : "-"}
-                            </TableCell>
-                            <TableCell>{item.location || "-"}</TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => openEditDialog(item)}
-                                >
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive"
-                                  disabled={deleteItem.isPending}
-                                  onClick={() => handleDeleteItem(item)}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {isLoading ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8">
+                            Carregando...
+                          </TableCell>
+                        </TableRow>
+                      ) : filteredInventory.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                            Nenhum item encontrado
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredInventory.map((item) => {
+                          const isLow = item.current_quantity <= item.minimum_quantity;
+                          return (
+                            <TableRow key={item.id}>
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  {isLow && <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />}
+                                  <span className="font-medium">{item.item_name}</span>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{item.category || "Sem categoria"}</Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <span className={isLow ? "text-amber-500 font-medium" : ""}>
+                                  {item.current_quantity} {item.unit}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-center">{item.minimum_quantity}</TableCell>
+                              <TableCell className="text-right">
+                                {item.cost_per_unit
+                                  ? `R$ ${Number(item.cost_per_unit).toFixed(2)}`
+                                  : "-"}
+                              </TableCell>
+                              <TableCell>{item.location || "-"}</TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => openEditDialog(item)}
+                                  >
+                                    <Edit className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive"
+                                    disabled={deleteItem.isPending}
+                                    onClick={() => handleDeleteItem(item)}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
           <TabsContent value="movements" className="space-y-4">
-            <Card>
+            <Card className="rounded-2xl overflow-hidden border border-border">
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Data</TableHead>
-                      <TableHead>Tipo</TableHead>
-                      <TableHead className="text-center">Quantidade</TableHead>
-                      <TableHead>Motivo</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {movements.length === 0 ? (
+                <div className="overflow-x-auto w-full">
+                  <Table className="min-w-[500px]">
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                          Nenhuma movimentação registrada
-                        </TableCell>
+                        <TableHead>Data</TableHead>
+                        <TableHead>Tipo</TableHead>
+                        <TableHead className="text-center">Quantidade</TableHead>
+                        <TableHead>Motivo</TableHead>
                       </TableRow>
-                    ) : (
-                      movements.map((mov) => (
-                        <TableRow key={mov.id}>
-                          <TableCell>
-                            {format(new Date(mov.created_at), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                    </TableHeader>
+                    <TableBody>
+                      {movements.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                            Nenhuma movimentação registrada
                           </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={mov.movement_type === "entrada" ? "default" : "secondary"}
-                            >
-                              {mov.movement_type === "entrada" && (
-                                <ArrowUpCircle className="h-3 w-3 mr-1" />
-                              )}
-                              {mov.movement_type === "saida" && (
-                                <ArrowDownCircle className="h-3 w-3 mr-1" />
-                              )}
-                              {mov.movement_type}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-center">{mov.quantity}</TableCell>
-                          <TableCell>{mov.reason || "-"}</TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ) : (
+                        movements.map((mov) => (
+                          <TableRow key={mov.id}>
+                            <TableCell>
+                              {format(new Date(mov.created_at), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={mov.movement_type === "entrada" ? "default" : "secondary"}
+                              >
+                                {mov.movement_type === "entrada" && (
+                                  <ArrowUpCircle className="h-3 w-3 mr-1" />
+                                )}
+                                {mov.movement_type === "saida" && (
+                                  <ArrowDownCircle className="h-3 w-3 mr-1" />
+                                )}
+                                {mov.movement_type}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">{mov.quantity}</TableCell>
+                            <TableCell>{mov.reason || "-"}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

@@ -137,9 +137,9 @@ const FinancialCommandCenterPage = () => {
         icon={LayoutDashboard}
         breadcrumb={[{ label: "Financeiro", href: "/financeiro" }]}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Select value={state.period} onValueChange={actions.handlePeriodChange}>
-              <SelectTrigger className="h-10 w-[160px] rounded-2xl border-white/80 bg-card shadow-sm dark:border-slate-800/80 dark:bg-slate-950/60">
+              <SelectTrigger className="h-9 sm:h-10 w-[130px] sm:w-[160px] rounded-xl sm:rounded-2xl border-border bg-card shadow-xs text-xs sm:text-sm">
                 <SelectValue placeholder="Período" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl">
@@ -153,26 +153,27 @@ const FinancialCommandCenterPage = () => {
             <Button
               onClick={actions.handleExport}
               variant="outline"
-              className="h-10 rounded-2xl border-white/80 bg-card px-4 font-bold shadow-sm dark:border-slate-800/80 dark:bg-slate-950/60"
+              className="h-9 sm:h-10 rounded-xl sm:rounded-2xl border-border bg-card px-2.5 sm:px-4 font-bold shadow-xs text-xs sm:text-sm"
               disabled={transactions.length === 0 || state.isExporting}
             >
-              <Download className="mr-2 h-4 w-4" />
-              Exportar
+              <Download className="sm:mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Exportar</span>
             </Button>
             <Button
               onClick={() => actions.handleOpenTransactionModal("receita")}
-              className="h-10 rounded-2xl px-5 font-bold shadow-sm bg-brand-blue hover:bg-brand-blue/90"
+              className="h-9 sm:h-10 rounded-xl sm:rounded-2xl px-3 sm:px-5 font-bold shadow-xs bg-brand-blue hover:bg-brand-blue/90 text-xs sm:text-sm"
             >
-              <Plus className="mr-2 h-4 w-4" />
-              Nova transação
+              <Plus className="sm:mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Nova transação</span>
+              <span className="sm:hidden">Transação</span>
             </Button>
           </div>
         }
       >
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="flex items-center gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-8 sm:h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 shrink-0 text-xs sm:text-sm"
             onClick={() =>
               actions.updateQueryParams({
                 tab: "collections",
@@ -180,12 +181,12 @@ const FinancialCommandCenterPage = () => {
               })
             }
           >
-            <HandCoins className="mr-2 h-4 w-4" />
+            <HandCoins className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Cobrar paciente
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-8 sm:h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 shrink-0 text-xs sm:text-sm"
             onClick={() =>
               actions.updateQueryParams({
                 tab: "documents",
@@ -194,12 +195,12 @@ const FinancialCommandCenterPage = () => {
               })
             }
           >
-            <Receipt className="mr-2 h-4 w-4" />
+            <Receipt className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Emitir recibo
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-8 sm:h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 shrink-0 text-xs sm:text-sm"
             onClick={() =>
               actions.updateQueryParams({
                 tab: "documents",
@@ -208,15 +209,15 @@ const FinancialCommandCenterPage = () => {
               })
             }
           >
-            <FileText className="mr-2 h-4 w-4" />
+            <FileText className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Emitir NFS-e
           </Button>
           <Button
             variant="outline"
-            className="h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10"
+            className="h-8 sm:h-9 rounded-full border-brand-blue/20 bg-brand-blue/5 text-brand-blue font-bold hover:bg-brand-blue/10 shrink-0 text-xs sm:text-sm"
             onClick={() => actions.handleOpenTransactionModal("despesa")}
           >
-            <Wallet className="mr-2 h-4 w-4" />
+            <Wallet className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
             Registrar despesa
           </Button>
         </div>
@@ -228,63 +229,63 @@ const FinancialCommandCenterPage = () => {
           onValueChange={actions.handleMainTabChange}
           className="space-y-6"
         >
-          <div className="sticky top-14 z-20 rounded-[28px] border border-white/80 bg-card p-1.5 shadow-premium dark:border-slate-800/80 dark:bg-slate-950/80">
-            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
+          <div className="sticky top-14 z-20 rounded-[28px] border border-border/80 bg-card p-1.5 shadow-premium overflow-x-auto no-scrollbar">
+            <TabsList className="flex h-auto w-max min-w-full justify-start gap-1 bg-transparent p-0 flex-nowrap">
               <TabsTrigger
                 value="summary"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <LayoutDashboard className="mr-2 h-4 w-4" />
+                <LayoutDashboard className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Resumo
               </TabsTrigger>
               <TabsTrigger
                 value="collections"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <HandCoins className="mr-2 h-4 w-4" />
+                <HandCoins className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Cobrança
               </TabsTrigger>
               <TabsTrigger
                 value="cashflow"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <LineChart className="mr-2 h-4 w-4" />
+                <LineChart className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Fluxo de Caixa
               </TabsTrigger>
               <TabsTrigger
                 value="billing"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <Wallet className="mr-2 h-4 w-4" />
+                <Wallet className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Faturamento
               </TabsTrigger>
               <TabsTrigger
                 value="documents"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <FileText className="mr-2 h-4 w-4" />
+                <FileText className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Documentos
               </TabsTrigger>
               <TabsTrigger
                 value="performance"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <BarChart3 className="mr-2 h-4 w-4" />
+                <BarChart3 className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 Performance
               </TabsTrigger>
               <TabsTrigger
-                value="clinical-bi"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                value="commissions"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <Brain className="mr-2 h-4 w-4" />
-                Inteligência Clínica
+                <Receipt className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Comissões
               </TabsTrigger>
               <TabsTrigger
-                value="commissions"
-                className="rounded-2xl px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white"
+                value="analytics"
+                className="rounded-2xl px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-brand-blue data-[state=active]:text-white shrink-0"
               >
-                <Receipt className="mr-2 h-4 w-4" />
-                Comissões
+                <Brain className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                Inteligência
               </TabsTrigger>
             </TabsList>
           </div>

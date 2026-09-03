@@ -264,36 +264,32 @@ const Patients = () => {
           icon={Users}
           className="mb-3 pb-2.5"
           actions={
-            <div className="flex items-center gap-2">
-              {/*
-                O botão de análises vivia num cabeçalho alternativo que nunca
-                era renderizado, então o painel só abria por URL. Fica aqui,
-                junto das outras ações da página.
-              */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <Button
                 variant={showAnalytics ? 'secondary' : 'ghost'}
                 onClick={() =>
                   updateSearchParams({ analytics: showAnalytics ? undefined : 'true' })
                 }
-                className="h-10 rounded-xl"
+                className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs sm:text-sm"
               >
-                <BarChart3 className="mr-2 h-4 w-4" />
-                {showAnalytics ? 'Ocultar análises' : 'Análises'}
+                <BarChart3 className="sm:mr-2 h-4 w-4" />
+                <span className="hidden md:inline">{showAnalytics ? 'Ocultar análises' : 'Análises'}</span>
               </Button>
               <Button
                 variant="outline"
                 onClick={() => exportPatients(patients, {})}
-                className="h-10 rounded-xl"
+                className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl text-xs sm:text-sm"
               >
-                <Download className="mr-2 h-4 w-4" />
-                Exportar
+                <Download className="sm:mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">Exportar</span>
               </Button>
               <Button
                 onClick={() => updateSearchParams({ modal: 'create' })}
-                className="h-10 rounded-xl"
+                className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold bg-brand-blue hover:bg-brand-blue/90"
               >
-                <Plus className="mr-2 h-4 w-4" />
-                Novo paciente
+                <Plus className="sm:mr-2 h-4 w-4" />
+                <span className="hidden xs:inline">Novo paciente</span>
+                <span className="xs:hidden">Novo</span>
               </Button>
             </div>
           }
@@ -341,10 +337,9 @@ const Patients = () => {
 
           {/*
             Chips de classificação: o mesmo filtro que já existia no seletor
-            avançado, agora no caminho curto — é por aqui que a recepção alterna
-            entre ativos, novos e em risco dezenas de vezes por dia.
+            avançado, agora no caminho curto — com rolagem contínua no mobile.
           */}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 flex-nowrap sm:flex-wrap">
             {[
               { value: 'all', label: 'Todos', count: summary.total },
               ...PATIENT_DIRECTORY_CLASSIFICATIONS.map((option) => ({
