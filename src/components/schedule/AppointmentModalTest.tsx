@@ -28,7 +28,7 @@ export const AppointmentModalTest: React.FC<AppointmentModalTestProps> = ({ isOp
       }}
     >
       <div
-        className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col"
+        className="bg-white rounded-lg shadow-xl w-[92vw] max-w-2xl max-h-[90vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
         style={{ maxHeight: "90vh" }}
       >

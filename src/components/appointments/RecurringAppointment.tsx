@@ -429,7 +429,7 @@ export const RecurringModal: React.FC<RecurringModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="w-full max-w-2xl bg-background rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div className="w-[92vw] max-w-2xl bg-background rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="px-6 py-4 border-b flex items-center justify-between">
           <h2 className="text-xl font-semibold">Agendamento Recorrente</h2>
           <button onClick={onClose} className="p-2 hover:bg-muted rounded-lg">

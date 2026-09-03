@@ -2311,7 +2311,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                         }}
                       >
                         <div
-                          className="w-full max-w-md rounded-2xl bg-card p-4 shadow-2xl"
+                          className="w-[92vw] max-w-md rounded-2xl bg-card p-4 shadow-2xl"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="mb-2 text-sm font-bold">
