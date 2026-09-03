@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { createPool } from "../lib/db";
+import { createPool, getRawSql } from "../lib/db";
 import { primeAuthUserCache } from "../lib/auth";
 import { rateLimit } from "../middleware/rateLimit";
 import { turnstileVerify } from "../middleware/turnstile";
@@ -451,8 +451,8 @@ app.post("/refresh", async (c) => {
     if (!newJwt || !looksLikeJwt(newJwt)) {
       // Fallback: consulta direta à tabela neon_auth.session no banco de dados
       try {
-        const pool = createPool(c.env);
-        const sessionResult = await pool.query(
+        const sql = getRawSql(c.env, "write");
+        const sessionResult = await sql(
           `SELECT s."userId", u.email, u.name, u.role, p.organization_id
            FROM neon_auth.session s
            JOIN neon_auth."user" u ON s."userId" = u.id
@@ -462,8 +462,9 @@ app.post("/refresh", async (c) => {
           [sessionToken],
         );
 
-        if (sessionResult.rows && sessionResult.rows.length > 0) {
-          const row = sessionResult.rows[0];
+        const rows = Array.isArray(sessionResult) ? sessionResult : (sessionResult as any)?.rows;
+        if (rows && rows.length > 0) {
+          const row = rows[0];
           return c.json({
             token: sessionToken,
             refreshToken: sessionToken,
