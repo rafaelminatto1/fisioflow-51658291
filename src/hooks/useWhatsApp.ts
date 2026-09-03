@@ -58,19 +58,10 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     refetchInterval: 20_000,
   });
 
-  const [localConversations, setLocalConversations] = useState<Conversation[] | null>(null);
-
-  const conversations = useMemo(() => {
-    if (localConversations) return localConversations;
-    if (result?.data) return sortConversationsByInteraction(result.data);
-    return [];
-  }, [localConversations, result]);
-
-  useEffect(() => {
-    if (result?.data) {
-      setLocalConversations(sortConversationsByInteraction(result.data));
-    }
-  }, [result]);
+  const conversations = useMemo(
+    () => sortConversationsByInteraction(result?.data ?? []),
+    [result?.data],
+  );
 
   const pagination = result?.pagination ?? {
     page: 1,
@@ -82,19 +73,10 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
 
   // Zera o badge de não lidas da conversa imediatamente (WhatsApp Web-like):
   // ao abrir a conversa o backend marca last_read_at, mas a lista só refletiria
-  // isso no próximo poll. Atualiza o estado local e o cache na hora.
+  // isso no próximo poll. Atualiza o cache do React Query na hora.
   const clearUnreadBadge = useCallback(
     (conversationId: string) => {
-      setLocalConversations((prev) => {
-        const base = prev ?? (result?.data ? sortConversationsByInteraction(result.data) : []);
-        return base.map((conv) =>
-          conv.id === conversationId && (conv.unreadCount || 0) > 0
-            ? { ...conv, unreadCount: 0 }
-            : conv,
-        );
-      });
-
-      queryClient.setQueryData(["whatsapp", "inbox"], (old: any) => {
+      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
         if (!old?.data) return old;
         return {
           ...old,
@@ -106,7 +88,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
 
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "unread-count"] });
     },
-    [queryClient],
+    [queryClient, filtersKey],
   );
 
   // Espelha a leitura feita em outra aba/dispositivo (broadcast `whatsapp_read`).
