@@ -160,6 +160,7 @@ import { scientificRadarRoutes } from "./routes/scientificRadar";
 import externalPortalsRoutes from "./routes/externalPortals";
 import supervisorRoutes from "./routes/supervisor";
 import { patientPortalWebRoutes } from "./routes/patientPortalWeb";
+import { recurrenceRoutes } from "./routes/recurrence";
 import { evidenceToProtocolRoutes } from "./routes/evidenceToProtocol";
 import { dataApiRoutes } from "./routes/dataApi";
 import { clinicalMcpRoutes } from "./mcp/clinicalMcpAgent";
@@ -394,6 +395,7 @@ const apiRoutes = [
   ["/api/exercise-plans", exercisePlansRoutes],
   ["/api/activity-lab", activityLabRoutes],
   ["/api/patient-portal", patientPortalRoutes],
+  ["/api/recurrence", recurrenceRoutes],
   ["/api/patient/assistant", patientAssistantRoutes],
   ["/api/clinical-docs", clinicalDocsRoutes],
   ["/api/audit-logs", auditRoutes],

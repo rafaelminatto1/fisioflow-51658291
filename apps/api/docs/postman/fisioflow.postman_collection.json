@@ -1,0 +1,623 @@
+{
+  "info": {
+    "name": "FisioFlow API",
+    "_postman_id": "fisioflow-r6a-collection-2026-09-03",
+    "description": "Postman collection para a API do FisioFlow (R6a). Cobre Auth, Copilot, Agent (R4), QA Visual (R4b), Portals (R4b), Radar (R4b), Evidence (R4b), Patient Portal (R5), Supervisor (R5), Data API (R5), Health (R5) e Admin Metrics (R5).\n\nVariaveis: `{{baseUrl}}` (default `https://api-pro.moocafisio.com.br`) e `{{token}}` (resolver de `{{adminToken}}` em runtime; substitua via Postman environment ou runner).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": {
+      "major": 1,
+      "minor": 0,
+      "patch": 0
+    }
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api-pro.moocafisio.com.br",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "{{adminToken}}",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string",
+      "description": "Resolver em runtime via Postman environment ou pre-request script. NUNCA commitar valor real."
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /api/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rafaelstarton@gmail.com\",\n  \"password\": \"__PLACEHOLDER_PASSWORD__\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Copilot",
+      "item": [
+        {
+          "name": "POST /api/copilot/chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/copilot/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "copilot", "chat"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversationId\": null,\n  \"message\": \"Quais pacientes tem evolucao pendente esta semana?\",\n  \"context\": { \"route\": \"/patients\" }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/copilot/conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/copilot/conversations?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "copilot", "conversations"],
+              "query": [{ "key": "limit", "value": "20" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/copilot/conversations/:id/messages",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/copilot/conversations/__CONVERSATION_ID__/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "copilot", "conversations", "__CONVERSATION_ID__", "messages"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/copilot/approvals",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/copilot/approvals",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "copilot", "approvals"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toolCallId\": \"__TOOL_CALL_ID__\",\n  \"decision\": \"approve\",\n  \"rationale\": \"Acao revisada manualmente e aprovada.\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/copilot/approvals/:id/execute",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/copilot/approvals/__APPROVAL_ID__/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "copilot", "approvals", "__APPROVAL_ID__", "execute"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmedAt\": \"2026-09-03T12:00:00Z\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Agent (R4)",
+      "item": [
+        {
+          "name": "POST /api/agent/chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/agent/chat",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "agent", "chat"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"__SESSION_ID__\",\n  \"message\": \"Resumo clinico do paciente ID 12345.\",\n  \"tools\": [\"read_patient_summary\", \"list_appointments\"]\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "QA Visual (R4b)",
+      "item": [
+        {
+          "name": "POST /api/qa/run",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/run",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "qa", "run"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"suite\": \"smoke-dashboard\",\n  \"triggeredBy\": \"manual\",\n  \"viewport\": { \"width\": 1440, \"height\": 900 }\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/qa/runs",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/runs?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "qa", "runs"],
+              "query": [{ "key": "limit", "value": "20" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/qa/runs/:id/findings",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/runs/__RUN_ID__/findings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "qa", "runs", "__RUN_ID__", "findings"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Portals (R4b)",
+      "item": [
+        {
+          "name": "GET /api/external-portals",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/external-portals",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "external-portals"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/external-portals",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/external-portals",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "external-portals"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Portal OrthoPedic\",\n  \"baseUrl\": \"https://example.com\",\n  \"authType\": \"api_key\",\n  \"enabled\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/external-portals/:id",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/external-portals/__PORTAL_ID__",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "external-portals", "__PORTAL_ID__"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Radar (R4b)",
+      "item": [
+        {
+          "name": "GET /api/scientific-radar/topics",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scientific-radar/topics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scientific-radar", "topics"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/scientific-radar/topics",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scientific-radar/topics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scientific-radar", "topics"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"dry needling + low back pain\",\n  \"sources\": [\"pubmed\", \"arxiv\"],\n  \"since\": \"2026-01-01\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Evidence (R4b)",
+      "item": [
+        {
+          "name": "POST /api/evidence-to-protocol/articles/:id/transform",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/evidence-to-protocol/articles/__ARTICLE_ID__/transform",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "evidence-to-protocol", "articles", "__ARTICLE_ID__", "transform"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetProtocol\": \"Lombalgia Mecanica Aguda\",\n  \"autoApply\": false\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Patient Portal (R5)",
+      "item": [
+        {
+          "name": "GET /portal/:slug",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/portal/__PATIENT_SLUG__",
+              "host": ["{{baseUrl}}"],
+              "path": ["portal", "__PATIENT_SLUG__"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /portal/:slug/magic-link",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/portal/__PATIENT_SLUG__/magic-link",
+              "host": ["{{baseUrl}}"],
+              "path": ["portal", "__PATIENT_SLUG__", "magic-link"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"paciente@example.com\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /portal/mutate",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/portal/mutate",
+              "host": ["{{baseUrl}}"],
+              "path": ["portal", "mutate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"__MAGIC_LINK_TOKEN__\",\n  \"mutation\": \"update_patient_profile\",\n  \"payload\": { \"phone\": \"+5511999999999\" }\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Supervisor (R5)",
+      "item": [
+        {
+          "name": "GET /api/supervisor/kpis",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supervisor/kpis?range=last_30_days",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "supervisor", "kpis"],
+              "query": [{ "key": "range", "value": "last_30_days" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/supervisor/audit-log",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supervisor/audit-log?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "supervisor", "audit-log"],
+              "query": [{ "key": "limit", "value": "50" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/supervisor/mfa/setup",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supervisor/mfa/setup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "supervisor", "mfa", "setup"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Rafael Cell\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Data API (R5)",
+      "item": [
+        {
+          "name": "POST /api/data-api/provision",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/data-api/provision",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data-api", "provision"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/data-api/execute",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/data-api/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data-api", "execute"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sql\": \"SELECT id, full_name FROM profiles WHERE organization_id = $1 LIMIT 5\",\n  \"params\": [\"__ORG_ID__\"]\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health (R5)",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/health/ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health/ready",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health", "ready"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/health/metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health/metrics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health", "metrics"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin Metrics (R5)",
+      "item": [
+        {
+          "name": "GET /api/admin/metrics/copilot",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/metrics/copilot?range=last_7_days",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "metrics", "copilot"],
+              "query": [{ "key": "range", "value": "last_7_days" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/admin/metrics/ai-cost",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/metrics/ai-cost?range=last_30_days",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "metrics", "ai-cost"],
+              "query": [{ "key": "range", "value": "last_30_days" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/admin/metrics/system",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/metrics/system",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "metrics", "system"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

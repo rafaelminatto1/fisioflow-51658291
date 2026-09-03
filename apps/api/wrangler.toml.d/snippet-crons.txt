@@ -1,0 +1,44 @@
+# ============================================================
+#  Bloco a ser mesclado em `apps/api/wrangler.toml` em
+#  `[env.production]` (e mirroring em `[env.staging]` se
+#  desejado) para registrar os cron triggers do FisioFlow.
+#
+#  POR QUE ESTE ARQUIVO EXISTE:
+#  wrangler.toml e' sensivel a bindings: cada `[[<binding>]]`
+#  precisa estar em uma secao coerente, e a ordem das secoes
+#  `[triggers]`, `[vars]`, `[[durable_objects.bindings]]` etc.
+#  e' validada pelo wrangler no deploy. Editar o wrangler.toml
+#  "no escuro" ja' derrubou deploys antes (ver comentarios
+#  inline sobre `[exports.*]` mais acima).
+#
+#  Por isso os crons NAO sao editados in-place: este snippet
+#  documenta EXATAMENTE o que adicionar, e a operacao fica
+#  isolada e revisavel.
+#
+#  Os valores das expressoes vem de
+#  `apps/api/src/lib/observability/cronSchedule.ts` (ver
+#  CRON_HEALTH_MONITOR, CRON_DATA_API_RECONCILE e
+#  CRON_PORTAL_TOKEN_ROTATION). Qualquer mudanca de cadencia
+#  deve partir do .ts e ser copiada para ca', para manter
+#  type-check e tests como guard rail.
+# ============================================================
+
+[triggers]
+crons = ["*/5 * * * *", "0 */6 * * *", "0 3 * * 0"]
+
+# ------------------------------------------------------------
+# O que cada cron dispara (handler em `apps/api/src/cron.ts`):
+#
+#   */5 * * * *    -> runHealthMonitor()  (ver lib/observability/monitor.ts)
+#                     verifica /api/health, AI Gateway, e dispara
+#                     ntfy/PagerDuty se cair.
+#
+#   0 */6 * * *    -> reconciliador do Data API: garante que o
+#                     Data API provisionado em /api/data-api/provision
+#                     continua' com CORS correto e a role neon_data_api
+#                     tem grants ativos.
+#
+#   0 3 * * 0      -> rotacao semanal do secret do magic-link do
+#                     Portal do Paciente (PATIENT_PORTAL_EMAIL_JWT).
+#                     Janela 03:00 UTC e' o menor trafego semanal.
+# ------------------------------------------------------------

@@ -112,3 +112,6 @@ export * from "./partnerships";
 
 // Patient Portal (R5) — sessões de magic-link do portal público
 export * from "./patientPortal";
+
+// Recurrence (R7) — RRULE-based recurring appointment series
+export * from "./recurrence";
