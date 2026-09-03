@@ -13,6 +13,8 @@ import {
   Clock3,
   Menu,
   RefreshCw,
+  Tag,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +43,9 @@ interface BoardHeaderProps {
   onArchive: () => void;
   onRefresh?: () => void;
   onOpenSidebar?: () => void;
+  onManageLabels?: () => void;
+  onManageAutomations?: () => void;
+  labelCount?: number;
   stats?: {
     taskCount: number;
     columnCount: number;
@@ -58,6 +63,9 @@ export function BoardHeader({
   onArchive,
   onRefresh,
   onOpenSidebar,
+  onManageLabels,
+  onManageAutomations,
+  labelCount = 0,
   stats,
 }: BoardHeaderProps) {
   const navigate = useNavigate();
@@ -157,6 +165,23 @@ export function BoardHeader({
                   <Pencil className="mr-2 h-4 w-4" />
                   Renomear Board
                 </DropdownMenuItem>
+                {onManageLabels && (
+                  <DropdownMenuItem onClick={onManageLabels}>
+                    <Tag className="mr-2 h-4 w-4" />
+                    Gerenciar etiquetas
+                    {labelCount > 0 && (
+                      <Badge variant="secondary" className="ml-auto text-xs">
+                        {labelCount}
+                      </Badge>
+                    )}
+                  </DropdownMenuItem>
+                )}
+                {onManageAutomations && (
+                  <DropdownMenuItem onClick={onManageAutomations}>
+                    <Zap className="mr-2 h-4 w-4" />
+                    Automações
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={onArchive}>
                   <Archive className="mr-2 h-4 w-4" />

@@ -11,8 +11,6 @@ import {
   Tag,
   User,
   AlertTriangle,
-  Settings,
-  Zap,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -22,8 +20,6 @@ import { Input } from "@/components/ui/input";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { KanbanColumnFull } from "./KanbanColumnFull";
 import { AddColumnButton } from "./AddColumnButton";
-import { BoardLabelManager } from "./BoardLabelManager";
-import { AutomationCenter } from "./AutomationCenter";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,13 +30,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   LazyTaskDetailModal,
@@ -226,8 +215,6 @@ export function KanbanFull({
   const [selectedTarefa, setSelectedTarefa] = useState<Tarefa | null>(null);
   const [defaultColumnId, setDefaultColumnId] = useState<string>("");
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
-  const [labelManagerOpen, setLabelManagerOpen] = useState(false);
-  const [automationOpen, setAutomationOpen] = useState(false);
 
   // Sort columns by order_index
   const sortedColumns = useMemo(
@@ -477,31 +464,6 @@ export function KanbanFull({
             </div>
 
             <div className="flex items-center gap-2">
-              {/* Board settings menu */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9 rounded-xl gap-1.5">
-                    <Settings className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Board</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setLabelManagerOpen(true)}>
-                    <Tag className="h-4 w-4 mr-2" />
-                    Gerenciar etiquetas
-                    {labels.length > 0 && (
-                      <Badge variant="secondary" className="ml-auto text-xs">
-                        {labels.length}
-                      </Badge>
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setAutomationOpen(true)}>
-                    <Zap className="h-4 w-4 mr-2" />
-                    Automações
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
 
               <Button
                 size="sm"
@@ -759,21 +721,6 @@ export function KanbanFull({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Label Manager */}
-      <BoardLabelManager
-        boardId={boardId}
-        open={labelManagerOpen}
-        onOpenChange={setLabelManagerOpen}
-      />
-
-      {/* Automation Center */}
-      <AutomationCenter
-        boardId={boardId}
-        open={automationOpen}
-        onOpenChange={setAutomationOpen}
-        labels={labels}
-      />
     </>
   );
 }

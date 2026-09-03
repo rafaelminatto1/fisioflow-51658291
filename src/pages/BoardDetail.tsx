@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, Inbox, Plus } from "lucide-react";
 import { BoardHeader, type BoardView } from "@/components/boards/BoardHeader";
 import { BoardCalendarView } from "@/components/boards/BoardCalendarView";
 import { BoardListView } from "@/components/boards/BoardListView";
@@ -36,14 +36,21 @@ import {
   useBoard,
   useBoards,
   useCreateBoard,
+  useCreateBoardFromTemplate,
   useDeleteBoard,
   useUpdateBoard,
 } from "@/hooks/useBoards";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useAuth } from "@/hooks/useAuth";
-import type { Tarefa } from "@/types/tarefas";
-import { LazyTaskDetailModal } from "@/components/tarefas/v2/LazyComponents";
+import type { Tarefa, TarefaStatus } from "@/types/tarefas";
+import {
+  LazyTaskDetailModal,
+  LazyTaskQuickCreateModal,
+} from "@/components/tarefas/v2/LazyComponents";
 import { CreateBoardModal } from "@/components/boards/CreateBoardModal";
+import { ArchivedBoardsDialog } from "@/components/boards/ArchivedBoardsDialog";
+import { BoardLabelManager } from "@/components/boards/BoardLabelManager";
+import { AutomationCenter } from "@/components/boards/AutomationCenter";
 import {
   Select,
   SelectContent,
@@ -62,6 +69,10 @@ export default function BoardDetail() {
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [createBoardOpen, setCreateBoardOpen] = useState(false);
+  const [createTaskColumnId, setCreateTaskColumnId] = useState<string | null>(null);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [labelManagerOpen, setLabelManagerOpen] = useState(false);
+  const [automationOpen, setAutomationOpen] = useState(false);
 
   const { user, organizationId } = useAuth();
   const { data: boards = [] } = useBoards();
@@ -81,6 +92,7 @@ export default function BoardDetail() {
   const updateBoard = useUpdateBoard();
   const deleteBoard = useDeleteBoard();
   const createBoard = useCreateBoard();
+  const createFromTemplate = useCreateBoardFromTemplate();
 
   const tarefas = useMemo(() => tarefasRaw ?? [], [tarefasRaw]);
   const columns = board?.columns ?? [];
@@ -164,8 +176,8 @@ export default function BoardDetail() {
     setDetailOpen(true);
   };
 
-  const handleAddTaskInList = (_columnId: string) => {
-    setView("kanban");
+  const handleAddTaskInList = (columnId: string) => {
+    setCreateTaskColumnId(columnId);
   };
 
   const handleRefreshAll = () => {
@@ -197,6 +209,9 @@ export default function BoardDetail() {
           onArchive={() => setArchiveConfirmOpen(true)}
           onRefresh={handleRefreshAll}
           onOpenSidebar={() => setSidebarOpen(true)}
+          onManageLabels={() => setLabelManagerOpen(true)}
+          onManageAutomations={() => setAutomationOpen(true)}
+          labelCount={labels.length}
           stats={boardStats}
         />
 
@@ -215,9 +230,18 @@ export default function BoardDetail() {
             </SelectContent>
           </Select>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="ml-auto h-9 rounded-xl"
+            onClick={() => setArchivedOpen(true)}
+          >
+            <Inbox className="mr-2 h-4 w-4" />
+            Arquivados
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-xl"
             onClick={() => setCreateBoardOpen(true)}
           >
             <Plus className="mr-2 h-4 w-4" />
@@ -324,10 +348,53 @@ export default function BoardDetail() {
           />
         </Suspense>
 
+        <Suspense fallback={null}>
+          <LazyTaskQuickCreateModal
+            open={Boolean(createTaskColumnId)}
+            onOpenChange={(open) => {
+              if (!open) {
+                setCreateTaskColumnId(null);
+                refetchTarefas();
+              }
+            }}
+            defaultStatus={"A_FAZER" as TarefaStatus}
+            initialData={
+              { board_id: board.id, column_id: createTaskColumnId } as Partial<Tarefa>
+            }
+          />
+        </Suspense>
+
+        <BoardLabelManager
+          boardId={board.id}
+          open={labelManagerOpen}
+          onOpenChange={setLabelManagerOpen}
+        />
+
+        <AutomationCenter
+          boardId={board.id}
+          open={automationOpen}
+          onOpenChange={setAutomationOpen}
+          labels={labels}
+        />
+
+        <ArchivedBoardsDialog
+          open={archivedOpen}
+          onOpenChange={setArchivedOpen}
+          onRestored={(restored) => navigate(`/boards/${restored.id}`)}
+        />
+
         <CreateBoardModal
           open={createBoardOpen}
           onOpenChange={setCreateBoardOpen}
-          isLoading={createBoard.isPending}
+          isLoading={createBoard.isPending || createFromTemplate.isPending}
+          onSubmitTemplate={(template) => {
+            createFromTemplate.mutate(template, {
+              onSuccess: (created) => {
+                setCreateBoardOpen(false);
+                navigate(`/boards/${created.id}`);
+              },
+            });
+          }}
           onSubmit={(data) => {
             createBoard.mutate(data, {
               onSuccess: (created) => {

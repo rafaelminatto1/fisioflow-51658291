@@ -16,6 +16,35 @@ import { BOARD_PRESET_COLORS } from "@/types/boards";
 
 const BOARD_ICONS = ["📋", "🏥", "📢", "🔬", "🎯", "💼", "🚀", "⚡", "🌟", "🎨"];
 
+export type BoardTemplateId = "financial" | "goals";
+
+/** Espelha o que os endpoints /templates/* criam no backend. */
+const BOARD_TEMPLATES: Array<{
+  id: BoardTemplateId;
+  icon: string;
+  color: string;
+  name: string;
+  description: string;
+  columns: string[];
+}> = [
+  {
+    id: "financial",
+    icon: "💰",
+    color: "#22C55E",
+    name: "Gestão Financeira",
+    description: "Cobranças, inadimplência e fluxo de caixa.",
+    columns: ["A Cobrar", "Enviado", "Em Atraso", "Negociando", "Pago", "Cancelado"],
+  },
+  {
+    id: "goals",
+    icon: "🎯",
+    color: "#8B5CF6",
+    name: "Objetivos dos Pacientes",
+    description: "Metas funcionais e acompanhamento da reabilitação.",
+    columns: ["Definindo Metas", "Em Tratamento", "Progresso Parcial", "Meta Atingida"],
+  },
+];
+
 interface CreateBoardModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,6 +54,7 @@ interface CreateBoardModalProps {
     background_color: string;
     icon: string;
   }) => void;
+  onSubmitTemplate?: (template: BoardTemplateId) => void;
   isLoading?: boolean;
 }
 
@@ -32,12 +62,15 @@ export function CreateBoardModal({
   open,
   onOpenChange,
   onSubmit,
+  onSubmitTemplate,
   isLoading,
 }: CreateBoardModalProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [selectedColor, setSelectedColor] = useState(BOARD_PRESET_COLORS[0].value);
   const [selectedIcon, setSelectedIcon] = useState(BOARD_ICONS[0]);
+  const [mode, setMode] = useState<"blank" | "template">("blank");
+  const [selectedTemplate, setSelectedTemplate] = useState<BoardTemplateId | null>(null);
 
   useEffect(() => {
     if (open) return;
@@ -46,6 +79,8 @@ export function CreateBoardModal({
     setDescription("");
     setSelectedColor(BOARD_PRESET_COLORS[0].value);
     setSelectedIcon(BOARD_ICONS[0]);
+    setMode("blank");
+    setSelectedTemplate(null);
   }, [open]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -69,6 +104,70 @@ export function CreateBoardModal({
           </DialogTitle>
         </DialogHeader>
 
+        {onSubmitTemplate && (
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/50 p-1">
+            {(["blank", "template"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                  mode === m ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => setMode(m)}
+              >
+                {m === "blank" ? "Do zero" : "A partir de um modelo"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {mode === "template" && onSubmitTemplate ? (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              {BOARD_TEMPLATES.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  className={cn(
+                    "flex w-full gap-3 rounded-xl border-2 p-3 text-left transition-all",
+                    selectedTemplate === template.id
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-muted-foreground/40",
+                  )}
+                  onClick={() => setSelectedTemplate(template.id)}
+                >
+                  <div
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-xl"
+                    style={{ backgroundColor: `${template.color}25` }}
+                  >
+                    {template.icon}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-sm font-semibold">{template.name}</p>
+                    <p className="text-xs text-muted-foreground">{template.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {template.columns.length} colunas: {template.columns.join(" · ")}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                disabled={!selectedTemplate || isLoading}
+                onClick={() => selectedTemplate && onSubmitTemplate(selectedTemplate)}
+              >
+                {isLoading ? "Criando..." : "Usar modelo"}
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Preview */}
           <div
@@ -157,6 +256,7 @@ export function CreateBoardModal({
             </Button>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );
