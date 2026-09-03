@@ -145,6 +145,14 @@ export type NoteMentionableRecord = {
   label: string;
   subtitle?: string;
 };
+/**
+ * Nome que a UI usa para o mesmo registro. Notes.tsx e MentionNoteDialog
+ * importam MentionableEntity daqui; o tipo existia como NoteMentionableRecord
+ * e o alias nunca foi exportado, entao os dois arquivos nao compilavam.
+ * Uso conferido: so type, id e label — a forma bate campo a campo.
+ */
+export type MentionableEntity = NoteMentionableRecord;
+
 export type NotePortalPublicationRecord = {
   id: string;
   noteId: string;
