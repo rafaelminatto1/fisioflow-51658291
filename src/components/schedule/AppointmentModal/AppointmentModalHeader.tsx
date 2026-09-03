@@ -7,20 +7,23 @@ interface AppointmentModalHeaderProps {
   onClose: () => void;
 }
 
+// Sem o nome da clinica: o subtitulo era fixo em "Mooca Fisio" e aparecia assim
+// para organizacoes com outra marca. O app ainda nao expoe o nome da
+// organizacao logada, entao o subtitulo so diz o que e sempre verdade.
 const MODE_CONFIG = {
   view: {
     label: "Detalhes do Agendamento",
-    subtitle: "Sessão de fisioterapia · Mooca Fisio",
+    subtitle: "Sessão de fisioterapia",
     icon: Eye,
   },
   edit: {
     label: "Editar Agendamento",
-    subtitle: "Sessão de fisioterapia · Mooca Fisio",
+    subtitle: "Sessão de fisioterapia",
     icon: Edit3,
   },
   create: {
     label: "Novo Agendamento",
-    subtitle: "Sessão de fisioterapia · Mooca Fisio",
+    subtitle: "Sessão de fisioterapia",
     icon: CalendarPlus,
   },
 } as const;

@@ -69,7 +69,7 @@ const ProtocolDetailView: React.FC<ProtocolDetailViewProps> = ({ protocol, onClo
         initial="hidden"
         animate="visible"
         variants={containerVariants}
-        className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-3xl overflow-hidden flex flex-col shadow-premium-lg border border-border"
+        className="relative w-[92vw] max-w-4xl max-h-[90vh] bg-white rounded-3xl overflow-hidden flex flex-col shadow-premium-lg border border-border"
       >
         {/* Header Section */}
         <div className="relative h-48 sm:h-56 bg-gradient-to-br from-primary/10 via-white to-white p-6 sm:p-8 flex flex-col justify-end border-b border-border shadow-sm">

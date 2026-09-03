@@ -73,6 +73,18 @@ const getAppointmentPatientId = (
   fallbackPatientId?: string,
 ) => appointment?.patientId || appointment?.patient_id || fallbackPatientId || "";
 
+/**
+ * Le o profissional do agendamento nas duas grafias.
+ *
+ * A API devolve `therapist_id`; ler so `therapistId` deixava o Select em
+ * "Escolher fisioterapeuta" ao abrir a edicao de um atendimento que ja tinha
+ * profissional — o mesmo tropeco que o estagiario ja tratava.
+ */
+export function resolverTherapistIdDoAgendamento(apt: unknown): string {
+  const a = apt as Record<string, unknown> | null | undefined;
+  return String(a?.therapist_id || a?.therapistId || "");
+}
+
 export const shouldApplyDelayedTherapistDefault = ({
   hasAppointment,
   currentTherapistId,
@@ -151,7 +163,7 @@ export const useAppointmentForm = ({
           type: "Fisioterapia",
           status: apt.status || "agendado",
           notes: apt.notes || "",
-          therapist_id: apt.therapistId || "",
+          therapist_id: resolverTherapistIdDoAgendamento(normalizedApt),
           intern_id: normalizedApt?.intern_id || normalizedApt?.internId || "",
           room: apt.room || "",
           // O banco guarda o enum ("paid"); o formulario usa paid_single /
