@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
-  const { patients } = usePatients();
+  const { data: patients } = usePatients();
   const selectedPatient = patients?.[0];
   const { data: usageData } = useQuery({
     queryKey: ["ai-usage-weekly"],
@@ -151,7 +151,7 @@ export const IAStudioWorkspace: React.FC<{ embedded?: boolean }> = ({ embedded =
                 {activeFeatureTab === "report" && (
                   <PremiumReportGenerator
                     patientId={selectedPatient?.id || ""}
-                    patientName={selectedPatient?.fullName || "Paciente Selecionado"}
+                    patientName={selectedPatient?.name || selectedPatient?.full_name || "Paciente Selecionado"}
                   />
                 )}
               </motion.div>
