@@ -3,6 +3,13 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { EvolutionHeaderV3 } from "../EvolutionHeaderV3";
 
+// O cabecalho passou a ler o perfil logado; sem provider o `useAuth` lanca e o
+// teste morria antes de chegar no botao. Mockar o hook mantem o teste focado no
+// que ele cobre — o botao de ditado — sem montar a arvore de autenticacao.
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ profile: { id: "u1", full_name: "Fisio Teste" } }),
+}));
+
 const baseProps = {
   patient: { id: "p1", full_name: "Maria Silva" } as any,
   appointment: { id: "a1", appointment_date: new Date().toISOString() } as any,
