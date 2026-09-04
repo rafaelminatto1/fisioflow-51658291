@@ -2,30 +2,19 @@ import React, { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import {
   Activity,
-  Calendar,
   CheckCircle2,
-  ChevronRight,
-  Flame,
-  HelpCircle,
-  Mail,
-  MapPin,
-  Phone,
   Plus,
   Scissors,
   Send,
   ShieldAlert,
   Sparkles,
-  Stethoscope,
   Target,
   Trash2,
-  Trophy,
-  User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -253,7 +242,8 @@ export default function PatientIntakePage() {
             <p className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-cyan-600" /> Próximos passos:
             </p>
-            <p>• Nossa equipe de fisioterapeutas já tem acesso ao seu mapa de dor para a consulta.</p>
+            <p>• Se estiver usando o tablet da clínica, entregue-o de volta à recepção.</p>
+            <p>• Nossa equipe de fisioterapeutas já tem acesso aos seus dados e mapa de dor para a consulta.</p>
             <p>• Se você tiver exames de imagem recentes (Ressonância, Raio-X), traga-os na sessão.</p>
           </div>
 

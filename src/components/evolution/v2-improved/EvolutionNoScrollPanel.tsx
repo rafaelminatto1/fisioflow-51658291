@@ -637,60 +637,57 @@ export const EvolutionNoScrollPanel = memo(
 
           {/* nível de dor — EVA */}
           <div data-pain-section className="rounded-2xl border border-t-[3px] border-border border-t-rose-500 bg-card px-3 py-2 shadow-sm">
-            <div className="mb-0.5 flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                <Activity className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-slate-800">Nível de dor — EVA</div>
-                <div className="text-[11px] font-semibold text-muted-foreground">
-                  Escala Visual Analógica · 0 a 10
+            <div className="mb-1 flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                  <Activity className="h-3.5 w-3.5" />
+                </div>
+                <div className="text-xs sm:text-sm font-extrabold text-slate-800 whitespace-nowrap truncate">
+                  Nível de dor — EVA
                 </div>
               </div>
-              <div className="min-w-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {painUnrecorded && (
                   <span
                     data-testid="pain-unrecorded"
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700"
+                    className="inline-flex items-center rounded-full border border-amber-300/80 bg-amber-50 px-1.5 py-0.2 text-[8.5px] font-bold text-amber-700"
                   >
                     Não registrado
                   </span>
                 )}
-              </div>
-              <div className="ml-auto flex items-center gap-1.5">
-                <div className="flex items-center gap-1 mr-1">
+                <div className="flex items-center gap-0.5">
                   <button
                     type="button"
                     onClick={handlePainUndo}
                     disabled={painPast.length === 0}
-                    className="p-1.5 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    className="p-1 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     title="Desfazer exclusão/edição"
                   >
-                    <Undo2 className="h-4 w-4" />
+                    <Undo2 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={handlePainRedo}
                     disabled={painFuture.length === 0}
-                    className="p-1.5 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    className="p-1 text-rose-400 hover:bg-rose-100/50 rounded-md disabled:opacity-30 disabled:pointer-events-none transition-colors"
                     title="Refazer"
                   >
-                    <Redo2 className="h-4 w-4" />
+                    <Redo2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 {saveFeedback === "saved" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-700 animate-pulse">
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-700 animate-pulse">
                     ✓ Salvo
                   </span>
                 )}
                 {delta != null && (
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-extrabold",
+                      "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold",
                       delta <= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700",
                     )}
                   >
-                    {delta <= 0 ? <TrendingDown className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
+                    {delta <= 0 ? <TrendingDown className="h-2.5 w-2.5" /> : <TrendingUp className="h-2.5 w-2.5" />}
                     {delta === 0 ? "estável" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)}`}
                   </span>
                 )}
@@ -710,16 +707,16 @@ export const EvolutionNoScrollPanel = memo(
 
             <div className="mt-1 flex gap-2">
               <div className="flex-1 min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-0.5 flex items-center justify-between gap-1">
+                  <label className="block text-[9.5px] font-extrabold uppercase tracking-wider text-muted-foreground">
                     Chegada
                   </label>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                      "rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold",
                       arrival == null
                         ? "bg-slate-100 text-slate-500"
-                        : "bg-violet-100 text-violet-700",
+                        : "bg-slate-200/80 text-slate-800",
                     )}
                   >
                     {arrival == null ? "—" : `${arrival}/10`}
@@ -732,27 +729,24 @@ export const EvolutionNoScrollPanel = memo(
                   value={[arrival ?? 0]}
                   onValueChange={([value]) => setArrival(value)}
                   aria-label="Nível de dor na chegada"
-                  className="h-4"
+                  className="h-3.5"
                 />
-                {arrival !== null && (
-                  <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                    <span>Sem Dor</span>
-                    <span>{painLabel(arrival)}</span>
-                    <span>Dor Máxima</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-[8.5px] text-muted-foreground/70 mt-0.5 font-medium">
+                  <span>0 (sem dor)</span>
+                  <span>10</span>
+                </div>
               </div>
               <div className="flex-1 min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-0.5 flex items-center justify-between gap-1">
+                  <label className="block text-[9.5px] font-extrabold uppercase tracking-wider text-muted-foreground">
                     Saída
                   </label>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                      "rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold",
                       rawDischarge == null
                         ? "bg-slate-100 text-slate-500"
-                        : "bg-violet-100 text-violet-700",
+                        : "bg-slate-200/80 text-slate-800",
                     )}
                   >
                     {rawDischarge == null ? "—" : `${rawDischarge}/10`}
@@ -765,22 +759,16 @@ export const EvolutionNoScrollPanel = memo(
                   value={[data.painLevelDischarge ?? data.painLevel ?? 0]}
                   onValueChange={([value]) => setDischarge(value)}
                   aria-label="Nível de dor na saída"
-                  className="h-4"
+                  className="h-3.5"
                 />
-                {(data.painLevelDischarge ?? data.painLevel) !== null && (
-                  <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                    <span>Sem Dor</span>
-                    <span>{painLabel(data.painLevelDischarge ?? data.painLevel)}</span>
-                    <span>Dor Máxima</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-[8.5px] text-muted-foreground/70 mt-0.5 font-medium">
+                  <span>0 (sem dor)</span>
+                  <span>10</span>
+                </div>
               </div>
             </div>
 
-            <div className="mt-2 flex flex-nowrap items-center gap-1 overflow-hidden">
-              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                Tipo:
-              </span>
+            <div className="mt-2 flex flex-wrap items-center gap-1">
               {PAIN_QUALITY_OPTIONS.map((type) => {
                 const Icon = QUALITY_ICON[type] ?? Zap;
                 const active = quality.find((q) => q.type === type);
@@ -790,16 +778,16 @@ export const EvolutionNoScrollPanel = memo(
                     type="button"
                     onClick={() => toggleQuality(type)}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold leading-none transition-colors xl:gap-1 xl:px-2 xl:py-1 xl:text-[10px]",
+                      "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[8.5px] font-bold leading-none transition-colors",
                       active
-                        ? "bg-rose-100 text-rose-700"
-                        : "bg-slate-100 text-muted-foreground hover:bg-slate-200",
+                        ? "bg-rose-100 text-rose-700 border border-rose-300/80"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-transparent",
                     )}
                     title={active ? `${type} · ${active.intensity}` : type}
                   >
-                    <Icon className="h-2.5 w-2.5 xl:h-3 xl:w-3" /> {type}
+                    <Icon className="h-2.5 w-2.5" /> {type}
                     {active && (
-                      <span className="text-[9px] font-extrabold uppercase opacity-70">
+                      <span className="text-[8px] font-extrabold uppercase opacity-75">
                         {active.intensity[0]}
                       </span>
                     )}
@@ -809,7 +797,7 @@ export const EvolutionNoScrollPanel = memo(
             </div>
 
             {/* Localização da dor com Autocomplete e EVA por Membro */}
-            <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-2 space-y-2">
+            <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-700">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <MapPin className="h-3.5 w-3.5 text-rose-500 shrink-0" />
@@ -865,7 +853,7 @@ export const EvolutionNoScrollPanel = memo(
                 <PopoverTrigger asChild>
                   <div
                     onClick={() => setIsRegionPopoverOpen(true)}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm focus-within:ring-1 focus-within:ring-rose-500 cursor-text"
+                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 shadow-sm focus-within:ring-1 focus-within:ring-rose-500 cursor-text"
                   >
                     <input
                       type="text"
@@ -886,7 +874,7 @@ export const EvolutionNoScrollPanel = memo(
                         }
                       }}
                       placeholder="Adicionar membro (ex: Ombro D, Lombar)..."
-                      className="w-full bg-transparent text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 focus:outline-none"
+                      className="w-full bg-transparent text-[10.5px] font-semibold text-slate-700 placeholder:text-slate-400 focus:outline-none"
                     />
                     {regionSearch && (
                       <button
@@ -996,7 +984,7 @@ export const EvolutionNoScrollPanel = memo(
                             <div>
                               <div className="flex justify-between font-semibold text-slate-600 mb-1">
                                 <span>Chegada:</span>
-                                <span className="font-extrabold text-violet-700">{mArrival}/10</span>
+                                <span className="font-extrabold text-slate-800">{mArrival}/10</span>
                               </div>
                               <Slider
                                 min={0}
@@ -1010,7 +998,7 @@ export const EvolutionNoScrollPanel = memo(
                             <div>
                               <div className="flex justify-between font-semibold text-slate-600 mb-1">
                                 <span>Saída:</span>
-                                <span className="font-extrabold text-violet-700">{mDischarge}/10</span>
+                                <span className="font-extrabold text-slate-800">{mDischarge}/10</span>
                               </div>
                               <Slider
                                 min={0}
@@ -1041,7 +1029,7 @@ export const EvolutionNoScrollPanel = memo(
           <SideCard
             icon={GitCompare}
             title="VS. sessão anterior"
-            accent="border-t-violet-500"
+            accent="border-t-sky-500"
             action={
               <button
                 type="button"
@@ -1074,7 +1062,7 @@ export const EvolutionNoScrollPanel = memo(
           <SideCard
             icon={Ruler}
             title="Medições"
-            accent="border-t-[#8B5CF6]"
+            accent="border-t-teal-500"
             action={
               <button
                 type="button"

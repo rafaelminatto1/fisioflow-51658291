@@ -8,13 +8,13 @@ import {
   ArrowLeft,
   Brain,
   Calendar as CalendarIcon,
+  ClipboardPen,
   ClipboardList,
   Edit,
   FileText,
   Mail,
   MapPin,
   Phone,
-  QrCode,
   Sparkles,
   Stethoscope,
   Tablet,
@@ -186,9 +186,9 @@ export function PatientProfileHeader({
               variant="outline"
               size="sm"
               className="flex-1 md:flex-none gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 shadow-sm font-medium"
-              title="Enviar Ficha Cadastral e Mapa de Dor para o Paciente preencher"
+              title="Preencher ficha e mapa de dor agora no tablet ou enviar link pelo WhatsApp"
             >
-              <QrCode className="h-4 w-4 text-emerald-600" />
+              <ClipboardPen className="h-4 w-4 text-emerald-600" />
               Ficha & Triagem
             </Button>
             <Button

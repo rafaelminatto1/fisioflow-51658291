@@ -221,10 +221,6 @@ export default function Auth() {
           variant: "destructive",
         });
       } else {
-        toast({
-          title: "Login realizado com sucesso!",
-          description: "Bem-vindo ao FisioFlow",
-        });
         navigate("/agenda", { replace: true });
       }
     } catch (err: unknown) {

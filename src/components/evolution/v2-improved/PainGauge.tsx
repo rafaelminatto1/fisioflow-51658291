@@ -11,8 +11,9 @@ export function painColor(level: number): string {
   return "hsl(0 63% 31%)";
 }
 
-export function painLabel(level: number): string {
-  const l = Math.max(0, Math.min(10, level));
+export function painLabel(level: number | null | undefined): string {
+  if (level == null || Number.isNaN(Number(level))) return "Sem dor";
+  const l = Math.max(0, Math.min(10, Number(level)));
   if (l === 0) return "Sem dor";
   if (l <= 2) return "Leve";
   if (l <= 4) return "Leve-moderada";

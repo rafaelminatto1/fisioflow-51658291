@@ -8,8 +8,10 @@ import {
   Handshake,
   LayoutDashboard,
   Plus,
+  Tablet,
   Users,
 } from 'lucide-react';
+import { SendIntakeModal } from '@/components/patient/SendIntakeModal';
 import { PartnershipsTab } from '@/components/patient/PartnershipsTab';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -74,6 +76,7 @@ const Patients = () => {
   const { patients, totalCount, summary, facets } = data;
   const [peekPatientId, setPeekPatientId] = useState<string | null>(null);
   const peekPatient = patients.find((patient) => patient.id === peekPatientId) ?? null;
+  const [isIntakeModalOpen, setIsIntakeModalOpen] = useState(false);
 
   const averageAdherence = useMemo(() => getAverageAdherence(patients), [patients]);
   const adherenceSampleSize = useMemo(
@@ -282,6 +285,16 @@ const Patients = () => {
               >
                 <Download className="sm:mr-2 h-4 w-4" />
                 <span className="hidden sm:inline">Exportar</span>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setIsIntakeModalOpen(true)}
+                className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold border-cyan-300 text-cyan-800 hover:bg-cyan-50 dark:border-cyan-800 dark:text-cyan-300 gap-1.5"
+                title="Abrir ficha no tablet da clínica ou enviar link de triagem para novo paciente"
+              >
+                <Tablet className="h-4 w-4 text-cyan-600" />
+                <span className="hidden sm:inline">Ficha no Tablet / Link</span>
+                <span className="sm:hidden">Ficha / Tablet</span>
               </Button>
               <Button
                 onClick={() => updateSearchParams({ modal: 'create' })}
@@ -625,6 +638,11 @@ const Patients = () => {
         <PatientCreateModal
           open={isNewPatientModalOpen}
           onOpenChange={(open) => updateSearchParams({ modal: open ? 'create' : undefined })}
+        />
+
+        <SendIntakeModal
+          open={isIntakeModalOpen}
+          onOpenChange={setIsIntakeModalOpen}
         />
       </PageContainer>
     </PageLayout>
