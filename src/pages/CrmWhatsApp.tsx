@@ -44,8 +44,6 @@ import {
   UserPlus,
   Zap,
   Calendar,
-  Square,
-  X,
 } from "lucide-react";
 import { Instagram } from "@/components/icons/InstagramIcon";
 import { toast } from "sonner";
@@ -3198,8 +3196,15 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       >
                         <Paperclip className="h-4 w-4 sm:h-5 sm:w-5" />
                       </button>
-                      <div className="flex-1 min-w-0 rounded-[22px] bg-muted/60 px-3 sm:px-4 py-2 sm:py-2.5">
-                        {replyMessage ? (
+                      <div
+                        className={cn(
+                          "flex-1 min-w-0 rounded-[22px] px-3 sm:px-4 py-2 sm:py-2.5 transition-colors",
+                          isAudioRecording
+                            ? "border border-red-500/30 bg-red-500/10"
+                            : "bg-muted/60",
+                        )}
+                      >
+                        {replyMessage && !isAudioRecording ? (
                           <div className="mb-2 flex items-start justify-between gap-3 rounded-2xl bg-background/85 px-3 py-2">
                             <div className="min-w-0">
                               <div className="text-[10px] font-extrabold uppercase tracking-[0.05em] text-primary">
@@ -3219,40 +3224,95 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                             </button>
                           </div>
                         ) : null}
-                        <div className="flex items-center gap-2">
-                          <Smile className="h-4 w-4 sm:h-[18px] sm:w-[18px] text-muted-foreground shrink-0" />
-                          <input
-                            ref={composerRef}
-                            value={composer}
-                            onChange={(event) => {
-                              setComposer(event.target.value);
-                              notifyTyping();
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter" && !event.shiftKey) {
-                                event.preventDefault();
-                                void handleSend();
-                              }
-                            }}
-                            placeholder="Escreva uma mensagem..."
-                            className="w-full bg-transparent text-xs sm:text-[13px] outline-none placeholder:text-muted-foreground"
-                          />
-                        </div>
+
+                        {isAudioRecording ? (
+                          <div className="flex items-center justify-between gap-2 py-0.5">
+                            <div className="flex items-center gap-2.5">
+                              <span className="relative flex h-2.5 w-2.5">
+                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
+                                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+                              </span>
+                              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                                Gravando áudio
+                              </span>
+                              <span className="font-mono text-xs font-bold text-foreground">
+                                {Math.floor(recordingSeconds / 60)
+                                  .toString()
+                                  .padStart(2, "0")}
+                                :
+                                {(recordingSeconds % 60)
+                                  .toString()
+                                  .padStart(2, "0")}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleCancelAudioRecording()}
+                              className="rounded-lg px-2 py-1 text-xs font-bold text-muted-foreground transition-colors hover:bg-red-500/20 hover:text-destructive"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Smile className="h-4 w-4 shrink-0 text-muted-foreground sm:h-[18px] sm:w-[18px]" />
+                            <input
+                              ref={composerRef}
+                              value={composer}
+                              onChange={(event) => {
+                                setComposer(event.target.value);
+                                notifyTyping();
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.nativeEvent.isComposing) return;
+                                if (event.key === "Enter" && !event.shiftKey) {
+                                  event.preventDefault();
+                                  void handleSend();
+                                }
+                              }}
+                              placeholder="Escreva uma mensagem..."
+                              className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground sm:text-[13px]"
+                            />
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary shrink-0"
-                      >
-                        <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleSend()}
-                        disabled={!composer.trim() || sending}
-                        className="flex h-8 w-8 sm:h-[42px] sm:w-[42px] items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 shrink-0"
-                      >
-                        <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
-                      </button>
+
+                      {isAudioRecording ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleStopAndSendAudio()}
+                          disabled={uploadingAudio || sending}
+                          title="Enviar áudio gravado"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-white shadow-sm transition-transform hover:scale-105 hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 sm:h-[42px] sm:w-[42px]"
+                        >
+                          {uploadingAudio ? (
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                          ) : (
+                            <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                          )}
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleStartAudioRecording()}
+                            disabled={sending}
+                            title="Gravar áudio"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-50 sm:h-9 sm:w-9"
+                          >
+                            <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSend()}
+                            disabled={!composer.trim() || sending}
+                            title="Enviar mensagem"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 sm:h-[42px] sm:w-[42px]"
+                          >
+                            <Send className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </>
@@ -3368,9 +3428,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     {canDelete && (
                       <button
                         type="button"
-                        onClick={() =>
-                          void handleDeleteMessage(messageMenu.message)
-                        }
+                        onClick={() => requestDeleteMessage(messageMenu.message)}
                         className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-left text-destructive transition-colors hover:bg-destructive/10"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -3535,7 +3593,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
             <button
               type="button"
               onClick={() =>
-                void handleDeleteConversation(conversationMenu.conversationId)
+                requestDeleteConversation(conversationMenu.conversationId)
               }
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-left text-destructive transition-colors hover:bg-destructive/10"
             >
@@ -3763,6 +3821,83 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
             toast.info("Recusa enviada no Direct!");
           }}
         />
+
+        {/* Diálogo de confirmação de exclusão de mensagem */}
+        <Dialog
+          open={Boolean(messageToDelete)}
+          onOpenChange={(open) => {
+            if (!open && !isDeletingItem) setMessageToDelete(null);
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <Trash2 className="h-5 w-5" />
+                Excluir mensagem
+              </DialogTitle>
+              <DialogDescription>
+                Tem certeza que deseja excluir esta mensagem para todos? Esta ação não pode ser desfeita.
+              </DialogDescription>
+            </DialogHeader>
+            {messageToDelete && (
+              <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground italic truncate">
+                "{getMessageText(messageToDelete.content) || "[Mídia/Anexo]"}"
+              </div>
+            )}
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                variant="outline"
+                disabled={isDeletingItem}
+                onClick={() => setMessageToDelete(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={isDeletingItem}
+                onClick={() => void executeDeleteMessage()}
+              >
+                {isDeletingItem ? "Excluindo..." : "Excluir para todos"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Diálogo de confirmação de exclusão de conversa */}
+        <Dialog
+          open={Boolean(conversationIdToDelete)}
+          onOpenChange={(open) => {
+            if (!open && !isDeletingItem) setConversationIdToDelete(null);
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <Trash2 className="h-5 w-5" />
+                Excluir conversa
+              </DialogTitle>
+              <DialogDescription>
+                Tem certeza que deseja excluir esta conversa do CRM? O histórico local de mensagens deste contato será removido.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                variant="outline"
+                disabled={isDeletingItem}
+                onClick={() => setConversationIdToDelete(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={isDeletingItem}
+                onClick={() => void executeDeleteConversation()}
+              >
+                {isDeletingItem ? "Excluindo..." : "Excluir conversa"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {windowStatus && (
           <WhatsAppWindowWarningDialog
