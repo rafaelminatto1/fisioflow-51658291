@@ -19,7 +19,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Upload,
   Trash2,
   Loader2,
   FileText,
@@ -166,45 +165,50 @@ export function PaperEditDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white text-slate-900">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-200 bg-slate-50">
+      <DialogContent className="sm:max-w-3xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200">
+        <DialogHeader className="px-6 py-4 border-b border-slate-200 bg-slate-50/80 shrink-0">
           <div className="flex items-center justify-between pr-6">
-            <div>
-              <DialogTitle className="text-lg font-bold text-slate-900">
-                Editar Artigo Científico
-              </DialogTitle>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Revise os dados bibliográficos, anexe o PDF original ou atualize o link da publicação.
-              </p>
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base sm:text-lg font-bold text-slate-900">
+                  Editar Artigo Científico
+                </DialogTitle>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Atualize metadados bibliográficos, anexe o PDF original ou ajuste identificadores clínicos.
+                </p>
+              </div>
             </div>
             {paper.pdf_r2_key && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                 PDF Anexado
               </span>
             )}
           </div>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {/* Título */}
           <div className="space-y-1.5">
-            <Label htmlFor="paper-title" className="text-xs font-bold uppercase text-slate-700">
-              Título do Artigo *
+            <Label htmlFor="paper-title" className="text-xs font-bold text-slate-700">
+              Título do Artigo <span className="text-red-500">*</span>
             </Label>
             <Input
               id="paper-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex: Effectiveness of Eccentric Training in Patellar Tendinopathy..."
-              className="bg-white border-slate-300 text-sm font-medium"
+              className="bg-white border-slate-300 rounded-xl text-sm font-medium focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
             />
           </div>
 
           {/* Autores & Periódico */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="paper-authors" className="text-xs font-bold uppercase text-slate-700">
+              <Label htmlFor="paper-authors" className="text-xs font-bold text-slate-700">
                 Autores (separados por vírgula)
               </Label>
               <Input
@@ -212,11 +216,11 @@ export function PaperEditDialog({
                 value={authorsText}
                 onChange={(e) => setAuthorsText(e.target.value)}
                 placeholder="Ex: Silva J, Santos M, Oliveira R"
-                className="bg-white border-slate-300 text-sm"
+                className="bg-white border-slate-300 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="paper-journal" className="text-xs font-bold uppercase text-slate-700">
+              <Label htmlFor="paper-journal" className="text-xs font-bold text-slate-700">
                 Periódico / Revista Científica
               </Label>
               <Input
@@ -224,7 +228,7 @@ export function PaperEditDialog({
                 value={journal}
                 onChange={(e) => setJournal(e.target.value)}
                 placeholder="Ex: British Journal of Sports Medicine"
-                className="bg-white border-slate-300 text-sm"
+                className="bg-white border-slate-300 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
               />
             </div>
           </div>
@@ -232,28 +236,28 @@ export function PaperEditDialog({
           {/* Ano, Tipo de Estudo & Identificadores */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="paper-pubdate" className="text-xs font-bold uppercase text-slate-700">
-                Ano / Data de Publicação
+              <Label htmlFor="paper-pubdate" className="text-xs font-bold text-slate-700">
+                Ano de Publicação
               </Label>
               <Input
                 id="paper-pubdate"
                 value={pubDate}
                 onChange={(e) => setPubDate(e.target.value)}
-                placeholder="Ex: 2024 ou 2024-05"
-                className="bg-white border-slate-300 text-sm"
+                placeholder="Ex: 2024"
+                className="bg-white border-slate-300 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="paper-study-type" className="text-xs font-bold uppercase text-slate-700">
+              <Label htmlFor="paper-study-type" className="text-xs font-bold text-slate-700">
                 Tipo de Estudo
               </Label>
               <Select value={studyType} onValueChange={setStudyType}>
-                <SelectTrigger id="paper-study-type" className="bg-white border-slate-300 text-sm">
+                <SelectTrigger id="paper-study-type" className="bg-white border-slate-300 rounded-xl text-sm h-10 shadow-2xs">
                   <SelectValue placeholder="Selecione o tipo" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="rounded-xl border-slate-200">
                   {STUDY_TYPES.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
+                    <SelectItem key={t.value} value={t.value} className="text-xs">
                       {t.label}
                     </SelectItem>
                   ))}
@@ -261,7 +265,7 @@ export function PaperEditDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="paper-pmid" className="text-xs font-bold uppercase text-slate-700">
+              <Label htmlFor="paper-pmid" className="text-xs font-bold text-slate-700">
                 PMID (PubMed ID)
               </Label>
               <Input
@@ -269,7 +273,7 @@ export function PaperEditDialog({
                 value={pmid}
                 onChange={(e) => setPmid(e.target.value)}
                 placeholder="Ex: 38472910"
-                className="bg-white border-slate-300 text-sm"
+                className="bg-white border-slate-300 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
               />
             </div>
           </div>
@@ -277,7 +281,7 @@ export function PaperEditDialog({
           {/* DOI & URL do Site */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="paper-doi" className="text-xs font-bold uppercase text-slate-700">
+              <Label htmlFor="paper-doi" className="text-xs font-bold text-slate-700">
                 DOI (Digital Object Identifier)
               </Label>
               <Input
@@ -285,12 +289,12 @@ export function PaperEditDialog({
                 value={doi}
                 onChange={(e) => setDoi(e.target.value)}
                 placeholder="Ex: 10.1136/bjsports-2023-107000"
-                className="bg-white border-slate-300 text-sm"
+                className="bg-white border-slate-300 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="paper-url" className="text-xs font-bold uppercase text-slate-700">
-                Link para o Site Oficial / Publicação
+              <Label htmlFor="paper-url" className="text-xs font-bold text-slate-700">
+                Link para o Periódico / Publicação Oficial
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -298,14 +302,14 @@ export function PaperEditDialog({
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://..."
-                  className="bg-white border-slate-300 text-sm"
+                  className="bg-white border-slate-300 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-blue-600 h-10 shadow-2xs"
                 />
                 {url && (
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="shrink-0"
+                    className="shrink-0 h-10 w-10 rounded-xl border-slate-300 hover:bg-slate-50"
                     onClick={() => window.open(url, "_blank")}
                     title="Testar link em nova aba"
                   >
@@ -317,15 +321,15 @@ export function PaperEditDialog({
           </div>
 
           {/* Upload / Substituição de PDF */}
-          <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 space-y-2">
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/80 space-y-2.5">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-bold uppercase text-slate-700 flex items-center gap-1.5">
+              <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-blue-600" />
-                {paper.pdf_r2_key ? "Substituir PDF Original" : "Anexar PDF Original"}
+                {paper.pdf_r2_key ? "Substituir Arquivo PDF Original" : "Anexar PDF Original (Cloudflare R2)"}
               </Label>
               {paper.pdf_r2_key && (
                 <span className="text-[11px] text-slate-500 font-medium">
-                  Arquivo atual: {paper.pdf_r2_key.split("/").pop()}
+                  Atualmente salvo no R2
                 </span>
               )}
             </div>
@@ -334,59 +338,64 @@ export function PaperEditDialog({
                 type="file"
                 accept=".pdf,application/pdf"
                 onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
-                className="bg-white border-slate-300 text-xs cursor-pointer"
+                className="bg-white border-slate-300 rounded-xl text-xs cursor-pointer h-10 shadow-2xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
               />
               {pdfFile && (
-                <span className="text-xs font-semibold text-blue-700 shrink-0">
+                <span className="text-xs font-bold text-emerald-700 shrink-0 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
                   {(pdfFile.size / 1024 / 1024).toFixed(2)} MB
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
-              O PDF será armazenado com segurança no Cloudflare R2 e renderizado diretamente no leitor integrado.
+            <p className="text-[11px] text-slate-500 leading-normal">
+              O PDF é armazenado com criptografia no Cloudflare R2 e disponibilizado instantaneamente no leitor da clínica.
             </p>
           </div>
 
           {/* Abstract / Resumo */}
           <div className="space-y-1.5">
-            <Label htmlFor="paper-abstract" className="text-xs font-bold uppercase text-slate-700">
-              Abstract / Resumo Original (Inglês ou idioma nativo)
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="paper-abstract" className="text-xs font-bold text-slate-700">
+                Abstract / Resumo Original (Inglês ou idioma nativo)
+              </Label>
+              <span className="text-[10px] text-slate-400 font-medium">
+                {abstract.length} caracteres
+              </span>
+            </div>
             <Textarea
               id="paper-abstract"
               rows={6}
               value={abstract}
               onChange={(e) => setAbstract(e.target.value)}
               placeholder="Cole ou edite o texto do abstract do artigo..."
-              className="bg-white border-slate-300 text-sm leading-relaxed"
+              className="bg-white border-slate-300 rounded-xl text-sm leading-relaxed focus-visible:ring-2 focus-visible:ring-blue-600 shadow-2xs"
             />
           </div>
 
           {/* Zona de Perigo / Excluir */}
-          <div className="pt-2 border-t border-slate-200">
+          <div className="pt-3 border-t border-slate-200">
             {!showDeleteConfirm ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-red-600 hover:text-red-700 hover:bg-red-50 text-xs gap-1.5"
+                className="text-red-600 hover:text-red-700 hover:bg-red-50 text-xs font-semibold gap-1.5 rounded-lg h-8"
                 onClick={() => setShowDeleteConfirm(true)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Excluir Artigo da Biblioteca
               </Button>
             ) : (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs text-red-800">
                   <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
                   <span>Tem certeza? Esta ação removerá o artigo e suas notas permanentemente.</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs"
+                    className="h-8 text-xs font-semibold rounded-lg"
                     onClick={() => setShowDeleteConfirm(false)}
                     disabled={deleting}
                   >
@@ -396,7 +405,7 @@ export function PaperEditDialog({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    className="h-8 text-xs bg-red-600 hover:bg-red-700"
+                    className="h-8 text-xs font-bold bg-red-600 hover:bg-red-700 rounded-lg shadow-2xs"
                     onClick={handleDelete}
                     disabled={deleting}
                   >
@@ -408,9 +417,9 @@ export function PaperEditDialog({
           </div>
         </div>
 
-        <DialogFooter className="px-6 py-3 border-t border-slate-200 bg-slate-50 gap-2">
+        <DialogFooter className="px-6 py-3.5 border-t border-slate-200 bg-slate-50/90 gap-2 shrink-0">
           <DialogClose asChild>
-            <Button variant="outline" size="sm" disabled={saving || uploadingPdf}>
+            <Button variant="outline" size="sm" disabled={saving || uploadingPdf} className="rounded-lg h-9 px-4 text-xs font-semibold">
               Cancelar
             </Button>
           </DialogClose>
@@ -418,7 +427,7 @@ export function PaperEditDialog({
             size="sm"
             onClick={handleSave}
             disabled={saving || uploadingPdf}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5 shadow-sm"
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5 shadow-2xs rounded-lg h-9 px-4 text-xs"
           >
             {saving || uploadingPdf ? (
               <>
