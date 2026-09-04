@@ -97,10 +97,14 @@ interface PainRecord {
   pain_type?: string; // Optional if needed for UI but not present in service return
 }
 
-const PatientPortal = () => {
+interface PatientPortalProps {
+  defaultTab?: string;
+}
+
+const PatientPortal = ({ defaultTab = "overview" }: PatientPortalProps = {}) => {
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const [showPainReg, setShowPainReg] = useState(false);
   const [selectedPrescription, setSelectedPrescription] = useState<PrescriptionExercise | null>(
     null,

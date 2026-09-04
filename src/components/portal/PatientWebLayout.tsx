@@ -9,12 +9,10 @@ import {
   CreditCard,
   FolderOpen,
   LogOut,
-  Sparkles,
   MessageCircle,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 interface PatientWebLayoutProps {
@@ -22,7 +20,7 @@ interface PatientWebLayoutProps {
 }
 
 export const PatientWebLayout: React.FC<PatientWebLayoutProps> = ({ children }) => {
-  const { user, profile, signOut } = usePatientAuth();
+  const { profile, signOut } = usePatientAuth();
   const location = useLocation();
 
   const navItems = [
@@ -34,10 +32,10 @@ export const PatientWebLayout: React.FC<PatientWebLayoutProps> = ({ children }) 
     { label: "Documentos", path: "/portal/documents", icon: FolderOpen },
   ];
 
-  const patientName = profile?.name || profile?.full_name || "Paciente";
+  const patientName = profile?.name || "Paciente";
   const initials = patientName
     .split(" ")
-    .map((n) => n[0])
+    .map((n: string) => n[0])
     .slice(0, 2)
     .join("")
     .toUpperCase();
