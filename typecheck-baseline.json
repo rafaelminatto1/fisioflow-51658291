@@ -1,15 +1,15 @@
 {
-  "total": 3303,
+  "total": 3299,
   "porArea": {
     "src/api": 31,
     "src/App.lazy.tsx": 3,
     "src/components": 1365,
     "src/contexts": 3,
     "src/data": 34,
-    "src/features": 30,
+    "src/features": 27,
     "src/hooks": 581,
     "src/integrations": 4,
-    "src/lib": 549,
+    "src/lib": 548,
     "src/pages": 456,
     "src/routes": 3,
     "src/services": 156,
@@ -385,8 +385,6 @@
     "src/features/wiki/components/KnowledgeActionBridge.tsx": 5,
     "src/features/wiki/components/PhysioDictionaryView.tsx": 1,
     "src/features/wiki/components/RAGSearchBar.tsx": 1,
-    "src/features/wiki/components/ScientificPaperCard.tsx": 2,
-    "src/features/wiki/components/StudyMode.tsx": 1,
     "src/features/wiki/components/WikiCurationQueue.tsx": 1,
     "src/features/wiki/pages/ArticleDetailPage.tsx": 4,
     "src/features/wiki/pages/ArticlesListPage.tsx": 2,
@@ -565,7 +563,6 @@
     "src/lib/ai/voice-assistant.ts": 9,
     "src/lib/analytics/clinic-metrics.ts": 4,
     "src/lib/analytics/events.ts": 2,
-    "src/lib/api/rpc-client.ts": 1,
     "src/lib/audit/auditMiddleware.ts": 1,
     "src/lib/boards/taskPatchQueue.ts": 1,
     "src/lib/cache/EXAMPLES.ts": 3,
@@ -773,5 +770,5 @@
     "src/utils/pdfGenerator.ts": 2,
     "src/utils/userHelpers.ts": 1
   },
-  "atualizadoEm": "2026-09-03"
+  "atualizadoEm": "2026-09-04"
 }
