@@ -347,6 +347,9 @@ FISIOFLOW_AI_GATEWAY_URL = "https://gateway.ai.cloudflare.com/v1/32156f9a72a32d1
 GOOGLE_AI_PREMIUM_ENABLED = "false"
 EMAIL_TRANSPORT = "shadow"
 EMAIL_SHADOW_TO = "rafaelstarton@gmail.com"
+# Google OAuth Calendar integration — coloque seus valores aqui (console.cloud.google.com)
+GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_SECRET = ""
 
 # ===== AMBIENTE DE PRODUCAO =====
 [env.production]

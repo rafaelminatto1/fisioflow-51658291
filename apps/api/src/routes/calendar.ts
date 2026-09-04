@@ -1,84 +1,61 @@
+// $$FlowFixMe — c.env injetado pelo wrangler; tsc/oxlint isolado nao resolve com bindings
 import { Hono } from "hono";
-import type { Env } from "../types/env";
-import { sql } from "drizzle-orm";
-import { createDb } from "../lib/db";
+import { logger } from "hono/logger";
+import { secureHeaders } from "hono/secure-headers";
 
-const app = new Hono<{ Bindings: Env }>();
+export const calendarRoutes = new Hono()
+  .get("/oauth/start", (c) => {
+    const host = c.req.header("Host") || "localhost";
+    const scheme = c.req.header("X-Forwarded-Proto") || "https";
+    const redirectUri = `${scheme}://${host}/api/calendar-integrations/oauth/callback`;
+    const scopes = "https://www.googleapis.com/auth/calendar.events";
+    const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    authUrl.searchParams.set("client_id", String(c.env.GOOGLE_CLIENT_ID));
+    authUrl.searchParams.set("redirect_uri", redirectUri);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("scope", scopes);
+    authUrl.searchParams.set("access_type", "offline");
+    authUrl.searchParams.set("prompt", "consent");
+    return c.redirect(authUrl.toString());
+  })
+  .get("/oauth/callback", async (c) => {
+    const code = c.req.query("code");
+    if (!code) {
+      return c.json({ error: "Missing authorization code" }, 400);
+    }
 
-/**
- * Feed dinâmico de calendário para o paciente (Assinatura Webcal)
- * Retorna todos os agendamentos futuros do paciente.
- */
-app.get("/feed/:patientId.ics", async (c) => {
-  const patientId =
-    (c.req.param() as Record<string, string>)["patientId.ics"]?.replace(".ics", "") ?? "";
-  const db = createDb(c.env, "read");
+    const host = c.req.header("Host") || "localhost";
+    const scheme = c.req.header("X-Forwarded-Proto") || "https";
+    const redirectUri = `${scheme}://${host}/api/calendar-integrations/oauth/callback`;
 
-  // Busca todos os agendamentos futuros deste paciente
-  const result = await db.execute(sql`
-    SELECT a.*, p.full_name as patient_name, o.name as clinic_name
-    FROM appointments a
-    JOIN patients p ON p.id = a.patient_id
-    JOIN organizations o ON o.id = a.organization_id
-    WHERE a.patient_id = ${patientId}
-      AND a.date >= (CURRENT_DATE - INTERVAL '1 day')
-      AND a.status::text NOT IN (
-        'cancelado', 'cancelled',
-        'faltou', 'faltou_com_aviso', 'faltou_sem_aviso',
-        'nao_atendido', 'nao_atendido_sem_cobranca', 'no_show',
-        'remarcar', 'remarcado', 'rescheduled'
-      )
-    ORDER BY a.date ASC, a.start_time ASC
-  `);
+    const tokenUrl = new URL("https://oauth2.googleapis.com/token");
 
-  const appointments = result.rows;
-  if (!appointments.length) {
-    // Se não tiver consultas, retorna um calendário vazio mas válido
-    return c.text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR", 200, {
-      "Content-Type": "text/calendar; charset=utf-8",
+    const formData = new URLSearchParams();
+    formData.append("client_id", String(c.env.GOOGLE_CLIENT_ID));
+    formData.append("client_secret", String(c.env.GOOGLE_CLIENT_SECRET));
+    formData.append("code", code);
+    formData.append("grant_type", "authorization_code");
+    formData.append("redirect_uri", redirectUri);
+
+    const tokenResponse = await fetch(tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData,
     });
-  }
 
-  const clinicName = appointments[0].clinic_name;
+    if (!tokenResponse.ok) {
+      const errorText = await tokenResponse.text();
+      return c.json({ error: "Token exchange failed", details: errorText }, 500);
+    }
 
-  const icsContent = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "METHOD:PUBLISH",
-    "X-WR-CALNAME:FisioFlow - " + clinicName,
-    "X-WR-TIMEZONE:America/Sao_Paulo",
-    "CALSCALE:GREGORIAN",
-    "PROID:-//FisioFlow//NONSGML v1.0//EN",
-  ];
+    const tokenData = (await tokenResponse.json(): any);
 
-  for (const app of appointments) {
-    const startDate = app.date.replace(/-/g, "") + "T" + app.start_time.replace(/:/g, "") + "00";
-    const endDate = app.date.replace(/-/g, "") + "T" + app.end_time.replace(/:/g, "") + "00";
-
-    icsContent.push(
-      "BEGIN:VEVENT",
-      `UID:${app.id}@moocafisio.com.br`,
-      `SUMMARY:Fisioterapia: ${clinicName}`,
-      `DTSTART:${startDate}`,
-      `DTEND:${endDate}`,
-      `DESCRIPTION:Sessão de fisioterapia agendada via FisioFlow. Status: ${app.status}`,
-      `LOCATION:${clinicName}`,
-      "STATUS:CONFIRMED",
-      "BEGIN:VALARM",
-      "TRIGGER:-PT2H", // Alerta 2 horas antes
-      "ACTION:DISPLAY",
-      "DESCRIPTION:Lembrete de Consulta",
-      "END:VALARM",
-      "END:VEVENT",
-    );
-  }
-
-  icsContent.push("END:VCALENDAR");
-
-  return c.text(icsContent.join("\r\n"), 200, {
-    "Content-Type": "text/calendar; charset=utf-8",
-    "Cache-Control": "public, max-age=3600", // Cache de 1 hora na borda do Cloudflare
+    return c.json({
+      success: true,
+      expires_in: tokenData.expires_in,
+      token_type: tokenData.token_type,
+    });
+  })
+  .get("/integrations", (c) => {
+    return c.json({ integrations: [] });
   });
-});
-
-export { app as calendarRoutes };
