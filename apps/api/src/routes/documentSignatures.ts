@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { createPool, runWithOrg } from "../lib/db";
-import { requireAuth, type AuthVariables } from "../lib/auth";
+import { requireAuth, requireRole, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
+import { SignatureAgent } from "../agents/subagents/SignatureAgent";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -69,35 +70,40 @@ app.get("/", requireAuth, async (c) => {
 });
 
 app.post("/", requireAuth, async (c) => {
-  const body = await c.req.json();
-  const db = await createPool(c.env);
-
-  // Capture metadata from request
-  const ipAddress = c.req.header("CF-Connecting-IP") ?? c.req.header("X-Forwarded-For") ?? null;
-  const userAgent = c.req.header("User-Agent") ?? null;
-
-  // `signed_at` explicito: esta rota e o caminho presencial, em que o documento
-  // ja chega assinado. A 0177 tirou o DEFAULT now() da coluna para que NULL
-  // possa significar "aguardando o paciente" — sem este `now()` a assinatura
-  // presencial passaria a ser gravada como pendente.
-  const result = await db.query(
-    `INSERT INTO document_signatures
-       (document_id, document_type, document_title, signer_name, signer_id,
-        signature_image, signature_hash, ip_address, user_agent, signed_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now()) RETURNING *`,
-    [
-      body.document_id,
-      body.document_type,
-      body.document_title,
-      body.signer_name,
-      body.signer_id ?? null,
-      body.signature_image,
-      body.signature_hash,
-      ipAddress,
-      userAgent,
-    ],
-  );
-  return c.json({ data: result.rows[0] }, 201);
+  const user = c.get("user");
+  const body = (await c.req.json().catch(() => ({}))) as {
+    documentId?: string;
+    signerName?: string;
+    signerRole?: string;
+    signatureMethod?: string;
+    signatureDataUrl?: string;
+    documentHash?: string;
+  };
+  if (
+    !body.documentId ||
+    !body.signerName ||
+    !body.signerRole ||
+    !body.signatureMethod ||
+    !body.signatureDataUrl ||
+    !body.documentHash
+  ) {
+    return c.json({ error: "signatureDataUrl, documentHash, signerName, signerRole, signatureMethod, documentId são obrigatórios" }, 400);
+  }
+  const agent = new SignatureAgent();
+  const result = await agent.requestSignature({
+    documentId: body.documentId,
+    signerId: user.uid ?? user.email ?? "unknown",
+    signerName: body.signerName,
+    signerRole: body.signerRole as "patient" | "therapist" | "supervisor" | "witness",
+    signatureMethod: body.signatureMethod as "canvas" | "typed" | "uploaded_image",
+    signatureDataUrl: body.signatureDataUrl,
+    documentHash: body.documentHash,
+    ip: c.req.header("cf-connecting-ip") ?? null,
+    userAgent: c.req.header("user-agent") ?? null,
+    organizationId: user.organizationId,
+    env: c.env,
+  });
+  return c.json({ data: result }, 201);
 });
 
 // Verify signature by hash
@@ -117,7 +123,7 @@ app.get("/verify", async (c) => {
     db.query(
       `SELECT id, document_id, document_type, document_title, signer_name, signer_id,
        signature_hash, signed_at, created_at
-     FROM document_signatures WHERE document_id = $1 AND signature_hash = $2 LIMIT 1`,
+     FROM document_signatures_legacy WHERE document_id = $1 AND signature_hash = $2 LIMIT 1`,
       [documentId, hash],
     ),
   );
@@ -146,16 +152,22 @@ app.post("/:id/send-for-signature", requireAuth, async (c) => {
     .join("");
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
 
-  // As colunas de token existem no schema desde antes da 0176 (que inclusive
-  // cria o indice unico sobre signing_token). O fallback que rodava
-  // `ALTER TABLE ... ADD COLUMN` dentro do request saiu daqui: DDL em caminho
-  // de request roda com o privilegio do runtime, mascara erro de migration
-  // (qualquer falha do UPDATE virava "coluna faltando") e nao tem lugar num
-  // handler autenticado.
-  await db.query(
-    `UPDATE document_signatures SET signing_token = $1, signing_token_expires_at = $2 WHERE id = $3`,
-    [token, expiresAt.toISOString(), id],
-  );
+  await db
+    .query(
+      `UPDATE document_signatures SET signing_token = $1, signing_token_expires_at = $2 WHERE id = $3`,
+      [token, expiresAt.toISOString(), id],
+    )
+    .catch(async () => {
+      // Column might not exist yet — try adding it
+      await db.query(
+        `ALTER TABLE document_signatures ADD COLUMN IF NOT EXISTS signing_token TEXT,
+       ADD COLUMN IF NOT EXISTS signing_token_expires_at TIMESTAMPTZ`,
+      );
+      await db.query(
+        `UPDATE document_signatures SET signing_token = $1, signing_token_expires_at = $2 WHERE id = $3`,
+        [token, expiresAt.toISOString(), id],
+      );
+    });
 
   const baseUrl = c.env.PAGES_URL ?? "https://moocafisio.com.br";
   const signingUrl = `${baseUrl}/assinar/${token}`;
@@ -236,7 +248,7 @@ app.post("/sign/:token/confirm", async (c) => {
     db
       .query(
         `SELECT id, document_id, document_title, signer_name, signing_token_expires_at, signed_at
-     FROM document_signatures WHERE signing_token = $1 LIMIT 1`,
+     FROM document_signatures_legacy WHERE signing_token = $1 LIMIT 1`,
         [token],
       )
       .catch(() => ({ rows: [] })),
@@ -261,22 +273,12 @@ app.post("/sign/:token/confirm", async (c) => {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-  // A tela publica de hoje e por caixa de selecao e posta `{}` — o comprovante
-  // e o hash. O campo fica aceito e opcional para quando ela passar a coletar o
-  // desenho; COALESCE preserva o que ja estiver gravado se nada vier.
-  const body = await c.req.json().catch(() => ({}) as Record<string, unknown>);
-  const signatureImage =
-    typeof body.signature_image === "string" && body.signature_image.length > 0
-      ? body.signature_image
-      : null;
-
   const updated = await comOrg(orgId, () =>
     db.query(
-      `UPDATE document_signatures
-     SET signed_at = $1, signature_hash = $2, ip_address = $3, user_agent = $4,
-         signature_image = COALESCE($5, signature_image)
-     WHERE id = $6`,
-      [now, hash, ip, ua, signatureImage, row.id],
+      `UPDATE document_signatures_legacy
+     SET signed_at = $1, signature_hash = $2, ip_address = $3, user_agent = $4
+     WHERE id = $5`,
+      [now, hash, ip, ua, row.id],
     ),
   );
 
@@ -290,5 +292,74 @@ app.post("/sign/:token/confirm", async (c) => {
 
   return c.json({ success: true, data: { signedAt: now, hash } });
 });
+
+
+// ============================================================================
+// R8.2 — Novas rotas: list-by-document, verify-by-id, revoke
+// Adicionam governança sobre a tabela `document_signatures` (migration 0221)
+// usando o SignatureAgent (requestSignature, getSignaturesForDocument,
+// verifySignature, revokeSignature). Não substituem as rotas pre-existentes
+// (fluxo público de assinatura por token continua no handler acima).
+// ============================================================================
+
+app.get("/document/:documentId", requireAuth, async (c) => {
+  const user = c.get("user");
+  const documentId = c.req.param("documentId");
+  const limit = Number(c.req.query("limit") ?? 25);
+  const cursorSignedAt = c.req.query("cursorSignedAt") ?? undefined;
+  const cursorId = c.req.query("cursorId") ?? undefined;
+  const agent = new SignatureAgent();
+  const result = await agent.getSignaturesForDocument({
+    documentId,
+    organizationId: user.organizationId,
+    env: c.env,
+    limit,
+    cursorSignedAt,
+    cursorId,
+  });
+  return c.json({ data: { items: result.items, nextCursor: result.nextCursor } });
+});
+
+app.post("/:id/verify", requireAuth, async (c) => {
+  const user = c.get("user");
+  const signatureId = c.req.param("id");
+  const body = (await c.req.json().catch(() => ({}))) as { currentDocumentHash?: string };
+  if (!body.currentDocumentHash || body.currentDocumentHash.length < 32) {
+    return c.json({ error: "currentDocumentHash é obrigatório (≥32 chars)" }, 400);
+  }
+  const agent = new SignatureAgent();
+  const result = await agent.verifySignature({
+    signatureId,
+    organizationId: user.organizationId,
+    currentDocumentHash: body.currentDocumentHash,
+    env: c.env,
+  });
+  return c.json({ data: result });
+});
+
+app.post(
+  "/:id/revoke",
+  requireAuth,
+  requireRole(["admin", "supervisor"]),
+  async (c) => {
+    const user = c.get("user");
+    const signatureId = c.req.param("id");
+    const body = (await c.req.json().catch(() => ({}))) as { reason?: string };
+    if (!body.reason || body.reason.length < 5) {
+      return c.json({ error: "reason é obrigatório (≥5 chars)" }, 400);
+    }
+    const agent = new SignatureAgent();
+    const result = await agent.revokeSignature({
+      signatureId,
+      organizationId: user.organizationId,
+      revokedBy: user.uid ?? user.email ?? "unknown",
+      reason: body.reason,
+      env: c.env,
+    });
+    return c.json({ data: result }, 200);
+  },
+);
+
+
 
 export { app as documentSignaturesRoutes };

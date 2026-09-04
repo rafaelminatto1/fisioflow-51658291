@@ -53,6 +53,9 @@ export * from "./clinical_intelligence";
 // Exercise Templates & Item Packages
 export * from "./templates";
 
+// Document Digital Signatures (R8.2) — hash forense, soft-revoke, LGPD
+export * from "./documentSignatures";
+
 // Corporate Announcements & Policies
 export * from "./announcements";
 
