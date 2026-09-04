@@ -66,6 +66,9 @@ async function main() {
     if (JSONB_SYNC) return 0;
     if (!run('node', ['scripts/import-zenfisio-calendar-events-batch.mjs'], 'Importação de agendamentos', { SOURCE_FILE: appointmentFile })) return 1;
 
+    const orgEnv = { ORG_ID: '00000000-0000-0000-0000-000000000001', THERAPIST_ID: '95314f6c-da97-4409-a61f-c67234dec2b3' };
+    if (!run('node', ['scripts/promote-zenfisio-staging-cli.mjs', appointmentFile], 'Promoção do staging JSONB para appointments', orgEnv)) return 1;
+
     const marker = path.join(TEMP, 'last_clinical_sync.txt');
     let clinicalStart = today;
     try {
