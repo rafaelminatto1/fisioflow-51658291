@@ -13,11 +13,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColorScheme";
 import { Card, SyncIndicator } from "@/components";
+import { SyncStatusBadge } from "@/components/SyncStatusBadge";
 import { Spacing } from "@/constants/spacing";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useAppointments, useConfirmAppointment } from "@/hooks/useAppointments";
 import { Appointment } from "@/types/api";
+import { getOfflineQueue } from "@/lib/sync/queue";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
 export default function AppointmentsScreen() {
   const colors = useColors();
@@ -26,6 +29,8 @@ export default function AppointmentsScreen() {
 
   const { data: appointments = [], isLoading, isRefetching, refetch } = useAppointments();
   const confirmMutation = useConfirmAppointment();
+  const { isOnline } = useOnlineStatus();
+  const queue = getOfflineQueue();
 
   const onRefresh = async () => {
     await refetch();
@@ -165,7 +170,16 @@ export default function AppointmentsScreen() {
             style={[styles.confirmButton, { backgroundColor: colors.success }]}
             onPress={async () => {
               try {
-                await confirmMutation.mutateAsync(appointment.id);
+                if (isOnline) {
+                  await confirmMutation.mutateAsync(appointment.id);
+                } else {
+                  // R8.4 — enfileira em vez de chamar API direto; o
+                  // drain (ao reconectar) envia o batch ao /sync/upload-batch.
+                  await queue.enqueue({
+                    type: "markAppointmentDone",
+                    payload: { appointmentId: appointment.id },
+                  });
+                }
                 refetch();
               } catch {
                 // Handled
@@ -212,7 +226,10 @@ export default function AppointmentsScreen() {
     >
       {/* Page Title */}
       <View style={styles.pageHeader}>
-        <Text style={[styles.pageTitle, { color: colors.text }]}>Consultas</Text>
+        <View style={styles.pageHeaderRow}>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>Consultas</Text>
+          <SyncStatusBadge />
+        </View>
       </View>
 
       {/* Sync Indicator */}
@@ -287,6 +304,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  pageHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
   },
   pageTitle: {
     fontSize: 28,

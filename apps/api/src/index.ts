@@ -98,6 +98,7 @@ import { exercisePlansRoutes } from "./routes/exercisePlans";
 import { activityLabRoutes } from "./routes/activityLab";
 import { marketingRoutes } from "./routes/marketing";
 import { biomechanicsRoutes } from "./routes/biomechanics";
+import { syncRoutes } from "./routes/sync";
 import { aiRoutes } from "./routes/ai";
 import { aiAgentsRoutes } from "./routes/ai-agents";
 import { aiStudioRoutes } from "./routes/ai-studio";
@@ -416,6 +417,7 @@ const apiRoutes = [
   ["/api/document-signatures", documentSignaturesRoutes],
   ["/api/marketing", marketingRoutes],
   ["/api/biomechanics", biomechanicsRoutes],
+  ["/api/sync", syncRoutes],
   ["/api/ai", aiRoutes],
   ["/api/ia-studio", aiStudioRoutes],
   ["/api/agents", aiAgentsRoutes],

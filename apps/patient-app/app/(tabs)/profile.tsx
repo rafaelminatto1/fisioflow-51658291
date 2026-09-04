@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Card } from "@/components";
+import { SyncStatusBadge } from "@/components/SyncStatusBadge";
 import { Spacing } from "@/constants/spacing";
 import { useColors } from "@/hooks/useColorScheme";
 import { useExerciseStats } from "@/hooks/useExercises";
@@ -156,6 +157,11 @@ export default function ProfileScreen() {
       edges={["left", "right"]}
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Sync Badge (R8.4) */}
+        <View style={styles.syncBadgeContainer}>
+          <SyncStatusBadge />
+        </View>
+
         {/* Profile Header */}
         <View style={styles.header}>
           <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
@@ -322,6 +328,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: Spacing.screen,
+  },
+  syncBadgeContainer: {
+    alignItems: "flex-end",
+    marginBottom: 12,
   },
   header: {
     alignItems: "center",

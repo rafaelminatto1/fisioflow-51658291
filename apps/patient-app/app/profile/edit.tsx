@@ -29,6 +29,8 @@ import { Card, Button, Input } from "@/components";
 import { mediaApi, patientApi } from "@/lib/api";
 import { validators } from "@/lib/validation";
 import { log } from "@/lib/logger";
+import { getOfflineQueue } from "@/lib/sync/queue";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
 interface ProfileFormData {
   name: string;
@@ -59,6 +61,8 @@ export default function ProfileEditScreen() {
   const colors = useColors();
   const router = useRouter();
   const { user } = useAuthStore();
+  const { isOnline } = useOnlineStatus();
+  const queue = getOfflineQueue();
 
   const [formData, setFormData] = useState<ProfileFormData>({
     name: "",
@@ -171,19 +175,38 @@ export default function ProfileEditScreen() {
 
     setSaving(true);
 
-    try {
-      await patientApi.updateProfile({
-        name: formData.name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        phone: formData.phone || null,
-        cpf: formData.cpf || null,
-        birth_date: formData.birthDate || null,
-        address: formData.address,
-      });
+    const payload = {
+      name: formData.name.trim(),
+      email: formData.email.trim().toLowerCase(),
+      phone: formData.phone || null,
+      cpf: formData.cpf || null,
+      birth_date: formData.birthDate || null,
+      address: formData.address,
+    };
 
-      Alert.alert("Sucesso", "Perfil atualizado com sucesso!", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+    try {
+      if (isOnline) {
+        await patientApi.updateProfile(payload);
+        Alert.alert("Sucesso", "Perfil atualizado com sucesso!", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+      } else {
+        // R8.4 — enfileira; o drain (ao reconectar) envia o batch
+        // ao /sync/upload-batch, que roteia `submitForm` para
+        // form_submissions. O update real do perfil acontece na
+        // próxima janela online (via mesmo /sync/upload-batch com
+        // um op type custom — TODO: adicionar `updateProfile` ao
+        // SyncOperationType).
+        await queue.enqueue({
+          type: "submitForm",
+          payload: { formId: "patient_profile_update", data: payload },
+        });
+        Alert.alert(
+          "Salvo Localmente",
+          "Seu perfil será sincronizado quando você reconectar.",
+          [{ text: "OK", onPress: () => router.back() }],
+        );
+      }
     } catch (error) {
       log.error("Error saving profile:", error);
       Alert.alert("Erro", "Não foi possível salvar o perfil. Tente novamente.");

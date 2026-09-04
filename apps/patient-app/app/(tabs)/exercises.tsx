@@ -22,6 +22,7 @@ import {
   ExerciseFeedbackModal,
   ExerciseFeedback,
 } from "@/components";
+import { SyncStatusBadge } from "@/components/SyncStatusBadge";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { Spacing } from "@/constants/spacing";
 import { GamificationService } from "@/services/GamificationService";
@@ -29,6 +30,7 @@ import { useExercises, useCompleteExercise } from "@/hooks/useExercises";
 import { ExerciseAssignment } from "@/types/api";
 import { log } from "@/lib/logger";
 import { findSimilarOffline } from "@fisioflow/core";
+import { getOfflineQueue } from "@/lib/sync/queue";
 
 export default function ExercisesScreen() {
   const colors = useColors();
@@ -41,6 +43,7 @@ export default function ExercisesScreen() {
   const [feedbackExercise, setFeedbackExercise] = useState<ExerciseAssignment | null>(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const { isOnline, queueOperation } = useOfflineSync();
+  const queue = getOfflineQueue();
 
   const { data: exercises = [], isLoading, isRefetching, refetch } = useExercises();
   const completeMutation = useCompleteExercise();
@@ -118,6 +121,17 @@ export default function ExercisesScreen() {
 
         await GamificationService.awardExerciseCompletion(user.id, feedbackExercise.id);
       } else {
+        // R8.4 — enfileira no novo OfflineQueue também (convive com o
+        // useOfflineSync legacy; drain do /sync/upload-batch lê apenas
+        // do novo).
+        await queue.enqueue({
+          type: "submitForm",
+          payload: {
+            formId: "exercise_feedback",
+            data: { assignmentId: feedbackExercise.id, ...feedback },
+          },
+        });
+
         await queueOperation("complete_exercise", {
           assignmentId: feedbackExercise.id,
           completed: true,
@@ -201,7 +215,10 @@ export default function ExercisesScreen() {
     >
       {/* Page Title */}
       <View style={styles.pageHeader}>
-        <Text style={[styles.pageTitle, { color: colors.text }]}>Exercícios</Text>
+        <View style={styles.pageHeaderRow}>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>Exercícios</Text>
+          <SyncStatusBadge />
+        </View>
       </View>
 
       {/* Search Bar */}
@@ -448,6 +465,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  pageHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
   },
   pageTitle: {
     fontSize: 28,
