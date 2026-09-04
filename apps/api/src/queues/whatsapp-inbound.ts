@@ -370,15 +370,18 @@ export async function handleWhatsAppInboundQueue(
         }
       }
 
-      // Fallback para texto simples (ex: responder "SIM" ou "confirmar")
+      // Fallback para texto simples (ex: responder "1" / "SIM" ou "2" / "REMARCAR")
       const lowerText = (msg.text || "").trim().toLowerCase();
-      if (!apptConfirmed && contact.patient_id && ["sim", "confirmar", "confirmado", "quero", "vou"].includes(lowerText)) {
+      const isConfirmText = /^(1|sim|confirmar|confirmado|quero|vou|confirmo|estou confirmado|ok)$/i.test(lowerText);
+      const isRescheduleText = /^(2|nao|não|não posso|nao posso|cancelar|reagendar|remarcar)$/i.test(lowerText);
+
+      if (!apptConfirmed && contact.patient_id && isConfirmText) {
         // Buscar consulta futura nas próximas 48h para este paciente
         const apptResult = await pool.query(
           `SELECT id FROM appointments 
            WHERE patient_id = $1 
              AND date >= CURRENT_DATE - INTERVAL '1 day'
-             AND status NOT IN ('cancelled', 'completed', 'realizado')
+             AND status NOT IN ('cancelado', 'cancelled', 'completed', 'realizado', 'remarcar', 'rescheduled')
            ORDER BY date ASC, time ASC LIMIT 1`,
           [contact.patient_id],
         );
@@ -386,12 +389,84 @@ export async function handleWhatsAppInboundQueue(
           targetApptId = apptResult.rows[0].id;
           apptConfirmed = true;
         }
+      } else if (contact.patient_id && isRescheduleText) {
+        // Buscar consulta futura do paciente para liberar vaga e remarcar
+        const apptResult = await pool.query(
+          `SELECT id, date, start_time FROM appointments 
+           WHERE patient_id = $1 
+             AND date >= CURRENT_DATE - INTERVAL '1 day'
+             AND status NOT IN ('cancelado', 'cancelled', 'completed', 'realizado', 'remarcar', 'rescheduled')
+           ORDER BY date ASC, time ASC LIMIT 1`,
+          [contact.patient_id],
+        );
+
+        if (apptResult.rows.length > 0) {
+          const { id: apptId, date, start_time } = apptResult.rows[0];
+          const isoDate = typeof date === "string" ? date.slice(0, 10) : new Date(date).toISOString().slice(0, 10);
+          const slotTime = String(start_time).slice(0, 5);
+
+          // 1. Libera a vaga no calendário (status 'remarcar' tem countsTowardCapacity = false)
+          await pool.query(
+            `UPDATE appointments 
+             SET status = 'remarcar', cancellation_reason = 'Solicitado via WhatsApp: ' || $2, updated_at = NOW() 
+             WHERE id = $1`,
+            [apptId, msg.text],
+          );
+
+          // 2. Avisa em tempo real a grade de horários da recepção
+          await broadcastToOrg(env, orgId, {
+            type: "appointment_updated",
+            appointmentId: apptId,
+            status: "remarcar",
+          });
+
+          // 3. Notifica automaticamente a Fila de Espera para preencher a vaga ociosa (Fatoye et al., 2024)
+          try {
+            await notifyWaitlistPatientForFreedSlot(env, pool, orgId, isoDate, slotTime);
+          } catch (waitlistErr) {
+            console.error("[Reschedule Text Waitlist Error]", waitlistErr);
+          }
+
+          // 4. Envia confirmação e opções imediatas de remarcação ao paciente
+          const rescheduleAck = "Entendido, você quer remarcar sua sessão. Já liberamos o seu horário anterior e vou consultar os horários livres para você escolher...";
+          const whatsapp = new WhatsAppService(env);
+          await whatsapp.sendTextMessage(msg.from || msg.waId, rescheduleAck);
+
+          await addMessage(
+            pool,
+            conversation.id,
+            orgId,
+            contact.id,
+            "outbound",
+            "system",
+            contact.id,
+            "text",
+            rescheduleAck,
+            `reschedule_text_ack_${Date.now()}`,
+            { status: "sent", metadata: { autoReply: true } },
+          );
+
+          await broadcastToOrg(env, orgId, {
+            type: "whatsapp_message",
+            conversationId: conversation.id,
+            message: {
+              content: rescheduleAck,
+              direction: "outbound",
+              messageType: "text",
+              status: "sent",
+            },
+          });
+
+          // Dispara opções rápidas de horários
+          await sendQuickSlotButtonsFallback(env, pool, orgId, msg.from || msg.waId, Date.now());
+          skipConcierge = true;
+        }
       }
 
       if (apptConfirmed && targetApptId) {
         // Atualizar status do agendamento no banco
         await pool.query(
-          `UPDATE appointments SET status = 'confirmed', updated_at = NOW() WHERE id = $1`,
+          `UPDATE appointments SET status = 'presenca_confirmada', confirmed_at = NOW(), confirmed_via = 'whatsapp', updated_at = NOW() WHERE id = $1`,
           [targetApptId],
         );
 
@@ -399,6 +474,7 @@ export async function handleWhatsAppInboundQueue(
         await broadcastToOrg(env, orgId, {
           type: "appointment_confirmed",
           appointmentId: targetApptId,
+          status: "presenca_confirmada",
         });
 
         // Enviar confirmação via WhatsApp

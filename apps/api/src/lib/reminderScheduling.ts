@@ -32,6 +32,14 @@ export interface ReminderConfig {
   addressText: string;
   // #3 — usar template com botões Confirmar/Remarcar (requer `lembrete_consulta_botoes` aprovado).
   useButtons: boolean;
+  /** Modo de envio do lembrete: "fixed_time" (horário fixo do dia) ou "hours_before" (relativo, ex: 24h antes) */
+  sendTimingMode?: "fixed_time" | "hours_before";
+  /** Hora preferencial de envio no modo fixed_time (0 a 23, ex: 9 para 09h) */
+  preferredSendHour?: number;
+  /** Minuto preferencial de envio no modo fixed_time (0 a 59, ex: 0) */
+  preferredSendMinute?: number;
+  /** Deslocamento em dias no modo fixed_time (-1 = véspera / dia anterior, 0 = mesmo dia) */
+  preferredSendDayOffset?: number;
 }
 
 export const DEFAULT_REMINDER_CONFIG: ReminderConfig = {
@@ -46,6 +54,10 @@ export const DEFAULT_REMINDER_CONFIG: ReminderConfig = {
   sendAddressOnlyFirstVisit: true,
   addressText: "",
   useButtons: true,
+  sendTimingMode: "hours_before",
+  preferredSendHour: 9,
+  preferredSendMinute: 0,
+  preferredSendDayOffset: -1,
 };
 
 /** Mescla config persistida sobre os defaults (tolerante a campos ausentes). */
@@ -73,6 +85,19 @@ export function resolveReminderConfig(raw: unknown): ReminderConfig {
     sendAddressOnlyFirstVisit: r.sendAddressOnlyFirstVisit !== false,
     addressText: typeof r.addressText === "string" ? r.addressText : "",
     useButtons: r.useButtons !== false,
+    sendTimingMode: r.sendTimingMode === "fixed_time" ? "fixed_time" : "hours_before",
+    preferredSendHour:
+      typeof r.preferredSendHour === "number" && r.preferredSendHour >= 0 && r.preferredSendHour <= 23
+        ? r.preferredSendHour
+        : DEFAULT_REMINDER_CONFIG.preferredSendHour,
+    preferredSendMinute:
+      typeof r.preferredSendMinute === "number" && r.preferredSendMinute >= 0 && r.preferredSendMinute <= 59
+        ? r.preferredSendMinute
+        : DEFAULT_REMINDER_CONFIG.preferredSendMinute,
+    preferredSendDayOffset:
+      typeof r.preferredSendDayOffset === "number"
+        ? r.preferredSendDayOffset
+        : DEFAULT_REMINDER_CONFIG.preferredSendDayOffset,
   };
 }
 
@@ -102,7 +127,23 @@ export function computeReminderSendAt(
   const apptHour = Number(apptTimeStr.slice(0, 2));
   const apptMinute = Number(apptTimeStr.slice(3, 5)) || 0;
 
-  const band = config.bands.find((b) => apptHour >= b.fromHour && apptHour <= b.toHour);
+  // 1. Se estiver no modo de horário fixo preferencial (ex: 09:00 na véspera)
+  if (config.sendTimingMode === "fixed_time") {
+    // Permite que faixas de exceção específicas ainda possam sobrescrever, se configuradas
+    const band = config.bands?.find((b) => apptHour >= b.fromHour && apptHour <= b.toHour);
+    if (band) {
+      const dateStr = shiftDateStr(apptDateStr, band.sendDayOffset);
+      return new Date(localToUtcMs(dateStr, band.sendHour, band.sendMinute, config.tzOffsetMinutes));
+    }
+    const dayOffset = typeof config.preferredSendDayOffset === "number" ? config.preferredSendDayOffset : -1;
+    const hour = typeof config.preferredSendHour === "number" ? config.preferredSendHour : 9;
+    const minute = typeof config.preferredSendMinute === "number" ? config.preferredSendMinute : 0;
+    const dateStr = shiftDateStr(apptDateStr, dayOffset);
+    return new Date(localToUtcMs(dateStr, hour, minute, config.tzOffsetMinutes));
+  }
+
+  // 2. Modo relativo de antecedência (defaultHoursBefore) com faixas de horário
+  const band = config.bands?.find((b) => apptHour >= b.fromHour && apptHour <= b.toHour);
   if (band) {
     const dateStr = shiftDateStr(apptDateStr, band.sendDayOffset);
     return new Date(localToUtcMs(dateStr, band.sendHour, band.sendMinute, config.tzOffsetMinutes));

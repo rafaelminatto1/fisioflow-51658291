@@ -1144,12 +1144,42 @@ export async function addMessage(
       [conversationId, direction],
     );
 
-    // Sincroniza data de último contato com o Lead no CRM
+    // Sincroniza data de último contato com o Lead no CRM e processa confirmação de agendamento
     if (direction === "inbound" || direction === "outbound") {
       pool.query(
         `UPDATE leads SET data_ultimo_contato = now(), updated_at = now() WHERE conversation_id = $1`,
         [conversationId],
       ).catch(() => {});
+    }
+
+    if (direction === "inbound") {
+      const text = typeof content === "string" ? content.toLowerCase().trim() : "";
+      if (text) {
+        // Confirmação de agendamento: "1", "sim", "confirmo", "confirmar", "confirmado", "ok"
+        if (/^(1|sim|confirmo|confirmar|confirmado|ok|estou confirmado)$/i.test(text)) {
+          pool.query(
+            `UPDATE appointments a
+             SET status = 'presenca_confirmada', confirmed_at = NOW(), confirmed_via = 'whatsapp', updated_at = NOW()
+             FROM whatsapp_contacts wc
+             WHERE wc.id = $1 AND a.patient_id = wc.patient_id AND a.organization_id = $2
+               AND a.date >= CURRENT_DATE AND a.status IN ('agendado', 'scheduled', 'pending', 'presenca_confirmada', 'confirmed')
+               AND a.deleted_at IS NULL`,
+            [contactId, orgId],
+          ).catch(() => {});
+        }
+        // Cancelamento / Reagendamento: "2", "não", "nao", "não posso", "cancelar", "reagendar", "remarcar"
+        else if (/^(2|nao|não|não posso|nao posso|cancelar|reagendar|remarcar)$/i.test(text)) {
+          pool.query(
+            `UPDATE appointments a
+             SET status = 'remarcar', cancellation_reason = 'Solicitado via WhatsApp: ' || $3, updated_at = NOW()
+             FROM whatsapp_contacts wc
+             WHERE wc.id = $1 AND a.patient_id = wc.patient_id AND a.organization_id = $2
+               AND a.date >= CURRENT_DATE AND a.status IN ('agendado', 'scheduled', 'pending', 'presenca_confirmada', 'confirmed')
+               AND a.deleted_at IS NULL`,
+            [contactId, orgId, text],
+          ).catch(() => {});
+        }
+      }
     }
 
     return result.rows[0];

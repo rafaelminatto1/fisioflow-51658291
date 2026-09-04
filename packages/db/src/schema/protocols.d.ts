@@ -949,6 +949,23 @@ export declare const patientProtocols: import("drizzle-orm/pg-core").PgTableWith
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        pathologyId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "pathology_id";
+            tableName: "patient_protocols";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         professionalId: import("drizzle-orm/pg-core").PgColumn<{
             name: "professional_id";
             tableName: "patient_protocols";

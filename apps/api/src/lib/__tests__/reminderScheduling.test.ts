@@ -65,12 +65,54 @@ describe("resolveReminderConfig", () => {
   it("retorna defaults para entrada vazia", () => {
     expect(resolveReminderConfig(null)).toEqual(DEFAULT_REMINDER_CONFIG);
     expect(resolveReminderConfig(undefined).defaultHoursBefore).toBe(5);
+    expect(resolveReminderConfig(undefined).sendTimingMode).toBe("hours_before");
+    expect(resolveReminderConfig(undefined).preferredSendHour).toBe(9);
   });
 
   it("mescla parcial sobre defaults", () => {
-    const merged = resolveReminderConfig({ defaultHoursBefore: 3, enabled: false });
+    const merged = resolveReminderConfig({
+      defaultHoursBefore: 3,
+      enabled: false,
+      sendTimingMode: "fixed_time",
+      preferredSendHour: 10,
+      preferredSendMinute: 30,
+      preferredSendDayOffset: -1,
+    });
     expect(merged.defaultHoursBefore).toBe(3);
     expect(merged.enabled).toBe(false);
     expect(merged.bands).toHaveLength(3);
+    expect(merged.sendTimingMode).toBe("fixed_time");
+    expect(merged.preferredSendHour).toBe(10);
+    expect(merged.preferredSendMinute).toBe(30);
+    expect(merged.preferredSendDayOffset).toBe(-1);
   });
 });
+
+describe("computeReminderSendAt em modo fixed_time", () => {
+  it("envia no horário configurado na véspera (ex: 09:00)", () => {
+    const fixedCfg = resolveReminderConfig({
+      sendTimingMode: "fixed_time",
+      preferredSendHour: 9,
+      preferredSendMinute: 0,
+      preferredSendDayOffset: -1,
+      bands: [], // sem faixas de exceção
+    });
+    const at = computeReminderSendAt("2026-06-25", "14:30", fixedCfg);
+    // 2026-06-24 09:00 local (UTC-3) = 12:00 UTC
+    expect(at.toISOString()).toBe(localUtc("2026-06-24T12:00"));
+  });
+
+  it("envia no horário configurado no mesmo dia (ex: 08:15)", () => {
+    const fixedCfg = resolveReminderConfig({
+      sendTimingMode: "fixed_time",
+      preferredSendHour: 8,
+      preferredSendMinute: 15,
+      preferredSendDayOffset: 0,
+      bands: [],
+    });
+    const at = computeReminderSendAt("2026-06-25", "16:00", fixedCfg);
+    // 2026-06-25 08:15 local (UTC-3) = 11:15 UTC
+    expect(at.toISOString()).toBe(localUtc("2026-06-25T11:15"));
+  });
+});
+

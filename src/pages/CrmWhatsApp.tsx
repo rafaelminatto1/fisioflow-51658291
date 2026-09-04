@@ -130,6 +130,7 @@ import {
   suggestReply,
   suggestNextAction,
 } from "@/services/whatsapp-api";
+import { CrmPatient360Panel } from "@/components/crm/CrmPatient360Panel";
 import { cn } from "@/lib/utils";
 import {
   isWhatsAppWindowOpen,
@@ -238,24 +239,34 @@ function StageChip({
 
 const QUICK_REPLY_FALLBACKS: Array<{ label: string; content: string }> = [
   {
+    label: "🔑 Enviar Chave PIX",
+    content:
+      "Chave PIX da Clínica (CNPJ): 51.658.291/0001-00 — Activity Fisioterapia. Após efetuar o pagamento, por favor envie o comprovante por aqui para darmos baixa na sua ficha de sessões!",
+  },
+  {
+    label: "📝 Ficha de Triagem / Inscrição",
+    content:
+      "Olá! Para agilizar seu atendimento e personalizarmos seu plano (Recovery ou Reabilitação), por favor preencha sua ficha rápida de triagem: https://moocafisio.com.br/inscricao",
+  },
+  {
+    label: "📅 Confirmação de Horário",
+    content:
+      "Olá! Lembrando da sua sessão na Activity Fisioterapia. Por favor responda 1 para CONFIRMAR ou 2 caso precise REAGENDAR.",
+  },
+  {
     label: "Horários disponíveis",
     content:
       "Tenho horários disponíveis esta semana pela manhã e à tarde. Prefere qual período?",
   },
   {
-    label: "Endereço",
+    label: "Endereço Mooca",
     content:
-      "Estamos na Mooca. Se quiser, eu já te envio o endereço completo e a localização.",
+      "Estamos na Mooca, São Paulo. Se quiser, eu já te envio o endereço completo e a localização.",
   },
   {
     label: "Tabela de valores",
     content:
-      "Posso te passar os valores e as opções de atendimento conforme o seu convênio ou particular.",
-  },
-  {
-    label: "Agendar avaliação",
-    content:
-      "Posso deixar sua avaliação reservada. Me diga se prefere manhã ou tarde.",
+      "Posso te passar os valores das sessões avulsas e dos pacotes de 10 sessões de Reabilitação ou Recovery.",
   },
 ];
 
@@ -1986,6 +1997,17 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
               Salvando estágio...
             </div>
           ) : null}
+        </section>
+
+        <section className="border-b border-border px-4 py-4">
+          <CrmPatient360Panel
+            patientId={selectedConversationVm.patientId}
+            patientName={selectedConversationVm.name}
+            patientPhone={selectedConversationVm.phoneDigits}
+            onInsertMessage={(text) => {
+              setComposer((prev) => (prev ? `${prev}\n\n${text}` : text));
+            }}
+          />
         </section>
 
         <section className="border-b border-border px-4 py-4">

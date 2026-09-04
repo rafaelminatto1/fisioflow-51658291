@@ -1481,7 +1481,7 @@ export declare const noteMentions: import("drizzle-orm/pg-core").PgTableWithColu
             tableName: "note_mentions";
             dataType: "string";
             columnType: "PgEnumColumn";
-            data: "session" | "patient" | "appointment" | "document" | "protocol" | "exercise" | "team" | "profile" | "task" | "note";
+            data: "session" | "patient" | "appointment" | "document" | "protocol" | "exercise" | "note" | "team" | "profile" | "task";
             driverParam: string;
             notNull: true;
             hasDefault: false;
@@ -1696,7 +1696,7 @@ export declare const noteRelations: import("drizzle-orm/pg-core").PgTableWithCol
             tableName: "note_relations";
             dataType: "string";
             columnType: "PgEnumColumn";
-            data: "session" | "patient" | "appointment" | "document" | "protocol" | "exercise" | "team" | "profile" | "task" | "note";
+            data: "session" | "patient" | "appointment" | "document" | "protocol" | "exercise" | "note" | "team" | "profile" | "task";
             driverParam: string;
             notNull: true;
             hasDefault: false;

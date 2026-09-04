@@ -5,6 +5,7 @@
  * Database: Neon PostgreSQL (AWS São Paulo / sa-east-1)
  */
 export * from "./patients";
+export * from "./consents";
 export * from "./organizations";
 export * from "./appointments";
 export * from "./sessions";
@@ -12,6 +13,7 @@ export * from "./exercises";
 export * from "./protocols";
 export * from "./wiki";
 export * from "./knowledge-curation";
+export * from "./articles";
 export * from "./gamification";
 export * from "./evaluation_templates";
 export * from "./tasks";

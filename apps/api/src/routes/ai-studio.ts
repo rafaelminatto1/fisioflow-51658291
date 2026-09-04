@@ -128,30 +128,82 @@ app.get("/retention/at-risk", requireAuth, async (c) => {
   try {
     const result = await db.execute(sql`
       SELECT p.id, p.full_name as "fullName", p.phone, p.status,
-             MAX(a.date) as "lastSession"
+             MAX(a.date) as "lastSession",
+             pkg.name as "packageName",
+             pkg.total_sessions as "packageTotalSessions",
+             pkg.used_sessions as "packageUsedSessions",
+             pkg.remaining_sessions as "packageRemainingSessions"
       FROM patients p
       LEFT JOIN appointments a ON a.patient_id = p.id
+      LEFT JOIN LATERAL (
+        SELECT name, total_sessions, used_sessions, remaining_sessions
+        FROM patient_packages pp
+        WHERE pp.patient_id = p.id
+          AND pp.status = 'active'
+          AND pp.organization_id = ${user.organizationId}
+          AND pp.deleted_at IS NULL
+        ORDER BY pp.created_at DESC
+        LIMIT 1
+      ) pkg ON true
       WHERE p.organization_id = ${user.organizationId}
         AND p.is_active = true
         AND p.id NOT IN (
           SELECT patient_id FROM appointments
           WHERE patient_id IS NOT NULL
             AND date >= CURRENT_DATE
-            AND status::text IN ('agendado', 'presenca_confirmada', 'avaliacao')
+            AND status::text IN ('agendado', 'presenca_confirmada', 'avaliacao', 'scheduled', 'confirmed')
+            AND deleted_at IS NULL
         )
-      GROUP BY p.id, p.full_name, p.phone, p.status
-      HAVING MAX(a.date) IS NOT NULL AND MAX(a.date) < CURRENT_DATE - INTERVAL '10 days'
+      GROUP BY p.id, p.full_name, p.phone, p.status, pkg.name, pkg.total_sessions, pkg.used_sessions, pkg.remaining_sessions
+      HAVING MAX(a.date) IS NOT NULL AND MAX(a.date) < CURRENT_DATE - INTERVAL '7 days'
       ORDER BY MAX(a.date) DESC
-      LIMIT 10
+      LIMIT 15
     `);
 
     const data = result.rows.map((row: any) => {
       const lastSessionTime = row.lastSession ? new Date(row.lastSession).getTime() : Date.now();
       const daysAbsent = Math.max(0, Math.floor((Date.now() - lastSessionTime) / (1000 * 60 * 60 * 24)));
+      const hasPackage = Boolean(row.packageTotalSessions);
+      const totalSessions = Number(row.packageTotalSessions) || 0;
+      const usedSessions = Number(row.packageUsedSessions) || 0;
+      const remainingSessions = Number(row.packageRemainingSessions) || 0;
+      const isPostPainReliefRisk = hasPackage && usedSessions >= 2 && usedSessions <= 4 && daysAbsent >= 7;
+
+      let reason = "Frequência interrompida";
+      if (isPostPainReliefRisk) {
+        reason = "Ponto Cego da Dor (Åxman 2026): melhora de dor nas primeiras sessões com risco de abandono";
+      } else if (hasPackage && remainingSessions > 0) {
+        reason = `Pacote em aberto (${remainingSessions} restantes) sem agendamento há ${daysAbsent} dias`;
+      } else if (daysAbsent > 30) {
+        reason = "Inativo há mais de 1 mês";
+      } else {
+        reason = `Inativo há ${daysAbsent} dias sem agendamento futuro`;
+      }
+
+      const riskScore = Math.min(
+        98,
+        Math.max(40, (isPostPainReliefRisk ? 75 : 50) + Math.min(25, daysAbsent * 2))
+      );
+
       return {
-        ...row,
-        riskScore: Math.min(95, 40 + daysAbsent),
-        reason: daysAbsent > 30 ? "Inativo há mais de 1 mês" : "Frequência interrompida",
+        id: row.id,
+        fullName: row.fullName,
+        phone: row.phone,
+        status: row.status,
+        lastSession: row.lastSession,
+        riskScore,
+        reason,
+        daysAbsent,
+        isPostPainReliefRisk,
+        packageInfo: hasPackage
+          ? {
+              name: row.packageName || "Pacote de Sessões",
+              totalSessions,
+              usedSessions,
+              remainingSessions,
+              progressPercentage: totalSessions > 0 ? Math.round((usedSessions / totalSessions) * 100) : 0,
+            }
+          : undefined,
       };
     });
 

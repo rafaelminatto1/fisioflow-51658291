@@ -2689,7 +2689,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             generated: undefined;
         }, {}, {}>;
         name: import("drizzle-orm/pg-core").PgColumn<{
-            name: "name";
+            name: "nome";
             tableName: "vouchers";
             dataType: "string";
             columnType: "PgVarchar";
@@ -2708,7 +2708,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             length: 255;
         }>;
         description: import("drizzle-orm/pg-core").PgColumn<{
-            name: "description";
+            name: "descricao";
             tableName: "vouchers";
             dataType: "string";
             columnType: "PgText";
@@ -2725,7 +2725,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             generated: undefined;
         }, {}, {}>;
         type: import("drizzle-orm/pg-core").PgColumn<{
-            name: "type";
+            name: "tipo";
             tableName: "vouchers";
             dataType: "string";
             columnType: "PgVarchar";
@@ -2744,7 +2744,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             length: 50;
         }>;
         sessions: import("drizzle-orm/pg-core").PgColumn<{
-            name: "sessions";
+            name: "sessoes";
             tableName: "vouchers";
             dataType: "number";
             columnType: "PgInteger";
@@ -2761,7 +2761,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             generated: undefined;
         }, {}, {}>;
         validityDays: import("drizzle-orm/pg-core").PgColumn<{
-            name: "validity_days";
+            name: "validade_dias";
             tableName: "vouchers";
             dataType: "number";
             columnType: "PgInteger";
@@ -2778,7 +2778,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             generated: undefined;
         }, {}, {}>;
         price: import("drizzle-orm/pg-core").PgColumn<{
-            name: "price";
+            name: "preco";
             tableName: "vouchers";
             dataType: "string";
             columnType: "PgNumeric";
@@ -2795,7 +2795,7 @@ export declare const vouchers: import("drizzle-orm/pg-core").PgTableWithColumns<
             generated: undefined;
         }, {}, {}>;
         isActive: import("drizzle-orm/pg-core").PgColumn<{
-            name: "is_active";
+            name: "ativo";
             tableName: "vouchers";
             dataType: "boolean";
             columnType: "PgBoolean";
@@ -2957,7 +2957,7 @@ export declare const userVouchers: import("drizzle-orm/pg-core").PgTableWithColu
             generated: undefined;
         }, {}, {}>;
         remainingSessions: import("drizzle-orm/pg-core").PgColumn<{
-            name: "remaining_sessions";
+            name: "sessoes_restantes";
             tableName: "user_vouchers";
             dataType: "number";
             columnType: "PgInteger";
@@ -2974,7 +2974,7 @@ export declare const userVouchers: import("drizzle-orm/pg-core").PgTableWithColu
             generated: undefined;
         }, {}, {}>;
         totalSessions: import("drizzle-orm/pg-core").PgColumn<{
-            name: "total_sessions";
+            name: "sessoes_totais";
             tableName: "user_vouchers";
             dataType: "number";
             columnType: "PgInteger";
@@ -2991,7 +2991,7 @@ export declare const userVouchers: import("drizzle-orm/pg-core").PgTableWithColu
             generated: undefined;
         }, {}, {}>;
         purchasedAt: import("drizzle-orm/pg-core").PgColumn<{
-            name: "purchased_at";
+            name: "data_compra";
             tableName: "user_vouchers";
             dataType: "date";
             columnType: "PgTimestamp";
@@ -3008,7 +3008,7 @@ export declare const userVouchers: import("drizzle-orm/pg-core").PgTableWithColu
             generated: undefined;
         }, {}, {}>;
         expiresAt: import("drizzle-orm/pg-core").PgColumn<{
-            name: "expires_at";
+            name: "data_expiracao";
             tableName: "user_vouchers";
             dataType: "date";
             columnType: "PgTimestamp";
@@ -3025,7 +3025,7 @@ export declare const userVouchers: import("drizzle-orm/pg-core").PgTableWithColu
             generated: undefined;
         }, {}, {}>;
         isActive: import("drizzle-orm/pg-core").PgColumn<{
-            name: "is_active";
+            name: "ativo";
             tableName: "user_vouchers";
             dataType: "boolean";
             columnType: "PgBoolean";
@@ -3042,7 +3042,7 @@ export declare const userVouchers: import("drizzle-orm/pg-core").PgTableWithColu
             generated: undefined;
         }, {}, {}>;
         amountPaid: import("drizzle-orm/pg-core").PgColumn<{
-            name: "amount_paid";
+            name: "valor_pago";
             tableName: "user_vouchers";
             dataType: "string";
             columnType: "PgNumeric";
@@ -3330,7 +3330,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             generated: undefined;
         }, {}, {}>;
         number: import("drizzle-orm/pg-core").PgColumn<{
-            name: "number";
+            name: "numero";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3349,7 +3349,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             length: 50;
         }>;
         series: import("drizzle-orm/pg-core").PgColumn<{
-            name: "series";
+            name: "serie";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3368,7 +3368,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             length: 20;
         }>;
         type: import("drizzle-orm/pg-core").PgColumn<{
-            name: "type";
+            name: "tipo";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3387,7 +3387,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             length: 20;
         }>;
         amount: import("drizzle-orm/pg-core").PgColumn<{
-            name: "amount";
+            name: "valor";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgNumeric";
@@ -3404,7 +3404,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             generated: undefined;
         }, {}, {}>;
         issuedAt: import("drizzle-orm/pg-core").PgColumn<{
-            name: "issued_at";
+            name: "data_emissao";
             tableName: "nfse";
             dataType: "date";
             columnType: "PgTimestamp";
@@ -3421,7 +3421,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             generated: undefined;
         }, {}, {}>;
         serviceDate: import("drizzle-orm/pg-core").PgColumn<{
-            name: "service_date";
+            name: "data_prestacao";
             tableName: "nfse";
             dataType: "date";
             columnType: "PgTimestamp";
@@ -3438,7 +3438,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             generated: undefined;
         }, {}, {}>;
         recipient: import("drizzle-orm/pg-core").PgColumn<{
-            name: "recipient";
+            name: "destinatario";
             tableName: "nfse";
             dataType: "json";
             columnType: "PgJsonb";
@@ -3455,7 +3455,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             generated: undefined;
         }, {}, {}>;
         provider: import("drizzle-orm/pg-core").PgColumn<{
-            name: "provider";
+            name: "prestador";
             tableName: "nfse";
             dataType: "json";
             columnType: "PgJsonb";
@@ -3472,7 +3472,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             generated: undefined;
         }, {}, {}>;
         service: import("drizzle-orm/pg-core").PgColumn<{
-            name: "service";
+            name: "servico";
             tableName: "nfse";
             dataType: "json";
             columnType: "PgJsonb";
@@ -3508,7 +3508,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             length: 50;
         }>;
         accessKey: import("drizzle-orm/pg-core").PgColumn<{
-            name: "access_key";
+            name: "chave_acesso";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3527,7 +3527,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             length: 100;
         }>;
         protocol: import("drizzle-orm/pg-core").PgColumn<{
-            name: "protocol";
+            name: "protocolo";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3546,7 +3546,7 @@ export declare const nfse: import("drizzle-orm/pg-core").PgTableWithColumns<{
             length: 100;
         }>;
         verification: import("drizzle-orm/pg-core").PgColumn<{
-            name: "verification";
+            name: "verificacao";
             tableName: "nfse";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3640,7 +3640,7 @@ export declare const nfseConfig: import("drizzle-orm/pg-core").PgTableWithColumn
             generated: undefined;
         }, {}, {}>;
         environment: import("drizzle-orm/pg-core").PgColumn<{
-            name: "environment";
+            name: "ambiente";
             tableName: "nfse_config";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3659,7 +3659,7 @@ export declare const nfseConfig: import("drizzle-orm/pg-core").PgTableWithColumn
             length: 50;
         }>;
         cityCode: import("drizzle-orm/pg-core").PgColumn<{
-            name: "city_code";
+            name: "municipio_codigo";
             tableName: "nfse_config";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3678,7 +3678,7 @@ export declare const nfseConfig: import("drizzle-orm/pg-core").PgTableWithColumn
             length: 20;
         }>;
         providerTaxId: import("drizzle-orm/pg-core").PgColumn<{
-            name: "provider_tax_id";
+            name: "cnpj_prestador";
             tableName: "nfse_config";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3697,7 +3697,7 @@ export declare const nfseConfig: import("drizzle-orm/pg-core").PgTableWithColumn
             length: 20;
         }>;
         cityRegistration: import("drizzle-orm/pg-core").PgColumn<{
-            name: "city_registration";
+            name: "inscricao_municipal";
             tableName: "nfse_config";
             dataType: "string";
             columnType: "PgVarchar";
@@ -3716,7 +3716,7 @@ export declare const nfseConfig: import("drizzle-orm/pg-core").PgTableWithColumn
             length: 20;
         }>;
         issRate: import("drizzle-orm/pg-core").PgColumn<{
-            name: "iss_rate";
+            name: "aliquota_iss";
             tableName: "nfse_config";
             dataType: "string";
             columnType: "PgNumeric";
@@ -3733,7 +3733,7 @@ export declare const nfseConfig: import("drizzle-orm/pg-core").PgTableWithColumn
             generated: undefined;
         }, {}, {}>;
         autoIssuance: import("drizzle-orm/pg-core").PgColumn<{
-            name: "auto_issuance";
+            name: "auto_emissao";
             tableName: "nfse_config";
             dataType: "boolean";
             columnType: "PgBoolean";

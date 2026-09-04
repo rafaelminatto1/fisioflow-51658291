@@ -21,6 +21,15 @@ export interface AtRiskPatient {
   lastSession: string;
   riskScore: number;
   reason: string;
+  daysAbsent?: number;
+  isPostPainReliefRisk?: boolean;
+  packageInfo?: {
+    name: string;
+    totalSessions: number;
+    usedSessions: number;
+    remainingSessions: number;
+    progressPercentage: number;
+  };
 }
 
 export interface DischargePrediction {

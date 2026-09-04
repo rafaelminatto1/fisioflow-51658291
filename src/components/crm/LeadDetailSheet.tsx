@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { PostConversionDialog } from "@/components/crm/PostConversionDialog";
 import { LeadOriginBadge } from "@/components/crm/LeadOriginBadge";
 import { PatientTimeline360 } from "@/components/patients/PatientTimeline360";
+import { CrmPatient360Panel } from "@/components/crm/CrmPatient360Panel";
 
 const TIPOS_CONTATO = [
   {
@@ -231,6 +232,13 @@ export function LeadDetailSheet({ lead, onClose, onEdit, estagios }: LeadDetailS
               </CardContent>
             </Card>
           </div>
+
+          {/* Painel 360 do Paciente (Presença, PIX CNPJ, Triagem Online) */}
+          <CrmPatient360Panel
+            patientId={lead.patient_id}
+            patientName={lead.nome}
+            patientPhone={lead.telefone || undefined}
+          />
 
           {/* Mover Estágio (Funil) */}
           <div className="space-y-3">

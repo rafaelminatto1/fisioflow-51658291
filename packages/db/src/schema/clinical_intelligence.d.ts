@@ -677,7 +677,7 @@ export declare const clinicalResourceSuggestions: import("drizzle-orm/pg-core").
             tableName: "clinical_resource_suggestions";
             dataType: "string";
             columnType: "PgText";
-            data: "pending" | "rejected" | "approved";
+            data: "pending" | "approved" | "rejected";
             driverParam: string;
             notNull: true;
             hasDefault: true;

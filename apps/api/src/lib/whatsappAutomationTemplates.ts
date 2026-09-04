@@ -19,7 +19,9 @@ export type AutomationTemplateKey =
   | "feedback_atendimento"
   | "lembrete_exercicios_v1"
   | "avaliacao_google"
-  | "tarefa_urgente_equipe";
+  | "tarefa_urgente_equipe"
+  | "retencao_pos_alivio_dor"
+  | "alerta_churn_pacote_10";
 
 export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTemplate> = {
   // Já existe APROVADO na Meta como MARKETING e SEM variáveis. Espelhamos aqui
@@ -65,6 +67,22 @@ export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTempl
     body:
       "Olá {{1}}! Que bom ter você na Activity Fisioterapia. 🌟 " +
       "Se estiver gostando do acompanhamento, uma avaliação no Google nos ajudaria muito. Obrigado!",
+  },
+  // Baseado no estudo clínico de Åxman et al. (2026): previne o abandono precoce no ponto cego do alívio da dor
+  retencao_pos_alivio_dor: {
+    name: "retencao_pos_alivio_dor",
+    language: "pt_BR",
+    category: "UTILITY",
+    body:
+      "Olá {{1}}! Parabéns pela melhora da dor na sua última sessão! Cientificamente, a fase sem dor é o momento mais crucial do tratamento: é agora que fortalecemos e estabilizamos a musculatura para evitar recidivas. Vamos marcar sua próxima sessão?",
+  },
+  // Baseado em Fatoye et al. (2024) e Marshall et al. (2025): alerta de inatividade > 7 dias em pacotes
+  alerta_churn_pacote_10: {
+    name: "alerta_churn_pacote_10",
+    language: "pt_BR",
+    category: "UTILITY",
+    body:
+      "Olá {{1}}! Notamos que faz mais de 7 dias desde sua última sessão e você ainda tem sessões do seu pacote em aberto. Manter a frequência semanal é fundamental para sua recuperação funcional completa. Qual o melhor horário para esta semana?",
   },
 };
 

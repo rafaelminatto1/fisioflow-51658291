@@ -948,6 +948,14 @@ export interface ReminderConfig {
   sendAddressOnlyFirstVisit: boolean;
   addressText: string;
   useButtons: boolean;
+  /** Modo de envio do lembrete: "fixed_time" (horário fixo do dia) ou "hours_before" (relativo, ex: 24h antes) */
+  sendTimingMode?: "fixed_time" | "hours_before";
+  /** Hora preferencial de envio no modo fixed_time (0 a 23, ex: 9 para 09h) */
+  preferredSendHour?: number;
+  /** Minuto preferencial de envio no modo fixed_time (0 a 59, ex: 0) */
+  preferredSendMinute?: number;
+  /** Deslocamento em dias no modo fixed_time (-1 = véspera / dia anterior, 0 = mesmo dia) */
+  preferredSendDayOffset?: number;
 }
 
 export interface CrmSettings {

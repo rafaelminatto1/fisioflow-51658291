@@ -101,6 +101,12 @@ const BoardDetail = lazy(
 const BoardCreatePage = lazy(
   () => import(/* webpackChunkName: "boards-create" */ "@/pages/BoardCreatePage"),
 );
+const ReceptionTotemPage = lazy(
+  () => import(/* webpackChunkName: "reception-totem" */ "@/pages/totem/ReceptionTotemPage"),
+);
+const PatientIntakePage = lazy(
+  () => import(/* webpackChunkName: "patient-intake" */ "@/pages/public/PatientIntakePage"),
+);
 
 const semanticExerciseSearchElement = (
   <RouteErrorBoundary routeName="SemanticExerciseSearch">
@@ -429,6 +435,42 @@ export const coreRoutes = (
           <ProtectedRoute>
             <AvaliacaoInicial />
           </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
+    {/* Totem de Recepção / Tablet para Ficha de 10 Sessões */}
+    <Route
+      path="/totem"
+      element={
+        <RouteErrorBoundary routeName="ReceptionTotem">
+          <ProtectedRoute>
+            <ReceptionTotemPage />
+          </ProtectedRoute>
+        </RouteErrorBoundary>
+      }
+    />
+    {/* Ficha de Triagem / Pré-Cadastro Digital Público (WhatsApp / Totem) */}
+    <Route
+      path="/triagem/:token"
+      element={
+        <RouteErrorBoundary routeName="PatientIntake">
+          <PatientIntakePage />
+        </RouteErrorBoundary>
+      }
+    />
+    <Route
+      path="/triagem"
+      element={
+        <RouteErrorBoundary routeName="PatientIntake">
+          <PatientIntakePage />
+        </RouteErrorBoundary>
+      }
+    />
+    <Route
+      path="/inscricao"
+      element={
+        <RouteErrorBoundary routeName="PatientIntake">
+          <PatientIntakePage />
         </RouteErrorBoundary>
       }
     />

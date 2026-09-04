@@ -138,6 +138,8 @@ import aiSearchApp from "./routes/aiSearch";
 import { aiConfigRoutes } from "./routes/ai-config";
 import { aiClinicalSearchRoutes } from "./routes/ai-clinical-search";
 import { agendaAppearanceRoutes } from "./routes/agendaAppearance";
+import presenceRoutes from "./routes/presence";
+import intakeRoutes from "./routes/intake";
 import { fisioBrainRoutes } from "./routes/fisiobrain";
 import { agentMemoryRoutes } from "./routes/agentMemory";
 import { cloudflareAnalyticsRoutes } from "./routes/cloudflareAnalytics";
@@ -449,6 +451,8 @@ const apiRoutes = [
   ["/api/commissions", commissionsRoutes],
   ["/api/nfse", nfseRoutes],
   ["/api/packages", packagesRoutes],
+  ["/api/presence", presenceRoutes],
+  ["/api/intake", intakeRoutes],
   ["/api/groups", groupsRoutes],
   ["/api/inventory", inventoryRoutes],
   ["/api/staff-schedules", staffSchedulesRoutes],

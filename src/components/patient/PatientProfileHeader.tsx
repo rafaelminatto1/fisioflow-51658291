@@ -15,6 +15,7 @@ import {
   Phone,
   Sparkles,
   Stethoscope,
+  Tablet,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -166,6 +167,16 @@ export function PatientProfileHeader({
                 Prontuário
               </Button>
             )}
+            <Button
+              onClick={() => window.open(`/totem?patientId=${patient.id}`, "_blank")}
+              variant="outline"
+              size="sm"
+              className="flex-1 md:flex-none gap-2 border-cyan-200 text-cyan-700 hover:bg-cyan-50 shadow-sm font-medium"
+              title="Abrir Ficha de Presença de 10 Sessões no Tablet da Recepção"
+            >
+              <Tablet className="h-4 w-4 text-cyan-600" />
+              Ficha no Totem
+            </Button>
             <Button
               onClick={onEdit}
               variant="outline"

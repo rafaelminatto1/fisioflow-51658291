@@ -111,7 +111,7 @@ export declare const organizations: import("drizzle-orm/pg-core").PgTableWithCol
             length: 50;
         }>;
         pixCity: import("drizzle-orm/pg-core").PgColumn<{
-            name: "pix_city";
+            name: "city";
             tableName: "organizations";
             dataType: "string";
             columnType: "PgVarchar";
@@ -147,7 +147,7 @@ export declare const organizations: import("drizzle-orm/pg-core").PgTableWithCol
             generated: undefined;
         }, {}, {}>;
         isActive: import("drizzle-orm/pg-core").PgColumn<{
-            name: "is_active";
+            name: "active";
             tableName: "organizations";
             dataType: "boolean";
             columnType: "PgBoolean";

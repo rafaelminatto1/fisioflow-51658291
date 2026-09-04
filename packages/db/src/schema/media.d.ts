@@ -177,6 +177,9 @@ export declare const mediaGallery: import("drizzle-orm/pg-core").PgTableWithColu
                 duration?: number;
                 youtubeId?: string;
                 provider?: "r2" | "stream" | "youtube";
+                context?: "clinical_test" | "exercise" | "general";
+                usage?: "cover" | "initial_position" | "final_position" | "gallery";
+                objectKey?: string;
             };
             driverParam: unknown;
             notNull: false;
@@ -195,6 +198,9 @@ export declare const mediaGallery: import("drizzle-orm/pg-core").PgTableWithColu
                 duration?: number;
                 youtubeId?: string;
                 provider?: "r2" | "stream" | "youtube";
+                context?: "clinical_test" | "exercise" | "general";
+                usage?: "cover" | "initial_position" | "final_position" | "gallery";
+                objectKey?: string;
             };
         }>;
         isActive: import("drizzle-orm/pg-core").PgColumn<{

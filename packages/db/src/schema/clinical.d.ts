@@ -109,7 +109,7 @@ export declare const patientGoals: import("drizzle-orm/pg-core").PgTableWithColu
             tableName: "patient_goals";
             dataType: "string";
             columnType: "PgText";
-            data: "media" | "baixa" | "alta";
+            data: "baixa" | "media" | "alta";
             driverParam: string;
             notNull: false;
             hasDefault: true;
@@ -1506,23 +1506,92 @@ export declare const clinicalTestTemplates: import("drizzle-orm/pg-core").PgTabl
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        displaySubtitle: import("drizzle-orm/pg-core").PgColumn<{
-            name: "display_subtitle";
+        aliasesPt: import("drizzle-orm/pg-core").PgColumn<{
+            name: "aliases_pt";
             tableName: "clinical_test_templates";
-            dataType: "string";
-            columnType: "PgText";
-            data: string;
-            driverParam: string;
+            dataType: "array";
+            columnType: "PgArray";
+            data: string[];
+            driverParam: string | string[];
             notNull: false;
-            hasDefault: false;
+            hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
             enumValues: [string, ...string[]];
-            baseColumn: never;
+            baseColumn: import("drizzle-orm").Column<{
+                name: "aliases_pt";
+                tableName: "clinical_test_templates";
+                dataType: "string";
+                columnType: "PgText";
+                data: string;
+                driverParam: string;
+                notNull: false;
+                hasDefault: false;
+                isPrimaryKey: false;
+                isAutoincrement: false;
+                hasRuntimeDefault: false;
+                enumValues: [string, ...string[]];
+                baseColumn: never;
+                identity: undefined;
+                generated: undefined;
+            }, {}, {}>;
             identity: undefined;
             generated: undefined;
-        }, {}, {}>;
+        }, {}, {
+            baseBuilder: import("drizzle-orm/pg-core").PgColumnBuilder<{
+                name: "aliases_pt";
+                dataType: "string";
+                columnType: "PgText";
+                data: string;
+                enumValues: [string, ...string[]];
+                driverParam: string;
+            }, {}, {}, import("drizzle-orm").ColumnBuilderExtraConfig>;
+            size: undefined;
+        }>;
+        aliasesEn: import("drizzle-orm/pg-core").PgColumn<{
+            name: "aliases_en";
+            tableName: "clinical_test_templates";
+            dataType: "array";
+            columnType: "PgArray";
+            data: string[];
+            driverParam: string | string[];
+            notNull: false;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: import("drizzle-orm").Column<{
+                name: "aliases_en";
+                tableName: "clinical_test_templates";
+                dataType: "string";
+                columnType: "PgText";
+                data: string;
+                driverParam: string;
+                notNull: false;
+                hasDefault: false;
+                isPrimaryKey: false;
+                isAutoincrement: false;
+                hasRuntimeDefault: false;
+                enumValues: [string, ...string[]];
+                baseColumn: never;
+                identity: undefined;
+                generated: undefined;
+            }, {}, {}>;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            baseBuilder: import("drizzle-orm/pg-core").PgColumnBuilder<{
+                name: "aliases_en";
+                dataType: "string";
+                columnType: "PgText";
+                data: string;
+                enumValues: [string, ...string[]];
+                driverParam: string;
+            }, {}, {}, import("drizzle-orm").ColumnBuilderExtraConfig>;
+            size: undefined;
+        }>;
         category: import("drizzle-orm/pg-core").PgColumn<{
             name: "category";
             tableName: "clinical_test_templates";
@@ -3521,7 +3590,7 @@ export declare const patientObjectiveAssignments: import("drizzle-orm/pg-core").
             generated: undefined;
         }, {}, {}>;
         priority: import("drizzle-orm/pg-core").PgColumn<{
-            name: "priority";
+            name: "prioridade";
             tableName: "patient_objective_assignments";
             dataType: "number";
             columnType: "PgInteger";
@@ -3538,7 +3607,7 @@ export declare const patientObjectiveAssignments: import("drizzle-orm/pg-core").
             generated: undefined;
         }, {}, {}>;
         notes: import("drizzle-orm/pg-core").PgColumn<{
-            name: "notes";
+            name: "notas";
             tableName: "patient_objective_assignments";
             dataType: "string";
             columnType: "PgText";

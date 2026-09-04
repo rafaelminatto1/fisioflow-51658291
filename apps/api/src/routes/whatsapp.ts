@@ -84,6 +84,26 @@ const DEFAULT_TEMPLATES = [
     category: "utility",
     status: "ativo",
   },
+  {
+    id: "retencao_pos_alivio_dor",
+    name: "Retenção Pós-Alívio da Dor (Åxman 2026)",
+    template_key: "retencao_pos_alivio_dor",
+    content:
+      "Ola {{name}}! Parabens pela melhora da dor na sua ultima sessao! Cientificamente, a fase sem dor e o momento mais crucial do tratamento: e agora que fortalecemos e estabilizamos a musculatura para evitar recidivas. Vamos marcar sua proxima sessao?",
+    variables: ["name"],
+    category: "retention",
+    status: "ativo",
+  },
+  {
+    id: "alerta_churn_pacote_10",
+    name: "Reengajamento Pacote 10 Sessões (7+ dias inativo)",
+    template_key: "alerta_churn_pacote_10",
+    content:
+      "Ola {{name}}, notamos que faz mais de 7 dias desde sua ultima sessao e voce ainda tem sessoes do seu pacote em aberto. Manter a frequencia semanal e fundamental para sua recuperacao completa. Qual o melhor horario para esta semana?",
+    variables: ["name"],
+    category: "retention",
+    status: "ativo",
+  },
 ] as const;
 
 function getStoredTemplates(settings: Record<string, unknown>) {
