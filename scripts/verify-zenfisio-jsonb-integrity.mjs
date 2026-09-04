@@ -11,7 +11,8 @@ export function evaluateIntegrity(counts) {
   result.ok = result.statusNulls === 0
     && result.uncatalogedStatuses === 0
     && result.duplicateSourceIdentities === 0
-    && result.importedOrphans === 0;
+    && result.importedOrphans === 0
+    && result.clinicalUnlinked === 0;
   return result;
 }
 
