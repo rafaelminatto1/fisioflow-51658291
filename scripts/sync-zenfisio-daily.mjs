@@ -63,11 +63,12 @@ async function main() {
     await writeFile(appointmentFile, JSON.stringify(appointments, null, 2));
 
     if (JSONB_SYNC && !run('node', ['scripts/stage-zenfisio-calendar-events.mjs', '--staging-only'], 'Staging JSONB (sem alterar appointments)', { SOURCE_FILE: appointmentFile })) return 1;
-    if (JSONB_SYNC) return 0;
-    if (!run('node', ['scripts/import-zenfisio-calendar-events-batch.mjs'], 'Importação de agendamentos', { SOURCE_FILE: appointmentFile })) return 1;
-
-    const orgEnv = { ORG_ID: '00000000-0000-0000-0000-000000000001', THERAPIST_ID: '95314f6c-da97-4409-a61f-c67234dec2b3' };
-    if (!run('node', ['scripts/promote-zenfisio-staging-cli.mjs', appointmentFile], 'Promoção do staging JSONB para appointments', orgEnv)) return 1;
+        if (JSONB_SYNC) {
+          // No modo JSONB, roda importação com FORCE_UPDATE para sobrescrever
+          const orgEnv = { ORG_ID: '00000000-0000-0000-0000-000000000001', THERAPIST_ID: '95314f6c-da97-4409-a61f-c67234dec2b3' };
+          if (!run('node', ['scripts/import-zenfisio-calendar-events-batch.mjs'], 'Importação de agendamentos (FORCE_UPDATE)', { ...orgEnv, FORCE_UPDATE: '1', APPLY_IMPORT: '1', SOURCE_FILE: appointmentFile })) return 1;
+          return 0;
+        }
 
     const marker = path.join(TEMP, 'last_clinical_sync.txt');
     let clinicalStart = today;

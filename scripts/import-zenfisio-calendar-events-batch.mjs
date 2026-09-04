@@ -7,6 +7,7 @@ const IMPORT_USER_EMAIL = process.env.IMPORT_USER_EMAIL;
 const SOURCE_FILE = path.resolve(process.env.SOURCE_FILE ?? 'scripts/zenfisio-scraper/data/calendar_events_20210701_20260802_raw.json');
 const APPLY = process.argv.includes('--apply') || process.env.APPLY_IMPORT === '1';
 const AUTHORITATIVE = process.argv.includes('--authoritative') || process.env.AUTHORITATIVE === '1';
+const FORCE_UPDATE = process.argv.includes('--force-update') || process.env.FORCE_UPDATE === '1';
 if (!DATABASE_URL) throw new Error('DATABASE_URL não informado');
 if (!IMPORT_USER_EMAIL) throw new Error('IMPORT_USER_EMAIL não informado');
 
@@ -203,11 +204,12 @@ try {
         }
 
         const oldNotes = String(existing.notes ?? '');
-        const shouldUpdate = existing.status !== desiredStatus
-          || existing.type !== desiredType
-          || String(existing.start_time).slice(0, 8) !== parsed.time
-          || String(existing.end_time).slice(0, 8) !== desiredEnd
-          || !oldNotes.includes(`ZenFisio appointment_id: ${zenId}`);
+                const shouldUpdate = FORCE_UPDATE
+                  || existing.status !== desiredStatus
+                  || existing.type !== desiredType
+                  || String(existing.start_time).slice(0, 8) !== parsed.time
+                  || String(existing.end_time).slice(0, 8) !== desiredEnd
+                  || !oldNotes.includes(`ZenFisio appointment_id: ${zenId}`);
         if (shouldUpdate) {
           state.appointmentsWouldUpdate += 1;
           if (state.samples.length < 20) state.samples.push({ action: 'update', name, start: event.start, status: event.status, from: { status: existing.status, type: existing.type } });
