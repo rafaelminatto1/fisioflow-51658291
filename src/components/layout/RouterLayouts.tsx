@@ -67,6 +67,8 @@ const PUBLIC_BOOT_PATH_PREFIXES = [
   "/prescricoes/publica",
   "/agendar",
   "/checkin",
+  "/triagem",
+  "/inscricao",
 ];
 
 function isPublicBootPath(pathname: string): boolean {
