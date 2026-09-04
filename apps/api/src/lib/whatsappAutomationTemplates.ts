@@ -21,7 +21,8 @@ export type AutomationTemplateKey =
   | "avaliacao_google"
   | "tarefa_urgente_equipe"
   | "retencao_pos_alivio_dor"
-  | "alerta_churn_pacote_10";
+  | "alerta_churn_pacote_10"
+  | "ficha_cadastral_inicial";
 
 export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTemplate> = {
   // Já existe APROVADO na Meta como MARKETING e SEM variáveis. Espelhamos aqui
@@ -84,6 +85,14 @@ export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTempl
     body:
       "Olá {{1}}! Notamos que faz mais de 7 dias desde sua última sessão e você ainda tem sessões do seu pacote em aberto. Manter a frequência semanal é fundamental para sua recuperação funcional completa. Qual o melhor horário para esta semana?",
   },
+  // Template oficial de admissão digital e mapa de dor pré-consulta (World Physiotherapy & JMIR)
+  ficha_cadastral_inicial: {
+    name: "ficha_cadastral_inicial",
+    language: "pt_BR",
+    category: "UTILITY",
+    body:
+      "Olá {{1}}! Para personalizarmos seu atendimento na Activity Fisioterapia, por favor preencha sua ficha rápida de cadastro e mapa de dor (leva apenas 2 minutos): {{2}} . Se tiver exames recentes, traga-os na sua consulta!",
+  },
 };
 
 /** Número de variáveis {{n}} no corpo do template. */
@@ -113,7 +122,14 @@ export function automationTemplatePayload(t: AutomationTemplate): TemplateRegist
   const varCount = templateVarCount(t.body);
   const body: TemplateComponent = { type: "BODY", text: t.body };
   if (varCount > 0) {
-    body.example = { body_text: [Array.from({ length: varCount }, () => "Maria")] };
+    const examples =
+      t.name === "ficha_cadastral_inicial"
+        ? ["Maria", "https://moocafisio.com.br/triagem/tri_exemplo"]
+        : t.name === "tarefa_urgente_equipe"
+          ? ["Rafael", "Enviar relatório", "Hoje 18:00"]
+          : Array.from({ length: varCount }, () => "Maria");
+
+    body.example = { body_text: [examples] };
   }
   return {
     name: t.name,

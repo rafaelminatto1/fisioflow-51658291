@@ -96,11 +96,36 @@ app.post("/public/:token", async (c) => {
     cpf?: string;
     birth_date?: string;
     gender?: string;
+    neighborhood?: string;
+    emergency_contact_name?: string;
+    emergency_contact_phone?: string;
     patient_type: "recovery" | "reabilitacao" | "ambos";
     sport_activity?: string;
-    neighborhood?: string;
-    main_complaint?: string;
+    sport_frequency?: string;
+    sport_level?: string;
+    target_goal?: string;
+    target_goal_date?: string;
+    pain_limitation_score?: number;
+    pathologies?: string[];
+    other_pathology?: string;
+    surgeries_list?: Array<{
+      procedure: string;
+      laterality: string;
+      approximate_date?: string;
+    }>;
     previous_surgeries?: string;
+    main_complaint?: string;
+    pain_points?: Array<{
+      id: string;
+      view: "front" | "back";
+      regionCode: string;
+      regionName: string;
+      x: number;
+      y: number;
+      intensity: number;
+      painType: string;
+      description?: string;
+    }>;
     acquisition_channel?: string;
   }>();
 
@@ -120,6 +145,45 @@ app.post("/public/:token", async (c) => {
 
   let patientId = tokenData.patient_id;
 
+  // Formatação de cirurgias estruturadas
+  let formattedSurgeries = body.previous_surgeries ?? null;
+  if (Array.isArray(body.surgeries_list) && body.surgeries_list.length > 0) {
+    const listStr = body.surgeries_list
+      .map(
+        (s) =>
+          `${s.procedure} [${s.laterality === "bilateral" ? "Bilateral" : s.laterality === "esquerdo" ? "Esquerdo" : s.laterality === "direito" ? "Direito" : "Central"}]${s.approximate_date ? ` (${s.approximate_date})` : ""}`,
+      )
+      .join("; ");
+    formattedSurgeries = listStr || formattedSurgeries;
+  }
+
+  // Formatação da queixa principal e patologias
+  const complaintParts: string[] = [];
+  if (body.main_complaint?.trim()) complaintParts.push(body.main_complaint.trim());
+  if (body.pathologies?.length) complaintParts.push(`Patologias: ${body.pathologies.join(", ")}`);
+  if (body.other_pathology?.trim()) complaintParts.push(`Outro laudo: ${body.other_pathology.trim()}`);
+  if (body.pain_limitation_score !== undefined) {
+    complaintParts.push(`Limitação funcional: ${body.pain_limitation_score}/10`);
+  }
+  const formattedComplaint = complaintParts.length > 0 ? complaintParts.join(" | ") : null;
+
+  // Formatação de esportes e metas com prazo
+  const sportParts: string[] = [];
+  if (body.sport_activity?.trim()) sportParts.push(body.sport_activity.trim());
+  if (body.sport_frequency?.trim()) sportParts.push(`Freq: ${body.sport_frequency.trim()}`);
+  if (body.target_goal?.trim()) {
+    sportParts.push(`Meta: ${body.target_goal.trim()}${body.target_goal_date ? ` (Prazo: ${body.target_goal_date})` : ""}`);
+  }
+  const formattedSport = sportParts.length > 0 ? sportParts.join(" - ") : null;
+
+  const emergencyJson =
+    body.emergency_contact_name || body.emergency_contact_phone
+      ? JSON.stringify({
+          name: body.emergency_contact_name || "",
+          phone: body.emergency_contact_phone || "",
+        })
+      : null;
+
   // 1. Cria ou atualiza o cadastro em `patients`
   if (patientId) {
     await pool.query(
@@ -130,13 +194,14 @@ app.post("/public/:token", async (c) => {
           cpf = COALESCE(NULLIF($4, ''), cpf),
           date_of_birth = COALESCE(NULLIF($5, '')::date, date_of_birth),
           patient_type = $6,
-          sport_activity = $7,
-          neighborhood = $8,
-          main_complaint = $9,
-          previous_surgeries = $10,
-          acquisition_channel = $11,
+          sport_activity = COALESCE($7, sport_activity),
+          neighborhood = COALESCE($8, neighborhood),
+          main_complaint = COALESCE($9, main_complaint),
+          previous_surgeries = COALESCE($10, previous_surgeries),
+          acquisition_channel = COALESCE($11, acquisition_channel),
+          emergency_contact = COALESCE($12::jsonb, emergency_contact),
           updated_at = NOW()
-       WHERE id = $12 AND organization_id = $13`,
+       WHERE id = $13 AND organization_id = $14`,
       [
         body.full_name.trim(),
         body.phone ?? null,
@@ -144,11 +209,12 @@ app.post("/public/:token", async (c) => {
         body.cpf ?? null,
         body.birth_date ?? null,
         body.patient_type || "reabilitacao",
-        body.sport_activity ?? null,
+        formattedSport,
         body.neighborhood ?? null,
-        body.main_complaint ?? null,
-        body.previous_surgeries ?? null,
+        formattedComplaint,
+        formattedSurgeries,
         body.acquisition_channel ?? null,
+        emergencyJson,
         patientId,
         orgId,
       ],
@@ -158,8 +224,9 @@ app.post("/public/:token", async (c) => {
     const insPatient = await pool.query(
       `INSERT INTO patients (
           organization_id, full_name, phone, email, cpf, date_of_birth,
-          patient_type, sport_activity, neighborhood, main_complaint, previous_surgeries, acquisition_channel
-       ) VALUES ($1, $2, $3, $4, $5, NULLIF($6, '')::date, $7, $8, $9, $10, $11, $12)
+          patient_type, sport_activity, neighborhood, main_complaint, previous_surgeries,
+          acquisition_channel, emergency_contact
+       ) VALUES ($1, $2, $3, $4, $5, NULLIF($6, '')::date, $7, $8, $9, $10, $11, $12, $13::jsonb)
        RETURNING id`,
       [
         orgId,
@@ -169,14 +236,60 @@ app.post("/public/:token", async (c) => {
         body.cpf ?? null,
         body.birth_date ?? null,
         body.patient_type || "reabilitacao",
-        body.sport_activity ?? null,
+        formattedSport,
         body.neighborhood ?? null,
-        body.main_complaint ?? null,
-        body.previous_surgeries ?? null,
+        formattedComplaint,
+        formattedSurgeries,
         body.acquisition_channel ?? null,
+        emergencyJson,
       ],
     );
     patientId = insPatient.rows[0]?.id;
+  }
+
+  // 1.1 Registra mapa de dor em `pain_maps` e `pain_map_points` se houver pontos
+  if (Array.isArray(body.pain_points) && body.pain_points.length > 0 && patientId) {
+    try {
+      const maxIntensity = Math.max(...body.pain_points.map((p) => p.intensity || 5));
+      const mainRegions = Array.from(
+        new Set(body.pain_points.map((p) => p.regionName || p.regionCode)),
+      ).join(", ");
+      const painNotes = body.pain_points
+        .map(
+          (p) =>
+            `${p.regionName} (${p.view === "front" ? "Frente" : "Costas"}): EVA ${p.intensity}/10 - ${p.painType}${p.description ? ` (${p.description})` : ""}`,
+        )
+        .join(" | ");
+
+      const insMap = await pool.query(
+        `INSERT INTO pain_maps (
+            organization_id, patient_id, body_region, pain_level, notes, created_at, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+         RETURNING id`,
+        [orgId, patientId, mainRegions, maxIntensity, painNotes],
+      );
+      const painMapId = insMap.rows[0]?.id;
+
+      if (painMapId) {
+        for (const pt of body.pain_points) {
+          await pool.query(
+            `INSERT INTO pain_map_points (
+                organization_id, pain_map_id, x_coordinate, y_coordinate, intensity, region, created_at
+             ) VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+            [
+              orgId,
+              painMapId,
+              pt.x || 50,
+              pt.y || 50,
+              pt.intensity || 5,
+              `${pt.regionName || pt.regionCode} (${pt.view === "front" ? "Frente" : "Costas"})`,
+            ],
+          );
+        }
+      }
+    } catch (painErr) {
+      console.warn("[Intake] Falha ao persistir mapa de dor relacional:", painErr);
+    }
   }
 
   // 2. Atualiza ou cria contato unificado em `contacts`

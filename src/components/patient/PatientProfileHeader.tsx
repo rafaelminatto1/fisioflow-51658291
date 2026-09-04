@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,12 +14,14 @@ import {
   Mail,
   MapPin,
   Phone,
+  QrCode,
   Sparkles,
   Stethoscope,
   Tablet,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { SendIntakeModal } from '@/components/patient/SendIntakeModal';
 
 interface PatientProfileHeaderProps {
   patient: Patient;
@@ -57,6 +60,7 @@ export function PatientProfileHeader({
 }: PatientProfileHeaderProps) {
   const status = patient.status;
   const isActiveStatus = status === 'active' || status === 'Em Tratamento';
+  const [intakeModalOpen, setIntakeModalOpen] = useState(false);
 
   return (
     <>
@@ -178,6 +182,16 @@ export function PatientProfileHeader({
               Ficha no Totem
             </Button>
             <Button
+              onClick={() => setIntakeModalOpen(true)}
+              variant="outline"
+              size="sm"
+              className="flex-1 md:flex-none gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 shadow-sm font-medium"
+              title="Enviar Ficha Cadastral e Mapa de Dor para o Paciente preencher"
+            >
+              <QrCode className="h-4 w-4 text-emerald-600" />
+              Ficha & Triagem
+            </Button>
+            <Button
               onClick={onEdit}
               variant="outline"
               size="sm"
@@ -263,6 +277,14 @@ export function PatientProfileHeader({
           </div>
         </div>
       </div>
+
+      <SendIntakeModal
+        open={intakeModalOpen}
+        onOpenChange={setIntakeModalOpen}
+        patientId={patient.id}
+        patientName={patientName}
+        patientPhone={patient.phone}
+      />
     </>
   );
 }

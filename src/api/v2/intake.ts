@@ -10,6 +10,24 @@ export interface IntakeTokenData {
   form_data?: Record<string, unknown>;
 }
 
+export interface IntakeSurgeryItem {
+  procedure: string;
+  laterality: "direito" | "esquerdo" | "bilateral" | "nao_se_aplica" | string;
+  approximate_date?: string;
+}
+
+export interface IntakePainPointItem {
+  id: string;
+  view: "front" | "back";
+  regionCode: string;
+  regionName: string;
+  x: number;
+  y: number;
+  intensity: number;
+  painType: string;
+  description?: string;
+}
+
 export interface IntakeSubmitPayload {
   full_name: string;
   phone?: string;
@@ -17,11 +35,22 @@ export interface IntakeSubmitPayload {
   cpf?: string;
   birth_date?: string;
   gender?: string;
+  neighborhood?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
   patient_type: "recovery" | "reabilitacao" | "ambos";
   sport_activity?: string;
-  neighborhood?: string;
-  main_complaint?: string;
+  sport_frequency?: string;
+  sport_level?: string;
+  target_goal?: string;
+  target_goal_date?: string;
+  pain_limitation_score?: number;
+  pathologies?: string[];
+  other_pathology?: string;
+  surgeries_list?: IntakeSurgeryItem[];
   previous_surgeries?: string;
+  main_complaint?: string;
+  pain_points?: IntakePainPointItem[];
   acquisition_channel?: string;
 }
 
