@@ -11,6 +11,7 @@ export function selectEvents(raw) {
 const DATABASE_URL = process.env.DATABASE_URL;
 const IMPORT_USER_EMAIL = process.env.IMPORT_USER_EMAIL;
 const SOURCE_FILE = path.resolve(process.env.SOURCE_FILE ?? 'scripts/zenfisio-scraper/data/calendar_events_20210701_20260802_raw.json');
+if (!process.env.SOURCE_FILE) throw new Error('SOURCE_FILE env var required');
 const mode = process.argv.includes('--apply') ? 'apply' : 'dry_run';
 const stagingOnly = process.argv.includes('--staging-only');
 

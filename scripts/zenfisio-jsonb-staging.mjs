@@ -20,8 +20,10 @@ function normalizeStatus(value) {
 
 function parseTimestamp(value) {
   const match = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/);
-  if (!match) return null;
-  return { date: match[1], time: match[2].length === 5 ? `${match[2]}:00` : match[2] };
+  if (match) return { date: match[1], time: match[2].length === 5 ? `${match[2]}:00` : match[2] };
+  const dateOnly = String(value ?? '').match(/^(\d{4}-\d{2}-\d{2})$/);
+  if (dateOnly) return { date: dateOnly[1], time: '00:00:00' };
+  return null;
 }
 
 function stableValue(value) {
