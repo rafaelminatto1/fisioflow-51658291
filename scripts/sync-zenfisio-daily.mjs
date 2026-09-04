@@ -21,7 +21,7 @@ const TEMP = process.env.ZENFISIO_TEMP_DIR || 'C:/Users/rafal/AppData/Local/Temp
 const CDP_PORT = process.env.CDP_PORT || '9223'; // alinhado com run-sync-with-chrome.bat
 const DATABASE_URL = process.env.DATABASE_URL;
 const IMPORT_USER_EMAIL = process.env.IMPORT_USER_EMAIL;
-
+const JSONB_SYNC = process.env.ZENFISIO_JSONB_SYNC === '1';
 if (!DATABASE_URL) throw new Error('DATABASE_URL não informado');
 if (!IMPORT_USER_EMAIL) throw new Error('IMPORT_USER_EMAIL não informado');
 
@@ -75,7 +75,19 @@ import('node:fs/promises').then(async (fs) => {
   const apptFile = path.join(TEMP, 'calendar_appointments_future.json');
   await fs.writeFile(apptFile, JSON.stringify(appts, null, 2));
 
-  // 3) Importa agendamentos
+  // 3) Opcionalmente grava payload bruto no staging JSONB. O modo padrão não muda.
+  if (JSONB_SYNC) {
+    const okStage = run('node', [
+      'scripts/stage-zenfisio-calendar-events.mjs',
+      '--staging-only',
+    ], 'Staging JSONB ZenFisio (sem alterar appointments)', { SOURCE_FILE: apptFile });
+    if (!okStage) {
+      console.error('Staging JSONB falhou. Abortando importação operacional.');
+      process.exit(1);
+    }
+  }
+
+  // 4) Importa agendamentos
   run('node', [
     'scripts/import-zenfisio-calendar-events-batch.mjs',
   ], 'Importação de agendamentos (batch)', { SOURCE_FILE: apptFile });
