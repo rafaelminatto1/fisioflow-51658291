@@ -176,7 +176,7 @@ export const articleHelpers = {
     const colors: Record<ArticleVisibility, string> = {
       public: "bg-green-100 text-green-700",
       org: "bg-blue-100 text-blue-700",
-      patient: "bg-purple-100 text-purple-700",
+      patient: "bg-indigo-100 text-indigo-700",
     };
     return colors[visibility] ?? "bg-gray-100 text-gray-700";
   },

@@ -139,6 +139,21 @@ const semanticSearchSchema = z.object({
   study_type: z.string().trim().optional(),
 });
 
+const updatePaperSchema = z.object({
+  title: z.string().trim().min(1).max(500).optional(),
+  abstract: z.string().optional().nullable(),
+  authors: z.array(z.string()).optional().nullable(),
+  journal: z.string().trim().max(300).optional().nullable(),
+  pub_date: z.string().trim().max(50).optional().nullable(),
+  study_type: z
+    .enum(["randomized_controlled", "observational", "case_series", "review", "meta_analysis", "other"])
+    .optional()
+    .nullable(),
+  url: z.string().trim().optional().nullable(),
+  doi: z.string().trim().max(200).optional().nullable(),
+  pmid: z.string().trim().max(40).optional().nullable(),
+});
+
 function chunkText(text: string, max = 1000): string[] {
   const clean = text.replace(/\s+/g, " ").trim();
   if (!clean) return [];
@@ -472,4 +487,86 @@ papersRoutes.post("/:id/notes", requireAuth, async (c) => {
   );
 
   return c.json({ data: toNoteRow(result.rows[0]) }, 201);
+});
+
+papersRoutes.put("/:id", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const body = updatePaperSchema.parse(await c.req.json());
+  const write = getRawSql(c.env, "write");
+
+  const existing = await write<DbPaper>(
+    `SELECT * FROM papers WHERE id = $1::uuid AND organization_id = $2::uuid`,
+    [paperId, orgId],
+  );
+  if (existing.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
+
+  const updates: string[] = [];
+  const params: unknown[] = [];
+  let idx = 1;
+
+  if (body.title !== undefined) {
+    updates.push(`title = $${idx++}`);
+    params.push(body.title);
+  }
+  if (body.abstract !== undefined) {
+    updates.push(`abstract = $${idx++}`);
+    params.push(body.abstract);
+  }
+  if (body.authors !== undefined) {
+    updates.push(`authors = $${idx++}::jsonb`);
+    params.push(JSON.stringify(body.authors || []));
+  }
+  if (body.journal !== undefined) {
+    updates.push(`journal = $${idx++}`);
+    params.push(body.journal || null);
+  }
+  if (body.pub_date !== undefined) {
+    updates.push(`pub_date = $${idx++}`);
+    params.push(body.pub_date || null);
+  }
+  if (body.study_type !== undefined) {
+    updates.push(`study_type = $${idx++}`);
+    params.push(body.study_type || null);
+  }
+  if (body.url !== undefined) {
+    updates.push(`url = $${idx++}`);
+    params.push(body.url || null);
+  }
+  if (body.doi !== undefined) {
+    updates.push(`doi = $${idx++}`);
+    params.push(body.doi || null);
+  }
+  if (body.pmid !== undefined) {
+    updates.push(`pmid = $${idx++}`);
+    params.push(body.pmid || null);
+  }
+
+  if (updates.length > 0) {
+    updates.push(`updated_at = now()`);
+    params.push(paperId, orgId);
+    const sql = `UPDATE papers SET ${updates.join(", ")} WHERE id = $${idx}::uuid AND organization_id = $${idx + 1}::uuid RETURNING *`;
+    const updated = await write<DbPaper>(sql, params);
+    return c.json({ data: toPaperRow(updated.rows[0]) });
+  }
+
+  return c.json({ data: toPaperRow(existing.rows[0]) });
+});
+
+papersRoutes.delete("/:id", requireAuth, async (c) => {
+  const orgId = c.get("user").organizationId;
+  const paperId = c.req.param("id");
+  const write = getRawSql(c.env, "write");
+
+  const deleted = await write(
+    `DELETE FROM papers WHERE id = $1::uuid AND organization_id = $2::uuid RETURNING id`,
+    [paperId, orgId],
+  );
+  if (deleted.rows.length === 0) {
+    return c.json({ error: "Paper não encontrado" }, 404);
+  }
+
+  return c.json({ ok: true });
 });

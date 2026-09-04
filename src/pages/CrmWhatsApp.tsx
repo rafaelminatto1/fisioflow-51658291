@@ -2001,9 +2001,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
         <section className="border-b border-border px-4 py-4">
           <CrmPatient360Panel
-            patientId={selectedConversationVm.patientId}
-            patientName={selectedConversationVm.name}
-            patientPhone={selectedConversationVm.phoneDigits}
+            patientId={selectedConversationVm?.patientId ?? undefined}
+            patientName={selectedConversationVm?.name}
+            patientPhone={(selectedConversationVm as any)?.phoneDigits ?? (selectedConversationVm as any)?.phone}
             onInsertMessage={(text) => {
               setComposer((prev) => (prev ? `${prev}\n\n${text}` : text));
             }}

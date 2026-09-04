@@ -41,7 +41,7 @@ for (const d of order) {
   body += '## ' + domName[d] + '\n\n';
   for (const it of idx.filter(x=>x[2]===d)) {
     const [slug, tit, , ev, res, doi] = it;
-    body += '- **[' + tit + '](wiki:' + slug + ')** — ' + ev + '\n';
+    body += '- **[' + tit + '](/wiki/' + slug + ')** — ' + ev + '\n';
     body += '  - ' + res + '\n';
     body += '  - DOI: [' + doi + '](https://doi.org/' + doi + ')\n';
   }

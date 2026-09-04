@@ -121,4 +121,15 @@ export const papersApi = {
     request<{ data: TranslationResponse }>(
       `/api/papers/${encodeURIComponent(paperId)}/translation`,
     ),
+
+  update: (paperId: string, data: Partial<PaperRow>) =>
+    request<{ data: PaperRow }>(`/api/papers/${encodeURIComponent(paperId)}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  delete: (paperId: string) =>
+    request<{ ok: boolean }>(`/api/papers/${encodeURIComponent(paperId)}`, {
+      method: "DELETE",
+    }),
 };

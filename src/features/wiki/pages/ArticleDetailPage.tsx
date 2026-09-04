@@ -420,16 +420,28 @@ export default function ArticleDetailPage() {
                 <CopyIcon className="h-4 w-4 mr-2" />
                 Copiar Link
               </Button>
+              {article.file_key && (
+                <Button variant="outline" className="w-full justify-start text-blue-700 bg-blue-50/50 hover:bg-blue-50" onClick={() => window.open(`/api/media/${article.file_key}`, "_blank")} type="button">
+                  <FileText className="h-4 w-4 mr-2" />
+                  Visualizar PDF Original
+                </Button>
+              )}
+              {(article.metadata as any)?.url && (
+                <Button variant="outline" className="w-full justify-start text-slate-800 hover:text-blue-600" onClick={() => window.open((article.metadata as any).url, "_blank")} type="button">
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  Acessar Site Oficial
+                </Button>
+              )}
               {article.metadata?.doi && (
                 <Button variant="outline" className="w-full justify-start" onClick={() => window.open(`https://doi.org/${article.metadata.doi}`, "_blank")} type="button">
                   <ExternalLink className="h-4 w-4 mr-2" />
-                  Ver DOI Original
+                  Ver DOI ({article.metadata.doi})
                 </Button>
               )}
               {article.metadata?.pmid && (
                 <Button variant="outline" className="w-full justify-start" onClick={() => window.open(`https://pubmed.ncbi.nlm.nih.gov/${article.metadata.pmid}/`, "_blank")} type="button">
                   <ExternalLink className="h-4 w-4 mr-2" />
-                  Ver no PubMed
+                  Ver no PubMed (PMID: {article.metadata.pmid})
                 </Button>
               )}
             </CardContent>

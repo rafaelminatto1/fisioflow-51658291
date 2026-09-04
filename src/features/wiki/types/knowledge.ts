@@ -75,3 +75,20 @@ export interface KnowledgeNote {
   highlightColor?: string;
   createdAt: any;
 }
+
+export interface StudyModePaper {
+  id: string;
+  title: string;
+  abstract?: string | null;
+  authors?: string[] | null;
+  journal?: string | null;
+  year?: number | null;
+  studyType?: string | null;
+  url?: string | null;
+  doi?: string | null;
+  pmid?: string | null;
+  embeddingStatus?: string | null;
+  pdfUrl?: string | null;
+  pdf_r2_key?: string | null;
+  organization_id?: string;
+}

@@ -51,7 +51,7 @@ describe("articleHelpers.getVisibilityColor", () => {
   it("returns the correct Tailwind classes for each visibility", () => {
     expect(articleHelpers.getVisibilityColor("public" as ArticleVisibility)).toBe("bg-green-100 text-green-700");
     expect(articleHelpers.getVisibilityColor("org" as ArticleVisibility)).toBe("bg-blue-100 text-blue-700");
-    expect(articleHelpers.getVisibilityColor("patient" as ArticleVisibility)).toBe("bg-purple-100 text-purple-700");
+    expect(articleHelpers.getVisibilityColor("patient" as ArticleVisibility)).toBe("bg-indigo-100 text-indigo-700");
   });
 
   it('falls back to gray classes for unknown visibility', () => {

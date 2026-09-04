@@ -17,14 +17,29 @@ import {
   Mail,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { PaperSearchResult } from "@/types/wiki";
+
+export interface ScientificPaperItem {
+  id: string;
+  title: string;
+  abstract?: string | null;
+  authors?: string[] | null;
+  journal?: string | null;
+  pub_date?: string | null;
+  study_type?: string | null;
+  pmid?: string | null;
+  doi?: string | null;
+  pdf_r2_key?: string | null;
+  embedding_status?: string;
+  url?: string | null;
+}
 
 interface ScientificPaperCardProps {
-  paper: PaperSearchResult;
+  paper: ScientificPaperItem;
   onView: (paperId: string) => void;
   onNotes?: (paperId: string) => void;
   onTranslate?: (paperId: string) => void;
   onFavorite?: (paperId: string) => void;
+  onEdit?: (paper: ScientificPaperItem) => void;
 }
 
 const STATUS_BADGES: Record<string, string> = {
@@ -35,29 +50,30 @@ const STATUS_BADGES: Record<string, string> = {
   failed: "Falhou",
 };
 
-function StatusBadge({ status }: { status: string }) {
-  const label = STATUS_BADGES[status] ?? status;
-  const bg = {
-    not_started: "bg-gray-100 text-gray-800",
-    queued: "bg-amber-100 text-amber-800",
-    processing: "bg-blue-100 text-blue-800",
-    indexed: "bg-green-100 text-green-800",
-    failed: "bg-red-100 text-red-800",
-  }[status] ?? "bg-gray-200 text-gray-600";
+function StatusBadge({ status }: { status?: string }) {
+  const label = status ? (STATUS_BADGES[status] ?? status) : "Não iniciado";
+  const color =
+    (status && {
+      not_started: "bg-gray-100 text-gray-800",
+      queued: "bg-amber-100 text-amber-800",
+      processing: "bg-blue-100 text-blue-800",
+      indexed: "bg-emerald-100 text-emerald-800",
+      failed: "bg-red-100 text-red-800",
+    }[status]) ?? "bg-gray-200 text-gray-600";
 
-  return <Badge variant="outline" className={bg}>{label}</Badge>;
+  return <Badge className={cn("text-xs", color)}>{label}</Badge>;
 }
 
 function StudyTypeBadge({ studyType }: { studyType?: string }) {
   const map: Record<string, [string, string]> = {
     randomized_controlled: ["RCT", "bg-blue-100 text-blue-800/90"],
-    observational: ["Observacional", "bg-purple-100 text-purple-800/90"],
-    case_series: ["Series de casos", "bg-orange-100 text-orange-800/90"],
+    observational: ["Observacional", "bg-cyan-100 text-cyan-800/90"],
+    case_series: ["Séries de casos", "bg-orange-100 text-orange-800/90"],
     review: ["Revisão", "bg-yellow-100 text-yellow-800/90"],
-    meta_analysis: ["Meta-análise", "bg-green-100 text-green-800/90"],
+    meta_analysis: ["Meta-análise", "bg-emerald-100 text-emerald-800/90"],
     other: ["Outro", "bg-gray-100 text-gray-600"],
   };
-  const [label, bg] = map[studyType] ?? ["Outro", "bg-gray-100 text-gray-600"];
+  const [label, bg] = (studyType && map[studyType]) ? map[studyType] : ["Outro", "bg-gray-100 text-gray-600"];
   return <Badge variant="outline" className={bg}>{label}</Badge>;
 }
 
@@ -67,6 +83,7 @@ export function ScientificPaperCard({
   onNotes,
   onTranslate,
   onFavorite,
+  onEdit,
 }: ScientificPaperCardProps) {
   const authors = Array.isArray(paper.authors)
     ? paper.authors.slice(0, 3).join(", ") + (paper.authors.length > 3 ? ` +${paper.authors.length - 3} mais` : "")
@@ -164,30 +181,46 @@ export function ScientificPaperCard({
           {paper.study_type && <StudyTypeBadge studyType={paper.study_type} />}
         </div>
 
-        <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
-          <StatusBadge status={paper.embedding_status} />
-          {paper.doi && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Ver no PubMed"
-              className="h-6 w-6 rounded-xl text-muted-foreground hover:bg-muted"
-              onClick={() => window.open(`https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}/`, "_blank")}
-            >
-              <Eye className="h-3 w-3" />
-            </Button>
-          )}
-          {paper.pdf_r2_key && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Visualizar PDF"
-              className="h-6 w-6 rounded-xl text-muted-foreground hover:bg-muted"
-              onClick={() => onView(paper.id)}
-            >
-              <FolderDown className="h-3 w-3" />
-            </Button>
-          )}
+        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <StatusBadge status={paper.embedding_status} />
+            {paper.pdf_r2_key ? (
+              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] gap-1">
+                <FolderDown className="h-2.5 w-2.5" />
+                PDF
+              </Badge>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            {(paper.url || paper.doi || paper.pmid) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Abrir link da publicação"
+                className="h-7 px-2 text-[11px] font-semibold text-slate-600 hover:text-blue-600 hover:bg-blue-50"
+                onClick={() => {
+                  const targetUrl = paper.url || (paper.doi ? `https://doi.org/${paper.doi}` : `https://pubmed.ncbi.nlm.nih.gov/${paper.pmid}/`);
+                  window.open(targetUrl, "_blank", "noopener,noreferrer");
+                }}
+              >
+                <Link className="h-3 w-3 mr-1" />
+                Site ↗
+              </Button>
+            )}
+
+            {onEdit && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Editar artigo"
+                className="h-7 px-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                onClick={() => onEdit(paper)}
+              >
+                Editar
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </Card>

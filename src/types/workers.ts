@@ -1314,6 +1314,7 @@ export interface WhatsAppWebhookLog {
 export interface Lead {
   id: string;
   organization_id?: string;
+  patient_id?: string | null;
   nome: string;
   telefone?: string | null;
   email?: string | null;

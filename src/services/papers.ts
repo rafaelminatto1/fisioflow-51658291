@@ -20,6 +20,10 @@ export const papersService = {
     papersApi.addNote(paperId, data),
 
   getTranslation: (paperId: string) => papersApi.getTranslation(paperId),
+
+  update: (paperId: string, data: Partial<PaperRow>) => papersApi.update(paperId, data),
+
+  delete: (paperId: string) => papersApi.delete(paperId),
 };
 
 export type { PaperRow, PaperNoteRow, ListPapersParams, ImportPaperParams, SemanticSearchParams, SemanticSearchResult, UploadPdfResponse, TranslationResponse };

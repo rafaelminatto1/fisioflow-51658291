@@ -363,8 +363,17 @@ export default function WikiPage() {
     if (page) {
       setSelectedPage(page);
       setActiveView('page');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (!isLoading && currentOrganizationId) {
+      wikiService.getPageBySlug(currentOrganizationId, slug).then((fetched) => {
+        if (fetched) {
+          setSelectedPage(fetched);
+          setActiveView('page');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
     }
-  }, [pages, slug]);
+  }, [pages, slug, isLoading, currentOrganizationId]);
 
   useEffect(() => {
     if (!activeArticle) return;

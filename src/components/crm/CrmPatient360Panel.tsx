@@ -65,8 +65,8 @@ export function CrmPatient360Panel({
     try {
       const result = await generateIntakeMutation.mutateAsync({
         patient_id: patientId || undefined,
-        prefill_name: patientName,
-        prefill_phone: patientPhone,
+        patient_name: patientName,
+        phone: patientPhone,
       });
 
       const intakeLink = `${window.location.origin}/triagem/${result.token}`;
@@ -97,6 +97,10 @@ export function CrmPatient360Panel({
     }
   };
 
+  const card = presenceDetail?.card;
+  const items = presenceDetail?.items || [];
+  const patient = presenceDetail?.patient;
+
   const handleSendPackageReengagementTemplate = () => {
     const firstName = patientName.split(" ")[0];
     const remaining = card ? card.total_sessions - card.completed_sessions : "sessões";
@@ -109,10 +113,6 @@ export function CrmPatient360Panel({
       toast.success("Template copiado!");
     }
   };
-
-  const card = presenceDetail?.card;
-  const items = presenceDetail?.items || [];
-  const patient = presenceDetail?.patient;
 
   return (
     <div className={cn("space-y-3.5", className)}>
