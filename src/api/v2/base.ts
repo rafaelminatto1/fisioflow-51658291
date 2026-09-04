@@ -53,12 +53,24 @@ export function isOfflinePlaceholder<T>(
   );
 }
 
-async function getAuthHeader(): Promise<Record<string, string>> {
+async function getAuthHeader(path?: string): Promise<Record<string, string>> {
   try {
     if (typeof localStorage !== "undefined") {
+      const patientToken = localStorage.getItem("fisioflow_patient_token");
+      const isPortalRoute = path?.includes("/api/patient-portal") || 
+        (typeof window !== "undefined" && window.location.pathname.startsWith("/portal"));
+
+      if (patientToken && patientToken.length > 20 && isPortalRoute) {
+        return { Authorization: `Bearer ${patientToken}` };
+      }
+
       const stored = localStorage.getItem("fisioflow_neon_token");
       if (stored && stored.length > 20) {
         return { Authorization: `Bearer ${stored}` };
+      }
+
+      if (patientToken && patientToken.length > 20) {
+        return { Authorization: `Bearer ${patientToken}` };
       }
     }
     const token = await getNeonAccessToken();
@@ -188,7 +200,7 @@ export async function request<T>(
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
 
   const doFetch = async (): Promise<Response> => {
-    const authHeaders = await getAuthHeader();
+    const authHeaders = await getAuthHeader(path);
     return fetch(url, {
       ...options,
       keepalive: options.keepalive,

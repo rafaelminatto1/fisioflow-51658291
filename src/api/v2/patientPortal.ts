@@ -80,6 +80,26 @@ export interface PortalProfile {
 }
 
 export const patientPortalApi = {
+  async requestOtp(phone: string): Promise<{ message: string; dev_otp?: string }> {
+    return request<{ message: string; dev_otp?: string }>("/api/patient-portal/auth/request-otp", {
+      method: "POST",
+      body: JSON.stringify({ phone }),
+    });
+  },
+
+  async verifyOtp(
+    phone: string,
+    code: string,
+  ): Promise<{ token: string; patientId: string; phone: string; role: string }> {
+    return request<{ token: string; patientId: string; phone: string; role: string }>(
+      "/api/patient-portal/auth/verify-otp",
+      {
+        method: "POST",
+        body: JSON.stringify({ phone, code }),
+      },
+    );
+  },
+
   async getProfile(): Promise<PortalProfile> {
     const res = await request<{ data: PortalProfile }>("/api/patient-portal/profile");
     return res.data;

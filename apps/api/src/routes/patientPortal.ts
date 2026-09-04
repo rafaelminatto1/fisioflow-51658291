@@ -563,7 +563,8 @@ app.post("/auth/verify-otp", async (c) => {
   await pool.query("UPDATE patient_portal_users SET otp_code = NULL WHERE id = $1", [user.id]);
 
   // Gerar JWT
-  const secret = new TextEncoder().encode(c.env.ML_SALT || "fallback_secret");
+  const secretKey = (c.env as any).PATIENT_PORTAL_SECRET || c.env.ML_SALT || "fallback_secret";
+  const secret = new TextEncoder().encode(secretKey);
   const token = await new SignJWT({
     sub: user.id,
     patientId: user.patient_id,
@@ -576,7 +577,7 @@ app.post("/auth/verify-otp", async (c) => {
     .setExpirationTime("30d")
     .sign(secret);
 
-  return c.json({ token, patientId: user.patient_id });
+  return c.json({ token, patientId: user.patient_id, phone: user.phone, role: "patient" });
 });
 
 // --- Middleware de Proteção ---

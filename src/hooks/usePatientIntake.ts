@@ -9,6 +9,7 @@ export function useGenerateIntakeToken() {
       lead_id?: string;
       phone?: string;
       patient_name?: string;
+      layout?: "focus" | "classic";
     }) => {
       const res = await intakeApi.generateToken(payload);
       return res?.data;

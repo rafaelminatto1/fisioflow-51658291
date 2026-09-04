@@ -33,3 +33,4 @@ export { enterpriseRoutes } from "./enterprise";
 export { whatsappRoutes } from "./whatsapp";
 export { crmRoutes } from "./crm";
 export { wikiRoutes } from "./wiki";
+export { portalRoutes } from "./portal";

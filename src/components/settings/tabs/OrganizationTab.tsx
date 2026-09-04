@@ -10,7 +10,7 @@ import { Building2, Users, Settings, Plus, Mail, MessageSquare, Loader2, Save } 
 import { InviteUserModal } from "@/components/admin/InviteUserModal";
 import { PatientKnowledgeToggle } from "@/components/settings/PatientKnowledgeToggle";
 import { Badge } from "@/components/ui/badge";
-import { safeFormat } from "@/lib/utils";
+import { safeFormat, cn } from "@/lib/utils";
 
 export function OrganizationTab() {
   const { currentOrganization, updateOrganization, isUpdating, isCurrentOrgLoading } =
@@ -23,15 +23,18 @@ export function OrganizationTab() {
     slug: "",
     whatsapp_enabled: false,
     email_enabled: false,
+    intake_default_layout: "focus" as "focus" | "classic",
   });
 
   useEffect(() => {
     if (currentOrganization) {
+      const orgSettings = (currentOrganization.settings as any) || {};
       setFormData({
         name: currentOrganization.name || "",
         slug: currentOrganization.slug || "",
-        whatsapp_enabled: !!(currentOrganization.settings as any)?.whatsapp_enabled,
-        email_enabled: !!(currentOrganization.settings as any)?.email_enabled,
+        whatsapp_enabled: !!orgSettings.whatsapp_enabled,
+        email_enabled: !!orgSettings.email_enabled,
+        intake_default_layout: orgSettings.intake_default_layout || "focus",
       });
     }
   }, [currentOrganization]);
@@ -48,8 +51,13 @@ export function OrganizationTab() {
           ...(currentOrganization.settings as object),
           whatsapp_enabled: formData.whatsapp_enabled,
           email_enabled: formData.email_enabled,
+          intake_default_layout: formData.intake_default_layout,
         },
       });
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("fisioflow_intake_default_layout", formData.intake_default_layout);
+      }
     } catch (error) {
       console.error("Erro ao atualizar organização:", error);
     }
@@ -166,6 +174,62 @@ export function OrganizationTab() {
                   }
                 />
               </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1 uppercase tracking-widest">
+              Ficha de Admissão & Tablet da Recepção
+            </h3>
+            <p className="text-xs text-muted-foreground mb-4">
+              Escolha qual experiência visual é aberta por padrão no tablet da recepção e nos links de WhatsApp.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, intake_default_layout: "focus" })}
+                className={cn(
+                  "p-4 rounded-2xl border text-left transition-all cursor-pointer",
+                  formData.intake_default_layout === "focus"
+                    ? "bg-teal-50/70 border-teal-600 text-teal-950 dark:text-teal-200 font-bold ring-2 ring-teal-600/20"
+                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50",
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">⚡ Modo Foco Nubank (Recomendado)</span>
+                  {formData.intake_default_layout === "focus" && (
+                    <Badge variant="outline" className="text-[10px] bg-teal-600 text-white border-transparent">
+                      Padrão Ativo
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-1">
+                  Passo a passo tela a tela, moderno e intuitivo, com detecção inteligente para modo idoso.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, intake_default_layout: "classic" })}
+                className={cn(
+                  "p-4 rounded-2xl border text-left transition-all cursor-pointer",
+                  formData.intake_default_layout === "classic"
+                    ? "bg-slate-100 dark:bg-slate-800 border-slate-700 text-slate-950 dark:text-white font-bold ring-2 ring-slate-700/20"
+                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50",
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">📄 Modo Formulário Completo</span>
+                  {formData.intake_default_layout === "classic" && (
+                    <Badge variant="outline" className="text-[10px] bg-slate-800 text-white border-transparent">
+                      Padrão Ativo
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-1">
+                  Todas as etapas em uma única página contínua em formato tradicional de rolagem.
+                </p>
+              </button>
             </div>
           </div>
 

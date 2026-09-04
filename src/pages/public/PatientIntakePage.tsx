@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
   Activity,
   CheckCircle2,
+  Pill,
   Plus,
   Scissors,
   Send,
@@ -10,6 +11,7 @@ import {
   Sparkles,
   Target,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +30,9 @@ import {
   PatientPainMapPicker,
   type IntakePainPoint,
 } from "@/components/intake/PatientPainMapPicker";
+import { IntakeFocusFlow } from "@/components/intake/IntakeFocusFlow";
 import { usePublicIntake, useSubmitIntake } from "@/hooks/usePatientIntake";
-import type { IntakeSurgeryItem } from "@/api/v2/intake";
+import type { IntakeSurgeryItem, IntakeMedicationItem, IntakeSubmitPayload } from "@/api/v2/intake";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -94,9 +97,32 @@ const RECOVERY_MODALITIES = [
   { id: "eletro", label: "⚡ Eletroestimulação / TENS", desc: "Recuperação neuromuscular ativa e analgesia" },
 ];
 
+const CONDICOES_CLINICAS_COMUNS = [
+  { id: "has", label: "Hipertensão Arterial (Pressão Alta)", desc: "Exige monitoramento pré-exercício e controle de esforço" },
+  { id: "dm", label: "Diabetes Mellitus", desc: "Influencia na cicatrização de tendões e sensibilidade periférica" },
+  { id: "cardio", label: "Cardiopatia / Problemas Cardíacos", desc: "Arritmias, infarto prévio ou marca-passo" },
+  { id: "osteo", label: "Osteoporose / Osteopenia", desc: "Fragilidade óssea; contraindica cargas de flexão brusca" },
+  { id: "resp", label: "Asma / Bronquite / DPOC", desc: "Pode demandar broncodilatador de resgate durante a sessão" },
+  { id: "anticoag", label: "Uso de Anticoagulantes", desc: "Risco aumentado de hematomas em liberação miofascial ou ventosa" },
+  { id: "labirinto", label: "Labirintite / Tonturas Frequentes", desc: "Atenção redobrada em trocas rápidas de posição" },
+  { id: "autoimune", label: "Doença Autoimune / Reumatológica", desc: "Artrite reumatoide, fibromialgia, lúpus" },
+  { id: "onco", label: "Histórico Oncológico / Câncer", desc: "Precauções com modalidades físicas e térmicas" },
+];
+
 export default function PatientIntakePage() {
   const { token } = useParams<{ token?: string }>();
   const activeToken = token || "direto";
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const urlLayout = searchParams.get("layout") || searchParams.get("mode");
+  const savedLayout = (typeof window !== "undefined"
+    ? localStorage.getItem("fisioflow_intake_default_layout")
+    : null) as "focus" | "classic" | null;
+  const [activeLayout, setActiveLayout] = useState<"focus" | "classic">(
+    urlLayout === "classic" || urlLayout === "focus"
+      ? urlLayout
+      : savedLayout || "focus",
+  );
 
   const { data: intakeInfo } = usePublicIntake(token);
   const submitMutation = useSubmitIntake(activeToken);
@@ -138,6 +164,19 @@ export default function PatientIntakePage() {
   const [surgeriesList, setSurgeriesList] = useState<IntakeSurgeryItem[]>([]);
   const [acquisitionChannel, setAcquisitionChannel] = useState("Instagram (@activityfisioterapia)");
 
+  // 6. Condições Não Ortopédicas, Medicamentos & Alergias
+  const [nonOrthoConditions, setNonOrthoConditions] = useState<string[]>([]);
+  const [newCustomCondition, setNewCustomCondition] = useState("");
+  const [medications, setMedications] = useState<IntakeMedicationItem[]>([]);
+  const [medNameInput, setMedNameInput] = useState("");
+  const [medDosageInput, setMedDosageInput] = useState("");
+  const [medReasonInput, setMedReasonInput] = useState("");
+  const [noMedications, setNoMedications] = useState(false);
+
+  const [allergies, setAllergies] = useState<string[]>([]);
+  const [allergyInput, setAllergyInput] = useState("");
+  const [noAllergies, setNoAllergies] = useState(false);
+
   // Preenchimento de dados vindos do link/token
   useEffect(() => {
     if (intakeInfo) {
@@ -174,6 +213,11 @@ export default function PatientIntakePage() {
     setSurgeriesList((prev) =>
       prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
     );
+  };
+
+  const handleFocusSubmit = async (payload: IntakeSubmitPayload) => {
+    await submitMutation.mutateAsync(payload);
+    setSubmitted(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -213,14 +257,37 @@ export default function PatientIntakePage() {
       pain_limitation_score: painLimitationScore,
       pathologies: selectedPathologies,
       other_pathology: otherPathology.trim() || undefined,
+      non_orthopedic_conditions: nonOrthoConditions,
+      medications_list: noMedications ? [] : medications,
+      allergies_list: noAllergies ? [] : allergies,
       surgeries_list: hasSurgeries ? surgeriesList.filter((s) => s.procedure.trim().length > 0) : [],
       main_complaint: finalComplaint || undefined,
       pain_points: painPoints,
       acquisition_channel: acquisitionChannel,
+      layout_used: "classic",
     });
 
     setSubmitted(true);
   };
+
+  if (!submitted && activeLayout === "focus") {
+    return (
+      <IntakeFocusFlow
+        initialData={{
+          patient_name: intakeInfo?.patient_name,
+          phone: intakeInfo?.phone,
+          email: intakeInfo?.email,
+          org_name: intakeInfo?.org_name,
+        }}
+        onSubmit={handleFocusSubmit}
+        isSubmitting={submitMutation.isPending}
+        onSwitchToClassic={() => {
+          setActiveLayout("classic");
+          setSearchParams({ layout: "classic" });
+        }}
+      />
+    );
+  }
 
   if (submitted) {
     return (
@@ -260,8 +327,20 @@ export default function PatientIntakePage() {
       <div className="max-w-3xl w-full space-y-6">
         {/* Cabeçalho da Clínica */}
         <div className="text-center space-y-2.5 bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/50 px-3.5 py-1.5 rounded-full border border-cyan-200 dark:border-cyan-800">
-            <Activity className="h-4 w-4 text-cyan-600" /> Ficha Cadastral & Triagem 360°
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/50 px-3.5 py-1.5 rounded-full border border-cyan-200 dark:border-cyan-800">
+              <Activity className="h-4 w-4 text-cyan-600" /> Ficha Cadastral & Triagem 360°
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveLayout("focus");
+                setSearchParams({ layout: "focus" });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 hover:bg-teal-100 transition-colors cursor-pointer"
+            >
+              <span>⚡ Mudar para Modo Foco (Passo a Passo)</span>
+            </button>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
             Activity Fisioterapia & Recovery
@@ -712,6 +791,259 @@ export default function PatientIntakePage() {
                   onChange={(e) => setOtherPathology(e.target.value)}
                   className="h-10 rounded-xl text-xs"
                 />
+              </div>
+
+              {/* Condições Clínicas Não Ortopédicas */}
+              <div className="p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl border border-amber-200 dark:border-amber-800/60 space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+                  <span>Condições Clínicas Gerais & Comorbidades</span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Marque as condições que você possui para adaptarmos a intensidade do tratamento:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {CONDICOES_CLINICAS_COMUNS.map((cond) => {
+                    const isChecked = nonOrthoConditions.includes(cond.label);
+                    return (
+                      <button
+                        key={cond.id}
+                        type="button"
+                        onClick={() => {
+                          setNonOrthoConditions((prev) =>
+                            isChecked
+                              ? prev.filter((c) => c !== cond.label)
+                              : [...prev, cond.label],
+                          );
+                        }}
+                        className={cn(
+                          "p-2.5 rounded-xl border text-left text-xs transition-all flex items-start gap-2.5 cursor-pointer",
+                          isChecked
+                            ? "bg-amber-100/80 border-amber-400 text-amber-950 font-bold"
+                            : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50",
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "w-4 h-4 rounded border flex items-center justify-center shrink-0 mt-0.5",
+                            isChecked ? "bg-amber-600 border-amber-600 text-white" : "border-slate-300",
+                          )}
+                        >
+                          {isChecked && <CheckCircle2 className="w-3 h-3" />}
+                        </div>
+                        <div>
+                          <div className="leading-tight font-semibold">{cond.label}</div>
+                          <div className="text-[10px] text-slate-400 font-normal mt-0.5">{cond.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <Input
+                    placeholder="Outra condição clínica geral..."
+                    value={newCustomCondition}
+                    onChange={(e) => setNewCustomCondition(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (newCustomCondition.trim()) {
+                          setNonOrthoConditions((prev) => [...prev, newCustomCondition.trim()]);
+                          setNewCustomCondition("");
+                        }
+                      }
+                    }}
+                    className="h-9 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (newCustomCondition.trim()) {
+                        setNonOrthoConditions((prev) => [...prev, newCustomCondition.trim()]);
+                        setNewCustomCondition("");
+                      }
+                    }}
+                    className="shrink-0 h-9 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar
+                  </Button>
+                </div>
+              </div>
+
+              {/* Medicamentos de Uso Contínuo */}
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <Pill className="h-4 w-4 text-teal-600" />
+                    <span>Medicamentos de Uso Contínuo</span>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={noMedications}
+                      onChange={(e) => {
+                        setNoMedications(e.target.checked);
+                        if (e.target.checked) setMedications([]);
+                      }}
+                      className="rounded border-slate-300 text-teal-600"
+                    />
+                    <span>Não tomo remédios</span>
+                  </label>
+                </div>
+
+                {!noMedications && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <Input
+                        placeholder="Nome (Ex: Losartana)"
+                        value={medNameInput}
+                        onChange={(e) => setMedNameInput(e.target.value)}
+                        className="h-9 text-xs"
+                      />
+                      <Input
+                        placeholder="Dosagem (Ex: 50mg)"
+                        value={medDosageInput}
+                        onChange={(e) => setMedDosageInput(e.target.value)}
+                        className="h-9 text-xs"
+                      />
+                      <div className="flex gap-1.5">
+                        <Input
+                          placeholder="Motivo (Ex: Pressão)"
+                          value={medReasonInput}
+                          onChange={(e) => setMedReasonInput(e.target.value)}
+                          className="h-9 text-xs"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            if (medNameInput.trim()) {
+                              setMedications((prev) => [
+                                ...prev,
+                                {
+                                  name: medNameInput.trim(),
+                                  dosage: medDosageInput.trim() || undefined,
+                                  reason: medReasonInput.trim() || undefined,
+                                },
+                              ]);
+                              setMedNameInput("");
+                              setMedDosageInput("");
+                              setMedReasonInput("");
+                              setNoMedications(false);
+                            }
+                          }}
+                          className="h-9 px-3 bg-teal-600 hover:bg-teal-700 text-white cursor-pointer"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    {medications.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        {medications.map((m, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 text-xs"
+                          >
+                            <span>
+                              <strong>{m.name}</strong> {m.dosage ? `(${m.dosage})` : ""} {m.reason ? `• ${m.reason}` : ""}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setMedications((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
+                              title="Remover medicamento"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Alergias Conhecidas */}
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <ShieldAlert className="h-4 w-4 text-amber-600" />
+                    <span>Alergias Conhecidas</span>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={noAllergies}
+                      onChange={(e) => {
+                        setNoAllergies(e.target.checked);
+                        if (e.target.checked) setAllergies([]);
+                      }}
+                      className="rounded border-slate-300 text-teal-600"
+                    />
+                    <span>Não tenho alergias</span>
+                  </label>
+                </div>
+
+                {!noAllergies && (
+                  <>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Ex: Dipirona, Látex, Esparadrapo..."
+                        value={allergyInput}
+                        onChange={(e) => setAllergyInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (allergyInput.trim() && !allergies.includes(allergyInput.trim())) {
+                              setAllergies((prev) => [...prev, allergyInput.trim()]);
+                              setAllergyInput("");
+                            }
+                          }
+                        }}
+                        className="h-9 text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (allergyInput.trim() && !allergies.includes(allergyInput.trim())) {
+                            setAllergies((prev) => [...prev, allergyInput.trim()]);
+                            setAllergyInput("");
+                          }
+                        }}
+                        className="h-9 shrink-0 text-xs cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar
+                      </Button>
+                    </div>
+
+                    {allergies.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {allergies.map((a, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800"
+                          >
+                            <span>{a}</span>
+                            <button
+                              type="button"
+                              onClick={() => setAllergies((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-rose-600 hover:text-rose-900 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Cirurgias Prévia Estruturadas com Lateralidade */}

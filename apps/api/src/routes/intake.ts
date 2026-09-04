@@ -18,6 +18,7 @@ app.post("/generate-token", requireAuth, async (c) => {
     lead_id?: string;
     phone?: string;
     patient_name?: string;
+    layout?: "focus" | "classic";
   }>();
 
   const token =
@@ -38,10 +39,11 @@ app.post("/generate-token", requireAuth, async (c) => {
     ],
   );
 
+  const queryParam = body.layout === "focus" ? "?layout=focus" : body.layout === "classic" ? "?layout=classic" : "";
   return c.json({
     data: {
       token,
-      url: `/triagem/${token}`,
+      url: `/triagem/${token}${queryParam}`,
       record: result.rows[0],
     },
   });
@@ -108,6 +110,13 @@ app.post("/public/:token", async (c) => {
     pain_limitation_score?: number;
     pathologies?: string[];
     other_pathology?: string;
+    non_orthopedic_conditions?: string[];
+    medications_list?: Array<{
+      name: string;
+      dosage?: string;
+      reason?: string;
+    }>;
+    allergies_list?: string[];
     surgeries_list?: Array<{
       procedure: string;
       laterality: string;
@@ -127,6 +136,8 @@ app.post("/public/:token", async (c) => {
       description?: string;
     }>;
     acquisition_channel?: string;
+    layout_used?: "focus" | "classic";
+    senior_mode_active?: boolean;
   }>();
 
   if (!body.full_name || !body.full_name.trim()) {
@@ -157,10 +168,44 @@ app.post("/public/:token", async (c) => {
     formattedSurgeries = listStr || formattedSurgeries;
   }
 
-  // Formatação da queixa principal e patologias
+  // Formatação de medicamentos estruturados
+  const formattedMedications: string[] = Array.isArray(body.medications_list)
+    ? body.medications_list
+        .map((m) => {
+          const parts = [m.name?.trim()];
+          if (m.dosage?.trim()) parts.push(`(${m.dosage.trim()})`);
+          if (m.reason?.trim()) parts.push(`- ${m.reason.trim()}`);
+          return parts.filter(Boolean).join(" ");
+        })
+        .filter((s) => s.length > 0)
+    : [];
+
+  // Formatação de alergias
+  const formattedAllergies: string[] = Array.isArray(body.allergies_list)
+    ? body.allergies_list.map((a) => a.trim()).filter((a) => a.length > 0)
+    : [];
+
+  // Formatação de patologias ativas (ortopédicas + não ortopédicas)
+  const allPathologies: string[] = Array.from(
+    new Set([
+      ...(Array.isArray(body.pathologies) ? body.pathologies : []),
+      ...(Array.isArray(body.non_orthopedic_conditions) ? body.non_orthopedic_conditions : []),
+    ]),
+  ).filter(Boolean);
+
+  // Formatação da queixa principal e histórico clínico consolidado
   const complaintParts: string[] = [];
   if (body.main_complaint?.trim()) complaintParts.push(body.main_complaint.trim());
-  if (body.pathologies?.length) complaintParts.push(`Patologias: ${body.pathologies.join(", ")}`);
+  if (body.pathologies?.length) complaintParts.push(`Patologias ortopédicas: ${body.pathologies.join(", ")}`);
+  if (body.non_orthopedic_conditions?.length) {
+    complaintParts.push(`Condições gerais: ${body.non_orthopedic_conditions.join(", ")}`);
+  }
+  if (formattedMedications.length > 0) {
+    complaintParts.push(`Medicamentos: ${formattedMedications.join(", ")}`);
+  }
+  if (formattedAllergies.length > 0) {
+    complaintParts.push(`Alergias: ${formattedAllergies.join(", ")}`);
+  }
   if (body.other_pathology?.trim()) complaintParts.push(`Outro laudo: ${body.other_pathology.trim()}`);
   if (body.pain_limitation_score !== undefined) {
     complaintParts.push(`Limitação funcional: ${body.pain_limitation_score}/10`);
@@ -200,8 +245,11 @@ app.post("/public/:token", async (c) => {
           previous_surgeries = COALESCE($10, previous_surgeries),
           acquisition_channel = COALESCE($11, acquisition_channel),
           emergency_contact = COALESCE($12::jsonb, emergency_contact),
+          medications_in_use = CASE WHEN $13::text[] IS NOT NULL AND array_length($13::text[], 1) > 0 THEN $13::text[] ELSE medications_in_use END,
+          allergies_general = CASE WHEN $14::text[] IS NOT NULL AND array_length($14::text[], 1) > 0 THEN $14::text[] ELSE allergies_general END,
+          pathologies_active = CASE WHEN $15::text[] IS NOT NULL AND array_length($15::text[], 1) > 0 THEN $15::text[] ELSE pathologies_active END,
           updated_at = NOW()
-       WHERE id = $13 AND organization_id = $14`,
+       WHERE id = $16 AND organization_id = $17`,
       [
         body.full_name.trim(),
         body.phone ?? null,
@@ -215,6 +263,9 @@ app.post("/public/:token", async (c) => {
         formattedSurgeries,
         body.acquisition_channel ?? null,
         emergencyJson,
+        formattedMedications.length > 0 ? formattedMedications : null,
+        formattedAllergies.length > 0 ? formattedAllergies : null,
+        allPathologies.length > 0 ? allPathologies : null,
         patientId,
         orgId,
       ],
@@ -225,8 +276,8 @@ app.post("/public/:token", async (c) => {
       `INSERT INTO patients (
           organization_id, full_name, phone, email, cpf, date_of_birth,
           patient_type, sport_activity, neighborhood, main_complaint, previous_surgeries,
-          acquisition_channel, emergency_contact
-       ) VALUES ($1, $2, $3, $4, $5, NULLIF($6, '')::date, $7, $8, $9, $10, $11, $12, $13::jsonb)
+          acquisition_channel, emergency_contact, medications_in_use, allergies_general, pathologies_active
+       ) VALUES ($1, $2, $3, $4, $5, NULLIF($6, '')::date, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16)
        RETURNING id`,
       [
         orgId,
@@ -242,6 +293,9 @@ app.post("/public/:token", async (c) => {
         formattedSurgeries,
         body.acquisition_channel ?? null,
         emergencyJson,
+        formattedMedications,
+        formattedAllergies,
+        allPathologies,
       ],
     );
     patientId = insPatient.rows[0]?.id;

@@ -22,6 +22,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 interface SendIntakeModalProps {
   open: boolean;
@@ -43,26 +44,24 @@ export function SendIntakeModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMsg, setCopiedMsg] = useState(false);
 
+  // Layout selecionado (persistido no localStorage)
+  const [selectedLayout, setSelectedLayout] = useState<"focus" | "classic">(() => {
+    return (typeof window !== "undefined"
+      ? (localStorage.getItem("fisioflow_intake_default_layout") as "focus" | "classic")
+      : null) || "focus";
+  });
+
   // Estados para quando o paciente ainda NÃO estiver criado
   const [customName, setCustomName] = useState(patientName);
   const [customPhone, setCustomPhone] = useState(patientPhone || "");
 
-  // Sincroniza props quando abertas
-  useEffect(() => {
-    if (open) {
-      setCustomName(patientName);
-      setCustomPhone(patientPhone || "");
-      setIntakeUrl("");
-      void handleGenerate(patientName, patientPhone || "");
-    }
-  }, [open, patientId, patientName, patientPhone]);
-
-  const handleGenerate = async (nameToUse?: string, phoneToUse?: string) => {
+  const handleGenerate = React.useCallback(async (nameToUse?: string, phoneToUse?: string) => {
     try {
       const res = await generateTokenMutation.mutateAsync({
         patient_id: patientId || undefined,
         patient_name: (nameToUse ?? customName)?.trim() || undefined,
         phone: (phoneToUse ?? customPhone)?.trim() || undefined,
+        layout: selectedLayout,
       });
 
       if (res?.url) {
@@ -72,6 +71,22 @@ export function SendIntakeModal({
     } catch {
       toast.error("Erro ao gerar link da ficha de triagem.");
     }
+  }, [customName, customPhone, generateTokenMutation, patientId, selectedLayout]);
+
+  // Sincroniza props quando abertas
+  useEffect(() => {
+    if (open) {
+      setCustomName(patientName);
+      setCustomPhone(patientPhone || "");
+      setIntakeUrl("");
+      void handleGenerate(patientName, patientPhone || "");
+    }
+  }, [open, patientId, patientName, patientPhone, handleGenerate]);
+
+  const getFinalIntakeUrl = () => {
+    if (!intakeUrl) return "";
+    const base = intakeUrl.split("?")[0];
+    return `${base}?layout=${selectedLayout}`;
   };
 
   const getTargetName = () => {
@@ -86,18 +101,21 @@ export function SendIntakeModal({
     const targetName = getTargetName();
     const firstName = targetName ? targetName.split(" ")[0] : "";
     const greeting = firstName ? `Olá, ${firstName}!` : "Olá!";
-    return `${greeting} Para agilizar seu atendimento na Activity Fisioterapia e personalizarmos sua avaliação, por favor preencha sua ficha rápida de cadastro e mapa de dor inicial (leva apenas 2 minutos):\n\n🔗 ${intakeUrl}\n\nCaso você tenha exames de imagem recentes (Ressonância, Raio-X), traga-os na sua consulta. Estamos prontos para te receber! 😊`;
+    const finalUrl = getFinalIntakeUrl();
+    return `${greeting} Para agilizar seu atendimento na Activity Fisioterapia e personalizarmos sua avaliação, por favor preencha sua ficha rápida de cadastro e mapa de dor inicial (leva apenas 2 minutos):\n\n🔗 ${finalUrl}\n\nCaso você tenha exames de imagem recentes (Ressonância, Raio-X), traga-os na sua consulta. Estamos prontos para te receber! 😊`;
   };
 
   const handleOpenTablet = () => {
-    if (!intakeUrl) return;
-    window.open(intakeUrl, "_blank", "noopener,noreferrer");
+    const finalUrl = getFinalIntakeUrl();
+    if (!finalUrl) return;
+    window.open(finalUrl, "_blank", "noopener,noreferrer");
     toast.success("Ficha aberta para preenchimento no tablet!");
   };
 
   const handleCopyLink = () => {
-    if (!intakeUrl) return;
-    navigator.clipboard.writeText(intakeUrl);
+    const finalUrl = getFinalIntakeUrl();
+    if (!finalUrl) return;
+    navigator.clipboard.writeText(finalUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
     toast.success("Link copiado para a área de transferência!");
@@ -204,6 +222,52 @@ export function SendIntakeModal({
               </div>
             )}
 
+            {/* SELETOR DE MODELO DA FICHA */}
+            <div className="space-y-1.5 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/60">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Modelo da Ficha de Admissão:
+                </Label>
+                <span className="text-[10px] text-slate-400 font-medium">Configurável a qualquer momento</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLayout("focus");
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("fisioflow_intake_default_layout", "focus");
+                    }
+                  }}
+                  className={cn(
+                    "py-2 px-3 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer border",
+                    selectedLayout === "focus"
+                      ? "bg-white dark:bg-slate-900 border-teal-600 text-teal-800 dark:text-teal-300 shadow-xs ring-1 ring-teal-600/30"
+                      : "bg-slate-100 dark:bg-slate-800/80 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200",
+                  )}
+                >
+                  <span>⚡ Modo Foco (Passo a Passo)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLayout("classic");
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("fisioflow_intake_default_layout", "classic");
+                    }
+                  }}
+                  className={cn(
+                    "py-2 px-3 rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer border",
+                    selectedLayout === "classic"
+                      ? "bg-white dark:bg-slate-900 border-slate-800 dark:border-slate-300 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-800/30"
+                      : "bg-slate-100 dark:bg-slate-800/80 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200",
+                  )}
+                >
+                  <span>📄 Modo Completo (Clássico)</span>
+                </button>
+              </div>
+            </div>
+
             {/* DESTAQUE PRINCIPAL: BOTÃO PREENCHER NO TABLET AGORA */}
             <div className="p-4 bg-cyan-50 dark:bg-cyan-950/40 rounded-2xl border border-cyan-200 dark:border-cyan-800 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -262,21 +326,21 @@ export function SendIntakeModal({
               {/* Input com Link Direto */}
               <div className="flex items-center gap-2 pt-1">
                 <Input
-                  value={intakeUrl}
+                  value={getFinalIntakeUrl()}
                   readOnly
-                  className="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 select-all"
+                  placeholder="Gerando link..."
+                  className="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono text-slate-600 dark:text-slate-300"
                 />
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={handleCopyLink}
-                  className="h-10 px-3.5 rounded-xl shrink-0 gap-1.5 text-xs font-semibold"
+                  className="h-10 px-3 rounded-xl border-slate-200 dark:border-slate-700 text-xs font-semibold gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
                 >
                   {copiedLink ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-4 w-4 text-emerald-600" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5" />
+                    <Copy className="h-4 w-4" />
                   )}
                   {copiedLink ? "Copiado" : "Copiar Link"}
                 </Button>

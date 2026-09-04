@@ -29,9 +29,6 @@ const PatientProfilePage = lazy(
 const NewPatientPage = lazy(
   () => import(/* webpackChunkName: "patient-new" */ "@/pages/patients/NewPatientPage"),
 );
-const PatientPortal = lazy(
-  () => import(/* webpackChunkName: "portal-patient" */ "@/pages/PatientPortal"),
-);
 const ProntuarioEletronico = lazy(
   () => import(/* webpackChunkName: "prontuario-eletronico" */ "@/pages/ProntuarioEletronico"),
 );
@@ -106,16 +103,6 @@ export const patientsRoutes = (
       element={
         <ProtectedRoute>
           <NewEvaluationPage />
-        </ProtectedRoute>
-      }
-    />
-
-    {/* Patient Portal */}
-    <Route
-      path="/portal"
-      element={
-        <ProtectedRoute>
-          <PatientPortal />
         </ProtectedRoute>
       }
     />

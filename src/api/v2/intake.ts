@@ -16,6 +16,12 @@ export interface IntakeSurgeryItem {
   approximate_date?: string;
 }
 
+export interface IntakeMedicationItem {
+  name: string;
+  dosage?: string;
+  reason?: string;
+}
+
 export interface IntakePainPointItem {
   id: string;
   view: "front" | "back";
@@ -47,11 +53,16 @@ export interface IntakeSubmitPayload {
   pain_limitation_score?: number;
   pathologies?: string[];
   other_pathology?: string;
+  non_orthopedic_conditions?: string[];
+  medications_list?: IntakeMedicationItem[];
+  allergies_list?: string[];
   surgeries_list?: IntakeSurgeryItem[];
   previous_surgeries?: string;
   main_complaint?: string;
   pain_points?: IntakePainPointItem[];
   acquisition_channel?: string;
+  layout_used?: "focus" | "classic";
+  senior_mode_active?: boolean;
 }
 
 export const intakeApi = {
@@ -60,6 +71,7 @@ export const intakeApi = {
     lead_id?: string;
     phone?: string;
     patient_name?: string;
+    layout?: "focus" | "classic";
   }) =>
     request<{
       data: {
