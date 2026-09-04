@@ -8,9 +8,62 @@ export function onlyDigits(value: string): string {
   return String(value ?? "").replace(/\D/g, "");
 }
 
+/**
+ * Extrai telefone limpo e mensagem opcional a partir de texto digitado ou URL colada
+ * (suporta wa.me/..., api.whatsapp.com/send?phone=..., whatsapp://send?phone=...).
+ */
+export function extractPhoneAndText(input: string): { phone: string; text?: string } {
+  const trimmed = String(input ?? "").trim();
+  if (!trimmed) return { phone: "" };
+
+  if (
+    trimmed.includes("wa.me") ||
+    trimmed.includes("whatsapp.com") ||
+    trimmed.startsWith("whatsapp://")
+  ) {
+    try {
+      const parsedUrl = new URL(
+        trimmed.startsWith("http") || trimmed.startsWith("whatsapp:")
+          ? trimmed
+          : `https://${trimmed}`,
+      );
+
+      const phoneParam = parsedUrl.searchParams.get("phone");
+      const textParam = parsedUrl.searchParams.get("text");
+
+      if (phoneParam) {
+        return {
+          phone: onlyDigits(phoneParam),
+          text: textParam ? decodeURIComponent(textParam) : undefined,
+        };
+      }
+
+      const pathPhone = parsedUrl.pathname.replace(/\D/g, "");
+      if (pathPhone.length >= 10 && pathPhone.length <= 13) {
+        return {
+          phone: pathPhone,
+          text: textParam ? decodeURIComponent(textParam) : undefined,
+        };
+      }
+    } catch {
+      const phoneMatch = trimmed.match(/(?:phone=|wa\.me\/)(\d{10,13})/);
+      const textMatch = trimmed.match(/[?&]text=([^&]+)/);
+      if (phoneMatch) {
+        return {
+          phone: phoneMatch[1],
+          text: textMatch ? decodeURIComponent(textMatch[1]) : undefined,
+        };
+      }
+    }
+  }
+
+  return { phone: onlyDigits(trimmed) };
+}
+
 /** Só-dígitos com comprimento de telefone (10–13). Exclui webchat/IGSID. */
 export function looksLikePhone(value: string): boolean {
-  return /^\d{10,13}$/.test(onlyDigits(value));
+  const { phone } = extractPhoneAndText(value);
+  return /^\d{10,13}$/.test(phone);
 }
 
 /**

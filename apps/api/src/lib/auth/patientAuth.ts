@@ -84,7 +84,7 @@ export const requirePatientAuth: MiddlewareHandler<{
       (payload.orgId as string) ||
       (payload.organizationId as string) ||
       (payload.organization_id as string) ||
-      "04f4477c-7833-4f96-8571-33157940787e";
+      "00000000-0000-0000-0000-000000000001";
 
     if (!patientId || !organizationId) {
       return c.json({ error: "Token inválido: informações de paciente ausentes" }, 401);

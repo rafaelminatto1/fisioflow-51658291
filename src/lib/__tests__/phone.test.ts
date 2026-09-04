@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { onlyDigits, looksLikePhone, canonicalBrazilPhone, formatBrazilPhone } from "../phone";
+import {
+  onlyDigits,
+  looksLikePhone,
+  canonicalBrazilPhone,
+  formatBrazilPhone,
+  extractPhoneAndText,
+} from "../phone";
 
 describe("onlyDigits", () => {
   it("strips non-digits", () => {
@@ -34,5 +40,32 @@ describe("formatBrazilPhone", () => {
   });
   it("formats an 11-digit national mobile", () => {
     expect(formatBrazilPhone("11993524648")).toBe("+55 11 99352-4648");
+  });
+});
+
+describe("extractPhoneAndText", () => {
+  it("extracts phone and text from api.whatsapp.com link with query parameters", () => {
+    const res = extractPhoneAndText(
+      "https://api.whatsapp.com/send/?phone=5511999342020&type=phone_number&app_absent=0&text=Ol%C3%A1%20doutor",
+    );
+    expect(res.phone).toBe("5511999342020");
+    expect(res.text).toBe("Olá doutor");
+  });
+
+  it("extracts phone from wa.me link", () => {
+    const res = extractPhoneAndText("wa.me/5511999342020");
+    expect(res.phone).toBe("5511999342020");
+  });
+
+  it("extracts phone and text from wa.me link with query params", () => {
+    const res = extractPhoneAndText("https://wa.me/5511999342020?text=Quero%20agendar");
+    expect(res.phone).toBe("5511999342020");
+    expect(res.text).toBe("Quero agendar");
+  });
+
+  it("extracts standard digits when not a link", () => {
+    const res = extractPhoneAndText("(11) 99352-4648");
+    expect(res.phone).toBe("11993524648");
+    expect(res.text).toBeUndefined();
   });
 });

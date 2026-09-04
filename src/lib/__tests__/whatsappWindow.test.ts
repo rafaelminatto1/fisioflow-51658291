@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { isWhatsAppWindowOpen } from "../whatsappWindow";
+import {
+  isWhatsAppWindowOpen,
+  getWhatsAppWindowStatus,
+} from "../whatsappWindow";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -38,5 +41,45 @@ describe("isWhatsAppWindowOpen", () => {
       { direction: "inbound", timestamp: new Date(now - 1 * HOUR).toISOString() },
     ];
     expect(isWhatsAppWindowOpen(messages, now)).toBe(true);
+  });
+});
+
+describe("getWhatsAppWindowStatus", () => {
+  const now = new Date("2026-06-29T17:00:00Z").getTime();
+
+  it("identifies new contact when conversation has no messages", () => {
+    const status = getWhatsAppWindowStatus([], now);
+    expect(status.isOpen).toBe(false);
+    expect(status.isNewContact).toBe(true);
+    expect(status.hoursSinceLastInbound).toBeUndefined();
+  });
+
+  it("identifies new contact when conversation has only outbound messages", () => {
+    const status = getWhatsAppWindowStatus(
+      [{ direction: "outbound", timestamp: new Date(now - HOUR).toISOString() }],
+      now,
+    );
+    expect(status.isOpen).toBe(false);
+    expect(status.isNewContact).toBe(true);
+  });
+
+  it("identifies open window when inbound message is within 24h", () => {
+    const status = getWhatsAppWindowStatus(
+      [{ direction: "inbound", timestamp: new Date(now - 3 * HOUR).toISOString() }],
+      now,
+    );
+    expect(status.isOpen).toBe(true);
+    expect(status.isNewContact).toBe(false);
+    expect(status.hoursSinceLastInbound).toBe(3);
+  });
+
+  it("identifies closed window when inbound message is older than 24h", () => {
+    const status = getWhatsAppWindowStatus(
+      [{ direction: "inbound", timestamp: new Date(now - 28 * HOUR).toISOString() }],
+      now,
+    );
+    expect(status.isOpen).toBe(false);
+    expect(status.isNewContact).toBe(false);
+    expect(status.hoursSinceLastInbound).toBe(28);
   });
 });

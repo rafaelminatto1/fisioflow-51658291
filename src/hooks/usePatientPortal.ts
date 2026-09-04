@@ -13,6 +13,8 @@ const KEYS = {
   notifications: ["patient-portal", "notifications"],
   progress: ["patient-portal", "progress"],
   stats: ["patient-portal", "stats"],
+  financial: ["patient-portal", "financial"],
+  medicalRequests: ["patient-portal", "medical-requests"],
 };
 
 export function usePortalProfile() {
@@ -201,4 +203,64 @@ export function usePortalAppointmentActions() {
   });
 
   return { confirm, cancel };
+}
+
+export function usePortalFinancial() {
+  return useQuery({
+    queryKey: KEYS.financial,
+    queryFn: patientPortalApi.getFinancial,
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function usePortalMedicalRequests() {
+  return useQuery({
+    queryKey: KEYS.medicalRequests,
+    queryFn: patientPortalApi.getMedicalRequests,
+    staleTime: 3 * 60 * 1000,
+  });
+}
+
+export function usePortalUploadExam() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ file, type }: { file: File; type?: string }) => {
+      // 1. Obter Presigned URL
+      const { uploadUrl } = await patientPortalApi.getMediaUploadUrl({
+        filename: file.name,
+        contentType: file.type,
+        type: type || "exame",
+      });
+
+      // 2. Enviar arquivo diretamente para o Cloudflare R2
+      const res = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+        },
+        body: file,
+      });
+
+      if (!res.ok) {
+        throw new Error("Falha no envio do arquivo para o armazenamento");
+      }
+
+      return { success: true };
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: KEYS.medicalRequests });
+      toast({
+        title: "Exame enviado com sucesso!",
+        description: "Seu fisioterapeuta já tem acesso ao documento.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erro ao enviar exame",
+        description: "Tente novamente ou envie via WhatsApp para a clínica.",
+        variant: "destructive",
+      });
+    },
+  });
 }

@@ -44,6 +44,8 @@ import {
   UserPlus,
   Zap,
   Calendar,
+  Square,
+  X,
 } from "lucide-react";
 import { Instagram } from "@/components/icons/InstagramIcon";
 import { toast } from "sonner";
@@ -98,6 +100,7 @@ import {
   type Tag,
 } from "@/services/whatsapp-api";
 import { useWhatsAppConversation, useWhatsAppInbox } from "@/hooks/useWhatsApp";
+import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import {
   CRM_PIPELINE_ORDER,
   getStageMeta,
@@ -134,6 +137,8 @@ import { CrmPatient360Panel } from "@/components/crm/CrmPatient360Panel";
 import { cn } from "@/lib/utils";
 import {
   isWhatsAppWindowOpen,
+  getWhatsAppWindowStatus,
+  type WhatsAppWindowStatus,
   REENGAGEMENT_TEMPLATE_NAME,
   REENGAGEMENT_TEMPLATE_LANGUAGE,
   REENGAGEMENT_TEMPLATE_TEXT,
@@ -143,7 +148,9 @@ import {
   looksLikePhone,
   canonicalBrazilPhone,
   formatBrazilPhone,
+  extractPhoneAndText,
 } from "@/lib/phone";
+import { WhatsAppWindowWarningDialog } from "@/components/whatsapp/WhatsAppWindowWarningDialog";
 
 type PipelineFilter = "all" | "lead" | "contact" | "evaluation" | "treatment";
 type PlatformFilter = "all" | "whatsapp" | "instagram" | "webchat";
@@ -758,9 +765,7 @@ function MessageBubble({
           )}
         >
           {timeLabel}
-          {isOutbound && message.status !== "failed" && (
-            <CheckCheck className="h-[13px] w-[13px] text-sky-500" />
-          )}
+          {isOutbound && <DeliveryReceipt status={message.status} />}
         </div>
       </div>
     );
@@ -947,6 +952,25 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   const [newConversationOpen, setNewConversationOpen] = useState(false);
   const [newConversationQuery, setNewConversationQuery] = useState("");
   const [startingConversation, setStartingConversation] = useState(false);
+  const [windowWarningOpen, setWindowWarningOpen] = useState(false);
+  const [windowStatus, setWindowStatus] = useState<WhatsAppWindowStatus | null>(null);
+  const skipWindowWarningForSession = useRef(
+    typeof sessionStorage !== "undefined" &&
+      sessionStorage.getItem("crm:skipWhatsAppWindowWarning") === "true",
+  );
+  const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
+  const [conversationIdToDelete, setConversationIdToDelete] = useState<string | null>(null);
+  const [isDeletingItem, setIsDeletingItem] = useState(false);
+
+  const {
+    isRecording: isAudioRecording,
+    startRecording: startAudioRecording,
+    stopRecording: stopAudioRecording,
+  } = useAudioRecorder();
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const conversationRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -1032,10 +1056,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
   // Busca estilo WhatsApp na "Nova conversa": casa contatos existentes por nome
   // ou número (canônico BR, tolera 55 e o 9º dígito) para evitar duplicar conversa.
-  const newConvQueryDigits = onlyDigits(newConversationQuery);
+  const newConvParsed = useMemo(
+    () => extractPhoneAndText(newConversationQuery),
+    [newConversationQuery],
+  );
+  const newConvQueryDigits = newConvParsed.phone;
   const newConvIsPhone = looksLikePhone(newConversationQuery);
   const newConvCanon = newConvIsPhone
-    ? canonicalBrazilPhone(newConversationQuery)
+    ? canonicalBrazilPhone(newConvQueryDigits)
     : "";
   const newConversationMatches = useMemo(() => {
     const term = newConversationQuery.trim().toLowerCase();
@@ -1186,58 +1214,87 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     }
   };
 
-  const handleSend = async () => {
-    if (!selectedId || !composer.trim() || sending) return;
-
-    // WhatsApp: texto livre fora da janela de 24h é aceito pela Meta mas não é
-    // entregue (erro 131047). Oferece enviar o template de reengajamento aprovado.
-    const channel = selectedConversationVm?.channel ?? "whatsapp";
-    if (channel === "whatsapp" && !isWhatsAppWindowOpen(messages)) {
-      const useTemplate = window.confirm(
-        "A janela de 24h do WhatsApp está fechada — texto livre não será entregue (erro 131047).\n\n" +
-          "Deseja enviar o modelo de reengajamento aprovado pela Meta?\n\n" +
-          "OK = enviar modelo · Cancelar = não enviar",
-      );
-      if (!useTemplate) return;
-      setSending(true);
-      try {
-        await sendMessage(REENGAGEMENT_TEMPLATE_TEXT, {
-          type: "template",
-          templateName: REENGAGEMENT_TEMPLATE_NAME,
-          templateLanguage: REENGAGEMENT_TEMPLATE_LANGUAGE,
-        });
-        setComposer("");
-        setReplyMessage(null);
-        await Promise.all([refetch(), refetchConversation()]);
-      } catch (error) {
-        toast.error("Não foi possível enviar o modelo de reengajamento.", {
-          description:
-            error instanceof Error
-              ? error.message
-              : "Verifique se o template está aprovado na Meta.",
-        });
-      } finally {
-        setSending(false);
-      }
-      return;
-    }
-
+  const executeSendMessage = async (
+    textToSend: string,
+    options?: {
+      type?: string;
+      templateName?: string;
+      templateLanguage?: string;
+    },
+  ) => {
+    if (!selectedId || sending) return;
     setSending(true);
     try {
-      await sendMessage(composer.trim());
+      await sendMessage(textToSend, options);
       setComposer("");
       setReplyMessage(null);
       await Promise.all([refetch(), refetchConversation()]);
     } catch (error) {
-      toast.error("Não foi possível enviar a mensagem.", {
-        description:
-          error instanceof Error
-            ? error.message
-            : "Tente novamente em alguns instantes.",
-      });
+      const isTemplate = options?.type === "template";
+      toast.error(
+        isTemplate
+          ? "Não foi possível enviar o modelo da Meta."
+          : "Não foi possível enviar a mensagem.",
+        {
+          description:
+            error instanceof Error
+              ? error.message
+              : "Verifique a conexão ou tente novamente.",
+        },
+      );
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSend = async (bypassWarning = false) => {
+    if (!selectedId || !composer.trim() || sending) return;
+
+    const channel = selectedConversationVm?.channel ?? "whatsapp";
+    const status = getWhatsAppWindowStatus(messages);
+
+    if (
+      channel === "whatsapp" &&
+      !status.isOpen &&
+      !bypassWarning &&
+      !skipWindowWarningForSession.current
+    ) {
+      setWindowStatus(status);
+      setWindowWarningOpen(true);
+      return;
+    }
+
+    await executeSendMessage(composer.trim());
+  };
+
+  const handleConfirmSendFreeText = async (rememberSession: boolean) => {
+    if (rememberSession) {
+      skipWindowWarningForSession.current = true;
+      try {
+        sessionStorage.setItem("crm:skipWhatsAppWindowWarning", "true");
+      } catch {
+        /* ignore */
+      }
+    }
+    setWindowWarningOpen(false);
+    await executeSendMessage(composer.trim());
+  };
+
+  const handleConfirmSendTemplate = async (rememberSession: boolean) => {
+    if (rememberSession) {
+      skipWindowWarningForSession.current = true;
+      try {
+        sessionStorage.setItem("crm:skipWhatsAppWindowWarning", "true");
+      } catch {
+        /* ignore */
+      }
+    }
+    setWindowWarningOpen(false);
+    await executeSendMessage(REENGAGEMENT_TEMPLATE_TEXT, {
+      type: "template",
+      templateName: REENGAGEMENT_TEMPLATE_NAME,
+      templateLanguage: REENGAGEMENT_TEMPLATE_LANGUAGE,
+    });
   };
 
   const handleAttachClick = () => {
@@ -1254,9 +1311,22 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
 
     const channel = selectedConversationVm?.channel ?? "whatsapp";
     if (channel === "whatsapp" && !isWhatsAppWindowOpen(messages)) {
+      const cleanPhone = selectedConversationVm?.phone?.replace(/\D/g, "");
       toast.error("Janela de 24h fechada", {
         description:
-          "Não é possível enviar mídia por texto livre. Aguarde o cliente responder ou use um template.",
+          "A Meta não permite envio de anexos fora da janela de 24h ou para novos contatos sem modelo aprovado.",
+        action: cleanPhone
+          ? {
+              label: "Abrir WhatsApp Web",
+              onClick: () => {
+                window.open(
+                  `https://wa.me/${cleanPhone}`,
+                  "_blank",
+                  "noopener,noreferrer",
+                );
+              },
+            }
+          : undefined,
       });
       return;
     }
@@ -1281,6 +1351,105 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     }
   };
 
+  const handleStartAudioRecording = async () => {
+    if (sending || isAudioRecording) return;
+    try {
+      await startAudioRecording();
+      setRecordingSeconds(0);
+      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+    } catch {
+      toast.error("Permissão de microfone negada", {
+        description:
+          "Permita o acesso ao microfone no navegador para gravar áudio.",
+      });
+    }
+  };
+
+  const handleStopAndSendAudio = async () => {
+    if (!isAudioRecording || !selectedId) return;
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+
+    const channel = selectedConversationVm?.channel ?? "whatsapp";
+    if (channel === "whatsapp" && !isWhatsAppWindowOpen(messages)) {
+      const cleanPhone = selectedConversationVm?.phone?.replace(/\D/g, "");
+      toast.error("Janela de 24h fechada", {
+        description:
+          "A Meta não permite envio de áudios fora da janela de 24h ou para novos contatos.",
+        action: cleanPhone
+          ? {
+              label: "Abrir WhatsApp Web",
+              onClick: () => {
+                window.open(
+                  `https://wa.me/${cleanPhone}`,
+                  "_blank",
+                  "noopener,noreferrer",
+                );
+              },
+            }
+          : undefined,
+      });
+      try {
+        await stopAudioRecording();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+
+    setUploadingAudio(true);
+    setSending(true);
+    try {
+      const audioBlob = await stopAudioRecording();
+      if (!audioBlob || audioBlob.size === 0) return;
+      const file = new File([audioBlob], `audio_${Date.now()}.webm`, {
+        type: "audio/webm",
+      });
+      const uploaded = await uploadAttachment(file);
+      await sendMessage("", {
+        type: "audio",
+        attachmentUrl: uploaded.url,
+      });
+      await Promise.all([refetch(), refetchConversation()]);
+      toast.success("Áudio enviado com sucesso.");
+    } catch (error) {
+      toast.error("Não foi possível enviar o áudio.", {
+        description:
+          error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setUploadingAudio(false);
+      setSending(false);
+    }
+  };
+
+  const handleCancelAudioRecording = async () => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    try {
+      await stopAudioRecording();
+    } catch {
+      /* ignore */
+    }
+    setRecordingSeconds(0);
+    toast.info("Gravação de áudio cancelada.");
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleAddNote = async () => {
     if (!noteDraft.trim()) return;
     await addNote(noteDraft.trim());
@@ -1296,8 +1465,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     setNewConversationQuery("");
   };
 
-  const handleStartNewConversation = async (rawPhone?: string) => {
-    const phone = onlyDigits(rawPhone ?? newConversationQuery);
+  const handleStartNewConversation = async (rawInput?: string) => {
+    const parsed = extractPhoneAndText(rawInput ?? newConversationQuery);
+    const phone = parsed.phone;
     if (phone.length < 10 || startingConversation) return;
     setStartingConversation(true);
     try {
@@ -1308,6 +1478,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
       setNewConversationOpen(false);
       setNewConversationQuery("");
       setSelectedId(conversation.id);
+      if (parsed.text) {
+        setComposer(parsed.text);
+      }
       await refetch();
       toast.success("Conversa iniciada.");
     } catch (error) {
@@ -1353,7 +1526,9 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   };
 
   const handleQuickReply = (quickReply: CrmQuickReplyViewModel) => {
-    setComposer(quickReply.content);
+    setComposer((prev) =>
+      prev.trim() ? `${prev}\n\n${quickReply.content}` : quickReply.content,
+    );
   };
 
   useEffect(() => {
@@ -1647,12 +1822,25 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     }
   };
 
-  const handleDeleteConversation = async (conversationId: string) => {
-    await deleteConversation(conversationId);
-    toast.success("Conversa excluída");
+  const requestDeleteConversation = (conversationId: string) => {
+    setConversationIdToDelete(conversationId);
     setConversationMenu(null);
-    if (selectedId === conversationId) setSelectedId(null);
-    await refetch();
+  };
+
+  const executeDeleteConversation = async () => {
+    if (!conversationIdToDelete || isDeletingItem) return;
+    setIsDeletingItem(true);
+    try {
+      await deleteConversation(conversationIdToDelete);
+      toast.success("Conversa excluída");
+      if (selectedId === conversationIdToDelete) setSelectedId(null);
+      await refetch();
+    } catch {
+      toast.error("Não foi possível excluir a conversa");
+    } finally {
+      setIsDeletingItem(false);
+      setConversationIdToDelete(null);
+    }
   };
 
   const handleCopyContactInfo = async (conversationId: string) => {
@@ -1690,18 +1878,24 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     await Promise.all([refetch(), refetchConversation()]);
   };
 
-  const handleDeleteMessage = async (message: Message) => {
-    if (!window.confirm("Excluir mensagem? Esta ação não pode ser desfeita.")) {
-      return;
-    }
+  const requestDeleteMessage = (message: Message) => {
+    setMessageToDelete(message);
+    setMessageMenu(null);
+  };
+
+  const executeDeleteMessage = async () => {
+    if (!messageToDelete || isDeletingItem) return;
+    setIsDeletingItem(true);
     try {
-      await deleteMessage(message.conversationId, message.id);
+      await deleteMessage(messageToDelete.conversationId, messageToDelete.id);
       toast.success("Mensagem excluída");
+      await Promise.all([refetch(), refetchConversation()]);
     } catch {
       toast.error("Erro ao excluir mensagem");
+    } finally {
+      setIsDeletingItem(false);
+      setMessageToDelete(null);
     }
-    setMessageMenu(null);
-    await Promise.all([refetch(), refetchConversation()]);
   };
 
   const quickReplyItems = useMemo(
@@ -1777,9 +1971,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
       // Ctrl+Backspace – delete conversation
       if (e.ctrlKey && e.key === "Backspace") {
         e.preventDefault();
-        if (window.confirm("Excluir conversa?")) {
-          void handleDeleteConversation(selectedId);
-        }
+        requestDeleteConversation(selectedId);
       }
     };
     window.addEventListener("keydown", handler);
@@ -3571,6 +3763,21 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
             toast.info("Recusa enviada no Direct!");
           }}
         />
+
+        {windowStatus && (
+          <WhatsAppWindowWarningDialog
+            open={windowWarningOpen}
+            onOpenChange={setWindowWarningOpen}
+            status={windowStatus}
+            messagePreview={composer}
+            contactName={selectedConversationVm?.name}
+            contactPhone={selectedConversationVm?.phone}
+            onSendFreeText={handleConfirmSendFreeText}
+            onSendTemplate={handleConfirmSendTemplate}
+            templateName={REENGAGEMENT_TEMPLATE_NAME}
+            sending={sending}
+          />
+        )}
       </div>
   );
 

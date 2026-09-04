@@ -27,11 +27,17 @@ type WindowMessage = {
   timestamp?: string | null;
 };
 
-/** Retorna true se houver mensagem recebida (inbound) nas últimas 24h. */
-export function isWhatsAppWindowOpen(
+export type WhatsAppWindowStatus = {
+  isOpen: boolean;
+  isNewContact: boolean;
+  hoursSinceLastInbound?: number;
+};
+
+/** Retorna o status da janela de 24h com indicação de novo contato e tempo decorrido. */
+export function getWhatsAppWindowStatus(
   messages: WindowMessage[],
   now: number = Date.now(),
-): boolean {
+): WhatsAppWindowStatus {
   let lastInbound = 0;
   for (const message of messages) {
     if (message.direction !== "inbound" || !message.timestamp) continue;
@@ -40,6 +46,28 @@ export function isWhatsAppWindowOpen(
       lastInbound = ts;
     }
   }
-  if (lastInbound === 0) return false;
-  return now - lastInbound < WINDOW_MS;
+
+  if (lastInbound === 0) {
+    return {
+      isOpen: false,
+      isNewContact: true,
+    };
+  }
+
+  const diffMs = Math.max(0, now - lastInbound);
+  const isOpen = diffMs < WINDOW_MS;
+
+  return {
+    isOpen,
+    isNewContact: false,
+    hoursSinceLastInbound: Math.floor(diffMs / (60 * 60 * 1000)),
+  };
+}
+
+/** Retorna true se houver mensagem recebida (inbound) nas últimas 24h. */
+export function isWhatsAppWindowOpen(
+  messages: WindowMessage[],
+  now: number = Date.now(),
+): boolean {
+  return getWhatsAppWindowStatus(messages, now).isOpen;
 }

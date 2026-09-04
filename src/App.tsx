@@ -34,6 +34,7 @@ const App = () => {
         "/nps", "/install", "/seed-data", "/error", "/inteligencia", "/ia-studio", "/smart-dashboard", "/smart-ai", "/bi",
         "/biomecanica", "/biomechanics", "/clinical", "/clinical-tests", "/computer-vision", "/augmented-reality",
         "/boards", "/gamification", "/enterprise", "/marketing", "/wiki", "/vouchers", "/indicacao", "/tv",
+        "/portal",
       ];
 
       const isKnown = knownPrefixes.some(

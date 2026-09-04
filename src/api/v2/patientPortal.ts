@@ -173,4 +173,88 @@ export const patientPortalApi = {
     );
     return res.data ?? [];
   },
+
+  async getFinancial(): Promise<PortalFinancialData> {
+    const res = await request<{ data: PortalFinancialData }>("/api/patient-portal/financial");
+    return res.data;
+  },
+
+  async getMedicalRequests(): Promise<PortalMedicalRequest[]> {
+    const res = await request<{ data: PortalMedicalRequest[] }>(
+      "/api/patient-portal/media/medical-requests",
+    );
+    return res.data ?? [];
+  },
+
+  async getMediaAccessUrl(r2Key: string): Promise<string> {
+    const res = await request<{ url: string }>(`/api/patient-portal/media/access-url/${r2Key}`);
+    return res.url;
+  },
+
+  async getMediaUploadUrl(data: {
+    filename: string;
+    contentType?: string;
+    type?: string;
+  }): Promise<{ uploadUrl: string; r2Key: string; fileId: string }> {
+    return request<{ uploadUrl: string; r2Key: string; fileId: string }>(
+      "/api/patient-portal/media/upload-url",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    );
+  },
 };
+
+export interface PortalPackage {
+  id: string;
+  name: string;
+  totalSessions: number;
+  usedSessions: number;
+  remainingSessions: number;
+  price: string;
+  status: string;
+  expiresAt?: string;
+}
+
+export interface PortalPayment {
+  id: string;
+  amount: string;
+  paymentMethod?: string;
+  status: string;
+  paidAt?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface PortalPendingCharge {
+  id: string;
+  description?: string;
+  amount: string;
+  dueDate?: string;
+  status: string;
+}
+
+export interface PortalFinancialData {
+  packages: PortalPackage[];
+  payments: PortalPayment[];
+  pendingCharges: PortalPendingCharge[];
+  clinicPix: {
+    key: string;
+    keyType: string;
+    receiverName: string;
+  };
+}
+
+export interface PortalMedicalRequest {
+  id: string;
+  request_type: string;
+  title: string;
+  requested_by?: string;
+  scheduled_date?: string;
+  completed_date?: string;
+  status: string;
+  notes?: string;
+  file_r2_key?: string;
+  created_at: string;
+}

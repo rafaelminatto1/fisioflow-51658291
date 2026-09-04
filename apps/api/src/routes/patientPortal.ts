@@ -4,7 +4,7 @@ import { requireAuth, type AuthVariables } from "../lib/auth";
 import { requirePatientAuth, type PatientUser } from "../lib/auth/patientAuth";
 import { createPool } from "../lib/db";
 import { SignJWT } from "jose";
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { extractRequestContext, writeAuditLog } from "../lib/auditLog";
 
@@ -1727,6 +1727,120 @@ app.get("/media/access-url/*", async (c) => {
   const cmd = new GetObjectCommand({ Bucket: examsBucket, Key: r2Key });
   const url = await getSignedUrl(s3, cmd, { expiresIn: 900 });
   return c.json({ url, expiresIn: 900 });
+});
+
+// GET /api/patient-portal/financial — Pacotes, pagamentos e PIX da clínica
+app.get("/financial", async (c) => {
+  const user = c.get("user");
+  const pool = await createPool(c.env);
+  const context = await ensurePortalContext(pool, user);
+  const patientId = context.data.patient_id as string;
+  if (!patientId) return c.json({ error: "Paciente não encontrado" }, 404);
+
+  // 1. Pacotes de sessões do paciente
+  const packagesRes = await pool
+    .query(
+      `SELECT id, name, total_sessions AS "totalSessions", used_sessions AS "usedSessions",
+              remaining_sessions AS "remainingSessions", price, status, expires_at AS "expiresAt"
+       FROM patient_packages
+       WHERE patient_id = $1 AND organization_id = $2
+       ORDER BY created_at DESC`,
+      [patientId, user.organizationId],
+    )
+    .catch(() => ({ rows: [] }));
+
+  // 2. Histórico de pagamentos
+  const paymentsRes = await pool
+    .query(
+      `SELECT id, amount, payment_method AS "paymentMethod", status, paid_at AS "paidAt",
+              notes, created_at AS "createdAt"
+       FROM payments
+       WHERE patient_id = $1 AND organization_id = $2
+       ORDER BY created_at DESC LIMIT 50`,
+      [patientId, user.organizationId],
+    )
+    .catch(() => ({ rows: [] }));
+
+  // 3. Cobranças pendentes
+  const pendingRes = await pool
+    .query(
+      `SELECT id, description, amount, due_date AS "dueDate", status
+       FROM financial_accounts
+       WHERE patient_id = $1 AND organization_id = $2 AND status != 'paid' AND status != 'cancelado'
+       ORDER BY due_date ASC LIMIT 10`,
+      [patientId, user.organizationId],
+    )
+    .catch(() => ({ rows: [] }));
+
+  // 4. Configurações PIX da clínica
+  const orgRes = await pool
+    .query(`SELECT pix_key, pix_key_type, name FROM organizations WHERE id = $1 LIMIT 1`, [
+      user.organizationId,
+    ])
+    .catch(() => ({ rows: [] }));
+  const org = orgRes.rows[0] as DbRow | undefined;
+
+  return c.json({
+    data: {
+      packages: packagesRes.rows,
+      payments: paymentsRes.rows,
+      pendingCharges: pendingRes.rows,
+      clinicPix: {
+        key: trimmedString(org?.pix_key) ?? "11999999999",
+        keyType: trimmedString(org?.pix_key_type) ?? "telefone",
+        receiverName: trimmedString(org?.name) ?? "MoocaFisio Fisioterapia",
+      },
+    },
+  });
+});
+
+// POST /api/patient-portal/media/upload-url — Gera presigned PUT URL para envio de exame pelo paciente
+app.post("/media/upload-url", async (c) => {
+  const user = c.get("user");
+  const pool = await createPool(c.env);
+  const context = await ensurePortalContext(pool, user);
+  const patientId = context.data.patient_id as string;
+  if (!patientId) return c.json({ error: "Paciente não encontrado" }, 404);
+
+  const { filename, contentType, type } = (await c.req.json().catch(() => ({}))) as {
+    filename: string;
+    contentType?: string;
+    type?: string;
+  };
+
+  if (!filename) return c.json({ error: "filename é obrigatório" }, 400);
+
+  const ext = filename.split(".").pop() || "pdf";
+  const fileId = crypto.randomUUID();
+  const r2Key = `${user.organizationId}/${patientId}/exams/${fileId}.${ext}`;
+
+  const examsBucket = c.env.R2_EXAMS_BUCKET_NAME ?? "fisioflow-exams";
+  const s3 = new S3Client({
+    region: "auto",
+    endpoint: `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId: c.env.R2_ACCESS_KEY_ID,
+      secretAccessKey: c.env.R2_SECRET_ACCESS_KEY,
+    },
+  });
+
+  const cmd = new PutObjectCommand({
+    Bucket: examsBucket,
+    Key: r2Key,
+    ContentType: contentType || "application/octet-stream",
+  });
+  const uploadUrl = await getSignedUrl(s3, cmd, { expiresIn: 900 });
+
+  // Registrar em medical_requests para rastreamento pela clínica
+  await pool
+    .query(
+      `INSERT INTO medical_requests (organization_id, patient_id, request_type, title, status, file_r2_key, created_at)
+       VALUES ($1, $2, $3, $4, 'enviado_pelo_paciente', $5, NOW())`,
+      [user.organizationId, patientId, type || "exame", filename, r2Key],
+    )
+    .catch(() => {});
+
+  return c.json({ uploadUrl, r2Key, fileId });
 });
 
 export { app as patientPortalRoutes };

@@ -68,8 +68,8 @@ const STAGE_META: Record<CrmStage, CrmStageMeta> = {
   lead: {
     key: "lead",
     label: "Novo lead",
-    chipClassName: "bg-[hsl(264_60%_94%)] text-[hsl(264_50%_42%)]",
-    dotClassName: "bg-[hsl(264_50%_50%)]",
+    chipClassName: "bg-sky-50 text-sky-700 border border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60",
+    dotClassName: "bg-sky-500",
     progressIndex: 0,
   },
   contact: {
@@ -99,9 +99,9 @@ export function getStageMeta(stage: CrmStage): CrmStageMeta {
   return STAGE_META[stage];
 }
 
-// Gradientes de avatar (135deg) extraídos do design CRM · WhatsApp.
+// Gradientes de avatar (135deg) extraídos do design CRM · WhatsApp (sem tons roxos/violetas).
 const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg,hsl(264 55% 62%),hsl(264 55% 48%))",
+  "linear-gradient(135deg,hsl(199 80% 48%),hsl(199 80% 36%))",
   "linear-gradient(135deg,hsl(211 100% 60%),hsl(211 100% 42%))",
   "linear-gradient(135deg,hsl(28 85% 58%),hsl(28 85% 46%))",
   "linear-gradient(135deg,hsl(340 70% 60%),hsl(340 70% 48%))",
@@ -207,8 +207,14 @@ export function toCrmConversationViewModel(conversation: Conversation): CrmConve
   const interest = readStringMetadata(metadata, ["interest", "complaint", "serviceInterest"]);
   const nextAction = readStringMetadata(metadata, ["nextAction", "next_action"]);
   const patientId = conversation.patientId ?? undefined;
-  const name = conversation.contactName ?? conversation.patientName ?? conversation.id;
   const phone = conversation.contactPhone || "";
+  const rawContactName = (conversation.contactName || conversation.patientName || "").trim();
+  const name =
+    rawContactName && rawContactName.toLowerCase() !== "desconhecido"
+      ? rawContactName
+      : phone
+        ? formatBrazilPhone(phone)
+        : "Novo contato";
 
   const derivedNextActionTitle =
     stage === "lead"

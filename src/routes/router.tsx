@@ -17,6 +17,7 @@ import {
   reportsRoutes,
   whatsappRoutes,
   wikiRoutes,
+  portalRoutes,
 } from "./index";
 import { RouterErrorElement } from "@/components/error/RouterErrorElement";
 
@@ -56,6 +57,7 @@ export const router = createBrowserRouter(
         {whatsappRoutes}
         {crmRoutes}
         {wikiRoutes}
+        {portalRoutes}
 
         <Route path="/prescricoes/publica/:qrCode" element={<PublicPrescriptionPage />} />
         <Route path="/agendar/:slug" element={<BookingPage />} />

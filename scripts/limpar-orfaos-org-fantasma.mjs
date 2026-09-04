@@ -31,6 +31,11 @@ const ALVOS = [
     where: `t.organization_id IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = t.organization_id)`,
   },
+  {
+    tabela: "appointment_status_settings",
+    esperado: 11,
+    where: `NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = t.organization_id)`,
+  },
 ];
 
 const client = new pg.Client({ connectionString: process.env.PGURL });
