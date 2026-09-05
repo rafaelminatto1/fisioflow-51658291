@@ -8,9 +8,11 @@ import {
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Sparkles, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ChecklistTemplateModal } from "./ChecklistTemplateModal";
+import { printChecklist } from "@/lib/export/checklistPrint";
 import {
   Table,
   TableBody,
@@ -41,10 +43,19 @@ import { checklistItemCreateSchema, ChecklistItemCreate } from "@/lib/validation
 
 interface ChecklistTabProps {
   eventoId: string;
+  evento?: {
+    nome?: string;
+    local?: string;
+    data_inicio?: string;
+    data_fim?: string | null;
+    hora_inicio?: string | null;
+    hora_fim?: string | null;
+  };
 }
 
-export function ChecklistTab({ eventoId }: ChecklistTabProps) {
+export function ChecklistTab({ eventoId, evento }: ChecklistTabProps) {
   const [open, setOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState<string>("todos");
   const { data: items, isLoading } = useChecklist(eventoId);
   const createItem = useCreateChecklistItem();
@@ -84,6 +95,20 @@ export function ChecklistTab({ eventoId }: ChecklistTabProps) {
     await toggleItem.mutateAsync({ id, eventoId, status });
   };
 
+  const handlePrint = () => {
+    if (safeItems.length === 0) return;
+    printChecklist({
+      eventoNome: evento?.nome || "Evento",
+      eventoData: evento?.data_inicio,
+      eventoLocal: evento?.local,
+      eventoHorario:
+        evento?.hora_inicio || evento?.hora_fim
+          ? `${evento.hora_inicio || "--:--"} às ${evento.hora_fim || "--:--"}`
+          : undefined,
+      items: safeItems,
+    });
+  };
+
   const itemsFiltrados =
     filtroTipo === "todos" ? safeItems : safeItems.filter((item) => item.tipo === filtroTipo);
 
@@ -103,7 +128,7 @@ export function ChecklistTab({ eventoId }: ChecklistTabProps) {
   return (
     <Card>
       <CardHeader className="space-y-4">
-        <div className="flex flex-row items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <CardTitle>Checklist</CardTitle>
             <div className="flex gap-4 mt-2 text-sm">
@@ -116,18 +141,38 @@ export function ChecklistTab({ eventoId }: ChecklistTabProps) {
                 ))}
             </div>
           </div>
-          {canWrite("eventos") && (
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Adicionar Item
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={handlePrint}
+              disabled={safeItems.length === 0}
+              className="font-bold border-border/80 hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Imprimir checklist com checkboxes para preenchimento físico com caneta"
+            >
+              <Printer className="h-4 w-4 mr-2 text-slate-600 dark:text-slate-300" />
+              Imprimir Checklist
+            </Button>
+            {canWrite("eventos") && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => setTemplateModalOpen(true)}
+                  className="font-bold border-primary/30 text-primary hover:bg-primary/5"
+                >
+                  <Sparkles className="h-4 w-4 mr-2" />
+                  Itens do Template (Corrida)
                 </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Novo Item</DialogTitle>
-                </DialogHeader>
+                <Dialog open={open} onOpenChange={setOpen}>
+                  <DialogTrigger asChild>
+                    <Button>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Adicionar Item
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Novo Item</DialogTitle>
+                    </DialogHeader>
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                   <div>
                     <Label htmlFor="titulo">Título *</Label>
@@ -195,8 +240,10 @@ export function ChecklistTab({ eventoId }: ChecklistTabProps) {
                 </form>
               </DialogContent>
             </Dialog>
-          )}
-        </div>
+          </>
+        )}
+      </div>
+    </div>
 
         {/* Filtros */}
         <div className="flex gap-2">
@@ -234,11 +281,35 @@ export function ChecklistTab({ eventoId }: ChecklistTabProps) {
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando...</p>
         ) : itemsFiltrados.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {filtroTipo === "todos"
-              ? "Nenhum item no checklist."
-              : `Nenhum item para ${filtroTipo}.`}
-          </p>
+          <div className="text-center py-10 px-4 space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-base font-bold">
+                {filtroTipo === "todos"
+                  ? "Nenhum item no checklist ainda"
+                  : `Nenhum item para ${filtroTipo}`}
+              </p>
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                {filtroTipo === "todos"
+                  ? "Você pode aplicar o template com os itens padrão de corridas (água, macas, cadeiras, álcool, cremes, etc.) ou adicionar itens avulsos."
+                  : "Não há itens cadastrados nesta categoria."}
+              </p>
+            </div>
+            {canWrite("eventos") && filtroTipo === "todos" && (
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <Button onClick={() => setTemplateModalOpen(true)} className="font-bold">
+                  <Sparkles className="h-4 w-4 mr-2" />
+                  Preencher com Itens Padrão de Corrida
+                </Button>
+                <Button variant="outline" onClick={() => setOpen(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Item Avulso
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
           <Table>
             <TableHeader>
@@ -292,6 +363,12 @@ export function ChecklistTab({ eventoId }: ChecklistTabProps) {
           </Table>
         )}
       </CardContent>
+
+      <ChecklistTemplateModal
+        open={templateModalOpen}
+        onOpenChange={setTemplateModalOpen}
+        eventoId={eventoId}
+      />
     </Card>
   );
 }
