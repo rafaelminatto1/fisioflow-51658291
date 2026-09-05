@@ -23,8 +23,6 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/Nunito-Regular.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/Nunito-Bold.woff2" crossorigin />
 
-    <!-- Design System v2.0 - Premium Identity -->
-    <link rel="stylesheet" href="/styles/premium-design-system.css?v=%CACHE_BUSTER%" />
 
     <!-- PWA Configuration -->
     <link rel="manifest" href="/manifest.json" />
@@ -64,12 +62,132 @@
         display: flex;
         min-height: 100vh;
         flex-direction: column;
+        background-color: #f8fafc;
+        color: #0f172a;
+      }
+      @media (prefers-color-scheme: dark) {
+        #root {
+          background-color: #0b0f19;
+          color: #f8fafc;
+        }
+      }
+      .ff-shell-shimmer {
+        animation: ff-shimmer 1.8s infinite linear;
+        background: linear-gradient(90deg, rgba(226,232,240,0.7) 0%, rgba(241,245,249,0.95) 50%, rgba(226,232,240,0.7) 100%);
+        background-size: 200% 100%;
+        border-radius: 8px;
+      }
+      @media (prefers-color-scheme: dark) {
+        .ff-shell-shimmer {
+          background: linear-gradient(90deg, rgba(30,41,59,0.7) 0%, rgba(51,65,85,0.9) 50%, rgba(30,41,59,0.7) 100%);
+        }
+      }
+      @keyframes ff-shimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+      .ff-shell {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        width: 100%;
+        overflow: hidden;
+        font-family: Nunito, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      .ff-shell-header {
+        height: 60px;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        background: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        .ff-shell-header {
+          background: #0f172a;
+          border-bottom-color: #1e293b;
+        }
+      }
+      .ff-shell-body {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+      .ff-shell-sidebar {
+        width: 240px;
+        border-right: 1px solid #e2e8f0;
+        padding: 20px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        .ff-shell-sidebar {
+          background: #0f172a;
+          border-right-color: #1e293b;
+        }
+      }
+      @media (max-width: 768px) {
+        .ff-shell-sidebar {
+          display: none;
+        }
+      }
+      .ff-shell-content {
+        flex: 1;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        overflow: hidden;
       }
     </style>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="ff-shell" aria-busy="true" aria-label="Carregando FisioFlow">
+        <header class="ff-shell-header">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="32" height="32" rx="8" fill="#0284c7" />
+              <path d="M8 16h4l3-7 5 14 3-7h5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span style="font-weight: 800; font-size: 18px; letter-spacing: -0.02em; color: #0284c7;">FisioFlow</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="ff-shell-shimmer" style="width: 80px; height: 32px; border-radius: 9999px;"></div>
+            <div class="ff-shell-shimmer" style="width: 36px; height: 36px; border-radius: 9999px;"></div>
+          </div>
+        </header>
+        <div class="ff-shell-body">
+          <aside class="ff-shell-sidebar">
+            <div class="ff-shell-shimmer" style="width: 100%; height: 38px;"></div>
+            <div class="ff-shell-shimmer" style="width: 85%; height: 34px;"></div>
+            <div class="ff-shell-shimmer" style="width: 90%; height: 34px;"></div>
+            <div class="ff-shell-shimmer" style="width: 75%; height: 34px;"></div>
+            <div class="ff-shell-shimmer" style="width: 80%; height: 34px;"></div>
+            <div class="ff-shell-shimmer" style="width: 65%; height: 34px;"></div>
+          </aside>
+          <main class="ff-shell-content">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div class="ff-shell-shimmer" style="width: 220px; height: 36px;"></div>
+              <div style="display: flex; gap: 10px;">
+                <div class="ff-shell-shimmer" style="width: 100px; height: 36px;"></div>
+                <div class="ff-shell-shimmer" style="width: 120px; height: 36px;"></div>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+              <div class="ff-shell-shimmer" style="height: 110px;"></div>
+              <div class="ff-shell-shimmer" style="height: 110px;"></div>
+              <div class="ff-shell-shimmer" style="height: 110px;"></div>
+            </div>
+            <div class="ff-shell-shimmer" style="flex: 1; min-height: 280px;"></div>
+          </main>
+        </div>
+      </div>
+    </div>
     <!-- Expor versão globalmente para cache busting -->
     <script>
       /**

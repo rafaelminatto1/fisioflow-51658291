@@ -434,7 +434,7 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
       cssTarget: "es2022",
       sourcemap: !isProduction,
-      chunkImportMap: true,
+      chunkImportMap: false,
       modulePreload: {
         polyfill: false,
       },
