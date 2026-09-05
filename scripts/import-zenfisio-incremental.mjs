@@ -37,6 +37,7 @@ function parseBrDateTime(raw) {
   const match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?$/);
   if (!match) return null;
   const [, dd, mm, yyyy, hh = '12', min = '00'] = match;
+  // Retornar sem timezone - o banco (Neon) está em America/Sao_Paulo (BRT)
   return `${yyyy}-${mm}-${dd} ${hh}:${min}:00`;
 }
 function isImportableEvent(event) {
@@ -129,12 +130,13 @@ async function main() {
         if (!events.length) continue;
 
         let patientRes = await client.query(`
-          SELECT id, full_name
-          FROM patients
-          WHERE organization_id = $1 AND lower(regexp_replace(full_name, '\\s+', ' ', 'g')) = lower($2)
-          ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST
-          LIMIT 1
-        `, [organizationId, patientName]);
+                  SELECT id, full_name
+                  FROM patients
+                  WHERE organization_id = $1
+                    AND lower(unaccent(regexp_replace(full_name, '\\s+', ' ', 'g'))) = lower(unaccent($2))
+                  ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST
+                  LIMIT 1
+                `, [organizationId, patientName]);
 
         let patientId;
         if (patientRes.rows.length) {
@@ -158,15 +160,15 @@ async function main() {
         for (const item of events) {
           const date = item.date;
           const existing = await client.query(`
-            SELECT id, observacao, session_number
-            FROM sessions
-            WHERE organization_id = $1
-              AND patient_id = $2
-              AND date >= ($3::timestamp - interval '2 minutes')
-              AND date <= ($3::timestamp + interval '2 minutes')
-            ORDER BY ABS(EXTRACT(EPOCH FROM (date - $3::timestamp))) ASC
-            LIMIT 1
-          `, [organizationId, patientId, date]);
+                      SELECT id, observacao, session_number
+                      FROM sessions
+                      WHERE organization_id = $1
+                        AND patient_id = $2
+                        AND date >= ($3::timestamp - interval '2 minutes')
+                        AND date <= ($3::timestamp + interval '2 minutes')
+                      ORDER BY ABS(EXTRACT(EPOCH FROM (date - $3::timestamp))) ASC
+                      LIMIT 1
+                    `, [organizationId, patientId, date]);
 
           if (existing.rows.length) {
             const row = existing.rows[0];
