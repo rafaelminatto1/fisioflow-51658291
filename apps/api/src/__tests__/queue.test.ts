@@ -30,6 +30,23 @@ describe("buildWhatsAppRequestBodies", () => {
     expect(reqs.map((r) => r.kind)).toEqual(["text", "template"]);
     expect((reqs[0].body as any).type).toBe("text");
   });
+
+  it("componentes Meta (com botão URL) são preservados no payload", () => {
+    const components = [
+      { type: "body" as const, parameters: [{ type: "text" as const, text: "Maria" }] },
+      {
+        type: "button" as const,
+        sub_type: "url" as const,
+        index: "0",
+        parameters: [{ type: "text" as const, text: "https://app.moocafisio.com.br/c/abc" }],
+      },
+    ];
+    const reqs = buildWhatsAppRequestBodies({ ...waPayload, components, preferTemplate: true });
+    const templateBody = (reqs[0].body as any).template;
+    expect(templateBody.components).toEqual(components);
+    expect(templateBody.components[1].sub_type).toBe("url");
+    expect(templateBody.components[1].parameters[0].text).toMatch(/^https:\/\//);
+  });
 });
 
 describe("queue operations helpers", () => {

@@ -347,9 +347,11 @@ FISIOFLOW_AI_GATEWAY_URL = "https://gateway.ai.cloudflare.com/v1/32156f9a72a32d1
 GOOGLE_AI_PREMIUM_ENABLED = "false"
 EMAIL_TRANSPORT = "shadow"
 EMAIL_SHADOW_TO = "rafaelstarton@gmail.com"
-# Google OAuth Calendar integration — coloque seus valores aqui (console.cloud.google.com)
-GOOGLE_CLIENT_ID = ""
-GOOGLE_CLIENT_SECRET = ""
+# Google OAuth Calendar integration
+# GOOGLE_CLIENT_ID may be configured per environment below.
+# GOOGLE_CLIENT_SECRET is a Cloudflare secret; set it with:
+#   pnpm wrangler secret put GOOGLE_CLIENT_SECRET --env <staging|production>
+GOOGLE_CLIENT_ID = "764836666322-r74md8d6aofavpt90a21p93eg6h0pn5i.apps.googleusercontent.com"
 
 # ===== AMBIENTE DE PRODUCAO =====
 [env.production]
@@ -366,6 +368,8 @@ GOOGLE_AI_PREMIUM_ENABLED = "false"
 R2_PUBLIC_URL = "https://media.moocafisio.com.br"
 ALLOWED_ORIGINS = "https://moocafisio.com.br,https://www.moocafisio.com.br,https://media.moocafisio.com.br,http://localhost:5173,https://fisioflow-web.rafalegollas.workers.dev,https://fisioflow-web-staging.rafalegollas.workers.dev,https://activityfisioterapia.com.br,https://www.activityfisioterapia.com.br"
 GOOGLE_MAPS_API_KEY = ""
+GOOGLE_REDIRECT_URI = "https://api-pro.moocafisio.com.br/api/calendar/oauth/callback"
+API_BASE_URL = "https://api-pro.moocafisio.com.br"
 NEON_AUTH_URL = "https://ep-wandering-bonus-acj4zwvo.neonauth.sa-east-1.aws.neon.tech/neondb/auth"
 NEON_AUTH_JWKS_URL = "https://ep-wandering-bonus-acj4zwvo.neonauth.sa-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json"
 NEON_AUTH_ISSUER = "https://ep-wandering-bonus-acj4zwvo.neonauth.sa-east-1.aws.neon.tech"
@@ -632,6 +636,8 @@ GOOGLE_AI_PREMIUM_ENABLED = "false"
 R2_PUBLIC_URL = "https://pub-7d7f6b6af4684fb3a18be682c4b610d9.r2.dev"
 ALLOWED_ORIGINS = "https://staging.moocafisio.com.br,http://localhost:5173"
 GOOGLE_MAPS_API_KEY = ""
+GOOGLE_REDIRECT_URI = "https://api-staging.moocafisio.com.br/api/calendar/oauth/callback"
+API_BASE_URL = "https://api-staging.moocafisio.com.br"
 NEON_AUTH_URL = "https://ep-withered-glade-acrv7il7.neonauth.sa-east-1.aws.neon.tech/neondb/auth"
 NEON_AUTH_JWKS_URL = "https://ep-withered-glade-acrv7il7.neonauth.sa-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json"
 NEON_AUTH_ISSUER = "https://ep-withered-glade-acrv7il7.neonauth.sa-east-1.aws.neon.tech"

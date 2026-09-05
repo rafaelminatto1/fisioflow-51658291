@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColorScheme";
 import { Card, SyncIndicator } from "@/components";
 import { SyncStatusBadge } from "@/components/SyncStatusBadge";
+import { AppointmentCalendarActions } from "@/components/AppointmentCalendarActions";
 import { Spacing } from "@/constants/spacing";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";

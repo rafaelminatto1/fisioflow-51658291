@@ -161,6 +161,10 @@ import { scientificRadarRoutes } from "./routes/scientificRadar";
 import externalPortalsRoutes from "./routes/externalPortals";
 import supervisorRoutes from "./routes/supervisor";
 import { patientPortalWebRoutes } from "./routes/patientPortalWeb";
+import { publicPatientCalendar } from "./routes/publicPatientCalendar";
+import { patientCalendarOAuthRoutes } from "./routes/patientCalendarOAuth";
+import { patientCalendarSyncRoutes } from "./routes/patientCalendarSync";
+import { patientCalendarPreferencesRoutes } from "./routes/patientCalendarPreferences";
 import { recurrenceRoutes } from "./routes/recurrence";
 import { evidenceToProtocolRoutes } from "./routes/evidenceToProtocol";
 import { dataApiRoutes } from "./routes/dataApi";
@@ -397,6 +401,9 @@ const apiRoutes = [
   ["/api/exercise-plans", exercisePlansRoutes],
   ["/api/activity-lab", activityLabRoutes],
   ["/api/patient-portal", patientPortalRoutes],
+  ["/api/public/calendar", publicPatientCalendar],
+  ["/api/patient/calendar", patientCalendarOAuthRoutes],
+  ["/api/patient/calendar/sync", patientCalendarSyncRoutes],
   ["/api/recurrence", recurrenceRoutes],
   ["/api/patient/assistant", patientAssistantRoutes],
   ["/api/clinical-docs", clinicalDocsRoutes],

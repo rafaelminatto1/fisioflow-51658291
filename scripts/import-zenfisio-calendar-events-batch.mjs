@@ -58,13 +58,9 @@ function endTime(event) {
   return parseTimestamp(event.end)?.time ?? '23:59:00';
 }
 function buildNotes(event) {
-  const parts = ['Importado do ZenFisio Calendar'];
-  if (event.id != null) parts.push(`ZenFisio appointment_id: ${event.id}`);
-  if (event.contact_id != null) parts.push(`ZenFisio paciente_id: ${event.contact_id}`);
-  if (event.contact_slug) parts.push(`ZenFisio paciente_slug: ${event.contact_slug}`);
-  if (event.status) parts.push(`Status original: ${event.status}`);
+  const parts = [];
   if (event.comment) parts.push(`Comentário ZenFisio: ${event.comment}`);
-  return parts.join('\n');
+  return parts.join('\\n');
 }
 function appointmentTimeKey(patientId, parsed) {
   return `${patientId}|${parsed.date}|${parsed.time}`;
@@ -215,19 +211,16 @@ try {
           if (state.samples.length < 20) state.samples.push({ action: 'update', name, start: event.start, status: event.status, from: { status: existing.status, type: existing.type } });
           if (APPLY) {
             await client.query(`
-              UPDATE appointments
-              SET status=$1,
-                  type=$2::appointment_type,
-                  start_time=$3::time,
-                  end_time=$4::time,
-                  duration_minutes=$5,
-                  notes = CASE
-                    WHEN COALESCE(notes, '') ILIKE '%ZenFisio appointment_id:%' THEN notes
-                    ELSE CONCAT_WS(E'\n\n', NULLIF(notes, ''), $6::text)
-                  END,
-                  updated_at=NOW()
-              WHERE id=$7
-            `, [desiredStatus, desiredType, parsed.time, desiredEnd, desiredDuration, buildNotes(event), existing.id]);
+                          UPDATE appointments
+                          SET status=$1,
+                              type=$2::appointment_type,
+                              start_time=$3::time,
+                              end_time=$4::time,
+                              duration_minutes=$5,
+                              notes=$6,
+                              updated_at=NOW()
+                          WHERE id=$7
+                        `, [desiredStatus, desiredType, parsed.time, desiredEnd, desiredDuration, buildNotes(event), existing.id]);
             state.appointmentsUpdated += 1;
           }
         } else {

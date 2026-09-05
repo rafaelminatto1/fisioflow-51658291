@@ -1,35 +1,52 @@
-import type { Env } from "./types/env";
-import { createPool, createPoolForOrg, getRawSql, runWithOrg, createDb } from "./lib/db";
-import { appointments, patients } from "@fisioflow/db";
-import { eq } from "drizzle-orm";
-import { runAutomationsForEvent } from "./lib/automation/triggerAutomations";
-import { writeEvent } from "./lib/analytics";
-import { transcribeAudio, analyzeClinicImage } from "./lib/ai-native";
-import { sendPushToUser, sendPushToOrg, type PushPayload } from "./lib/webpush";
-import { buildHtml, generatePdfQuickAction } from "./routes/reportsPdf";
-import { R2Service } from "./lib/storage/R2Service";
-import { sendPrescriptionEmail } from "./lib/email";
-import { sendAutomationTemplate } from "./lib/whatsappAutomations";
-import type { AutomationTemplateKey } from "./lib/whatsappAutomationTemplates";
-import { reindexKbItem, type ReindexKbItemPayload } from "./lib/kbReindex";
-import { backoffDelay } from "./lib/queueBackoff";
-import { resolveOrCreateContact } from "./lib/whatsapp-identity";
-import { findOrCreateConversation, addMessage } from "./lib/whatsapp-conversations";
-import { broadcastToOrg } from "./lib/realtime";
-import { syncNoteToSemanticIndex } from "./lib/notesIndexing";
+import type { Env } from './types/env';
+import { createPool, createPoolForOrg, getRawSql, runWithOrg, createDb } from './lib/db';
+import { appointments, patients } from '@fisioflow/db';
+import { eq } from 'drizzle-orm';
+import { runAutomationsForEvent } from './lib/automation/triggerAutomations';
+import { writeEvent } from './lib/analytics';
+import { transcribeAudio, analyzeClinicImage } from './lib/ai-native';
+import { sendPushToUser, sendPushToOrg, type PushPayload } from './lib/webpush';
+import { buildHtml, generatePdfQuickAction } from './routes/reportsPdf';
+import { R2Service } from './lib/storage/R2Service';
+import { sendPrescriptionEmail } from './lib/email';
+import { sendAutomationTemplate } from './lib/whatsappAutomations';
+import type { AutomationTemplateKey } from './lib/whatsappAutomationTemplates';
+import { reindexKbItem, type ReindexKbItemPayload } from './lib/kbReindex';
+import { backoffDelay } from './lib/queueBackoff';
+import { resolveOrCreateContact, findContactByPhone, toE164Brazil } from './lib/whatsapp-identity';
+import { getWaOptInStatus } from './services/compliance-service';
+import { findOrCreateConversation, addMessage } from './lib/whatsapp-conversations';
+import {
+  issuePatientCalendarLink,
+  revokePatientCalendarLinks,
+} from './lib/patientCalendarLinks';
+import { broadcastToOrg } from './lib/realtime';
+import { syncNoteToSemanticIndex } from './lib/notesIndexing';
 import {
   computeAssessmentMetrics,
   decodePoseBundle,
   KINEMATICS_VERSION,
   type BundleHeader,
   type LandmarkFrame,
-} from "@fisioflow/core";
+} from '@fisioflow/core';
+
+export type WhatsAppTemplateComponent =
+  | { type: 'body'; parameters: Array<{ type: 'text'; text: string }> }
+  | {
+      type: 'button';
+      sub_type: 'url';
+      index: string;
+      parameters: Array<{ type: 'text'; text: string }>;
+    };
 
 export type WhatsAppQueuePayload = {
   to: string;
   templateName: string;
   languageCode: string;
-  bodyParameters: Array<{ type: "text"; text: string }>;
+  bodyParameters?: Array<{ type: 'text'; text: string }>;
+  /** Componentes adicionais do template Meta (ex.: botão URL). Quando presentes,
+   * o template é enviado com esses componentes no lugar de bodyParameters. */
+  components?: WhatsAppTemplateComponent[];
   organizationId: string;
   patientId: string;
   messageText: string;
@@ -44,7 +61,7 @@ export type WhatsAppQueuePayload = {
 };
 
 export type R2NotificationPayload = {
-  action: "PutObject" | "DeleteObject" | "CopyObject";
+  action: 'PutObject' | 'DeleteObject' | 'CopyObject';
   bucket: string;
   key: string;
   size?: number;
@@ -59,7 +76,7 @@ export type ExamProcessPayload = {
   r2Key: string;
   organizationId: string;
   patientId: string;
-  fileType: "image" | "audio" | "pdf";
+  fileType: 'image' | 'audio' | 'pdf';
 };
 
 export type TTSPayload = {
@@ -71,12 +88,12 @@ export type TTSPayload = {
 
 export type WorkflowTriggerPayload = {
   workflowType:
-    | "appointment-reminder"
-    | "patient-onboarding"
-    | "nfse"
-    | "hep-compliance"
-    | "discharge"
-    | "reengagement";
+    | 'appointment-reminder'
+    | 'patient-onboarding'
+    | 'nfse'
+    | 'hep-compliance'
+    | 'discharge'
+    | 'reengagement';
   params: Record<string, unknown>;
   organizationId: string;
 };
@@ -88,7 +105,7 @@ export type BiomechanicsProcessPayload = {
   organizationId: string;
   patientId: string;
   /** 'device' = landmarks do aparelho; 'container' = reprocessamento em nuvem. */
-  phase?: "device" | "container";
+  phase?: 'device' | 'container';
 };
 
 type GenerateNFSePayload = {
@@ -102,9 +119,9 @@ type GenerateNFSePayload = {
 };
 
 export type QueueTask =
-  | { type: "SEND_WHATSAPP"; payload: WhatsAppQueuePayload }
+  | { type: 'SEND_WHATSAPP'; payload: WhatsAppQueuePayload }
   | {
-      type: "SEND_PUSH";
+      type: 'SEND_PUSH';
       payload: {
         userId?: string;
         orgId?: string;
@@ -112,16 +129,16 @@ export type QueueTask =
         organizationId: string;
       };
     }
-  | { type: "PROCESS_BACKUP"; payload: Record<string, unknown> }
-  | { type: "CLEANUP_LOGS"; payload: Record<string, unknown> }
-  | { type: "R2_OBJECT_CREATED"; payload: R2NotificationPayload }
-  | { type: "PROCESS_EXAM"; payload: ExamProcessPayload }
-  | { type: "PROCESS_BIOMECHANICS_MEDIA"; payload: BiomechanicsProcessPayload }
-  | { type: "GENERATE_TTS"; payload: TTSPayload }
-  | { type: "TRIGGER_WORKFLOW"; payload: WorkflowTriggerPayload }
-  | { type: "GENERATE_NFSE"; payload: GenerateNFSePayload }
+  | { type: 'PROCESS_BACKUP'; payload: Record<string, unknown> }
+  | { type: 'CLEANUP_LOGS'; payload: Record<string, unknown> }
+  | { type: 'R2_OBJECT_CREATED'; payload: R2NotificationPayload }
+  | { type: 'PROCESS_EXAM'; payload: ExamProcessPayload }
+  | { type: 'PROCESS_BIOMECHANICS_MEDIA'; payload: BiomechanicsProcessPayload }
+  | { type: 'GENERATE_TTS'; payload: TTSPayload }
+  | { type: 'TRIGGER_WORKFLOW'; payload: WorkflowTriggerPayload }
+  | { type: 'GENERATE_NFSE'; payload: GenerateNFSePayload }
   | {
-      type: "WA_AUTOMATION";
+      type: 'WA_AUTOMATION';
       payload: {
         organizationId: string;
         phone: string;
@@ -129,11 +146,11 @@ export type QueueTask =
         vars: string[];
       };
     }
-  | { type: "REINDEX_KB_ITEM"; payload: ReindexKbItemPayload }
-  | { type: "INDEX_NOTE_SEMANTIC"; payload: { noteId: string; organizationId: string } };
+  | { type: 'REINDEX_KB_ITEM'; payload: ReindexKbItemPayload }
+  | { type: 'INDEX_NOTE_SEMANTIC'; payload: { noteId: string; organizationId: string } };
 
 export type QueueTaskSummary = {
-  taskType: QueueTask["type"];
+  taskType: QueueTask['type'];
   organizationId?: string;
   entityRefs: Record<string, string>;
   replayable: boolean;
@@ -146,7 +163,7 @@ function getPayloadRecord(task: QueueTask): Record<string, unknown> {
 
 export function deriveQueueIdempotencyKey(task: QueueTask): string {
   const payload = getPayloadRecord(task);
-  const organizationId = String(payload.organizationId ?? "global");
+  const organizationId = String(payload.organizationId ?? 'global');
   const entityId = String(
     payload.appointmentId ??
       payload.examId ??
@@ -156,7 +173,7 @@ export function deriveQueueIdempotencyKey(task: QueueTask): string {
       payload.patientId ??
       payload.r2Key ??
       payload.workflowType ??
-      "unknown",
+      'unknown'
   );
 
   return `queue:${task.type}:${organizationId}:${entityId}`;
@@ -167,24 +184,24 @@ export function summarizeQueueTask(task: QueueTask): QueueTaskSummary {
   const entityRefs: Record<string, string> = {};
 
   for (const key of [
-    "patientId",
-    "appointmentId",
-    "examId",
-    "jobId",
-    "assessmentId",
-    "noteId",
-    "r2Key",
-    "workflowType",
+    'patientId',
+    'appointmentId',
+    'examId',
+    'jobId',
+    'assessmentId',
+    'noteId',
+    'r2Key',
+    'workflowType',
   ]) {
     const value = payload[key];
-    if (typeof value === "string" && value) entityRefs[key] = value;
+    if (typeof value === 'string' && value) entityRefs[key] = value;
   }
 
   return {
     taskType: task.type,
-    organizationId: typeof payload.organizationId === "string" ? payload.organizationId : undefined,
+    organizationId: typeof payload.organizationId === 'string' ? payload.organizationId : undefined,
     entityRefs,
-    replayable: !["PROCESS_BACKUP", "CLEANUP_LOGS"].includes(task.type),
+    replayable: !['PROCESS_BACKUP', 'CLEANUP_LOGS'].includes(task.type),
     idempotencyKey: deriveQueueIdempotencyKey(task),
   };
 }
@@ -201,11 +218,11 @@ export async function handleQueue(batch: MessageBatch<QueueTask>, env: Env): Pro
 
     try {
       switch (task.type) {
-        case "SEND_WHATSAPP":
+        case 'SEND_WHATSAPP':
           await processWhatsAppMessage(task.payload, env);
           break;
 
-        case "SEND_PUSH":
+        case 'SEND_PUSH':
           if (task.payload.userId) {
             await sendPushToUser(task.payload.userId, task.payload.payload, env);
           } else if (task.payload.orgId) {
@@ -213,79 +230,79 @@ export async function handleQueue(batch: MessageBatch<QueueTask>, env: Env): Pro
           }
           break;
 
-        case "R2_OBJECT_CREATED":
+        case 'R2_OBJECT_CREATED':
           await processR2Notification(task.payload, env);
           break;
 
-        case "PROCESS_EXAM":
+        case 'PROCESS_EXAM':
           await processExamUpload(task.payload, env);
           break;
 
-        case "PROCESS_BIOMECHANICS_MEDIA":
+        case 'PROCESS_BIOMECHANICS_MEDIA':
           await processBiomechanicsMedia(task.payload, env);
           break;
 
-        case "GENERATE_TTS":
+        case 'GENERATE_TTS':
           await generateTTS(task.payload, env);
           break;
 
-        case "TRIGGER_WORKFLOW":
+        case 'TRIGGER_WORKFLOW':
           await triggerWorkflow(task.payload, env);
           break;
 
-        case "GENERATE_NFSE":
+        case 'GENERATE_NFSE':
           await generateNFSeForSession(task.payload, env);
           break;
 
-        case "REINDEX_KB_ITEM":
+        case 'REINDEX_KB_ITEM':
           await reindexKbItem(task.payload, env);
           break;
 
-        case "INDEX_NOTE_SEMANTIC":
+        case 'INDEX_NOTE_SEMANTIC':
           await syncNoteToSemanticIndex(env, task.payload);
           break;
 
         // Event-driven triggers (from triggerBackgroundEvent → BACKGROUND_QUEUE)
-        case "appointment.created" as any:
+        case 'appointment.created' as any:
           await handleAppointmentCreated((task as any).data, env);
           break;
 
-        case "appointment.updated" as any:
+        case 'appointment.updated' as any:
           await handleAppointmentUpdated((task as any).data, env);
           break;
 
-        case "patient.inactive" as any:
+        case 'patient.inactive' as any:
           await handlePatientInactive((task as any).data, env);
           break;
 
-        case "patient.birthday" as any:
+        case 'patient.birthday' as any:
           await handlePatientBirthday((task as any).data, env);
           break;
 
         // Prescrição criada → gera PDF + envia email
-        case "prescription.created" as any:
+        case 'prescription.created' as any:
           await processPrescriptionCreated((task as any).data, env);
           break;
 
         // Paciente criado → mensagem de boas-vindas
-        case "patient.created" as any:
+        case 'patient.created' as any:
           await processPatientCreatedWelcome((task as any).data, env);
           break;
 
         // Consulta concluída → review (5ª sessão) + feedback (+2h)
-        case "appointment.completed" as any:
+        case 'appointment.completed' as any:
           await processAppointmentCompleted((task as any).data, env);
           break;
 
         // Envio atrasado de template de automação (ex.: feedback +2h).
-        case "WA_AUTOMATION": {
+        case 'WA_AUTOMATION': {
           const p = task.payload;
           await sendAutomationTemplate(env, p.organizationId, p.phone, p.templateKey, p.vars);
           break;
         }
 
-        case "PROCESS_BACKUP":
-        case "CLEANUP_LOGS":
+        case 'PROCESS_BACKUP':
+        case 'CLEANUP_LOGS':
           console.log(`[Queue] Task ${task.type} acknowledged (no-op placeholder)`);
           break;
 
@@ -304,11 +321,14 @@ export async function handleQueue(batch: MessageBatch<QueueTask>, env: Env): Pro
       try {
         const evt = task as any;
         const evtOrg = evt?.data?.organizationId ?? evt?.data?.orgId ?? evt?.data?.organization_id;
-        if (evt?.data && typeof evt.type === "string" && evtOrg) {
+        if (evt?.data && typeof evt.type === 'string' && evtOrg) {
           // Run inside the org context so RLS on `automations` resolves app.org_id.
           await runWithOrg(String(evtOrg), async () => {
-            const sql = getRawSql(env, "write");
-            await runAutomationsForEvent((q, p) => sql(q, p), env, { type: evt.type, data: evt.data });
+            const sql = getRawSql(env, 'write');
+            await runAutomationsForEvent((q, p) => sql(q, p), env, {
+              type: evt.type,
+              data: evt.data,
+            });
           });
         }
       } catch (autoErr) {
@@ -334,29 +354,31 @@ export async function handleQueue(batch: MessageBatch<QueueTask>, env: Env): Pro
  *   exato com "sessão"), template como fallback.
  */
 export function buildWhatsAppRequestBodies(
-  payload: WhatsAppQueuePayload,
-): Array<{ kind: "template" | "text"; body: Record<string, unknown> }> {
-  const cleanTo = payload.to.replace(/\D/g, "");
+  payload: WhatsAppQueuePayload
+): Array<{ kind: 'template' | 'text'; body: Record<string, unknown> }> {
+  const cleanTo = payload.to.replace(/\D/g, '');
   const text = {
-    kind: "text" as const,
+    kind: 'text' as const,
     body: {
-      messaging_product: "whatsapp",
-      recipient_type: "individual",
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
       to: cleanTo,
-      type: "text",
+      type: 'text',
       text: { preview_url: false, body: payload.messageText },
     },
   };
   const template = {
-    kind: "template" as const,
+    kind: 'template' as const,
     body: {
-      messaging_product: "whatsapp",
+      messaging_product: 'whatsapp',
       to: cleanTo,
-      type: "template",
+      type: 'template',
       template: {
         name: payload.templateName,
         language: { code: payload.languageCode },
-        components: [{ type: "body", parameters: payload.bodyParameters }],
+        components: payload.components
+          ? payload.components
+          : [{ type: 'body', parameters: payload.bodyParameters ?? [] }],
       },
     },
   };
@@ -365,21 +387,25 @@ export function buildWhatsAppRequestBodies(
 
 async function processWhatsAppMessage(payload: WhatsAppQueuePayload, env: Env): Promise<void> {
   if (!env.WHATSAPP_PHONE_NUMBER_ID || !env.WHATSAPP_ACCESS_TOKEN) {
-    console.warn("[Queue/WhatsApp] Missing credentials, skipping.");
+    console.warn('[Queue/WhatsApp] Missing credentials, skipping.');
     return;
   }
 
-  const cleanTo = payload.to.replace(/\D/g, "");
+  const cleanTo = payload.to.replace(/\D/g, '');
   let metaMessageId: string | undefined;
 
   const endpoint = `https://graph.facebook.com/v25.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
   const authHeaders = {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
     Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
   };
   const requests = buildWhatsAppRequestBodies(payload);
   const send = (i: number) =>
-    fetch(endpoint, { method: "POST", headers: authHeaders, body: JSON.stringify(requests[i].body) });
+    fetch(endpoint, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify(requests[i].body),
+    });
 
   // Tenta o envio primário; se a Meta rejeitar (não-ok), cai no fallback.
   let metaRes = await send(0);
@@ -392,7 +418,7 @@ async function processWhatsAppMessage(payload: WhatsAppQueuePayload, env: Env): 
     metaMessageId = metaData?.messages?.[0]?.id;
   } else {
     const err = (await metaRes.json().catch(() => ({}))) as any;
-    throw new Error(`WhatsApp API error ${metaRes.status}: ${err?.error?.message ?? "unknown"}`);
+    throw new Error(`WhatsApp API error ${metaRes.status}: ${err?.error?.message ?? 'unknown'}`);
   }
 
   // 3. Salva a mensagem no histórico do CRM e transmite tempo real via WebSocket
@@ -406,7 +432,7 @@ async function processWhatsAppMessage(payload: WhatsAppQueuePayload, env: Env): 
       null,
       null,
       null,
-      null,
+      null
     );
 
     if (contact) {
@@ -414,7 +440,7 @@ async function processWhatsAppMessage(payload: WhatsAppQueuePayload, env: Env): 
         pool,
         payload.organizationId,
         contact.id,
-        "whatsapp",
+        'whatsapp'
       );
 
       if (conversation) {
@@ -423,46 +449,46 @@ async function processWhatsAppMessage(payload: WhatsAppQueuePayload, env: Env): 
           conversation.id,
           payload.organizationId,
           contact.id,
-          "outbound",
-          "system",
+          'outbound',
+          'system',
           contact.id,
-          "text",
+          'text',
           payload.messageText,
           metaMessageId,
           {
-            status: "sent",
+            status: 'sent',
             metadata: {
               appointment_id: payload.appointmentId,
               template_key: payload.templateName,
               via_queue: true,
               autoReply: true,
             },
-          },
+          }
         );
 
         await broadcastToOrg(env, payload.organizationId, {
-          type: "whatsapp_message",
+          type: 'whatsapp_message',
           conversationId: conversation.id,
           message: {
             id: savedMsg?.id,
             content: payload.messageText,
-            direction: "outbound",
-            messageType: "text",
-            status: "sent",
+            direction: 'outbound',
+            messageType: 'text',
+            status: 'sent',
             createdAt: new Date().toISOString(),
           },
         });
       }
     }
   } catch (logErr) {
-    console.warn("[Queue/WhatsApp] Failed to log message to CRM (non-fatal):", logErr);
+    console.warn('[Queue/WhatsApp] Failed to log message to CRM (non-fatal):', logErr);
   }
 
   writeEvent(env, {
-    event: "whatsapp_sent",
+    event: 'whatsapp_sent',
     orgId: payload.organizationId,
-    route: "/queue/whatsapp",
-    method: "QUEUE",
+    route: '/queue/whatsapp',
+    method: 'QUEUE',
     status: 200,
   });
 }
@@ -472,41 +498,41 @@ async function processWhatsAppMessage(payload: WhatsAppQueuePayload, env: Env): 
 async function processR2Notification(payload: R2NotificationPayload, env: Env): Promise<void> {
   console.log(`[Queue/R2] ${payload.action} → ${payload.key}`);
 
-  if (payload.action !== "PutObject") return;
+  if (payload.action !== 'PutObject') return;
 
   const key = payload.key;
-  const contentType = payload.contentType ?? "";
+  const contentType = payload.contentType ?? '';
 
   // Detecta tipo de arquivo e enfileira processamento AI apropriado
-  if (contentType.startsWith("image/") || /\.(jpg|jpeg|png|webp|heic)$/i.test(key)) {
+  if (contentType.startsWith('image/') || /\.(jpg|jpeg|png|webp|heic)$/i.test(key)) {
     await env.BACKGROUND_QUEUE.send({
-      type: "PROCESS_EXAM",
+      type: 'PROCESS_EXAM',
       payload: {
         examId: crypto.randomUUID(),
         r2Key: key,
-        organizationId: payload.organizationId ?? "unknown",
-        patientId: payload.patientId ?? "unknown",
-        fileType: "image",
+        organizationId: payload.organizationId ?? 'unknown',
+        patientId: payload.patientId ?? 'unknown',
+        fileType: 'image',
       },
     });
-  } else if (contentType.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|webm)$/i.test(key)) {
+  } else if (contentType.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|webm)$/i.test(key)) {
     await env.BACKGROUND_QUEUE.send({
-      type: "PROCESS_EXAM",
+      type: 'PROCESS_EXAM',
       payload: {
         examId: crypto.randomUUID(),
         r2Key: key,
-        organizationId: payload.organizationId ?? "unknown",
-        patientId: payload.patientId ?? "unknown",
-        fileType: "audio",
+        organizationId: payload.organizationId ?? 'unknown',
+        patientId: payload.patientId ?? 'unknown',
+        fileType: 'audio',
       },
     });
   }
 
   writeEvent(env, {
-    event: "r2_object_processed",
-    orgId: payload.organizationId ?? "global",
-    route: "/queue/r2",
-    method: "QUEUE",
+    event: 'r2_object_processed',
+    orgId: payload.organizationId ?? 'global',
+    route: '/queue/r2',
+    method: 'QUEUE',
     status: 200,
   });
 }
@@ -526,17 +552,17 @@ async function processExamUpload(payload: ExamProcessPayload, env: Env): Promise
   const arrayBuffer = await object.arrayBuffer();
   const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
 
-  let extractedText = "";
+  let extractedText = '';
 
   try {
-    if (payload.fileType === "image") {
+    if (payload.fileType === 'image') {
       extractedText = await analyzeClinicImage(
         env,
         base64,
-        "Analise esta imagem clínica/radiografia em português brasileiro. Descreva achados relevantes, estruturas anatômicas visíveis e qualquer anomalia ou observação clínica importante.",
+        'Analise esta imagem clínica/radiografia em português brasileiro. Descreva achados relevantes, estruturas anatômicas visíveis e qualquer anomalia ou observação clínica importante.'
       );
-    } else if (payload.fileType === "audio") {
-      extractedText = await transcribeAudio(env, base64, "pt-BR");
+    } else if (payload.fileType === 'audio') {
+      extractedText = await transcribeAudio(env, base64, 'pt-BR');
     }
   } catch (err) {
     console.error(`[Queue/Exam] AI processing failed:`, err);
@@ -559,18 +585,18 @@ async function processExamUpload(payload: ExamProcessPayload, env: Env): Promise
         payload.r2Key,
         extractedText,
         payload.fileType,
-      ],
+      ]
     )
     .catch(() => {
       // Tabela pode não existir ainda — log e continua
-      console.warn("[Queue/Exam] exam_ai_results table not found, skipping DB write");
+      console.warn('[Queue/Exam] exam_ai_results table not found, skipping DB write');
     });
 
   writeEvent(env, {
     event: `exam_ai_${payload.fileType}`,
     orgId: payload.organizationId,
-    route: "/queue/exam",
-    method: "QUEUE",
+    route: '/queue/exam',
+    method: 'QUEUE',
     status: 200,
   });
 }
@@ -593,7 +619,7 @@ async function processExamUpload(payload: ExamProcessPayload, env: Env): Promise
  */
 async function processBiomechanicsMedia(
   payload: BiomechanicsProcessPayload,
-  env: Env,
+  env: Env
 ): Promise<void> {
   const pool = await createPoolForOrg(env, payload.organizationId);
   const algorithmVersion = KINEMATICS_VERSION;
@@ -605,14 +631,14 @@ async function processBiomechanicsMedia(
        SET status = 'running', stage = 'fetch_landmarks', progress = 10,
            started_at = COALESCE(started_at, NOW()), updated_at = NOW()
      WHERE id = $1 AND organization_id = $2`,
-    [payload.jobId, payload.organizationId],
+    [payload.jobId, payload.organizationId]
   );
 
   const assessmentResult = await pool.query(
     `SELECT id, patient_id, type, primary_media_id, analysis_data, protocol_id
        FROM biomechanics_assessments
       WHERE id = $1 AND organization_id = $2`,
-    [payload.assessmentId, payload.organizationId],
+    [payload.assessmentId, payload.organizationId]
   );
   const assessment = assessmentResult.rows[0];
   if (!assessment) {
@@ -626,7 +652,7 @@ async function processBiomechanicsMedia(
             attempt, pose_engine, coordinate_space, frame_count, duration_ms
        FROM biomechanics_media
       WHERE id = $1 AND organization_id = $2`,
-    [mediaId, payload.organizationId],
+    [mediaId, payload.organizationId]
   );
   const media = mediaResult.rows[0];
 
@@ -634,9 +660,9 @@ async function processBiomechanicsMedia(
     await failJob(
       pool,
       payload,
-      "missing_landmarks",
-      "A captura não tem bundle de landmarks. Envie os landmarks do aparelho ou solicite o reprocessamento em nuvem.",
-      "awaiting_landmarks",
+      'missing_landmarks',
+      'A captura não tem bundle de landmarks. Envie os landmarks do aparelho ou solicite o reprocessamento em nuvem.',
+      'awaiting_landmarks'
     );
     return;
   }
@@ -647,8 +673,8 @@ async function processBiomechanicsMedia(
     await failJob(
       pool,
       payload,
-      "landmarks_object_missing",
-      `Bundle não encontrado no R2: ${media.landmarks_r2_key}`,
+      'landmarks_object_missing',
+      `Bundle não encontrado no R2: ${media.landmarks_r2_key}`
     );
     return;
   }
@@ -662,8 +688,8 @@ async function processBiomechanicsMedia(
     await failJob(
       pool,
       payload,
-      "landmarks_digest_mismatch",
-      "O bundle de landmarks no R2 não confere com o hash registrado.",
+      'landmarks_digest_mismatch',
+      'O bundle de landmarks no R2 não confere com o hash registrado.'
     );
     return;
   }
@@ -675,14 +701,14 @@ async function processBiomechanicsMedia(
     await failJob(
       pool,
       payload,
-      "landmarks_decode_failed",
-      error instanceof Error ? error.message : "Bundle de landmarks ilegível.",
+      'landmarks_decode_failed',
+      error instanceof Error ? error.message : 'Bundle de landmarks ilegível.'
     );
     return;
   }
 
   if (bundle.frames.length === 0) {
-    await failJob(pool, payload, "landmarks_empty", "O bundle não contém frames.");
+    await failJob(pool, payload, 'landmarks_empty', 'O bundle não contém frames.');
     return;
   }
 
@@ -690,7 +716,7 @@ async function processBiomechanicsMedia(
     `UPDATE biomechanics_jobs
        SET stage = 'metric_calculation', progress = 60, updated_at = NOW()
      WHERE id = $1 AND organization_id = $2`,
-    [payload.jobId, payload.organizationId],
+    [payload.jobId, payload.organizationId]
   );
 
   // ── protocolo (define quais métricas o exame pede) ────────────────────────
@@ -698,7 +724,7 @@ async function processBiomechanicsMedia(
   if (assessment.protocol_id) {
     const protocolResult = await pool.query(
       `SELECT slug, metric_definitions FROM biomechanics_protocols WHERE id = $1`,
-      [assessment.protocol_id],
+      [assessment.protocol_id]
     );
     const row = protocolResult.rows[0];
     if (row) {
@@ -709,8 +735,8 @@ async function processBiomechanicsMedia(
     }
   }
 
-  const phase = (payload.phase ?? "device") as "device" | "container";
-  const provenance = phase === "container" ? "container_pose" : "device_pose";
+  const phase = (payload.phase ?? 'device') as 'device' | 'container';
+  const provenance = phase === 'container' ? 'container_pose' : 'device_pose';
 
   const result = computeAssessmentMetrics({
     header: bundle.header,
@@ -722,7 +748,7 @@ async function processBiomechanicsMedia(
 
   const poseEngine =
     (media.pose_engine as string | null) ??
-    `${bundle.header.poseEngine?.name ?? "unknown"}@${bundle.header.poseEngine?.version ?? "0"}`;
+    `${bundle.header.poseEngine?.name ?? 'unknown'}@${bundle.header.poseEngine?.version ?? '0'}`;
 
   // ── persistência ──────────────────────────────────────────────────────────
   // Supersessão em vez de DELETE: a linha antiga continua consultável para
@@ -733,7 +759,7 @@ async function processBiomechanicsMedia(
       WHERE assessment_id = $1 AND organization_id = $2
         AND superseded_at IS NULL
         AND provenance IN ('device_pose','container_pose','synthetic_demo')`,
-    [payload.assessmentId, payload.organizationId],
+    [payload.assessmentId, payload.organizationId]
   );
 
   for (const metric of result.metrics) {
@@ -763,7 +789,7 @@ async function processBiomechanicsMedia(
         mediaId,
         bundle.header.attempt ?? 1,
         metric.sampleCount,
-      ],
+      ]
     );
   }
 
@@ -771,7 +797,7 @@ async function processBiomechanicsMedia(
     `UPDATE biomechanics_events
         SET superseded_at = NOW()
       WHERE assessment_id = $1 AND organization_id = $2 AND superseded_at IS NULL`,
-    [payload.assessmentId, payload.organizationId],
+    [payload.assessmentId, payload.organizationId]
   );
 
   for (const event of result.events) {
@@ -791,14 +817,14 @@ async function processBiomechanicsMedia(
         JSON.stringify(event.metadata ?? {}),
         provenance,
         payload.jobId,
-      ],
+      ]
     );
   }
 
   await pool.query(
     `DELETE FROM biomechanics_frames
       WHERE assessment_id = $1 AND organization_id = $2 AND media_id IS NOT DISTINCT FROM $3`,
-    [payload.assessmentId, payload.organizationId, mediaId],
+    [payload.assessmentId, payload.organizationId, mediaId]
   );
 
   for (const keyframe of result.keyframes) {
@@ -819,22 +845,22 @@ async function processBiomechanicsMedia(
         provenance,
         keyframe.attempt,
         keyframe.view,
-      ],
+      ]
     );
   }
 
   // `symmetry_score` fica NULL quando a simetria não foi mensurável. Antes o
   // código fazia `?? 84`, inventando um número para preencher a coluna.
-  const symmetryMetric = result.metrics.find((m) => m.metricKey === "symmetry");
+  const symmetryMetric = result.metrics.find((m) => m.metricKey === 'symmetry');
   const symmetry = symmetryMetric ? symmetryMetric.metricValue : null;
 
   const previousAnalysisData =
-    assessment.analysis_data && typeof assessment.analysis_data === "object"
+    assessment.analysis_data && typeof assessment.analysis_data === 'object'
       ? assessment.analysis_data
       : {};
 
   // Sem métrica alguma a avaliação não vai para revisão: não há o que revisar.
-  const nextStatus = result.metrics.length > 0 ? "needs_review" : "failed";
+  const nextStatus = result.metrics.length > 0 ? 'needs_review' : 'failed';
 
   await pool.query(
     `UPDATE biomechanics_assessments
@@ -851,16 +877,16 @@ async function processBiomechanicsMedia(
       nextStatus,
       symmetry,
       result.quality.score,
-      result.metrics.length > 0 ? "ready_for_review" : "no_measurable_metrics",
+      result.metrics.length > 0 ? 'ready_for_review' : 'no_measurable_metrics',
       algorithmVersion,
       provenance,
       JSON.stringify({
         ...previousAnalysisData,
         metrics: Object.fromEntries(
           result.metrics.map((m) => [
-            m.side && m.side !== "bilateral" ? `${m.metricKey}_${m.side}` : m.metricKey,
+            m.side && m.side !== 'bilateral' ? `${m.metricKey}_${m.side}` : m.metricKey,
             m.metricValue,
-          ]),
+          ])
         ),
         // As rejeições viajam junto de propósito: a tela mostra "não mensurável
         // nesta captura" com o motivo, em vez de um campo vazio inexplicado.
@@ -878,7 +904,7 @@ async function processBiomechanicsMedia(
       }),
       payload.assessmentId,
       payload.organizationId,
-    ],
+    ]
   );
 
   await pool.query(
@@ -888,20 +914,20 @@ async function processBiomechanicsMedia(
            completed_at = NOW(), updated_at = NOW()
      WHERE id = $5 AND organization_id = $6`,
     [
-      result.metrics.length > 0 ? "completed" : "failed",
-      result.metrics.length > 0 ? "ready_for_review" : "no_measurable_metrics",
+      result.metrics.length > 0 ? 'completed' : 'failed',
+      result.metrics.length > 0 ? 'ready_for_review' : 'no_measurable_metrics',
       poseEngine,
       algorithmVersion,
       payload.jobId,
       payload.organizationId,
-    ],
+    ]
   );
 
   writeEvent(env, {
-    event: "biomechanics_job_completed",
+    event: 'biomechanics_job_completed',
     orgId: payload.organizationId,
-    route: "/queue/biomechanics",
-    method: "QUEUE",
+    route: '/queue/biomechanics',
+    method: 'QUEUE',
     status: result.metrics.length > 0 ? 200 : 422,
     value: result.quality.score,
   });
@@ -912,14 +938,14 @@ async function failJob(
   payload: BiomechanicsProcessPayload,
   errorCode: string,
   errorMessage: string,
-  assessmentStatus?: string,
+  assessmentStatus?: string
 ): Promise<void> {
   await pool.query(
     `UPDATE biomechanics_jobs
        SET status = 'failed', stage = 'failed', error_code = $1, error_message = $2,
            completed_at = NOW(), updated_at = NOW()
      WHERE id = $3 AND organization_id = $4`,
-    [errorCode, errorMessage, payload.jobId, payload.organizationId],
+    [errorCode, errorMessage, payload.jobId, payload.organizationId]
   );
 
   if (assessmentStatus) {
@@ -927,7 +953,7 @@ async function failJob(
       `UPDATE biomechanics_assessments
          SET status = $1, updated_at = NOW()
        WHERE id = $2 AND organization_id = $3`,
-      [assessmentStatus, payload.assessmentId, payload.organizationId],
+      [assessmentStatus, payload.assessmentId, payload.organizationId]
     );
   }
 
@@ -935,10 +961,10 @@ async function failJob(
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const buffer = await crypto.subtle.digest("SHA-256", bytes as unknown as ArrayBuffer);
+  const buffer = await crypto.subtle.digest('SHA-256', bytes as unknown as ArrayBuffer);
   return Array.from(new Uint8Array(buffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 // ===== TTS: TEXT-TO-SPEECH PARA EXERCÍCIOS =====
@@ -947,40 +973,40 @@ async function generateTTS(payload: TTSPayload, env: Env): Promise<void> {
   console.log(`[Queue/TTS] Generating audio for key: ${payload.r2Key}`);
 
   if (!env.AI) {
-    console.warn("[Queue/TTS] Workers AI not available");
+    console.warn('[Queue/TTS] Workers AI not available');
     return;
   }
 
   try {
     const response = await env.AI.run(
-      "@cf/deepgram/aura-2-es",
-      { text: payload.text, voice: payload.voice ?? "asteria" },
-      { gateway: { id: "fisioflow-gateway", cacheTtl: 86400 } },
+      '@cf/deepgram/aura-2-es',
+      { text: payload.text, voice: payload.voice ?? 'asteria' },
+      { gateway: { id: 'fisioflow-gateway', cacheTtl: 86400 } }
     );
 
     const r = response as any;
     const audioBuffer: ArrayBuffer | undefined =
       ArrayBuffer.isView(r) || r instanceof ArrayBuffer
         ? (r as ArrayBuffer)
-        : typeof r.arrayBuffer === "function"
+        : typeof r.arrayBuffer === 'function'
           ? await r.arrayBuffer()
           : undefined;
     if (!audioBuffer) return;
 
     await env.MEDIA_BUCKET.put(payload.r2Key, audioBuffer, {
-      httpMetadata: { contentType: "audio/mpeg" },
-      customMetadata: { organizationId: payload.organizationId, generated: "tts" },
+      httpMetadata: { contentType: 'audio/mpeg' },
+      customMetadata: { organizationId: payload.organizationId, generated: 'tts' },
     });
 
     writeEvent(env, {
-      event: "tts_generated",
+      event: 'tts_generated',
       orgId: payload.organizationId,
-      route: "/queue/tts",
-      method: "QUEUE",
+      route: '/queue/tts',
+      method: 'QUEUE',
       status: 200,
     });
   } catch (err) {
-    console.error("[Queue/TTS] Error:", err);
+    console.error('[Queue/TTS] Error:', err);
     throw err; // Retry automático pelo Queue
   }
 }
@@ -989,10 +1015,10 @@ async function generateTTS(payload: TTSPayload, env: Env): Promise<void> {
 
 async function triggerWorkflow(payload: WorkflowTriggerPayload, env: Env): Promise<void> {
   const workflowMap: Record<string, any> = {
-    "appointment-reminder": env.WORKFLOW_APPOINTMENT_REMINDER,
-    "patient-onboarding": env.WORKFLOW_PATIENT_ONBOARDING,
+    'appointment-reminder': env.WORKFLOW_APPOINTMENT_REMINDER,
+    'patient-onboarding': env.WORKFLOW_PATIENT_ONBOARDING,
     nfse: env.WORKFLOW_NFSE,
-    "hep-compliance": env.WORKFLOW_HEP_COMPLIANCE,
+    'hep-compliance': env.WORKFLOW_HEP_COMPLIANCE,
     discharge: env.WORKFLOW_DISCHARGE,
     reengagement: env.WORKFLOW_REENGAGEMENT,
   };
@@ -1011,10 +1037,10 @@ async function triggerWorkflow(payload: WorkflowTriggerPayload, env: Env): Promi
   console.log(`[Queue/Workflow] Started ${payload.workflowType}: ${instance.id}`);
 
   writeEvent(env, {
-    event: `workflow_started_${payload.workflowType.replace(/-/g, "_")}`,
+    event: `workflow_started_${payload.workflowType.replace(/-/g, '_')}`,
     orgId: payload.organizationId,
-    route: "/queue/workflow",
-    method: "QUEUE",
+    route: '/queue/workflow',
+    method: 'QUEUE',
     status: 200,
   });
 }
@@ -1031,12 +1057,12 @@ async function generateNFSeForSession(
     organizationId: string;
     date: string;
   },
-  env: Env,
+  env: Env
 ): Promise<void> {
   const url = env.NEON_URL || env.HYPERDRIVE?.connectionString;
   if (!url) return;
 
-  const { neon } = await import("@neondatabase/serverless");
+  const { neon } = await import('@neondatabase/serverless');
   const sql = neon(url);
 
   // Check if NFS-e config exists for the org
@@ -1057,8 +1083,8 @@ async function generateNFSeForSession(
   const aliquota = Number(cfg.aliquota_iss ?? cfg.aliquota_padrao ?? 0.02);
   const valorServico = Number(cfg.valor_padrao_servico ?? 150);
   const valorIss = Number((valorServico * aliquota).toFixed(2));
-  const codigoServico = cfg.codigo_servico_padrao ?? "04391";
-  const discriminacao = "Sessão de fisioterapia - " + payload.date;
+  const codigoServico = cfg.codigo_servico_padrao ?? '04391';
+  const discriminacao = 'Sessão de fisioterapia - ' + payload.date;
   const dataEmissao = new Date().toISOString();
 
   let inserted = false;
@@ -1089,11 +1115,11 @@ async function generateNFSeForSession(
       if (inserts.length > 0) {
         inserted = true;
         console.log(
-          `[Queue/NFS-e] Draft created session=${payload.sessionId} rps=${numeroRps} attempt=${attempt + 1}`,
+          `[Queue/NFS-e] Draft created session=${payload.sessionId} rps=${numeroRps} attempt=${attempt + 1}`
         );
       } else {
         console.log(
-          `[Queue/NFS-e] RPS ${numeroRps} collided (attempt ${attempt + 1}), retrying...`,
+          `[Queue/NFS-e] RPS ${numeroRps} collided (attempt ${attempt + 1}), retrying...`
         );
       }
     } catch (err) {
@@ -1104,7 +1130,7 @@ async function generateNFSeForSession(
   if (!inserted) {
     console.warn(
       `[Queue/NFS-e] Insert failed for session ${payload.sessionId} after 5 attempts:`,
-      lastErr instanceof Error ? lastErr.message : lastErr,
+      lastErr instanceof Error ? lastErr.message : lastErr
     );
   }
 }
@@ -1118,7 +1144,7 @@ async function generateNFSeForSession(
  */
 export async function processPrescriptionCreated(
   data: { planId: string; patientId: string; organizationId: string },
-  env: Env,
+  env: Env
 ): Promise<{ pdfUrl?: string; emailSent: boolean; error?: string }> {
   const { planId, patientId, organizationId } = data;
   const db = createPool(env);
@@ -1132,14 +1158,14 @@ export async function processPrescriptionCreated(
      LEFT JOIN exercises ex ON ex.id = i.exercise_id
      WHERE ep.id = $1
      GROUP BY ep.id, p.id`,
-    [planId],
+    [planId]
   );
   const plan = res.rows[0];
-  if (!plan) return { emailSent: false, error: "Plano não encontrado" };
+  if (!plan) return { emailSent: false, error: 'Plano não encontrado' };
 
   const html = buildHtml({
-    type: "prescription",
-    title: plan.plan_name || "Prescrição de Exercícios",
+    type: 'prescription',
+    title: plan.plan_name || 'Prescrição de Exercícios',
     patientName: plan.patient_name,
     patientId,
     data: {
@@ -1147,10 +1173,10 @@ export async function processPrescriptionCreated(
         plan.items
           ?.map(
             (i: any) =>
-              `- ${i.name ?? "Exercício"}: ${i.sets || "-"} séries de ${i.reps || "-"} reps. ${i.notes ? `(${i.notes})` : ""}`,
+              `- ${i.name ?? 'Exercício'}: ${i.sets || '-'} séries de ${i.reps || '-'} reps. ${i.notes ? `(${i.notes})` : ''}`
           )
-          .join("\n") || "Nenhum exercício especificado.",
-      indication: "Programa de exercícios domiciliares",
+          .join('\n') || 'Nenhum exercício especificado.',
+      indication: 'Programa de exercícios domiciliares',
     },
   });
 
@@ -1158,9 +1184,9 @@ export async function processPrescriptionCreated(
   const r2 = new R2Service(env);
   const timestamp = Date.now();
   const pdfKey = `reports/${organizationId}/${patientId}/prescription-${timestamp}.pdf`;
-  const fileName = `prescription-${String(plan.patient_name ?? "paciente").replace(/\s+/g, "_")}`;
+  const fileName = `prescription-${String(plan.patient_name ?? 'paciente').replace(/\s+/g, '_')}`;
 
-  await r2.uploadFile(pdfKey, new Uint8Array(pdfBuffer), "application/pdf", `${fileName}.pdf`);
+  await r2.uploadFile(pdfKey, new Uint8Array(pdfBuffer), 'application/pdf', `${fileName}.pdf`);
   const pdfUrl = `${env.R2_PUBLIC_URL}/${pdfKey}`;
 
   if (plan.email) {
@@ -1168,7 +1194,7 @@ export async function processPrescriptionCreated(
       await sendPrescriptionEmail(env, plan.email, {
         patientName: plan.patient_name,
         pdfUrl,
-        title: plan.plan_name || "Prescrição de Exercícios",
+        title: plan.plan_name || 'Prescrição de Exercícios',
       });
       return { pdfUrl, emailSent: true };
     } catch (err) {
@@ -1182,17 +1208,21 @@ export async function processPrescriptionCreated(
 // ===== FLUXOS WHATSAPP AUTOMÁTICOS (via BACKGROUND_QUEUE) =====
 
 function firstName(name: unknown): string {
-  return String(name ?? "").trim().split(/\s+/)[0] || "Paciente";
+  return (
+    String(name ?? '')
+      .trim()
+      .split(/\s+/)[0] || 'Paciente'
+  );
 }
 
 /** patient.created → mensagem de boas-vindas (gated por automations_enabled). */
 export async function processPatientCreatedWelcome(
   data: { organizationId?: string; name?: string; phone?: string },
-  env: Env,
+  env: Env
 ): Promise<void> {
   if (!data.organizationId) return;
   // Template aprovado na Meta tem 0 variáveis — não enviar parâmetros.
-  await sendAutomationTemplate(env, data.organizationId, data.phone, "boas_vindas_paciente", []);
+  await sendAutomationTemplate(env, data.organizationId, data.phone, 'boas_vindas_paciente', []);
 }
 
 /**
@@ -1202,7 +1232,7 @@ export async function processPatientCreatedWelcome(
  */
 export async function processAppointmentCompleted(
   data: { organizationId?: string; patientId?: string; name?: string; phone?: string },
-  env: Env,
+  env: Env
 ): Promise<void> {
   if (!data.organizationId) return;
   const name = firstName(data.name);
@@ -1215,10 +1245,12 @@ export async function processAppointmentCompleted(
          FROM appointments
         WHERE patient_id = $1
           AND status::text IN ('atendido', 'avaliacao', 'completed', 'realizado', 'concluido')`,
-      [data.patientId],
+      [data.patientId]
     );
     if (Number(res.rows[0]?.count) === 5) {
-      await sendAutomationTemplate(env, data.organizationId, data.phone, "avaliacao_google", [name]);
+      await sendAutomationTemplate(env, data.organizationId, data.phone, 'avaliacao_google', [
+        name,
+      ]);
     }
   }
 
@@ -1226,15 +1258,15 @@ export async function processAppointmentCompleted(
   if (env.BACKGROUND_QUEUE && data.phone) {
     await env.BACKGROUND_QUEUE.send(
       {
-        type: "WA_AUTOMATION",
+        type: 'WA_AUTOMATION',
         payload: {
           organizationId: data.organizationId,
           phone: data.phone,
-          templateKey: "feedback_atendimento",
+          templateKey: 'feedback_atendimento',
           vars: [name],
         },
       },
-      { delaySeconds: 7200 },
+      { delaySeconds: 7200 }
     );
   }
 }
@@ -1242,10 +1274,10 @@ export async function processAppointmentCompleted(
 // ===== EVENT HANDLERS =====
 
 function formatDatePtBr(dateVal: any): string {
-  if (!dateVal) return "";
-  const str = String(dateVal).trim().replace(/\/+/g, "-");
+  if (!dateVal) return '';
+  const str = String(dateVal).trim().replace(/\/+/g, '-');
   if (/^\d{2}-\d{2}-\d{4}$/.test(str)) {
-    const [d, m, y] = str.split("-");
+    const [d, m, y] = str.split('-');
     return `${d}/${m}/${y}`;
   }
   const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -1256,8 +1288,8 @@ function formatDatePtBr(dateVal: any): string {
   try {
     const d = new Date(str);
     if (isNaN(d.getTime())) return str;
-    const day = String(d.getUTCDate()).padStart(2, "0");
-    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
     const year = d.getUTCFullYear();
     return `${day}/${month}/${year}`;
   } catch {
@@ -1282,14 +1314,14 @@ async function confirmacaoPorWhatsAppLigada(env: Env, organizationId: string): P
          FROM scheduling_notification_settings
         WHERE organization_id = $1
         LIMIT 1`,
-      [organizationId],
+      [organizationId]
     );
     const row = res.rows?.[0];
     if (!row) return true;
     return (row.send_confirmation_whatsapp ?? row.enable_confirmation ?? true) !== false;
   } catch (err) {
     // Tabela ausente ou banco fora: não é motivo para deixar de avisar o paciente.
-    console.warn("[Queue] Falha ao ler send_confirmation_whatsapp (assumindo ligado):", err);
+    console.warn('[Queue] Falha ao ler send_confirmation_whatsapp (assumindo ligado):', err);
     return true;
   }
 }
@@ -1300,8 +1332,24 @@ async function handleAppointmentCreated(data: any, env: Env) {
   if (!patientPhone) return;
   if (!(await confirmacaoPorWhatsAppLigada(env, organizationId))) {
     console.log(
-      `[Queue] Confirmação por WhatsApp desligada para a org ${organizationId}. Pulando ${appointmentId}.`,
+      `[Queue] Confirmação por WhatsApp desligada para a org ${organizationId}. Pulando ${appointmentId}.`
     );
+    return;
+  }
+
+  // LGPD/Meta: confirmação iniciada pela clínica só pode ser enviada
+  // quando o contato possui opt-in explícito e vigente.
+  try {
+    const optPool = createPool(env);
+    const cleanPhone = toE164Brazil(patientPhone);
+    const contact = await findContactByPhone(optPool, organizationId, cleanPhone);
+    const optStatus = await getWaOptInStatus(optPool, organizationId, contact?.id);
+    if (optStatus !== 'opted_in') {
+      console.warn('[Queue] Confirmação WhatsApp bloqueada: opt-in ausente ou revogado.');
+      return;
+    }
+  } catch (optErr) {
+    console.error('[Queue] Falha ao validar opt-in de WhatsApp; envio bloqueado.', optErr);
     return;
   }
 
@@ -1311,7 +1359,7 @@ async function handleAppointmentCreated(data: any, env: Env) {
   // Consultar o banco para obter o estado atualizado após os 60s de delay
   if (appointmentId && env.DATABASE_URL) {
     try {
-      const db = createDb(env, "read");
+      const db = createDb(env, 'read');
       const [apt] = await db
         .select({
           id: appointments.id,
@@ -1324,52 +1372,91 @@ async function handleAppointmentCreated(data: any, env: Env) {
         .limit(1);
 
       // Se o agendamento foi cancelado ou removido nos 60s, aborta o envio
-      if (!apt || apt.status === "cancelado") {
-        console.log(`[Queue] Appointment ${appointmentId} was cancelled/deleted within 60s window. Skipping creation WhatsApp.`);
+      if (!apt || apt.status === 'cancelado') {
+        console.log(
+          `[Queue] Appointment ${appointmentId} was cancelled/deleted within 60s window. Skipping creation WhatsApp.`
+        );
         return;
       }
 
       if (apt.date) finalDate = apt.date;
       if (apt.startTime) finalStartTime = apt.startTime;
     } catch (err) {
-      console.warn("[Queue] Failed to query appointment DB state (non-fatal):", err);
+      console.warn('[Queue] Failed to query appointment DB state (non-fatal):', err);
     }
   }
 
-  const firstName = patientName?.split(" ")[0] || "Paciente";
+  const firstName = patientName?.split(' ')[0] || 'Paciente';
   const formattedDate = formatDatePtBr(finalDate);
-  const time = (finalStartTime || "")?.substring(0, 5) || "";
+  const time = (finalStartTime || '')?.substring(0, 5) || '';
+
+  // Geração idempotente do link público (Wave D — T043).
+  // Se já existir link ativo válido, devolve null e o envio segue sem botão URL.
+  let calendarActionUrl: string | null = null;
+  if (appointmentId && organizationId && patientId) {
+    try {
+      const baseUrl = env.API_BASE_URL || env.FRONTEND_URL || 'https://app.moocafisio.com.br';
+      const link = await issuePatientCalendarLink(createPool(env), {
+        organizationId,
+        patientId,
+        appointmentId,
+        baseUrl,
+      });
+      calendarActionUrl = link?.url ?? null;
+    } catch (linkErr) {
+      console.error('[Queue] Falha ao emitir link de calendário; seguindo sem botão.', linkErr);
+    }
+  }
 
   const messageText = `Olá, ${firstName}! 👋 Seu agendamento no FisioFlow foi confirmado para o dia ${formattedDate} às ${time}. Até lá!`;
 
-  await processWhatsAppMessage(
-    {
-      to: patientPhone,
-      templateName: "consulta_confirmada",
-      languageCode: "pt_BR",
-      bodyParameters: [
-        { type: "text", text: firstName },
-        { type: "text", text: formattedDate },
-        { type: "text", text: time },
-      ],
-      organizationId,
-      patientId,
-      messageText,
-      appointmentId,
-      // Confirmação é iniciada pela clínica → template primeiro (senão 131047
-      // fora da janela de 24h faz o texto livre "enviar" mas não entregar).
-      preferTemplate: true,
-    },
-    env,
-  );
-}
+    const components: WhatsAppTemplateComponent[] | undefined = calendarActionUrl
+      ? [
+          {
+            type: 'body',
+            parameters: [
+              { type: 'text', text: firstName },
+              { type: 'text', text: formattedDate },
+              { type: 'text', text: time },
+            ],
+          },
+          {
+            type: 'button',
+            sub_type: 'url',
+            index: '0',
+            parameters: [{ type: 'text', text: calendarActionUrl }],
+          },
+        ]
+      : undefined;
+
+    await processWhatsAppMessage(
+      {
+        to: patientPhone,
+        templateName: 'sessao_agendada_calendario_v1',
+        languageCode: 'pt_BR',
+        ...(components ? { components } : { bodyParameters: [
+          { type: 'text', text: firstName },
+          { type: 'text', text: formattedDate },
+          { type: 'text', text: time },
+        ] }),
+        organizationId,
+        patientId,
+        messageText,
+        appointmentId,
+        // Confirmação é iniciada pela clínica → template primeiro (senão 131047
+        // fora da janela de 24h faz o texto livre "enviar" mas não entregar).
+        preferTemplate: true,
+      },
+      env
+    );
+  }
 
 async function handleAppointmentUpdated(data: any, env: Env) {
   const { appointmentId, patientId, date, startTime, status: _status, organizationId } = data;
   if (!appointmentId || !env.DATABASE_URL) return;
 
   try {
-    const db = createDb(env, "read");
+    const db = createDb(env, 'read');
     const [apt] = await db
       .select({
         id: appointments.id,
@@ -1383,7 +1470,7 @@ async function handleAppointmentUpdated(data: any, env: Env) {
       .where(eq(appointments.id, appointmentId))
       .limit(1);
 
-    if (!apt || apt.status === "cancelado") {
+    if (!apt || apt.status === 'cancelado') {
       return;
     }
 
@@ -1391,13 +1478,15 @@ async function handleAppointmentUpdated(data: any, env: Env) {
     const pool = await createPoolForOrg(env, apt.organizationId || organizationId);
     const checkRes = await pool.query(
       `SELECT id FROM whatsapp_messages WHERE metadata->>'appointment_id' = $1 LIMIT 1`,
-      [appointmentId],
+      [appointmentId]
     );
 
     if (!checkRes.rows || checkRes.rows.length === 0) {
       // Nenhuma mensagem foi enviada ainda (ex: alteração feita nos primeiros 60s da criação).
       // handleAppointmentCreated enviará a mensagem de criação já com os dados corretos ao expirar o tempo.
-      console.log(`[Queue] Appointment ${appointmentId} updated before initial notice was sent. Skipping duplicate update notice.`);
+      console.log(
+        `[Queue] Appointment ${appointmentId} updated before initial notice was sent. Skipping duplicate update notice.`
+      );
       return;
     }
 
@@ -1413,31 +1502,45 @@ async function handleAppointmentUpdated(data: any, env: Env) {
 
     if (!patientRow?.phone) return;
 
-    const firstName = patientRow.fullName?.split(" ")[0] || "Paciente";
+    // Revoga o link anterior (Wave D — T044). O novo link será emitido
+    // pela próxima execução de `appointment.created` se necessário.
+    if (apt.patientId && apt.organizationId && appointmentId) {
+      try {
+        await revokePatientCalendarLinks(pool, {
+          organizationId: apt.organizationId,
+          patientId: apt.patientId,
+          appointmentId,
+        });
+      } catch (revokeErr) {
+        console.warn('[Queue] Falha ao revogar link antigo do calendário (não fatal):', revokeErr);
+      }
+    }
+
+    const firstName = patientRow.fullName?.split(' ')[0] || 'Paciente';
     const formattedDate = formatDatePtBr(apt.date || date);
-    const time = (apt.startTime || startTime)?.substring(0, 5) || "";
+    const time = (apt.startTime || startTime)?.substring(0, 5) || '';
 
     const messageText = `Olá, ${firstName}! 🗓️ Sua sessão no FisioFlow foi reagendada para o dia ${formattedDate} às ${time}. Qualquer dúvida, estamos à disposição!`;
 
     await processWhatsAppMessage(
       {
         to: patientRow.phone,
-        templateName: "consulta_confirmada",
-        languageCode: "pt_BR",
+        templateName: 'consulta_confirmada',
+        languageCode: 'pt_BR',
         bodyParameters: [
-          { type: "text", text: firstName },
-          { type: "text", text: formattedDate },
-          { type: "text", text: time },
+          { type: 'text', text: firstName },
+          { type: 'text', text: formattedDate },
+          { type: 'text', text: time },
         ],
         organizationId: targetOrgId,
         patientId: targetPatientId,
         messageText,
         appointmentId,
       },
-      env,
+      env
     );
   } catch (err) {
-    console.error("[Queue] Error handling appointment update:", err);
+    console.error('[Queue] Error handling appointment update:', err);
   }
 }
 
@@ -1453,7 +1556,7 @@ async function handlePatientInactive(data: any, env: Env) {
         patientName: name,
         patientPhone: phone,
         organizationId,
-        therapistName: "seu fisioterapeuta",
+        therapistName: 'seu fisioterapeuta',
         daysSinceLastAppointment: 15,
       },
     });
@@ -1464,20 +1567,20 @@ async function handlePatientBirthday(data: any, env: Env) {
   const { patientId, name, phone, organizationId } = data;
   if (!phone) return;
 
-  const firstName = name?.split(" ")[0] || "Paciente";
+  const firstName = name?.split(' ')[0] || 'Paciente';
   const messageText = `Parabéns, ${firstName}! 🎂 O FisioFlow te deseja um dia incrível e muita saúde!`;
 
   await processWhatsAppMessage(
     {
       to: phone,
-      templateName: "parabens_paciente",
-      languageCode: "pt_BR",
-      bodyParameters: [{ type: "text", text: firstName }],
+      templateName: 'parabens_paciente',
+      languageCode: 'pt_BR',
+      bodyParameters: [{ type: 'text', text: firstName }],
       organizationId,
       patientId,
       messageText,
-      appointmentId: "",
+      appointmentId: '',
     },
-    env,
+    env
   );
 }

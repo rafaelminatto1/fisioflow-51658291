@@ -19,7 +19,8 @@ export type AutomationTemplateKey =
   | "feedback_atendimento"
   | "lembrete_exercicios_v1"
   | "avaliacao_google"
-  | "tarefa_urgente_equipe";
+  | "tarefa_urgente_equipe"
+  | "sessao_agendada_calendario_v1";
 
 export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTemplate> = {
   // Já existe APROVADO na Meta como MARKETING e SEM variáveis. Espelhamos aqui
@@ -59,14 +60,22 @@ export const AUTOMATION_TEMPLATES: Record<AutomationTemplateKey, AutomationTempl
       "Acesse o painel de tarefas para ver os detalhes.",
   },
   avaliacao_google: {
-    name: "avaliacao_google",
-    language: "pt_BR",
-    category: "MARKETING",
-    body:
-      "Olá {{1}}! Que bom ter você na Activity Fisioterapia. 🌟 " +
-      "Se estiver gostando do acompanhamento, uma avaliação no Google nos ajudaria muito. Obrigado!",
-  },
-};
+      name: "avaliacao_google",
+      language: "pt_BR",
+      category: "MARKETING",
+      body:
+        "Olá {{1}}! Que bom ter você na Activity Fisioterapia. 🌟 " +
+        "Se estiver gostando do acompanhamento, uma avaliação no Google nos ajudaria muito. Obrigado!",
+    },
+    sessao_agendada_calendario_v1: {
+      name: "sessao_agendada_calendario_v1",
+      language: "pt_BR",
+      category: "UTILITY",
+      body:
+        "Olá {{1}}! Seu agendamento no FisioFlow está confirmado para {{2}} às {{3}}. " +
+        "Adicione ao seu calendário com um toque:",
+    },
+  };
 
 /** Número de variáveis {{n}} no corpo do template. */
 export function templateVarCount(body: string): number {
@@ -90,6 +99,8 @@ export type TemplateRegistrationPayload = {
 /**
  * Monta o payload para `POST /{WABA}/message_templates`. A Meta exige
  * `example.body_text` quando o corpo tem variáveis.
+ * Para `sessao_agendada_calendario_v1`, adiciona componente BUTTON (URL)
+ * com placeholder — o valor real será preenchido no envio via `components`.
  */
 export function automationTemplatePayload(t: AutomationTemplate): TemplateRegistrationPayload {
   const varCount = templateVarCount(t.body);
@@ -97,10 +108,29 @@ export function automationTemplatePayload(t: AutomationTemplate): TemplateRegist
   if (varCount > 0) {
     body.example = { body_text: [Array.from({ length: varCount }, () => "Maria")] };
   }
+  const components: TemplateComponent[] = [body];
+
+  // Template de agendamento com botão URL (Wave D — T041)
+  if (t.name === "sessao_agendada_calendario_v1") {
+    components.push({
+      type: "BUTTONS",
+      text: "Adicionar ao calendário",
+      example: { button_text: [["Adicionar ao calendário"]] },
+      buttons: [
+        {
+          type: "URL",
+          text: "Adicionar ao calendário",
+          url: "https://app.moocafisio.com.br/c/{{4}}",
+          example: ["https://app.moocafisio.com.br/c/abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcd"],
+        },
+      ],
+    });
+  }
+
   return {
     name: t.name,
     category: t.category,
     language: t.language,
-    components: [body],
+    components,
   };
 }
