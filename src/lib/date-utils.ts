@@ -18,6 +18,7 @@ import {
   startOfWeek,
   endOfWeek,
 } from "date-fns";
+export { addDays, subDays };
 import { ptBR } from "date-fns/locale";
 
 /**

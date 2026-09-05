@@ -21,6 +21,7 @@ vi.mock("@/services/whatsapp-api", () => ({
 }));
 
 import { useWhatsAppInbox } from "../useWhatsApp";
+import { clearWhatsAppCache } from "@/features/whatsapp/whatsappInboxCache";
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
@@ -30,7 +31,8 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe("useWhatsAppInbox", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await clearWhatsAppCache();
     // O setup global (src/tests/setup.ts) troca window.addEventListener por
     // vi.fn(), o que impediria os eventos de WebSocket de chegarem ao hook.
     // Repõe um barramento mínimo só para este arquivo.

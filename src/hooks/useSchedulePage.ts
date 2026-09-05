@@ -105,7 +105,7 @@ const mapAppointmentRowToCalendarAppointment = (row: ScheduleAppointmentRow): Ap
   updatedAt: new Date(row.updated_at),
 });
 
-const matchesScheduleFilters = (appointment: Appointment, filters?: ScheduleFilters): boolean => {
+export const matchesScheduleFilters = (appointment: Appointment, filters?: ScheduleFilters): boolean => {
   if (!filters) return true;
 
   if (filters.status.length > 0 && !filters.status.includes(String(appointment.status))) {

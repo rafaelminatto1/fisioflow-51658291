@@ -33,6 +33,7 @@ import { useBirthdayNotification } from '@/hooks/useBirthdayNotification';
 import { useBulkActions } from '@/hooks/useBulkActions';
 import { useScheduleHandlers } from '@/hooks/useScheduleHandlers';
 import { useSchedulePageData, type ViewType } from '@/hooks/useSchedulePage';
+import { useSchedule3WeeksPrefetch } from '@/hooks/useSchedule3WeeksPrefetch';
 import type { ViewType as CalendarViewType } from '@/hooks/useScheduleState';
 import { KEYBOARD_SHORTCUTS } from '@/lib/calendar/constants';
 import { updateScheduleViewSearchParams, type ScheduleViewType } from '@/lib/schedule/viewParams';
@@ -85,9 +86,11 @@ export default function Schedule() {
     status: statusParam,
     types: typesParam,
     therapists: therapistsParam,
+    patient: patientParam,
   };
 
   const isNavigating = isLoading && appointments.length === 0;
+  useSchedule3WeeksPrefetch(currentDate, viewType, filters);
   const { sendBirthdayMessage, isSending } = useBirthdayNotification();
 
   const {

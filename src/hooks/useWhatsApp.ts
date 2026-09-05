@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
   fetchConversations,
@@ -66,6 +66,8 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
   });
 
   const queryClient = useQueryClient();
+  const queryClientRef = useRef(queryClient);
+  queryClientRef.current = queryClient;
   const filtersKey = JSON.stringify(filters ?? {});
 
   // 1. Carrega dados instantâneos do IndexedDB ao abrir a tela (< 50ms)
@@ -73,7 +75,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     let isMounted = true;
     getCachedConversations().then((cached) => {
       if (!isMounted || !cached || cached.length === 0) return;
-      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
+      queryClientRef.current.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
         if (old?.data && old.data.length > 0) return old;
         return {
           data: cached,
@@ -89,7 +91,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     return () => {
       isMounted = false;
     };
-  }, [queryClient, filtersKey]);
+  }, [filtersKey]);
 
   // Sincronização inteligente incremental com indicador de progresso estilo WhatsApp
   const syncConversations = useCallback(async () => {
@@ -134,14 +136,14 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
 
       if (canUseIncremental) {
         const currentData =
-          (queryClient.getQueryData(["whatsapp", "inbox", filtersKey]) as any)?.data ??
+          (queryClientRef.current.getQueryData(["whatsapp", "inbox", filtersKey]) as any)?.data ??
           (await getCachedConversations()) ??
           [];
         finalConversations = mergeConversations(currentData, incoming);
       }
 
       // Atualiza cache de memória do React Query
-      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], {
+      queryClientRef.current.setQueryData(["whatsapp", "inbox", filtersKey], {
         data: finalConversations,
         pagination: response?.pagination ?? {
           page: 1,
@@ -179,7 +181,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     } catch (err) {
       console.warn("[useWhatsAppInbox] Sync error:", err);
       const hasLocal =
-        ((queryClient.getQueryData(["whatsapp", "inbox", filtersKey]) as any)?.data?.length ?? 0) > 0;
+        ((queryClientRef.current.getQueryData(["whatsapp", "inbox", filtersKey]) as any)?.data?.length ?? 0) > 0;
       setSyncStatus({
         isSyncing: false,
         progress: 0,
@@ -188,7 +190,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
         isOffline: hasLocal,
       });
     }
-  }, [filtersKey, queryClient]);
+  }, [filtersKey]);
 
   // Inicia sync ao montar ou alterar filtros
   useEffect(() => {

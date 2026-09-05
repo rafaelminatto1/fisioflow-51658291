@@ -12,10 +12,12 @@
  */
 
 import { useEffect, useRef, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useOfflineSync } from "@/services/offlineSync";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import { useConnectionStatus } from "@/hooks/useConnectionStatus";
 import { usePrefetchWeeklyPatientData } from "@/hooks/usePrefetchWeeklyPatientData";
+import { prefetchSchedule3Weeks } from "@/hooks/useSchedule3WeeksPrefetch";
 
 const SYNC_MANAGER_VERSION = "1.1.0";
 
@@ -58,6 +60,7 @@ export function SyncManager(userOptions: SyncManagerOptions = {}) {
     showNotifications: options.showNotifications,
   });
   const { prefetchNow: prefetchWeeklyPatients } = usePrefetchWeeklyPatientData();
+  const queryClient = useQueryClient();
 
   const { connectionType } = useConnectionStatus();
 
@@ -94,8 +97,12 @@ export function SyncManager(userOptions: SyncManagerOptions = {}) {
 
         await cacheCriticalData();
 
-        // Prefetch das evoluções + histórico clínico dos pacientes agendados
-        // na próxima semana (cobertura completa para uso offline)
+        // 1. Prefetch da Agenda para janela de 3 semanas (anterior, atual, posterior)
+        // garantindo renderização instantânea da agenda e suporte offline
+        await prefetchSchedule3Weeks(queryClient);
+
+        // 2. Prefetch das evoluções + prontuários dos pacientes agendados
+        // na janela de 3 semanas (cobertura completa para evoluções offline)
         const prefetchResult = await prefetchWeeklyPatients();
 
         if (options.verboseLogging) {

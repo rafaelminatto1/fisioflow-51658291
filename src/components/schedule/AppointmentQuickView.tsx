@@ -18,7 +18,6 @@ import {
   NotepadText,
   CreditCard,
   Calendar,
-  CalendarClock,
   UserRound,
   ClipboardList,
   ExternalLink,
@@ -88,7 +87,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
   children,
   onEdit,
   onDelete,
-  onMoveToToday,
+  onMoveToToday: _onMoveToToday,
   open,
   onOpenChange,
 }) => {
@@ -165,16 +164,16 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
 
   const Content = (
     <div className="flex flex-col h-full min-w-0 max-w-full overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30 relative overflow-hidden">
-        <div className="flex items-center gap-2.5 relative z-10">
-          <div className="p-2 bg-primary/10 rounded-lg ring-1 ring-primary/15">
-            <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-muted/40 relative overflow-hidden">
+        <div className="flex items-center gap-2 relative z-10">
+          <div className="p-1.5 bg-primary/10 rounded-md ring-1 ring-primary/20">
+            <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           </div>
           <div>
-            <span className="font-bold text-base tracking-tight text-foreground">
+            <span className="font-bold text-sm tracking-tight text-foreground">
               {appointment.time} — {endTime}
             </span>
-            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-bold uppercase tracking-widest">
+            <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
               <Timer className="h-2.5 w-2.5" />
               {appointment.duration || 60} min
             </div>
@@ -184,19 +183,19 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-full hover:bg-muted/80 relative z-10"
+            className="h-6 w-6 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground relative z-10"
             onClick={() => onOpenChange?.(false)}
             aria-label="Fechar detalhes"
           >
-            <X className="h-3.5 w-3.5 text-muted-foreground" />
+            <X className="h-3.5 w-3.5" />
           </Button>
         )}
       </div>
 
-      <div className="p-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
-        <div className="flex items-start justify-between gap-3">
+      <div className="p-3.5 space-y-3 flex-1 overflow-y-auto custom-scrollbar">
+        <div className="flex items-start justify-between gap-2.5">
           <div className="space-y-1 min-w-0 flex-1">
-            <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 truncate leading-tight tracking-tight">
+            <h3 className="text-base font-bold text-foreground truncate leading-snug tracking-tight">
               <button
                 type="button"
                 onClick={handleOpenProfile}
@@ -208,7 +207,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             <div className="flex items-center gap-1.5 flex-wrap">
               <Badge
                 variant="outline"
-                className="font-bold text-[10px] uppercase tracking-wider bg-primary/5 text-primary border-primary/20"
+                className="font-bold text-[9px] uppercase tracking-wider py-0 h-4.5 bg-primary/5 text-primary border-primary/20"
               >
                 {appointment.type || "Sessão Regular"}
               </Badge>
@@ -223,79 +222,76 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             <Button
               variant="outline"
               size="icon"
-              className="h-9 w-9 rounded-lg text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-400 shrink-0 shadow-sm transition-all active:scale-95 group"
+              className="h-8 w-8 rounded-lg text-emerald-600 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 shrink-0 shadow-xs transition-all active:scale-95 group"
               onClick={() =>
                 window.open(`https://wa.me/55${appointment.phone?.replace(/\D/g, "")}`, "_blank")
               }
+              title="Conversar no WhatsApp"
             >
-              <MessageCircle className="h-4 w-4 group-hover:rotate-12 transition-transform" />
+              <MessageCircle className="h-3.5 w-3.5 group-hover:rotate-12 transition-transform" />
             </Button>
           )}
         </div>
 
-        <Separator className="bg-border/50" />
+        <Separator className="bg-border/60" />
 
         {appointment.pendencyTitle && (
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2.5">
-            <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1 min-w-0 flex-1">
-              <p className="font-bold text-amber-800 dark:text-amber-300">
+          <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-2.5 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2">
+            <AlertCircle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5 min-w-0 flex-1">
+              <p className="font-bold text-[11px] text-amber-800 dark:text-amber-300">
                 Pendência Clínica Detectada
               </p>
-              <p className="text-[11px] leading-relaxed whitespace-pre-line text-amber-700/90 dark:text-amber-300/80">
+              <p className="text-[10px] leading-relaxed whitespace-pre-line text-amber-700/90 dark:text-amber-300/80">
                 {appointment.pendencyTitle}
               </p>
             </div>
           </div>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-4 gap-1.5">
           <button
             type="button"
             onClick={handleOpenProfile}
-            className="flex-1 flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-border bg-muted/20 hover:bg-muted/50 hover:border-primary/30 hover:text-primary text-slate-500 transition-all duration-150 active:scale-95 group"
+            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
+            title="Ver perfil do paciente"
           >
-            <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 group-hover:bg-primary/10 transition-colors">
-              <UserRound className="h-3.5 w-3.5" />
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider">Perfil</span>
+            <UserRound className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Perfil</span>
           </button>
           <button
             type="button"
             onClick={() => setTaskModalOpen(true)}
-            className="flex-1 flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-border bg-muted/20 hover:bg-muted/50 hover:border-primary/30 hover:text-primary text-slate-500 transition-all duration-150 active:scale-95 group"
+            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
+            title="Criar tarefa rápida"
           >
-            <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 group-hover:bg-primary/10 transition-colors">
-              <ClipboardList className="h-3.5 w-3.5" />
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider">Tarefa</span>
+            <ClipboardList className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Tarefa</span>
           </button>
           <button
             type="button"
             onClick={() => void handleOpenAppointmentNote()}
-            className="flex-1 flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-border bg-muted/20 hover:bg-muted/50 hover:border-primary/30 hover:text-primary text-slate-500 transition-all duration-150 active:scale-95 group"
+            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
+            title="Ver prontuário/notas"
           >
-            <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 group-hover:bg-primary/10 transition-colors">
-              <NotepadText className="h-3.5 w-3.5" />
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider">Notas</span>
+            <NotepadText className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Notas</span>
           </button>
           <button
             type="button"
             onClick={handleOpenEvaluation}
-            className="flex-1 flex flex-col items-center gap-1.5 py-2.5 px-2 rounded-xl border border-border bg-muted/20 hover:bg-muted/50 hover:border-primary/30 hover:text-primary text-slate-500 transition-all duration-150 active:scale-95 group"
+            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
+            title="Ficha de avaliação"
           >
-            <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 group-hover:bg-primary/10 transition-colors">
-              <FileText className="h-3.5 w-3.5" />
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider">Avaliação</span>
+            <FileText className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
+            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Avaliação</span>
           </button>
         </div>
 
-        <div className="space-y-4">
-          <div className="space-y-1.5">
+        <div className="space-y-2.5">
+          <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                 <Users className="h-3 w-3" />
                 Fisioterapeuta
               </div>
@@ -310,7 +306,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
               onValueChange={(v) => handleTherapistChange(v === THERAPIST_SELECT_NONE ? "" : v)}
               disabled={isUpdatingAppointment}
             >
-              <SelectTrigger className="h-9 w-full bg-slate-50/50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors text-sm">
+              <SelectTrigger className="h-8.5 w-full bg-muted/20 border-border/70 hover:bg-muted/40 transition-colors text-xs">
                 <SelectValue>
                   {getTherapistById(therapists, localTherapistId)?.name ?? "Activity Fisioterapia"}
                 </SelectValue>
@@ -327,9 +323,9 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           </div>
 
           {interns.length > 0 && (
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                   <Users className="h-3 w-3" />
                   Estagiário
                 </div>
@@ -344,7 +340,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 onValueChange={(v) => handleInternChange(v === INTERN_SELECT_NONE ? "" : v)}
                 disabled={isUpdatingAppointment}
               >
-                <SelectTrigger className="h-9 w-full bg-slate-50/50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors text-sm">
+                <SelectTrigger className="h-8.5 w-full bg-muted/20 border-border/70 hover:bg-muted/40 transition-colors text-xs">
                   <SelectValue>
                     {interns.find((i) => i.id === localInternId)?.name ?? INTERN_PLACEHOLDER}
                   </SelectValue>
@@ -361,10 +357,10 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                   <div
                     className={cn(
                       "w-1.5 h-1.5 rounded-full",
@@ -374,8 +370,8 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                   Status
                 </div>
                 {isUpdatingStatus && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                    Atualizando...
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-primary">
+                    ...
                   </span>
                 )}
               </div>
@@ -384,7 +380,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 onValueChange={handleStatusChange}
                 disabled={isUpdatingStatus}
               >
-                <SelectTrigger className="h-9 w-full bg-slate-50/50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-sm">
+                <SelectTrigger className="h-8.5 w-full bg-muted/20 border-border/70 text-xs">
                   <SelectValue>
                     <div className="flex items-center gap-1.5 truncate">
                       <div
@@ -414,15 +410,15 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                   <CreditCard className="h-3 w-3" />
                   Financeiro
                 </div>
                 {pendingAppointmentField === "payment" && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                    Atualizando...
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-primary">
+                    ...
                   </span>
                 )}
               </div>
@@ -433,29 +429,29 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
               >
                 <SelectTrigger
                   className={cn(
-                    "h-9 w-full border-slate-200 dark:border-slate-800",
+                    "h-8.5 w-full border-border/70 text-xs",
                     isPaid
                       ? isPackagePayment
-                        ? "bg-blue-50/60 dark:bg-blue-900/20"
-                        : "bg-emerald-50/50 dark:bg-emerald-900/20"
-                      : "bg-amber-50/50 dark:bg-amber-900/20",
+                        ? "bg-blue-500/10 text-blue-700 dark:text-blue-400"
+                        : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400",
                   )}
                 >
                   <SelectValue>
                     {isPaid ? (
                       isPackagePayment ? (
-                        <span className="flex items-center gap-1.5 font-bold text-blue-700 dark:text-blue-400 text-[11px]">
+                        <span className="flex items-center gap-1 font-semibold text-[11px]">
                           <Package className="h-3 w-3 shrink-0" />
-                          Pago via pacote
+                          Pacote
                         </span>
                       ) : (
-                        <span className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400 text-[11px]">
+                        <span className="flex items-center gap-1 font-semibold text-[11px]">
                           <CheckCircle2 className="h-3 w-3 shrink-0" />
                           Pago
                         </span>
                       )
                     ) : (
-                      <span className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400 text-[11px]">
+                      <span className="flex items-center gap-1 font-semibold text-[11px]">
                         <AlertCircle className="h-3 w-3 shrink-0" />
                         Pendente
                       </span>
@@ -473,9 +469,9 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={() => setIsNfseDialogOpen(true)}
-                  className="w-full mt-1.5 h-7 text-[11px] font-semibold gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border-emerald-500/20 shadow-2xs cursor-pointer"
+                  className="w-full mt-1 h-6 text-[10px] font-semibold gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border-emerald-500/20 shadow-xs cursor-pointer"
                 >
-                  <Receipt className="w-3 h-3 text-emerald-600" />
+                  <Receipt className="w-2.5 h-2.5 text-emerald-600" />
                   <span>Emitir NFS-e</span>
                 </Button>
               )}
@@ -484,44 +480,44 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
         </div>
 
         {/* Observações do Agendamento com Edição Direta */}
-        <div className="space-y-2 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800/80">
+        <div className="space-y-1.5 p-2.5 rounded-lg bg-muted/20 border border-border/60">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-              <NotepadText className="h-3.5 w-3.5 text-primary" />
-              Observações do Agendamento
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <NotepadText className="h-3 w-3 text-primary" />
+              Observações
             </div>
             {!isEditingNotes && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-[11px] font-bold text-primary hover:bg-primary/10 rounded-lg gap-1"
+                className="h-6 px-1.5 text-[10px] font-semibold text-primary hover:bg-primary/10 rounded-md gap-1"
                 onClick={() => {
                   setNotesDraft(localNotes);
                   setIsEditingNotes(true);
                 }}
               >
-                <Edit className="h-3 w-3" />
+                <Edit className="h-2.5 w-2.5" />
                 {localNotes ? "Editar" : "Adicionar"}
               </Button>
             )}
           </div>
 
           {isEditingNotes ? (
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-2 pt-0.5">
               <Textarea
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
                 placeholder="Escreva observações importantes sobre este agendamento..."
-                className="min-h-[80px] text-xs bg-background resize-none border-border"
+                className="min-h-[64px] text-xs bg-background resize-none border-border"
                 autoFocus
               />
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex items-center justify-end gap-1.5">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 text-xs font-semibold rounded-lg"
+                  className="h-7 text-xs font-medium rounded-md"
                   onClick={() => setIsEditingNotes(false)}
                   disabled={isSavingNotes}
                 >
@@ -530,14 +526,14 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 <Button
                   type="button"
                   size="sm"
-                  className="h-8 text-xs font-semibold rounded-lg gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="h-7 text-xs font-semibold rounded-md gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
                   onClick={() => handleSaveNotes(notesDraft)}
                   disabled={isSavingNotes}
                 >
                   {isSavingNotes ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3 w-3 animate-spin" />
                   ) : (
-                    <Save className="h-3.5 w-3.5" />
+                    <Save className="h-3 w-3" />
                   )}
                   Salvar
                 </Button>
@@ -549,15 +545,15 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 setNotesDraft(localNotes);
                 setIsEditingNotes(true);
               }}
-              className="group/note cursor-pointer rounded-lg p-2 -mx-2 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors"
+              className="group/note cursor-pointer rounded-md p-1 -mx-1 hover:bg-muted/50 transition-colors"
             >
               {localNotes ? (
-                <p className="text-xs text-slate-700 dark:text-slate-300 italic leading-relaxed">
+                <p className="text-xs text-foreground/90 italic leading-relaxed line-clamp-3">
                   "{localNotes}"
                 </p>
               ) : (
-                <p className="text-xs text-muted-foreground/70 italic flex items-center gap-1">
-                  <Plus className="h-3 w-3" /> Nenhuma observação inserida. Clique para adicionar.
+                <p className="text-[11px] text-muted-foreground/70 italic flex items-center gap-1">
+                  <Plus className="h-3 w-3" /> Nenhuma observação inserida
                 </p>
               )}
             </div>
@@ -568,50 +564,50 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           sessionNumber != null &&
           sessionTotal != null &&
           sessionTotal > 0 && (
-            <div className="space-y-3 p-4 rounded-xl bg-blue-50/30 dark:bg-blue-900/10 border border-blue-100/50 dark:border-blue-900/30">
+            <div className="space-y-2 p-2.5 rounded-lg bg-blue-500/5 border border-blue-500/20">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                  <Package className="h-3.5 w-3.5" />
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                  <Package className="h-3 w-3" />
                   Uso do Pacote
                 </div>
-                <span className="text-[11px] font-extrabold text-blue-700 dark:text-blue-400">
+                <span className="text-[10px] font-extrabold text-blue-700 dark:text-blue-400">
                   Sessão {sessionNumber} / {sessionTotal}
                 </span>
               </div>
               <Progress
                 value={(sessionNumber / sessionTotal) * 100}
-                className="h-2 w-full bg-blue-100/50 dark:bg-blue-900/40"
+                className="h-1.5 w-full bg-blue-100 dark:bg-blue-950"
               />
             </div>
           )}
       </div>
 
-      <div className="p-3 bg-muted/30 border-t border-border space-y-2">
+      <div className="p-2.5 bg-muted/40 border-t border-border space-y-1.5">
         <Button
           onClick={handleStartAttendance}
           className={cn(
-            "w-full h-12 rounded-xl font-black text-sm shadow-lg transition-all active:scale-[0.98] tracking-tight",
+            "w-full h-10 rounded-lg font-bold text-xs shadow-md transition-all active:scale-[0.98] tracking-wide",
             localStatus === "avaliacao"
-              ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20"
-              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20",
+              ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/15"
+              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/15",
           )}
         >
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex items-center justify-center gap-1.5">
             {localStatus === "avaliacao" ? (
-              <FileText className="h-4 w-4" />
+              <FileText className="h-3.5 w-3.5" />
             ) : (
-              <Play className="h-4 w-4 fill-current" />
+              <Play className="h-3.5 w-3.5 fill-current" />
             )}
             {localStatus === "avaliacao" ? "INICIAR AVALIAÇÃO" : "INICIAR ATENDIMENTO"}
           </div>
         </Button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {onEdit && (
             <Button
               variant="outline"
               size="sm"
-              className="h-10 flex-1 rounded-xl font-bold text-xs gap-1.5 border-emerald-200 bg-emerald-50/50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition-all"
+              className="h-8.5 flex-1 rounded-lg font-semibold text-xs gap-1.5 border-emerald-300 dark:border-emerald-800 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all"
               onClick={() => {
                 onEdit();
                 onOpenChange?.(false);
@@ -622,57 +618,42 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             </Button>
           )}
 
-          {onMoveToToday && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 flex-1 rounded-xl font-bold text-xs gap-1.5 border-blue-200 bg-blue-50/50 text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition-all"
-              onClick={() => {
-                onMoveToToday();
-                onOpenChange?.(false);
-              }}
-            >
-              <CalendarClock className="h-3.5 w-3.5" />
-              Mover p/ hoje
-            </Button>
-          )}
-
           <Button
             variant="outline"
             size="sm"
-            className="h-10 flex-1 rounded-xl font-bold text-xs gap-1.5 border-violet-200 bg-violet-50/50 text-violet-700 hover:bg-violet-100 hover:border-violet-300 transition-all"
+            className="h-8.5 flex-1 rounded-lg font-semibold text-xs gap-1.5 border-border/80 bg-muted/30 text-foreground hover:bg-muted/70 transition-all"
             onClick={handleOpenEvolutionInNewTab}
             title="Abrir evolução em nova aba"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
             Evolução
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl text-slate-400 hover:text-primary hover:bg-primary/10 transition-all"
+            className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all shrink-0"
             onClick={() => {
               setShowWaitlistQuickAdd(true);
               onOpenChange?.(false);
             }}
             title="Adicionar à Lista de Espera"
           >
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-3.5 w-3.5" />
           </Button>
 
           {onDelete && (
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all"
+              className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-500/10 transition-all shrink-0"
               onClick={() => {
                 onDelete();
                 onOpenChange?.(false);
               }}
               title="Excluir Agendamento"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
@@ -704,7 +685,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             )}
           </PopoverAnchor>
           <PopoverContent
-            className="w-[480px] max-w-sm p-0 bg-card border border-border shadow-2xl z-50 rounded-2xl overflow-hidden"
+            className="w-[360px] p-0 bg-card border border-border/80 shadow-xl z-50 rounded-xl overflow-hidden"
             align="start"
             side="right"
             sideOffset={12}
