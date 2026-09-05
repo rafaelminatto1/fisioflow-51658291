@@ -14,6 +14,7 @@ import { PageLayout, PageContainer } from '@/components/layout/PageLayout';
 import { APP_ROUTES } from '@/lib/routing/appRoutes';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { LoadingSkeleton } from '@/components/ui/loading-skeleton';
 import { useCommandPalette } from '@/hooks/ui/useCommandPalette';
 import { useAuth } from '@/hooks/useAuth';
 import { PatientHelpers } from '@/types';
