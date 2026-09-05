@@ -151,6 +151,7 @@ const PatientEvolution = () => {
   // Quando o usuário escolhe "manter minha versão", o próximo save deve ir
   // sem `version` (force overwrite). Reset após o save bem-sucedido.
   const forceOverwriteRef = useRef(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
 
   // Status offline (queue de ações pendentes + navigator.onLine)
   const offline = useOfflineSync();
@@ -398,6 +399,7 @@ const PatientEvolution = () => {
             record
           );
           draft.clearDraft();
+          setLastSavedAt(new Date());
         }
         // Save bem-sucedido — reseta force overwrite
         forceOverwriteRef.current = false;
@@ -503,6 +505,7 @@ const PatientEvolution = () => {
             url: '/api/sessions/autosave',
             method: 'POST',
           });
+          setLastSavedAt(new Date());
           // Omitimos o throw para que o hook entenda que foi "salvo" (no IndexedDB)
           return;
         }
