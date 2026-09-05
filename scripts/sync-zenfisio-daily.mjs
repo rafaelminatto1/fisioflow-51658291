@@ -44,12 +44,16 @@ async function main() {
   mkdirSync(TEMP, { recursive: true });
   const lock = await acquireSyncLock(path.join(TEMP, 'sync.lock'), JSONB_SYNC ? 'jsonb' : 'legacy');
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const endExclusive = '2028-01-01';
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const msPerDay = 24 * 60 * 60 * 1000;
+    // Janela: semana anterior + semana atual + 5 semanas à frente.
+    const windowStart = new Date(now.getTime() - 7 * msPerDay).toISOString().slice(0, 10);
+    const windowEnd = new Date(now.getTime() + 35 * msPerDay).toISOString().slice(0, 10);
     const rawFile = path.join(TEMP, 'calendar_events_raw.json');
-    if (!run('node', ['scripts/zenfisio-scraper/fetch_calendar_events_local.cjs'], `Extração calendário ${today}..${endExclusive}`, {
-      START_DATE: today,
-      END_DATE: endExclusive,
+    if (!run('node', ['scripts/zenfisio-scraper/fetch_calendar_events_local.cjs'], `Extração calendário ${windowStart}..${windowEnd}`, {
+      START_DATE: windowStart,
+      END_DATE: windowEnd,
       OUT_FILE: rawFile,
     })) return 1;
 
@@ -57,7 +61,7 @@ async function main() {
     const appointments = raw.filter((event) => {
       const date = String(event.start ?? event.date ?? '').split(' ')[0];
       const title = String(event.title ?? event.name ?? '').trim().toLowerCase();
-      return date >= today && !(title.startsWith('reuni') || title === 'reunião');
+      return date >= windowStart && date <= windowEnd && !(title.startsWith('reuni') || title === 'reunião');
     });
     const appointmentFile = path.join(TEMP, 'calendar_appointments_future.json');
     await writeFile(appointmentFile, JSON.stringify(appointments, null, 2));
@@ -71,19 +75,19 @@ async function main() {
         }
 
     const marker = path.join(TEMP, 'last_clinical_sync.txt');
-    let clinicalStart = today;
+    let clinicalStart = windowStart;
     try {
       const previous = (await readFile(marker, 'utf8')).trim();
-      if (previous && previous < today) clinicalStart = previous;
+      if (previous && previous < windowStart) clinicalStart = previous;
     } catch { /* primeira execução */ }
-    const clinicalOk = run('node', ['C:/Users/rafal/AppData/Local/Temp/zenfisio-extract-august.cjs'], `Extração clínica ${clinicalStart}..${endExclusive}`, {
+    const clinicalOk = run('node', ['C:/Users/rafal/AppData/Local/Temp/zenfisio-extract-august.cjs'], `Extração clínica ${clinicalStart}..${windowEnd}`, {
       START_DATE_ISO: clinicalStart,
-      END_DATE_ISO: endExclusive,
+      END_DATE_ISO: windowEnd,
       OUT_DIR: TEMP,
     }, 45 * 60 * 1000);
     if (!clinicalOk) return 1;
     if (!run('node', ['scripts/import-zenfisio-incremental.mjs'], 'Importação de evoluções clínicas', { SOURCE_DIR: TEMP, APPLY_IMPORT: '1' })) return 1;
-    await writeFile(marker, endExclusive);
+    await writeFile(marker, windowEnd);
     if (!run('node', ['scripts/fix-zenfisio-reunioes-blocked-slots.mjs'], 'Correção de reuniões -> blocked_slots')) return 1;
     return 0;
   } finally {

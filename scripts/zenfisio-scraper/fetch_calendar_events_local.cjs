@@ -64,7 +64,9 @@ async function evaluate(client, expression) {
   const client = connect(target);
   const all = [];
   const seen = new Set();
-  let cursor = firstOfMonth(START);
+  // Pega a partir da data exata (nao arredonda para o inicio do mes),
+  // garantindo a janela [START, END] pedida pela cron.
+  let cursor = START;
   while (cursor < END) {
     const next = minDate(addMonths(cursor, 1), END);
     const requestPath = `/calendar/events?users=undefined&status=&contact=&rooms=undefined&units=0&load_google_events=false&load_online_schedules=false&appointments_filters=null&view=timeGridMonth&start=${encodeURIComponent(`${cursor}T00:00:00-03:00`)}&end=${encodeURIComponent(`${next}T00:00:00-03:00`)}`;
