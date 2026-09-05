@@ -1712,6 +1712,45 @@ app.delete("/:id", requireAuth, async (c) => {
   }
 });
 
+// POST /api/appointments/:id/restore — Restaura agendamento excluído (soft-delete)
+app.post("/:id/restore", requireAuth, async (c) => {
+  const user = c.get("user");
+  const db = createDb(c.env, "write");
+  const id = c.req.param("id");
+  if (!id) return c.json({ error: "ID é obrigatório" }, 400);
+  if (!isUuid(id)) return c.json({ error: "ID inválido" }, 400);
+
+  try {
+    const organizationId = user.organizationId;
+
+    const result = await db
+      .update(appointments)
+      .set({ deletedAt: null, updatedAt: new Date() })
+      .where(withTenant(appointments, organizationId, eq(appointments.id, id)))
+      .returning();
+
+    const row = result[0];
+    if (!row) return c.json({ error: "Agendamento não encontrado" }, 404);
+
+    c.executionCtx.waitUntil(
+      (async () => {
+        try {
+          await broadcastToOrg(c.env, organizationId, {
+            type: "APPOINTMENT_UPDATED",
+            payload: { id, action: "restored", timestamp: new Date().toISOString() },
+          });
+        } catch (err) {
+          console.error("[Appointments/Restore] Broadcast failed:", err);
+        }
+      })(),
+    );
+
+    return c.json({ data: row });
+  } catch (error: any) {
+    return c.json({ error: "Erro ao restaurar agendamento", details: error.message }, 500);
+  }
+});
+
 // POST /api/appointments/:id/qr-token — Generate QR check-in token (fisio only, requires auth)
 app.post("/:id/qr-token", requireAuth, async (c) => {
   const user = c.get("user");

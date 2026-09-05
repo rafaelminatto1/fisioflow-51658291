@@ -16,6 +16,7 @@ export interface ConversationFilters {
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   tagId?: string;
+  since?: string;
 }
 
 export type ConversationChannel = "whatsapp" | "instagram" | "webchat";
@@ -321,6 +322,7 @@ export async function fetchConversations(filters?: ConversationFilters) {
     if (filters.sortBy) params.set("sortBy", filters.sortBy);
     if (filters.sortOrder) params.set("sortOrder", filters.sortOrder);
     if (filters.tagId) params.set("tagId", filters.tagId);
+    if (filters.since) params.set("since", filters.since);
   }
   const qs = params.toString();
   return request<{

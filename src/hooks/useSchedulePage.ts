@@ -14,7 +14,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import { appointmentsApi } from "@/api/v2/appointments";
 import { patientsApi } from "@/api/v2/patients";
@@ -261,12 +261,9 @@ export function useSchedulePageData(date: string, view: ViewType, filters?: Sche
         throw error;
       }
     },
-    staleTime: 1000 * 60 * 5, // 5 minutos: após isso revalida em background
-    // gcTime PRECISA ser >= maxAge do persistQueryClient (7 dias). Com 5min o
-    // cache persistido (IndexedDB) era descartado na restauração e, ao logar, a
-    // agenda mostrava skeleton em vez dos cards da última visita. Mantendo 24h,
-    // os agendamentos anteriores hidratam INSTANTANEAMENTE e revalidam depois
-    // (stale-while-revalidate). Ref: docs TanStack persistQueryClient (gcTime>=maxAge).
+    // Stale time reduzido para 1 minuto conforme requisito de frescor rápido
+    staleTime: 60_000, // 1 minuto
+    // Mantém gcTime de 24h para hidratação instantânea a partir do cache persistido
     gcTime: 1000 * 60 * 60 * 24,
     placeholderData: keepPreviousData,
   });

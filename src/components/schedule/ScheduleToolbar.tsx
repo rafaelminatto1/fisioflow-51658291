@@ -16,12 +16,19 @@ import {
   Repeat,
   Search,
   Sparkles,
+  Undo2,
   UserCheck,
   X,
 } from "lucide-react";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +38,7 @@ import {
 import { SmartDatePicker } from "@/components/ui/smart-date-picker";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/useAuth";
+import { StatusIndicator } from "./StatusIndicator.tsx";
 import { getAdjustedToday } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 import { AdvancedFilters } from "./AdvancedFilters";
@@ -66,6 +74,9 @@ export interface ScheduleToolbarProps {
   onCancelAllToday?: () => void;
   showTasks: boolean;
   onToggleTasks: () => void;
+  onUndo?: () => void;
+  canUndo?: boolean;
+  lastUndoDescription?: string | null;
 }
 
 const VIEW_LABELS = {
@@ -97,6 +108,9 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
   onCancelAllToday: _onCancelAllToday,
   showTasks,
   onToggleTasks,
+  onUndo,
+  canUndo = false,
+  lastUndoDescription,
 }) => {
   const isMobile = useIsMobile();
   const { profile } = useAuth();
@@ -219,6 +233,14 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
           >
             <ChevronRight className="w-4 h-4" />
           </Button>
+          {/* Freshness indicator */}
+          <div className="ml-2 flex items-center">
+            <StatusIndicator
+              currentDate={currentDate}
+              viewType={viewType}
+              filters={filters}
+            />
+          </div>
         </div>
 
         <div className="shrink-0 min-w-0 max-w-[200px] sm:max-w-[260px] md:max-w-[300px] xl:max-w-[360px]">
@@ -335,6 +357,41 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
           therapists={therapists}
         />
 
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onUndo}
+                disabled={!canUndo}
+                className={cn(
+                  "h-8 px-2.5 rounded-lg font-semibold text-xs transition-colors shrink-0 shadow-2xs gap-1.5 cursor-pointer",
+                  canUndo
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 hover:bg-amber-500/20"
+                    : "opacity-40 cursor-not-allowed text-muted-foreground border-border bg-background"
+                )}
+                aria-label="Retroceder última alteração (Ctrl+Z)"
+              >
+                <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">Retroceder</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {canUndo ? (
+                <div>
+                  <p className="font-semibold text-xs">Retroceder (Ctrl+Z)</p>
+                  {lastUndoDescription && (
+                    <p className="text-[11px] text-muted-foreground max-w-xs">{lastUndoDescription}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs">Nenhuma alteração para retroceder</p>
+              )}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+
         <ScheduleConfigIconButton className="h-8 w-8 rounded-lg border border-border bg-background hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shadow-2xs shrink-0 cursor-pointer" />
 
         <Button
@@ -425,6 +482,13 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
+            <div className="ml-1.5 mr-0.5 flex items-center">
+              <StatusIndicator
+                currentDate={currentDate}
+                viewType={viewType}
+                filters={filters}
+              />
+            </div>
           </div>
 
           <SmartDatePicker
@@ -437,6 +501,28 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={onUndo}
+            disabled={!canUndo}
+            className={cn(
+              "h-8 w-8 rounded-lg transition-colors shrink-0 shadow-2xs cursor-pointer",
+              canUndo
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+                : "opacity-40 cursor-not-allowed text-muted-foreground border-border bg-background"
+            )}
+            title={
+              canUndo
+                ? lastUndoDescription
+                  ? `Retroceder: ${lastUndoDescription}`
+                  : "Retroceder"
+                : "Nenhuma alteração para retroceder"
+            }
+            aria-label="Retroceder última alteração"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </Button>
           <ScheduleConfigIconButton className="h-8 w-8 rounded-lg border border-border" />
           <Button
             onClick={onCreateAppointment}

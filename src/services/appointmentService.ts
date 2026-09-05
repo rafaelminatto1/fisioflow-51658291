@@ -751,6 +751,38 @@ export class AppointmentService {
   }
 
   /**
+   * Restaura um agendamento excluído (soft-delete).
+   */
+  static async restoreAppointment(id: string, _organizationId: string): Promise<void> {
+    try {
+      await appointmentsApi.restore(id);
+      try {
+        await auditApi.create({
+          action: "UPDATE",
+          entity_type: "appointments",
+          entity_id: id,
+          metadata: {
+            reason: "Restaurado pelo usuário via Retroceder",
+            timestamp: new Date().toISOString(),
+          },
+        } as any);
+      } catch (auditErr) {
+        logger.warn(
+          "Audit log failed for appointment restoration",
+          {
+            operation: "AppointmentService.restoreAppointment",
+            appointmentId: id,
+            error: auditErr instanceof Error ? auditErr.message : String(auditErr),
+          },
+          "AppointmentService",
+        );
+      }
+    } catch (error) {
+      throw AppError.from(error, "AppointmentService.restoreAppointment");
+    }
+  }
+
+  /**
    * Cancela todos os agendamentos de uma data (ex.: hoje).
    * Lista agendamentos com dateFrom/dateTo e chama cancel para cada um.
    */

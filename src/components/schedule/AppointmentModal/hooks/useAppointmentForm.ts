@@ -19,6 +19,10 @@ import { fisioLogger as logger } from "@/lib/errors/logger";
 import { ErrorHandler } from "@/lib/errors/ErrorHandler";
 import { isAppointmentConflictError } from "@/utils/appointmentErrors";
 import { checkAppointmentConflict } from "@/utils/appointmentValidation";
+import {
+  checkPatientProximityConflicts,
+  type PatientProximityConflict,
+} from "@/utils/appointmentProximity";
 import { useScheduleCapacity } from "@/hooks/useScheduleCapacity";
 import { upsertAppointmentIntoScheduleCache } from "@/hooks/useSchedulePage";
 import type { DuplicateConfig } from "../../DuplicateAppointmentDialog";
@@ -30,6 +34,11 @@ interface UseAppointmentFormProps {
   defaultPatientId?: string;
   onClose: () => void;
   onOpenCapacityDialog: (data: AppointmentFormData, check: any) => void;
+  onOpenProximityDialog?: (
+    data: AppointmentFormData,
+    recurringConfig: RecurringConfig,
+    conflicts: PatientProximityConflict[],
+  ) => void;
   /** Recebido do modal para expor a verificacao de conflitos em tempo real. */
   onConflictCheckChange?: (check: ReturnType<typeof checkAppointmentConflict> | null) => void;
   appointments: AppointmentBase[];
@@ -113,6 +122,7 @@ export const useAppointmentForm = ({
   defaultPatientId,
   onClose,
   onOpenCapacityDialog,
+  onOpenProximityDialog,
   appointments,
   effectiveTherapistId,
   // Faltava desestruturar: a prop era declarada em UseAppointmentFormProps e
@@ -494,7 +504,11 @@ export const useAppointmentForm = ({
     onClose();
   };
 
-  const handleSave = async (data: AppointmentFormData, recurringConfig: RecurringConfig) => {
+  const handleSave = async (
+    data: AppointmentFormData,
+    recurringConfig: RecurringConfig,
+    skipProximityCheck: boolean = false,
+  ) => {
     const normalizedData: AppointmentFormData = {
       ...data,
       appointment_time: normalizeTime(data.appointment_time),
@@ -528,6 +542,22 @@ export const useAppointmentForm = ({
     const selectedDate = parseISO(normalizedData.appointment_date);
     const selectedTime = normalizedData.appointment_time;
     const selectedDuration = normalizedData.duration || 60;
+
+    // Checagem de proximidade: mesmo dia ou dias consecutivos para o mesmo paciente
+    if (!skipProximityCheck && onOpenProximityDialog) {
+      const proximityResult = checkPatientProximityConflicts({
+        patientId: normalizedData.patient_id,
+        targetDate: selectedDate,
+        targetTime: selectedTime,
+        appointments: appointmentsRef.current,
+        excludeAppointmentId: appointment?.id,
+      });
+
+      if (proximityResult.hasConflict) {
+        onOpenProximityDialog(normalizedData, recurringConfig, proximityResult.conflicts);
+        return;
+      }
+    }
 
     const isSameSlot =
       appointment &&

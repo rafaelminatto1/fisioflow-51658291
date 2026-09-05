@@ -44,6 +44,7 @@ import {
   UserPlus,
   Zap,
   Calendar,
+  RotateCw,
 } from "lucide-react";
 import { Instagram } from "@/components/icons/InstagramIcon";
 import { toast } from "sonner";
@@ -118,6 +119,7 @@ import {
 } from "@/features/whatsapp/inboxFilters";
 import { InboxFiltersPopover } from "@/components/whatsapp/InboxFiltersPopover";
 import { InboxNotificationsPopover } from "@/components/whatsapp/InboxNotificationsPopover";
+import { InboxSyncBar } from "@/components/whatsapp/InboxSyncBar";
 import {
   resolveMessageDisplayText,
   renderFormattedMessageText,
@@ -644,7 +646,7 @@ const ConversationCard = memo(function ConversationCard({
  * Recibo estilo WhatsApp: ✓ enviada, ✓✓ entregue, ✓✓ azul lida, ⚠ falhou.
  * Antes exibia sempre ✓✓ azul, o que dava falsa sensação de leitura.
  */
-function DeliveryReceipt({ status }: { status?: Message["status"] }) {
+function DeliveryReceipt({ status }: { status?: Message["status"] | "pending" }) {
   if (status === "failed") {
     return (
       <span
@@ -652,6 +654,13 @@ function DeliveryReceipt({ status }: { status?: Message["status"] }) {
         title="Falha no envio"
       >
         ⚠ falhou
+      </span>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <span title="Enviando..." aria-label="Enviando...">
+        <Clock3 className="h-[12px] w-[12px] text-muted-foreground animate-pulse" />
       </span>
     );
   }
@@ -981,11 +990,18 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
   );
   const lastTypingSentAt = useRef(0);
 
-  const { conversations, loading, refetch, newMessageIds, clearUnreadBadge } =
-    useWhatsAppInbox({
-      search: search || undefined,
-      limit: 100,
-    });
+  const {
+    conversations,
+    loading,
+    refetch,
+    newMessageIds,
+    clearUnreadBadge,
+    syncStatus,
+    syncNow,
+  } = useWhatsAppInbox({
+    search: search || undefined,
+    limit: 100,
+  });
   const {
     conversation,
     messages,
@@ -2522,7 +2538,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
             {/* Lista de conversas: largura total em mobile quando sem conversa selecionada; coluna fixa a partir de md */}
             <aside
               className={cn(
-                "flex min-h-0 flex-col border-r border-border/50 bg-background/50 shrink-0",
+                "flex min-h-0 flex-col border-r border-border/50 bg-background shrink-0",
                 "w-full md:w-[280px] lg:w-[320px] xl:w-[340px]",
                 selectedId ? "hidden md:flex" : "flex",
               )}
@@ -2548,6 +2564,21 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       ✕
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => syncNow()}
+                    disabled={syncStatus.isSyncing}
+                    className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors disabled:opacity-50"
+                    title={syncStatus.isSyncing ? "Sincronizando mensagens..." : "Sincronizar mensagens agora"}
+                    aria-label="Sincronizar mensagens"
+                  >
+                    <RotateCw
+                      className={cn(
+                        "h-3.5 w-3.5",
+                        syncStatus.isSyncing && "animate-spin text-emerald-600 dark:text-emerald-400",
+                      )}
+                    />
+                  </button>
                 </div>
 
                 {/* Filtros rápidos estilo WhatsApp Web */}
@@ -2637,6 +2668,14 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   </button>
                 </div>
               </div>
+              <InboxSyncBar
+                isSyncing={syncStatus.isSyncing}
+                progress={syncStatus.progress}
+                statusText={syncStatus.statusText}
+                newCount={syncStatus.newCount}
+                isOffline={syncStatus.isOffline}
+                onRetry={syncNow}
+              />
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {filteredConversations.map((item) => (
                   <ConversationCard
@@ -2659,6 +2698,19 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     }}
                   />
                 ))}
+                {loading && filteredConversations.length === 0 && (
+                  <div className="p-3 space-y-3">
+                    {[...Array(6)].map((_, i) => (
+                      <div key={i} className="flex items-center gap-3 animate-pulse px-2 py-2.5">
+                        <div className="h-10 w-10 rounded-full bg-muted shrink-0" />
+                        <div className="flex-1 space-y-2 min-w-0">
+                          <div className="h-3.5 w-28 rounded bg-muted" />
+                          <div className="h-3 w-44 rounded bg-muted/70" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {!loading && filteredConversations.length === 0 && (
                   <div className="p-6 text-center text-sm text-muted-foreground">
                     {inboxFilters.unreadOnly ? (
@@ -2952,9 +3004,20 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       ref={messagesScrollRef}
                       className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
                     >
-                      {loadingConversation ? (
-                        <div className="py-10 text-center text-sm text-muted-foreground">
-                          Carregando conversa...
+                      {loadingConversation && messages.length === 0 ? (
+                        <div className="space-y-4 py-4 animate-pulse">
+                          <div className="flex justify-start">
+                            <div className="h-12 w-56 rounded-2xl rounded-tl-sm bg-muted/70" />
+                          </div>
+                          <div className="flex justify-end">
+                            <div className="h-10 w-44 rounded-2xl rounded-tr-sm bg-emerald-600/20" />
+                          </div>
+                          <div className="flex justify-start">
+                            <div className="h-16 w-64 rounded-2xl rounded-tl-sm bg-muted/70" />
+                          </div>
+                          <div className="flex justify-end">
+                            <div className="h-12 w-52 rounded-2xl rounded-tr-sm bg-emerald-600/20" />
+                          </div>
                         </div>
                       ) : (
                         messages.map((message, index) => {

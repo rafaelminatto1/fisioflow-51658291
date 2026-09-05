@@ -523,6 +523,7 @@ app.get("/conversations", requireAuth, async (c) => {
     search,
     tagId,
     includeDeleted,
+    since,
     page = "1",
     limit = "50",
   } = c.req.query();
@@ -546,6 +547,7 @@ app.get("/conversations", requireAuth, async (c) => {
       team: team ?? undefined,
       search: search ?? undefined,
       tagId: tagId ?? undefined,
+      since: since ?? undefined,
       limit: limitNum,
       offset,
       includeDeleted: includeDeleted === "true",

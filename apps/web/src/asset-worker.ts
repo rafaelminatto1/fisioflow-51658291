@@ -179,6 +179,43 @@ function applyCacheHeaders(url: URL, response: Response): Response {
   });
 }
 
+/**
+ * Injects critical performance hints (preconnect, dns-prefetch) into the HTML shell.
+ * Uses HTMLRewriter in Cloudflare Workers runtime; falls back to string replacement in testing/Node.
+ */
+export async function injectResourceHints(response: Response): Promise<Response> {
+  const hints =
+    '\n    <link rel="preconnect" href="https://api-pro.moocafisio.com.br" crossorigin>' +
+    '\n    <link rel="dns-prefetch" href="https://api-pro.moocafisio.com.br">' +
+    '\n    <link rel="preconnect" href="https://media.moocafisio.com.br" crossorigin>' +
+    '\n    <link rel="dns-prefetch" href="https://media.moocafisio.com.br">';
+
+  if (typeof HTMLRewriter !== "undefined") {
+    return new HTMLRewriter()
+      .on("head", {
+        element(head) {
+          head.append(hints, { html: true });
+        },
+      })
+      .transform(response);
+  }
+
+  // Fallback for tests or environments without HTMLRewriter
+  const html = await response.text();
+  const transformed = html.includes("<head>")
+    ? html.replace("<head>", `<head>${hints}`)
+    : html.replace("<!doctype html>", `<!doctype html>${hints}`);
+
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+
+  return new Response(transformed, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -187,8 +224,11 @@ export default {
 
     const response = await env.ASSETS.fetch(request);
     if (response.status !== 404) {
+      const finalResp = isHtmlShellRequest(url)
+        ? await injectResourceHints(response)
+        : response;
       // Apply cache-control headers to successful responses
-      return applyCacheHeaders(url, response);
+      return applyCacheHeaders(url, finalResp);
     }
 
     if (isAssetRequest(url)) {
@@ -252,14 +292,15 @@ export default {
     // In production, this fires for legitimate deep links (e.g. /patients/123) AND broken routes
     const indexUrl = new URL("/", url.origin);
     const spaResponse = await env.ASSETS.fetch(new Request(indexUrl.toString(), request));
+    const transformedSpaResponse = await injectResourceHints(spaResponse);
     // Add header so client can detect fallback happened
-    const respHeaders = new Headers(spaResponse.headers);
+    const respHeaders = new Headers(transformedSpaResponse.headers);
     respHeaders.set("x-fisioflow-spa-fallback", "true");
     respHeaders.set("x-fisioflow-original-path", url.pathname);
     // Apply cache headers to the HTML shell we just fetched
-    return applyCacheHeaders(indexUrl, new Response(spaResponse.body, {
-      status: spaResponse.status,
-      statusText: spaResponse.statusText,
+    return applyCacheHeaders(indexUrl, new Response(transformedSpaResponse.body, {
+      status: transformedSpaResponse.status,
+      statusText: transformedSpaResponse.statusText,
       headers: respHeaders,
     }));
   },

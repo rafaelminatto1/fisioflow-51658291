@@ -124,6 +124,26 @@ registerRoute(
       new ExpirationPlugin({
         maxEntries: 150,
         maxAgeSeconds: 60 * 60 * 24 * 30,
+      }),
+    ],
+  }),
+);
+
+// ============================================================================
+// DADOS CLÍNICOS E AGENDA — NetworkFirst com fallback em cache offline.
+// Permite navegação na agenda, pacientes e evoluções mesmo sem conectividade.
+// ============================================================================
+registerRoute(
+  ({ url, request }) =>
+    request.method === "GET" &&
+    /^\/api\/(appointments|patients|clinical|therapists|evolutions)/.test(url.pathname),
+  new NetworkFirst({
+    cacheName: "api-clinical-cache",
+    networkTimeoutSeconds: 3,
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 120,
+        maxAgeSeconds: 60 * 60 * 24 * 7, // 7 dias
         purgeOnQuotaError: true,
       }),
     ],

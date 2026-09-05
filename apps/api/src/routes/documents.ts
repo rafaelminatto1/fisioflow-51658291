@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import { createPool } from "../lib/db";
 import { requireAuth, type AuthVariables } from "../lib/auth";
 import type { Env } from "../types/env";
-import { generatePdfFromHtml } from "../lib/pdf";
+import { generatePdfViaBrowser } from "../lib/pdf";
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -356,7 +356,7 @@ app.post("/print", requireAuth, async (c) => {
       </html>
     `;
 
-    const pdf = await generatePdfFromHtml(c.env, fullHtml);
+    const pdf = await generatePdfViaBrowser(c.env, fullHtml);
 
     return new Response(pdf as BodyInit, {
       headers: {

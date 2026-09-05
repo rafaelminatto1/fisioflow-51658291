@@ -105,6 +105,10 @@ export const appointmentsApi = {
     request<{ success: boolean }>(`/api/appointments/${id}`, {
       method: "DELETE",
     }),
+  restore: (id: string) =>
+    request<{ data: AppointmentRow }>(`/api/appointments/${id}/restore`, {
+      method: "POST",
+    }),
   lastUpdated: () => request<{ data: AppointmentsLastUpdated }>("/api/appointments/last-updated"),
   generateQrToken: (id: string) =>
     request<{ data: { url: string; expiresAt: string } }>(`/api/appointments/${id}/qr-token`, {

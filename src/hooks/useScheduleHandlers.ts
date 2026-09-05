@@ -1,18 +1,23 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { AppointmentService } from "@/services/appointmentService";
 import { getUserOrganizationId } from "@/utils/userHelpers";
-import { toLocalYMD, formatShortDate } from "@/lib/date-utils";
+import { toLocalYMD, formatShortDate, parseLocalDate } from "@/lib/date-utils";
 import { formatTime, roundDateToNextInterval, roundDateToNearestInterval } from "@/utils/dateUtils";
 import {
   isAppointmentConflictError,
   APPOINTMENT_CONFLICT_TITLE,
   APPOINTMENT_CONFLICT_MESSAGE,
 } from "@/utils/appointmentErrors";
+import {
+  checkPatientProximityConflicts,
+  type PatientProximityConflict,
+} from "@/utils/appointmentProximity";
 import { fisioLogger as logger } from "@/lib/errors/logger";
 import type { Appointment, AppointmentStatus } from "@/types/appointment";
 import { useRescheduleAppointment, useUpdateAppointmentStatus } from "@/hooks/useAppointments";
+import { useScheduleUndo } from "@/hooks/useScheduleUndo";
 import { ScheduleModalsState, ScheduleActions } from "@/types/schedule-hooks";
 
 const BUSINESS_HOURS = {
@@ -41,8 +46,12 @@ export function useScheduleHandlers(
   currentDate: Date,
   refetchAppointments: () => void,
   isSelectionMode: boolean,
+  appointments: Appointment[] = [],
 ): { modals: ScheduleModalsState; actions: ScheduleActions } {
   const [, setSearchParams] = useSearchParams();
+
+  const appointmentsRef = useRef(appointments);
+  appointmentsRef.current = appointments;
 
   // Modals state
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
@@ -69,7 +78,27 @@ export function useScheduleHandlers(
     appointment: Appointment;
     newDate: Date;
     newTime: string;
+    durationMinutes?: number;
   } | null>(null);
+
+  // Confirmações de segurança: exclusão e movimentação
+  const [confirmDeleteAppointment, setConfirmDeleteAppointment] = useState<Appointment | null>(null);
+  const [isDeletingAppointment, setIsDeletingAppointment] = useState(false);
+
+  const [confirmMoveAppointment, setConfirmMoveAppointment] = useState<{
+    appointment: Appointment;
+    newDate: Date;
+    newTime: string;
+    durationOverride?: number;
+    revert?: () => void;
+    oldDate: string;
+    oldTime: string;
+    proximityConflicts?: PatientProximityConflict[];
+  } | null>(null);
+  const [isMovingAppointment, setIsMovingAppointment] = useState(false);
+
+  // Pilha de histórico para o botão Retroceder (Undo)
+  const { canUndo, lastUndoDescription, pushUndoAction, popUndoAction } = useScheduleUndo();
 
   const { mutateAsync: rescheduleAppointmentMutation } = useRescheduleAppointment();
   const { mutateAsync: updateAppointmentStatusMutation } = useUpdateAppointmentStatus();
@@ -120,9 +149,14 @@ export function useScheduleHandlers(
       newTime: string,
       ignoreCapacity?: boolean,
       durationOverride?: number,
+      recordUndo: boolean = true,
     ) => {
       try {
         const formattedDate = toLocalYMD(newDate);
+        const prevDate = parseLocalDate(appointment.date);
+        const prevTime = appointment.time;
+        const prevDuration = appointment.duration;
+
         await rescheduleAppointmentMutation({
           appointmentId: appointment.id,
           appointment_date: formattedDate,
@@ -131,6 +165,22 @@ export function useScheduleHandlers(
           duration: durationOverride ?? appointment.duration,
           ignoreCapacity,
         });
+
+        if (recordUndo) {
+          pushUndoAction({
+            type: "reschedule",
+            appointmentId: appointment.id,
+            patientName: appointment.patientName,
+            previousDate: prevDate,
+            previousTime: prevTime,
+            previousDuration: prevDuration,
+            newDate,
+            newTime,
+            newDuration: durationOverride ?? appointment.duration,
+            description: `Mover ${appointment.patientName} de ${formatShortDate(appointment.date)} às ${appointment.time} para ${formatShortDate(formattedDate)} às ${newTime}`,
+          });
+        }
+
         toast({
           title: "✅ Reagendado com sucesso",
           description: `Atendimento de ${appointment.patientName} movido para ${formatShortDate(toLocalYMD(newDate))} às ${newTime}.`,
@@ -163,44 +213,125 @@ export function useScheduleHandlers(
         throw new Error("Failed to reschedule appointment");
       }
     },
-    [rescheduleAppointmentMutation],
+    [rescheduleAppointmentMutation, pushUndoAction],
   );
+
+  const requestAppointmentReschedule = useCallback(
+    (params: {
+      appointment: Appointment;
+      newDate: Date;
+      newTime: string;
+      durationOverride?: number;
+      revert?: () => void;
+    }) => {
+      const proximityResult = checkPatientProximityConflicts({
+        patientId: params.appointment.patientId,
+        targetDate: params.newDate,
+        targetTime: params.newTime,
+        appointments: appointmentsRef.current,
+        excludeAppointmentId: params.appointment.id,
+      });
+
+      setConfirmMoveAppointment({
+        appointment: params.appointment,
+        newDate: params.newDate,
+        newTime: params.newTime,
+        durationOverride: params.durationOverride,
+        revert: params.revert,
+        oldDate: formatShortDate(params.appointment.date),
+        oldTime: params.appointment.time,
+        proximityConflicts: proximityResult.conflicts,
+      });
+    },
+    [],
+  );
+
+  const executeMoveAppointment = useCallback(async () => {
+    if (!confirmMoveAppointment) return;
+    const { appointment, newDate, newTime, durationOverride } = confirmMoveAppointment;
+    setIsMovingAppointment(true);
+    try {
+      await handleAppointmentReschedule(
+        appointment,
+        newDate,
+        newTime,
+        undefined,
+        durationOverride,
+        true,
+      );
+      setConfirmMoveAppointment(null);
+    } catch {
+      // Revert if mutation failed
+      if (confirmMoveAppointment.revert) {
+        confirmMoveAppointment.revert();
+      }
+      setConfirmMoveAppointment(null);
+    } finally {
+      setIsMovingAppointment(false);
+    }
+  }, [confirmMoveAppointment, handleAppointmentReschedule]);
+
+  const cancelMoveAppointment = useCallback(() => {
+    if (confirmMoveAppointment?.revert) {
+      confirmMoveAppointment.revert();
+    }
+    setConfirmMoveAppointment(null);
+  }, [confirmMoveAppointment]);
 
   const handleEditAppointment = useCallback((appointment: Appointment) => {
     setSelectedAppointment(appointment);
     setIsModalOpen(true);
   }, []);
 
-  const handleDeleteAppointment = useCallback(
-    async (appointment: Appointment) => {
-      try {
-        const organizationId = await getUserOrganizationId();
-        if (!organizationId) {
-          toast({
-            title: "Erro",
-            description: "Organização não encontrada.",
-            variant: "destructive",
-          });
-          return;
-        }
-        await AppointmentService.deleteAppointment(appointment.id, organizationId);
+  const requestDeleteAppointment = useCallback((appointment: Appointment) => {
+    setConfirmDeleteAppointment(appointment);
+  }, []);
 
+  const cancelDeleteAppointment = useCallback(() => {
+    setConfirmDeleteAppointment(null);
+  }, []);
+
+  const executeDeleteAppointment = useCallback(async () => {
+    if (!confirmDeleteAppointment) return;
+    const appointment = confirmDeleteAppointment;
+    setIsDeletingAppointment(true);
+    try {
+      const organizationId = await getUserOrganizationId();
+      if (!organizationId) {
         toast({
-          title: "✅ Agendamento excluído",
-          description: `Agendamento de ${appointment.patientName} foi excluído.`,
-        });
-        refetchAppointments();
-      } catch (err) {
-        logger.error("Erro ao excluir agendamento", err, "ScheduleHandlers");
-        toast({
-          title: "❌ Erro ao excluir",
-          description: "Não foi possível excluir o agendamento.",
+          title: "Erro",
+          description: "Organização não encontrada.",
           variant: "destructive",
         });
+        return;
       }
-    },
-    [refetchAppointments],
-  );
+      await AppointmentService.deleteAppointment(appointment.id, organizationId);
+
+      pushUndoAction({
+        type: "delete",
+        appointment,
+        description: `Exclusão de ${appointment.patientName}`,
+      });
+
+      toast({
+        title: "✅ Agendamento excluído",
+        description: `Agendamento de ${appointment.patientName} foi excluído.`,
+      });
+      setConfirmDeleteAppointment(null);
+      refetchAppointments();
+    } catch (err) {
+      logger.error("Erro ao excluir agendamento", err, "ScheduleHandlers");
+      toast({
+        title: "❌ Erro ao excluir",
+        description: "Não foi possível excluir o agendamento.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingAppointment(false);
+    }
+  }, [confirmDeleteAppointment, pushUndoAction, refetchAppointments]);
+
+  const handleDeleteAppointment = requestDeleteAppointment;
 
   const handleAppointmentClick = useCallback((appointment: Appointment) => {
     setQuickEditAppointment(appointment);
@@ -290,12 +421,23 @@ export function useScheduleHandlers(
   );
 
   const handleUpdateStatus = useCallback(
-    async (appointmentId: string, newStatus: string) => {
+    async (appointmentId: string, newStatus: string, previousStatus?: string, patientName?: string) => {
       try {
         await updateAppointmentStatusMutation({
           appointmentId,
           status: newStatus as AppointmentStatus,
         });
+
+        if (previousStatus && previousStatus !== newStatus) {
+          pushUndoAction({
+            type: "status_change",
+            appointmentId,
+            patientName: patientName || "Paciente",
+            previousStatus,
+            newStatus,
+            description: `Status de ${patientName || "Paciente"} alterado para ${newStatus}`,
+          });
+        }
       } catch (err) {
         logger.error("Erro ao atualizar status", err, "ScheduleHandlers");
         toast({
@@ -305,8 +447,84 @@ export function useScheduleHandlers(
         });
       }
     },
-    [updateAppointmentStatusMutation],
+    [updateAppointmentStatusMutation, pushUndoAction],
   );
+
+  const handleUndoAction = useCallback(async () => {
+    const action = popUndoAction();
+    if (!action) {
+      toast({
+        title: "Nenhuma alteração para retroceder",
+      });
+      return;
+    }
+
+    if (action.type === "reschedule") {
+      try {
+        await rescheduleAppointmentMutation({
+          appointmentId: action.appointmentId,
+          appointment_date: toLocalYMD(action.previousDate),
+          appointment_time: action.previousTime,
+          duration: action.previousDuration,
+          ignoreCapacity: true,
+        });
+        toast({
+          title: "↩️ Reagendamento retrocedido",
+          description: `Atendimento de ${action.patientName} retornou para ${formatShortDate(toLocalYMD(action.previousDate))} às ${action.previousTime}.`,
+        });
+      } catch (err) {
+        logger.error("Erro ao retroceder reagendamento", err, "ScheduleHandlers");
+        toast({
+          title: "❌ Erro ao retroceder",
+          description: "Não foi possível retornar o agendamento ao horário anterior.",
+          variant: "destructive",
+        });
+      }
+    } else if (action.type === "status_change") {
+      try {
+        await updateAppointmentStatusMutation({
+          appointmentId: action.appointmentId,
+          status: action.previousStatus as AppointmentStatus,
+        });
+        toast({
+          title: "↩️ Status retrocedido",
+          description: `Status de ${action.patientName} foi restaurado para ${action.previousStatus}.`,
+        });
+      } catch (err) {
+        logger.error("Erro ao retroceder status", err, "ScheduleHandlers");
+        toast({
+          title: "❌ Erro ao retroceder",
+          description: "Não foi possível restaurar o status anterior.",
+          variant: "destructive",
+        });
+      }
+    } else if (action.type === "delete") {
+      try {
+        const organizationId = await getUserOrganizationId();
+        if (!organizationId) {
+          toast({
+            title: "Erro",
+            description: "Organização não encontrada.",
+            variant: "destructive",
+          });
+          return;
+        }
+        await AppointmentService.restoreAppointment(action.appointment.id, organizationId);
+        toast({
+          title: "↩️ Agendamento restaurado",
+          description: `Agendamento de ${action.appointment.patientName} foi restaurado na agenda.`,
+        });
+        refetchAppointments();
+      } catch (err) {
+        logger.error("Erro ao restaurar agendamento", err, "ScheduleHandlers");
+        toast({
+          title: "❌ Erro ao retroceder",
+          description: "Não foi possível restaurar o agendamento.",
+          variant: "destructive",
+        });
+      }
+    }
+  }, [popUndoAction, rescheduleAppointmentMutation, updateAppointmentStatusMutation, refetchAppointments]);
 
   const actions = useMemo(
     () => ({
@@ -316,12 +534,19 @@ export function useScheduleHandlers(
       handleAppointmentReschedule,
       handleEditAppointment,
       handleDeleteAppointment,
+      requestDeleteAppointment,
+      executeDeleteAppointment,
+      cancelDeleteAppointment,
+      requestAppointmentReschedule,
+      executeMoveAppointment,
+      cancelMoveAppointment,
       handleDuplicateAppointment,
       handleUpdateStatus,
       handleAppointmentClick,
       handleScheduleFromWaitlist: handleScheduleFromWaitlistFn,
       handleCancelAllToday,
       checkEditUrlParam,
+      handleUndoAction,
     }),
     [
       handleCreateAppointment,
@@ -330,12 +555,19 @@ export function useScheduleHandlers(
       handleAppointmentReschedule,
       handleEditAppointment,
       handleDeleteAppointment,
+      requestDeleteAppointment,
+      executeDeleteAppointment,
+      cancelDeleteAppointment,
+      requestAppointmentReschedule,
+      executeMoveAppointment,
+      cancelMoveAppointment,
       handleDuplicateAppointment,
       handleUpdateStatus,
       handleAppointmentClick,
       handleScheduleFromWaitlistFn,
       handleCancelAllToday,
       checkEditUrlParam,
+      handleUndoAction,
     ],
   );
 
@@ -362,6 +594,14 @@ export function useScheduleHandlers(
       setRescheduleSuccessMessage,
       capacityConfirmation,
       setCapacityConfirmation,
+      confirmDeleteAppointment,
+      setConfirmDeleteAppointment,
+      isDeletingAppointment,
+      confirmMoveAppointment,
+      setConfirmMoveAppointment,
+      isMovingAppointment,
+      canUndo,
+      lastUndoDescription,
     }),
     [
       selectedAppointment,
@@ -377,6 +617,12 @@ export function useScheduleHandlers(
       isCancellingAllToday,
       rescheduleSuccessMessage,
       capacityConfirmation,
+      confirmDeleteAppointment,
+      isDeletingAppointment,
+      confirmMoveAppointment,
+      isMovingAppointment,
+      canUndo,
+      lastUndoDescription,
     ],
   );
 

@@ -1,27 +1,20 @@
 import React, { useState } from "react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import {
-  Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Download,
-  FileSpreadsheet,
   FileText,
-  Filter,
   Loader2,
   MessageCircle,
-  Phone,
   Printer,
   RefreshCw,
   Search,
-  User,
   Users,
   Wallet,
   X,
-  CreditCard,
-  DollarSign,
   Package,
+  Receipt,
+  DollarSign,
 } from "lucide-react";
 import {
   Dialog,
@@ -43,10 +36,13 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/utils";
-import { parseLocalDate, toLocalYMD, getAdjustedToday, todayYMD } from "@/lib/date-utils";
-import { useTodayPaidSessions, PAYMENT_METHOD_LABELS } from "@/hooks/useTodayPaidSessions";
-import { exportPaidSessionsPdf } from "@/lib/export/paidSessionsPdfExport";
+import { parseLocalDate, toLocalYMD, todayYMD } from "@/lib/date-utils";
+import { useTodayPaidSessions } from "@/hooks/useTodayPaidSessions";
+import { exportPaidSessionsPdf, type PaidSessionItem } from "@/lib/export/paidSessionsPdfExport";
 import { PaidSessionsPrintView } from "./PaidSessionsPrintView";
+import { NFSeEmissionDialog } from "@/pages/financeiro/components/nfse/NFSeEmissionDialog";
+import { useNFSeActions } from "@/pages/financeiro/components/nfse/useNFSeActions";
+import { useAuth } from "@/hooks/useAuth";
 
 interface PaidSessionsModalProps {
   open: boolean;
@@ -60,6 +56,15 @@ export const PaidSessionsModal: React.FC<PaidSessionsModalProps> = ({
   defaultDate,
 }) => {
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const { profile } = useAuth();
+  const { createNFSe } = useNFSeActions(profile?.organization_id);
+  const [selectedSessionForNfse, setSelectedSessionForNfse] = useState<PaidSessionItem | null>(null);
+  const [isNfseDialogOpen, setIsNfseDialogOpen] = useState(false);
+
+  const handleOpenNfseDialog = (session: PaidSessionItem) => {
+    setSelectedSessionForNfse(session);
+    setIsNfseDialogOpen(true);
+  };
 
   const {
     selectedDate,
@@ -368,6 +373,7 @@ export const PaidSessionsModal: React.FC<PaidSessionsModalProps> = ({
                         <th className="py-2.5 px-3">Procedimento</th>
                         <th className="py-2.5 px-3">Forma de Pagamento</th>
                         <th className="py-2.5 px-3 text-right">Valor</th>
+                        <th className="py-2.5 px-3 text-center">NFS-e</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -432,13 +438,29 @@ export const PaidSessionsModal: React.FC<PaidSessionsModalProps> = ({
                             <td className="py-2.5 px-3 text-right font-black text-foreground whitespace-nowrap">
                               {formatCurrency(session.amount)}
                             </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              {session.amount > 0 ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleOpenNfseDialog(session)}
+                                  title={`Emitir NFS-e para ${session.patientName} (${formatCurrency(session.amount)})`}
+                                  className="h-6 px-2 text-[11px] font-semibold gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border-emerald-500/30 cursor-pointer shadow-2xs"
+                                >
+                                  <Receipt className="w-3 h-3 text-emerald-600" />
+                                  <span>Emitir NF</span>
+                                </Button>
+                              ) : (
+                                <span className="text-[10px] text-muted-foreground italic">Pacote</span>
+                              )}
+                            </td>
                           </tr>
                         );
                       })}
                     </tbody>
                     <tfoot>
                       <tr className="bg-muted/30 border-t border-border font-bold text-xs">
-                        <td colSpan={6} className="py-2.5 px-3 text-right uppercase text-muted-foreground">
+                        <td colSpan={7} className="py-2.5 px-3 text-right uppercase text-muted-foreground">
                           Total ({filteredSessions.length} sessões):
                         </td>
                         <td className="py-2.5 px-3 text-right font-black text-emerald-600 dark:text-emerald-400">
@@ -494,6 +516,28 @@ export const PaidSessionsModal: React.FC<PaidSessionsModalProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <NFSeEmissionDialog
+        isOpen={isNfseDialogOpen}
+        onClose={() => {
+          setIsNfseDialogOpen(false);
+          setSelectedSessionForNfse(null);
+        }}
+        onSubmit={(data) => {
+          createNFSe.mutate(data, {
+            onSuccess: () => {
+              setIsNfseDialogOpen(false);
+              setSelectedSessionForNfse(null);
+            },
+          });
+        }}
+        isSubmitting={createNFSe.isPending}
+        initialPatientId={selectedSessionForNfse?.patientId}
+        initialPatientName={selectedSessionForNfse?.patientName}
+        initialPatientCpf={selectedSessionForNfse?.patientCpf}
+        initialAmount={selectedSessionForNfse?.amount}
+        initialSessionId={selectedSessionForNfse?.id}
+      />
     </>
   );
 };

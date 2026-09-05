@@ -112,23 +112,26 @@ export function useTodayPaidSessions(options: UseTodayPaidSessionsOptions = {}) 
         row.therapist_name ||
         "Fisioterapeuta";
 
+      const r = row as any;
       const amount =
         typeof row.payment_amount === "number"
           ? row.payment_amount
-          : Number(row.payment_amount || row.paymentAmount) || 0;
+          : Number(row.payment_amount || r.paymentAmount) || 0;
 
       return {
         id: String(row.id),
-        time: (row.start_time || row.startTime || "").slice(0, 5) || "--:--",
-        patientName: row.patient_name || row.patientName || "Paciente sem nome",
-        patientPhone: row.patient_phone || row.patientPhone || null,
+        time: (row.start_time || r.startTime || "").slice(0, 5) || "--:--",
+        patientName: row.patient_name || r.patientName || "Paciente sem nome",
+        patientPhone: r.patient_phone || r.patientPhone || null,
+        patientId: (row.patient_id || r.patientId) ? String(row.patient_id || r.patientId) : null,
+        patientCpf: (r.patient_cpf || r.patientCpf) ? String(r.patient_cpf || r.patientCpf) : null,
         therapistName,
-        type: String(row.type || "Fisioterapia"),
+        type: String(r.type || "Fisioterapia"),
         paymentMethod: effectiveMethod,
         paymentMethodLabel: methodLabel,
         amount,
         status: String(row.status || "agendado"),
-        installments: row.installments ? Number(row.installments) : 1,
+        installments: r.installments ? Number(r.installments) : 1,
       };
     }).sort((a, b) => a.time.localeCompare(b.time));
   }, [appointmentsQuery.data, therapistMap]);

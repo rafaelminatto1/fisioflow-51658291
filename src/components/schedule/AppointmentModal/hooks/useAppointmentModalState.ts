@@ -3,6 +3,7 @@ import { type AppointmentBase, type RecurringConfig } from "@/types/appointment"
 import { type SelectedEquipment } from "../../EquipmentSelector";
 import { type AppointmentReminderData } from "../../AppointmentReminder";
 import { type AppointmentFormData } from "@/types/appointment";
+import type { PatientProximityConflict } from "@/utils/appointmentProximity";
 
 interface AppointmentModalStateOptions {
   initialMode: "create" | "edit" | "view";
@@ -37,7 +38,10 @@ export const useAppointmentModalState = ({ initialMode }: AppointmentModalStateO
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [capacityDialogOpen, setCapacityDialogOpen] = useState(false);
   const [pendingFormData, setPendingFormData] = useState<AppointmentFormData | null>(null);
+  const [pendingRecurringConfig, setPendingRecurringConfig] = useState<RecurringConfig | null>(null);
   const [waitlistQuickAddOpen, setWaitlistQuickAddOpen] = useState(false);
+  const [proximityConflicts, setProximityConflicts] = useState<PatientProximityConflict[]>([]);
+  const [proximityDialogOpen, setProximityDialogOpen] = useState(false);
 
   return {
     currentMode,
@@ -64,7 +68,13 @@ export const useAppointmentModalState = ({ initialMode }: AppointmentModalStateO
     setCapacityDialogOpen,
     pendingFormData,
     setPendingFormData,
+    pendingRecurringConfig,
+    setPendingRecurringConfig,
     waitlistQuickAddOpen,
     setWaitlistQuickAddOpen,
+    proximityConflicts,
+    setProximityConflicts,
+    proximityDialogOpen,
+    setProximityDialogOpen,
   };
 };

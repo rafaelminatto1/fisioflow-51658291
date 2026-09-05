@@ -110,8 +110,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setCapacityDialogOpen,
     pendingFormData,
     setPendingFormData,
+    pendingRecurringConfig,
+    setPendingRecurringConfig,
     waitlistQuickAddOpen,
     setWaitlistQuickAddOpen,
+    proximityConflicts,
+    setProximityConflicts,
+    proximityDialogOpen,
+    setProximityDialogOpen,
   } = state;
 
   // Pre-seleciona o usuario logado APENAS se ele for um fisioterapeuta que a
@@ -136,6 +142,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       setPendingFormData(data);
       state.setConflictCheck(check);
       setCapacityDialogOpen(true);
+    },
+    onOpenProximityDialog: (data, config, conflicts) => {
+      setPendingFormData(data);
+      setPendingRecurringConfig(config);
+      setProximityConflicts(conflicts);
+      setProximityDialogOpen(true);
     },
     onConflictCheckChange: state.setConflictCheck,
     appointments,
@@ -201,6 +213,13 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       : appointment?.date instanceof Date
         ? appointment.date.toISOString().slice(0, 10)
         : "";
+
+  const handleConfirmProximity = React.useCallback(async () => {
+    if (!pendingFormData) return;
+    const config = pendingRecurringConfig || recurringConfig;
+    setProximityDialogOpen(false);
+    await handleSave(pendingFormData, config, true);
+  }, [pendingFormData, pendingRecurringConfig, recurringConfig, handleSave, setProximityDialogOpen]);
 
   return (
     <FormProvider {...methods}>
@@ -303,6 +322,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           setWaitlistQuickAddOpen={setWaitlistQuickAddOpen}
           pendingFormData={pendingFormData}
           setPendingFormData={setPendingFormData}
+          proximityDialogOpen={proximityDialogOpen}
+          setProximityDialogOpen={setProximityDialogOpen}
+          proximityConflicts={proximityConflicts}
+          patientName={
+            pacienteDaVez?.name || selectedPatientName || appointment?.patientName || "Paciente"
+          }
+          onConfirmProximity={handleConfirmProximity}
+          isSubmitting={isCreating || isUpdating}
         />
 
         {recurrenceGroupId && seriesAction && (

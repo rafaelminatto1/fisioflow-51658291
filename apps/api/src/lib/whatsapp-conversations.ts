@@ -952,12 +952,21 @@ export async function getInboxConversations(
     limit?: number;
     offset?: number;
     includeDeleted?: boolean;
+    since?: string;
   } = {},
 ): Promise<{ data: any[]; total: number }> {
   try {
     const conditions: string[] = ["c.organization_id = $1"];
     const params: any[] = [orgId];
     let idx = 2;
+
+    if (filters.since) {
+      conditions.push(
+        `(c.updated_at >= $${idx}::timestamptz OR (c.last_message_at IS NOT NULL AND c.last_message_at >= $${idx}::timestamptz) OR c.created_at >= $${idx}::timestamptz)`,
+      );
+      params.push(filters.since);
+      idx++;
+    }
 
     if (!filters.includeDeleted) {
       conditions.push("(c.metadata->>'deleted_at') IS NULL");

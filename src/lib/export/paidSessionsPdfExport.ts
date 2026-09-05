@@ -8,6 +8,8 @@ export interface PaidSessionItem {
   time: string;
   patientName: string;
   patientPhone?: string | null;
+  patientId?: string | null;
+  patientCpf?: string | null;
   therapistName: string;
   type: string;
   paymentMethod: string;

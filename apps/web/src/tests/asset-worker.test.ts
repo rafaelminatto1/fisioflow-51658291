@@ -155,4 +155,16 @@ describe("asset-worker fetch", () => {
     expect(await response.text()).toBe("Not Found");
     expect(requests).toEqual(["/assets/config-Qo05B-wO.js"]);
   });
+
+  it("injects preconnect and dns-prefetch resource hints into HTML shell", async () => {
+    const { env } = createAssetEnv();
+
+    const response = await worker.fetch(new Request("https://www.moocafisio.com.br/"), env);
+
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain('rel="preconnect" href="https://api-pro.moocafisio.com.br"');
+    expect(text).toContain('rel="dns-prefetch" href="https://media.moocafisio.com.br"');
+  });
 });
+

@@ -39,6 +39,10 @@ export interface AppointmentBase {
   recurrence_group_id?: string | null;
   recurrence_pattern?: string | null;
   isOverbooked?: boolean;
+  /** Pendências clínicas do agendamento (ex: sem evolução, platô). */
+  pendencyFlags?: ("sem_evolucao" | "plato")[];
+  /** Descrição textual das pendências para exibição no tooltip / detalhes. */
+  pendencyTitle?: string;
   createdAt: Date;
   updatedAt: Date;
 }

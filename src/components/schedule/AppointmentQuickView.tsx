@@ -25,6 +25,7 @@ import {
   Save,
   Plus,
   Loader2,
+  Receipt,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { LazyTaskQuickCreateModal } from "@/components/tarefas/v2/LazyComponents";
@@ -68,6 +69,9 @@ import { PaymentRegistrationModal } from "./PaymentRegistrationModal";
 import { Appointment } from "@/types/appointment";
 import { useAppointmentQuickViewLogic } from "./hooks/useAppointmentQuickViewLogic";
 import { useStatusConfig } from "@/hooks/useStatusConfig";
+import { NFSeEmissionDialog } from "@/pages/financeiro/components/nfse/NFSeEmissionDialog";
+import { useNFSeActions } from "@/pages/financeiro/components/nfse/useNFSeActions";
+import { useAuth } from "@/hooks/useAuth";
 
 interface AppointmentQuickViewProps {
   appointment: Appointment;
@@ -91,7 +95,10 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
   const isMobile = useIsMobile();
   const { therapists = [] } = useTherapists();
   const { interns = [] } = useInterns();
+  const { profile } = useAuth();
+  const { createNFSe } = useNFSeActions(profile?.organization_id);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [isNfseDialogOpen, setIsNfseDialogOpen] = useState(false);
 
   const logic = useAppointmentQuickViewLogic({
     appointment,
@@ -227,6 +234,20 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
         </div>
 
         <Separator className="bg-border/50" />
+
+        {appointment.pendencyTitle && (
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2.5">
+            <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0 flex-1">
+              <p className="font-bold text-amber-800 dark:text-amber-300">
+                Pendência Clínica Detectada
+              </p>
+              <p className="text-[11px] leading-relaxed whitespace-pre-line text-amber-700/90 dark:text-amber-300/80">
+                {appointment.pendencyTitle}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center gap-2">
           <button
@@ -446,6 +467,18 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                   <SelectItem value="pending">Pendente</SelectItem>
                 </SelectContent>
               </Select>
+              {isPaid && !isPackagePayment && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsNfseDialogOpen(true)}
+                  className="w-full mt-1.5 h-7 text-[11px] font-semibold gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border-emerald-500/20 shadow-2xs cursor-pointer"
+                >
+                  <Receipt className="w-3 h-3 text-emerald-600" />
+                  <span>Emitir NFS-e</span>
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -789,6 +822,21 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
         onOpenChange={setShowPaymentModal}
         appointment={appointment}
         onSuccess={handlePaymentSuccess}
+      />
+
+      <NFSeEmissionDialog
+        isOpen={isNfseDialogOpen}
+        onClose={() => setIsNfseDialogOpen(false)}
+        onSubmit={(data) => {
+          createNFSe.mutate(data, {
+            onSuccess: () => setIsNfseDialogOpen(false),
+          });
+        }}
+        isSubmitting={createNFSe.isPending}
+        initialPatientId={appointment.patientId}
+        initialPatientName={appointment.patientName}
+        initialAmount={Number(appointment.payment_amount || (appointment as any).price || 180)}
+        initialSessionId={appointment.id}
       />
 
       {taskModalOpen && (

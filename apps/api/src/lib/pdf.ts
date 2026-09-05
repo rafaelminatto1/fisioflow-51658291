@@ -2,6 +2,9 @@ import type { Env } from "../types/env";
 
 const BROWSER_API_BASE = "https://browser.ai.cloudflare.com/api/v1";
 
+/**
+ * @deprecated Use `generatePdfViaBrowser` instead. This function will be removed in a future version.
+ */
 export async function generatePdfFromHtml(env: Env, html: string): Promise<Uint8Array> {
   if (!env.BROWSER) {
     throw new Error("Browser Rendering binding (env.BROWSER) not found.");
@@ -27,4 +30,13 @@ export async function generatePdfFromHtml(env: Env, html: string): Promise<Uint8
 
   const arrayBuffer = await response.arrayBuffer();
   return new Uint8Array(arrayBuffer);
+}
+
+/**
+ * Generates a PDF using Cloudflare Browser Rendering.
+ * Preferred function for new code.
+ */
+export async function generatePdfViaBrowser(env: Env, html: string): Promise<Uint8Array> {
+  // Reuse the existing implementation for consistency.
+  return generatePdfFromHtml(env, html);
 }

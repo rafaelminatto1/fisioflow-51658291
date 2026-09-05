@@ -435,6 +435,9 @@ export default defineConfig(({ mode }) => {
       cssTarget: "es2022",
       sourcemap: !isProduction,
       chunkImportMap: true,
+      modulePreload: {
+        polyfill: false,
+      },
       // vendor-image-editor é lazy (~978 KB gzip 277 KB) — só carrega ao abrir editor de imagem.
       // Aumentado para 1000 KB para suprimir warning de chunks lazy legítimos.
       chunkSizeWarningLimit: 1000,

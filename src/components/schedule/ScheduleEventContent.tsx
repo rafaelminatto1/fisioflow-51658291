@@ -1,6 +1,12 @@
 import React from "react";
 import { AlertTriangle, FileWarning, TrendingDown } from "lucide-react";
 import type { PendencyFlag } from "@/hooks/clinical/useAppointmentPendencies";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export interface ScheduleEventColors {
   background: string;
@@ -111,6 +117,7 @@ export function ScheduleEventContent({
   return (
     <div
       className="flex h-full w-full flex-col overflow-hidden border-white shadow-sm transition-shadow duration-200 hover:shadow-md"
+      title={pendencyTitle}
       style={{
         borderLeftColor: accentThemeColor,
         backgroundColor: bgThemeColor,
@@ -140,16 +147,74 @@ export function ScheduleEventContent({
             linha do nome (e não na linha de meta, já disputada por horário,
             duração e tipo) para não quebrar a visão de semana. */}
         {pendencyFlags && pendencyFlags.length > 0 && (
-          <span
-            className="fc-event-pendencies flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            role="img"
-            aria-label={pendencyTitle}
-          >
-            {pendencyFlags.map((flag) => {
-              const Icon = PENDENCY_ICON[flag];
-              return <Icon key={flag} className="h-2.5 w-2.5" aria-hidden />;
-            })}
-          </span>
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  className="fc-event-pendencies flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/50 dark:border-amber-700/50 cursor-help transition-all hover:bg-amber-200 dark:hover:bg-amber-900"
+                  title={pendencyTitle}
+                  role="img"
+                  aria-label={pendencyTitle}
+                >
+                  {pendencyFlags.map((flag) => {
+                    const Icon = PENDENCY_ICON[flag];
+                    return <Icon key={flag} className="h-2.5 w-2.5" aria-hidden />;
+                  })}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent
+                side="top"
+                align="end"
+                className="z-50 max-w-xs space-y-1.5 p-2.5 text-xs shadow-xl border border-amber-200 bg-white text-slate-900 dark:border-amber-900/50 dark:bg-slate-900 dark:text-slate-100 font-sans"
+              >
+                <div className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span>Pendência Clínica</span>
+                </div>
+                <div className="space-y-1.5 text-[11px] leading-snug">
+                  {pendencyFlags.map((flag) => {
+                    const Icon = PENDENCY_ICON[flag];
+                    const isSemEvolucao = flag === "sem_evolucao";
+                    const pendencyLines = pendencyTitle ? pendencyTitle.split("\n") : [];
+                    const matchingLine = pendencyLines.find((l) =>
+                      isSemEvolucao
+                        ? l.toLowerCase().startsWith("sem evolução")
+                        : l.toLowerCase().startsWith("platô")
+                    );
+
+                    let titlePart = isSemEvolucao ? "Sem evolução: " : "Platô: ";
+                    let descPart = isSemEvolucao
+                      ? "Atendimento já realizado e nenhuma evolução escrita para esta data."
+                      : "Mesma conduta repetida sem ganho de carga nem de dor.";
+
+                    if (matchingLine) {
+                      const colonIdx = matchingLine.indexOf(":");
+                      if (colonIdx !== -1) {
+                        titlePart = matchingLine.slice(0, colonIdx + 1) + " ";
+                        descPart = matchingLine.slice(colonIdx + 1).trim();
+                      } else {
+                        descPart = matchingLine;
+                      }
+                    }
+
+                    return (
+                      <div key={flag} className="flex items-start gap-1.5">
+                        <Icon className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {titlePart}
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-300">
+                            {descPart}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
       </div>
 

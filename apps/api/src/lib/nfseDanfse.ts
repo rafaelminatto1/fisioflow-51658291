@@ -5,7 +5,7 @@
  * e salva no Cloudflare R2 para download permanente.
  */
 import type { Env } from "../types/env";
-import { generatePdfFromHtml } from "./pdf";
+import { generatePdfViaBrowser } from "./pdf";
 
 function escapeHtml(s: string): string {
   return String(s)
@@ -141,7 +141,7 @@ export async function generateAndSaveDanfse(
   }
 
   const html = generateDanfseHtml(nfse, cfg);
-  const pdfBytes = await generatePdfFromHtml(env, html);
+  const pdfBytes = await generatePdfViaBrowser(env, html);
 
   const key = getDanfseR2Key(nfse.organization_id, nfse.id, nfse.data_emissao);
 

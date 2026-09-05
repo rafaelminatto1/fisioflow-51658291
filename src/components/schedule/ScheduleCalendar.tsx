@@ -108,7 +108,7 @@ export interface ScheduleCalendarProps {
   onEventClick?: (event: { id: string }) => void;
   onTimeSlotClick?: (iso: string) => void;
   onTaskClick?: (task: Tarefa) => void;
-  onAppointmentReschedule?: (id: string, start: string, end: string) => void;
+  onAppointmentReschedule?: (id: string, start: string, end: string, revert?: () => void) => void;
   onEditAppointment?: (id: string) => void;
   onDeleteAppointment?: (id: string) => void;
   onMoveAppointmentToToday?: (id: string) => void;
@@ -130,6 +130,9 @@ export interface ScheduleCalendarProps {
   patientFilter?: string;
   onPatientFilterChange?: (patient: string) => void;
   therapists?: TherapistSummary[];
+  onUndo?: () => void;
+  canUndo?: boolean;
+  lastUndoDescription?: string | null;
 }
 
 const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
@@ -143,6 +146,9 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     onEventClick,
     onTimeSlotClick,
     onTaskClick,
+    onUndo,
+    canUndo,
+    lastUndoDescription,
     onAppointmentReschedule,
     onEditAppointment,
     onDeleteAppointment,
@@ -499,6 +505,8 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     }
 
     const original = (info.event.extendedProps as { original: RawAppointment }).original;
+    const pendencyFlags = (info.event.extendedProps as { pendencyFlags?: PendencyFlag[] }).pendencyFlags;
+    const pendencyTitle = (info.event.extendedProps as { pendencyTitle?: string }).pendencyTitle;
 
     // Guardamos o retângulo do elemento clicado para posicionar o popover
     const rect = info.el.getBoundingClientRect();
@@ -509,7 +517,11 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     }
 
     // Always set quick view for appointments if not in selection mode
-    setQuickViewAppointment(original);
+    setQuickViewAppointment({
+      ...original,
+      pendencyFlags,
+      pendencyTitle,
+    });
   };
 
   const handleEventDrop = (info: EventDropArg) => {
@@ -524,7 +536,7 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     }
     const startIso = `${formatLocalDate(info.event.start)}T${formatLocalTime(info.event.start)}`;
     const endIso = `${formatLocalDate(info.event.end)}T${formatLocalTime(info.event.end)}`;
-    onAppointmentReschedule(info.event.id, startIso, endIso);
+    onAppointmentReschedule(info.event.id, startIso, endIso, () => info.revert());
   };
 
   const handleEventResize = (info: EventResizeDoneArg) => {
@@ -543,7 +555,7 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
     }
     const startIso = `${formatLocalDate(info.event.start)}T${formatLocalTime(info.event.start)}`;
     const endIso = `${formatLocalDate(info.event.end)}T${formatLocalTime(info.event.end)}`;
-    onAppointmentReschedule(info.event.id, startIso, endIso);
+    onAppointmentReschedule(info.event.id, startIso, endIso, () => info.revert());
   };
 
   const handleDatesSet = (arg: DatesSetArg) => {
@@ -693,6 +705,9 @@ const ScheduleCalendarInner = (props: ScheduleCalendarProps) => {
         therapists={therapists}
         showTasks={showTasks}
         onToggleTasks={toggleShowTasks}
+        onUndo={onUndo}
+        canUndo={canUndo}
+        lastUndoDescription={lastUndoDescription}
       />
 
       <div className="flex min-h-0 flex-1 flex-col">

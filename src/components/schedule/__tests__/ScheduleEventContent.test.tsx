@@ -66,16 +66,24 @@ describe("ScheduleEventContent — pendências clínicas", () => {
   });
 
   it("expõe o critério no tooltip, não só o ícone", () => {
-    render(
+    const { container } = render(
       <ScheduleEventContent
         {...base}
         pendencyFlags={["sem_evolucao"]}
         pendencyTitle="Sem evolução: atendimento já realizado e nenhuma evolução escrita"
       />,
     );
-    expect(
-      screen.getByLabelText(/Sem evolução: atendimento já realizado/),
-    ).toBeInTheDocument();
+    const badge = screen.getByLabelText(/Sem evolução: atendimento já realizado/);
+    expect(badge).toBeInTheDocument();
+    expect(badge).toHaveAttribute(
+      "title",
+      "Sem evolução: atendimento já realizado e nenhuma evolução escrita",
+    );
+    // Card root também expõe o critério no hover para facilitar a leitura
+    expect(container.firstChild).toHaveAttribute(
+      "title",
+      "Sem evolução: atendimento já realizado e nenhuma evolução escrita",
+    );
   });
 
   it("agrupa os dois sinais num único selo, sem texto — visão de semana é apertada", () => {

@@ -17,6 +17,7 @@ import {
   Zap,
   Check,
   Sparkles,
+  Receipt,
 } from "lucide-react";
 import {
   CustomModal,
@@ -33,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { FinancialService } from "@/services/financialService";
 import { useUpdateAppointment } from "@/hooks/useAppointments";
+import { request } from "@/api/v2";
 import type { Appointment } from "@/types/appointment";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -129,6 +131,7 @@ export function PaymentRegistrationModal({
   const isMobile = useIsMobile();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [emitNfse, setEmitNfse] = useState(false);
   const { mutateAsync: updateAppointment } = useUpdateAppointment();
 
   const isPackage = Boolean(appointment.session_package_id);
@@ -159,6 +162,7 @@ export function PaymentRegistrationModal({
         date: new Date(),
         description: `Pagamento referente ao atendimento de ${appointment.patientName}`,
       });
+      setEmitNfse(false);
     }
   }, [open, appointment, reset, isPackage]);
 
@@ -202,7 +206,30 @@ export function PaymentRegistrationModal({
         suppressSuccessToast: true,
       });
 
-      toast.success("Pagamento registrado com sucesso!");
+      let nfseMessage = "";
+      if (emitNfse) {
+        try {
+          const resp = await request<{ data: { id: string } }>("/api/nfse/generate", {
+            method: "POST",
+            body: JSON.stringify({
+              appointment_id: appointment.id,
+              patient_id: appointment.patientId,
+              valor_servico: data.amount,
+              tomador_nome: appointment.patientName,
+              discriminacao: data.description || `Sessão de Fisioterapia - ${appointment.patientName}`,
+            }),
+          });
+          if (resp?.data?.id) {
+            await request(`/api/nfse/send/${resp.data.id}`, { method: "POST" });
+            nfseMessage = " e NFS-e enviada à prefeitura!";
+          }
+        } catch (nfseErr) {
+          console.warn("[PaymentModal] NFS-e gerada ou erro de envio:", nfseErr);
+          nfseMessage = " (NFS-e salva em rascunho)";
+        }
+      }
+
+      toast.success(`Pagamento registrado${nfseMessage || " com sucesso!"}`);
       onSuccess?.();
       onOpenChange(false);
     } catch (error) {
@@ -484,6 +511,30 @@ export function PaymentRegistrationModal({
                   />
                 </PopoverContent>
               </Popover>
+            </div>
+
+            {/* Opção de Emissão de NFS-e */}
+            <div className="p-3 rounded-2xl border border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <Receipt className="h-4 w-4" />
+                </div>
+                <div>
+                  <Label htmlFor="emit-nfse-toggle" className="text-xs font-bold text-foreground cursor-pointer">
+                    Emitir NFS-e automaticamente
+                  </Label>
+                  <p className="text-[10px] text-muted-foreground">
+                    Gera e transmite a nota fiscal para a Prefeitura de SP
+                  </p>
+                </div>
+              </div>
+              <input
+                id="emit-nfse-toggle"
+                type="checkbox"
+                checked={emitNfse}
+                onChange={(e) => setEmitNfse(e.target.checked)}
+                className="h-4 w-4 rounded border-border text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              />
             </div>
           </div>
         </form>

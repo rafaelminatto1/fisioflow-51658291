@@ -17,6 +17,23 @@ import {
   type ConversationFilters,
   type Message,
 } from "@/services/whatsapp-api";
+import {
+  getCachedConversations,
+  saveCachedConversations,
+  getLastSyncTime,
+  saveLastSyncTime,
+  mergeConversations,
+  getCachedMessages,
+  saveCachedMessages,
+} from "@/features/whatsapp/whatsappInboxCache";
+
+export interface WhatsAppSyncStatus {
+  isSyncing: boolean;
+  progress: number;
+  statusText?: string;
+  newCount: number;
+  isOffline: boolean;
+}
 
 function getConversationSortTime(conversation: Conversation) {
   const primaryTimestamp = conversation.lastMessageAt ?? conversation.createdAt;
@@ -40,22 +57,167 @@ function sortConversationsByInteraction(conversations: Conversation[]) {
 
 export function useWhatsAppInbox(filters?: ConversationFilters) {
   const [newMessageIds, setNewMessageIds] = useState<Set<string>>(new Set());
+  const [syncStatus, setSyncStatus] = useState<WhatsAppSyncStatus>({
+    isSyncing: false,
+    progress: 0,
+    statusText: "",
+    newCount: 0,
+    isOffline: false,
+  });
+
   const queryClient = useQueryClient();
   const filtersKey = JSON.stringify(filters ?? {});
 
+  // 1. Carrega dados instantâneos do IndexedDB ao abrir a tela (< 50ms)
+  useEffect(() => {
+    let isMounted = true;
+    getCachedConversations().then((cached) => {
+      if (!isMounted || !cached || cached.length === 0) return;
+      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
+        if (old?.data && old.data.length > 0) return old;
+        return {
+          data: cached,
+          pagination: {
+            page: 1,
+            limit: cached.length,
+            total: cached.length,
+            totalPages: 1,
+          },
+        };
+      });
+    }).catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [queryClient, filtersKey]);
+
+  // Sincronização inteligente incremental com indicador de progresso estilo WhatsApp
+  const syncConversations = useCallback(async () => {
+    const parsedFilters = JSON.parse(filtersKey) as ConversationFilters;
+    const isSearching = Boolean(parsedFilters.search && parsedFilters.search.trim().length > 0);
+    const lastSync = await getLastSyncTime();
+    const canUseIncremental = !isSearching && Boolean(lastSync);
+
+    setSyncStatus({
+      isSyncing: true,
+      progress: 20,
+      statusText: canUseIncremental ? "Verificando mensagens novas..." : "Conectando...",
+      newCount: 0,
+      isOffline: false,
+    });
+
+    try {
+      const progressTimer = setTimeout(() => {
+        setSyncStatus((prev) =>
+          prev.isSyncing
+            ? { ...prev, progress: 60, statusText: "Baixando mensagens..." }
+            : prev,
+        );
+      }, 250);
+
+      const filtersToUse: ConversationFilters = {
+        ...parsedFilters,
+        ...(canUseIncremental ? { since: lastSync! } : {}),
+      };
+
+      const response = await fetchConversations(filtersToUse);
+      clearTimeout(progressTimer);
+      const incoming = response?.data ?? [];
+
+      setSyncStatus((prev) => ({
+        ...prev,
+        progress: 85,
+        statusText: "Atualizando conversas...",
+      }));
+
+      let finalConversations: Conversation[] = incoming;
+
+      if (canUseIncremental) {
+        const currentData =
+          (queryClient.getQueryData(["whatsapp", "inbox", filtersKey]) as any)?.data ??
+          (await getCachedConversations()) ??
+          [];
+        finalConversations = mergeConversations(currentData, incoming);
+      }
+
+      // Atualiza cache de memória do React Query
+      queryClient.setQueryData(["whatsapp", "inbox", filtersKey], {
+        data: finalConversations,
+        pagination: response?.pagination ?? {
+          page: 1,
+          limit: finalConversations.length,
+          total: finalConversations.length,
+          totalPages: 1,
+        },
+      });
+
+      // Salva no IndexedDB
+      if (!isSearching) {
+        await saveCachedConversations(finalConversations);
+        await saveLastSyncTime(new Date().toISOString());
+      }
+
+      // Conclui 100%
+      const newItemsCount = canUseIncremental ? incoming.length : 0;
+      setSyncStatus({
+        isSyncing: false,
+        progress: 100,
+        statusText:
+          newItemsCount > 0
+            ? `${newItemsCount} nova${newItemsCount > 1 ? "s" : ""} mensagem${newItemsCount > 1 ? "s" : ""} baixada${newItemsCount > 1 ? "s" : ""}`
+            : "Mensagens sincronizadas",
+        newCount: newItemsCount,
+        isOffline: false,
+      });
+
+      // Suavemente oculta a barra após 1.2s
+      setTimeout(() => {
+        setSyncStatus((prev) => (prev.progress >= 100 ? { ...prev, progress: 0 } : prev));
+      }, 1200);
+
+      return finalConversations;
+    } catch (err) {
+      console.warn("[useWhatsAppInbox] Sync error:", err);
+      const hasLocal =
+        ((queryClient.getQueryData(["whatsapp", "inbox", filtersKey]) as any)?.data?.length ?? 0) > 0;
+      setSyncStatus({
+        isSyncing: false,
+        progress: 0,
+        statusText: "Modo offline",
+        newCount: 0,
+        isOffline: hasLocal,
+      });
+    }
+  }, [filtersKey, queryClient]);
+
+  // Inicia sync ao montar ou alterar filtros
+  useEffect(() => {
+    syncConversations();
+  }, [syncConversations]);
+
+  // Polling em background a cada 25 segundos se aba visível
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      syncConversations();
+    }, 25_000);
+    return () => clearInterval(interval);
+  }, [syncConversations]);
+
+  // Consulta do React Query como fallback
   const {
     data: result,
-    isLoading: loading,
+    isLoading: isQueryLoading,
     error: queryError,
-    refetch,
+    refetch: _refetch,
   } = useQuery({
     queryKey: ["whatsapp", "inbox", filtersKey],
     queryFn: async () => {
       const parsedFilters = JSON.parse(filtersKey) as ConversationFilters;
       return fetchConversations(parsedFilters);
     },
-    staleTime: 10_000,
-    refetchInterval: 20_000,
+    staleTime: 60_000,
+    enabled: false, // Gerenciado pelo syncConversations incremental
   });
 
   const conversations = useMemo(
@@ -69,21 +231,24 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     total: 0,
     totalPages: 0,
   };
+
+  // Loading só é verdadeiro se NÃO houver nenhum dado na tela (nem do IndexedDB nem de requisição)
+  const loading = isQueryLoading && conversations.length === 0;
   const error = queryError instanceof Error ? queryError.message : null;
 
-  // Zera o badge de não lidas da conversa imediatamente (WhatsApp Web-like):
-  // ao abrir a conversa o backend marca last_read_at, mas a lista só refletiria
-  // isso no próximo poll. Atualiza o cache do React Query na hora.
+  // Zera o badge de não lidas da conversa imediatamente (WhatsApp Web-like)
   const clearUnreadBadge = useCallback(
     (conversationId: string) => {
       queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
         if (!old?.data) return old;
-        return {
+        const updated = {
           ...old,
           data: old.data.map((conv: any) =>
             conv.id === conversationId ? { ...conv, unreadCount: 0 } : conv,
           ),
         };
+        saveCachedConversations(updated.data).catch(() => {});
+        return updated;
       });
 
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "unread-count"] });
@@ -91,7 +256,7 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
     [queryClient, filtersKey],
   );
 
-  // Espelha a leitura feita em outra aba/dispositivo (broadcast `whatsapp_read`).
+  // Espelha a leitura feita em outra aba/dispositivo
   useEffect(() => {
     const handleRead = (event: Event) => {
       const data = (event as CustomEvent).detail;
@@ -111,10 +276,8 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
         return;
       }
 
-      // Track new message for animation
       setNewMessageIds((prev) => new Set(prev).add(data.conversationId));
 
-      // Remove "new" status after 5 seconds
       setTimeout(() => {
         setNewMessageIds((prev) => {
           const next = new Set(prev);
@@ -123,9 +286,6 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
         });
       }, 5000);
 
-      // A chave PRECISA carregar os filtros: a lista e cacheada por filtro
-      // (["whatsapp","inbox",filtersKey]) e escrever em ["whatsapp","inbox"]
-      // criava uma entrada que ninguem le — a mensagem nova nunca aparecia.
       queryClient.setQueryData(["whatsapp", "inbox", filtersKey], (old: any) => {
         if (!old?.data) return old;
         const updatedData = old.data.map((conv: any) => {
@@ -140,32 +300,30 @@ export function useWhatsAppInbox(filters?: ConversationFilters) {
           return conv;
         });
         const sorted = sortConversationsByInteraction(updatedData);
+        saveCachedConversations(sorted).catch(() => {});
         return { ...old, data: sorted };
       });
 
-      // Invalidate unread count
       queryClient.invalidateQueries({ queryKey: ["whatsapp", "unread-count"] });
     };
 
-    // Listen on window for WebSocket messages from RealtimeContext
     window.addEventListener("websocket_message", handleNewMessage);
-    
     return () => {
       window.removeEventListener("websocket_message", handleNewMessage);
     };
-    // `filtersKey` entra nas dependencias: o handler escreve nessa chave, e sem
-    // isso o listener ficaria preso na chave do primeiro filtro.
   }, [queryClient, filtersKey]);
 
-  return { 
-    conversations, 
-    loading, 
-    error, 
-    refetch,
+  return {
+    conversations,
+    loading,
+    error,
+    refetch: syncConversations,
     pagination,
     clearUnreadBadge,
     newMessageIds,
     hasNewMessages: newMessageIds.size > 0,
+    syncStatus,
+    syncNow: syncConversations,
   };
 }
 
@@ -177,10 +335,58 @@ type ConversationResult = {
 export function useWhatsAppConversation(id: string | null) {
   const queryClient = useQueryClient();
 
+  // Carrega mensagens do cache local (IndexedDB) instantaneamente ao selecionar conversa
+  useEffect(() => {
+    if (!id) return;
+    const existing = queryClient.getQueryData<ConversationResult>([
+      "whatsapp",
+      "conversation",
+      id,
+    ]);
+    if (!existing || existing.messages.length === 0) {
+      getCachedMessages(id)
+        .then((cachedMsgs) => {
+          if (cachedMsgs && cachedMsgs.length > 0) {
+            queryClient.setQueryData<ConversationResult>(
+              ["whatsapp", "conversation", id],
+              (old) => {
+                if (old && old.messages.length > 0) return old;
+                return {
+                  conversation:
+                    old?.conversation ??
+                    ({
+                      id,
+                      contactId: "",
+                      contactName: "",
+                      contactPhone: "",
+                      status: "open",
+                      unreadCount: 0,
+                      tags: [],
+                      createdAt: "",
+                      updatedAt: "",
+                    } as Conversation),
+                  messages: cachedMsgs,
+                };
+              },
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, [id, queryClient]);
+
   const { data, isLoading, isFetching, error } = useQuery<ConversationResult>({
     queryKey: ["whatsapp", "conversation", id],
-    queryFn: () =>
-      fetchConversation(id!, { includeMessages: true, messageLimit: 100 }),
+    queryFn: async () => {
+      const res = await fetchConversation(id!, {
+        includeMessages: true,
+        messageLimit: 100,
+      });
+      if (res?.messages && id) {
+        saveCachedMessages(id, res.messages).catch(() => {});
+      }
+      return res;
+    },
     enabled: Boolean(id),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
@@ -227,13 +433,56 @@ export function useWhatsAppConversation(id: string | null) {
       },
     ) => {
       if (!id) return;
-      const msg = await apiSendMessage(id, content, options);
+      const tempId = `temp-${Date.now()}`;
+      const optimisticMsg: Message = {
+        id: tempId,
+        conversationId: id,
+        direction: "outbound",
+        type: (options?.type as any) ?? "text",
+        content,
+        timestamp: new Date().toISOString(),
+        status: "pending" as any,
+        mediaUrl: options?.attachmentUrl,
+      };
+
+      // 1. Adiciona a mensagem no chat imediatamente (0ms de latência percebida)
       queryClient.setQueryData<ConversationResult>(
         ["whatsapp", "conversation", id],
         (old) =>
-          old ? { ...old, messages: [...old.messages, msg] } : old,
+          old ? { ...old, messages: [...old.messages, optimisticMsg] } : old,
       );
-      return msg;
+
+      try {
+        const msg = await apiSendMessage(id, content, options);
+        // 2. Substitui com a mensagem confirmada pelo servidor
+        queryClient.setQueryData<ConversationResult>(
+          ["whatsapp", "conversation", id],
+          (old) => {
+            if (!old) return old;
+            const updated = old.messages.map((m) =>
+              m.id === tempId ? msg : m,
+            );
+            saveCachedMessages(id, updated).catch(() => {});
+            return { ...old, messages: updated };
+          },
+        );
+        return msg;
+      } catch (err) {
+        // Marca como falha visual caso ocorra erro
+        queryClient.setQueryData<ConversationResult>(
+          ["whatsapp", "conversation", id],
+          (old) =>
+            old
+              ? {
+                  ...old,
+                  messages: old.messages.map((m) =>
+                    m.id === tempId ? { ...m, status: "failed" } : m,
+                  ),
+                }
+              : old,
+        );
+        throw err;
+      }
     },
     [id, queryClient],
   );

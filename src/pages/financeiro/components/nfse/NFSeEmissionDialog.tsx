@@ -20,11 +20,16 @@ import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { appointmentsApi } from "@/api/v2/appointments";
 
-interface NFSeEmissionDialogProps {
+export interface NFSeEmissionDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: any) => void;
   isSubmitting: boolean;
+  initialPatientId?: string | null;
+  initialPatientName?: string;
+  initialPatientCpf?: string | null;
+  initialAmount?: number;
+  initialSessionId?: string;
 }
 
 export function NFSeEmissionDialog({
@@ -32,6 +37,11 @@ export function NFSeEmissionDialog({
   onClose,
   onSubmit,
   isSubmitting,
+  initialPatientId,
+  initialPatientName,
+  initialPatientCpf,
+  initialAmount,
+  initialSessionId,
 }: NFSeEmissionDialogProps) {
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
@@ -45,6 +55,37 @@ export function NFSeEmissionDialog({
     destinatario_cpf_cnpj: "",
     servico_descricao: "",
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      if (initialPatientId) {
+        setSelectedPatientId(initialPatientId);
+      }
+      if (initialSessionId) {
+        setSelectedSessionIds([initialSessionId]);
+      }
+      if (initialAmount) {
+        setPricePerSession(initialAmount.toFixed(2));
+      }
+      if (initialPatientName || initialAmount || initialPatientCpf) {
+        setFormData((prev) => ({
+          ...prev,
+          destinatario_nome: initialPatientName ?? prev.destinatario_nome,
+          destinatario_cpf_cnpj: initialPatientCpf ?? prev.destinatario_cpf_cnpj,
+          valor: initialAmount ? initialAmount.toFixed(2) : prev.valor,
+        }));
+      }
+    } else {
+      setSelectedPatientId(null);
+      setSelectedSessionIds([]);
+      setFormData({
+        valor: "",
+        destinatario_nome: "",
+        destinatario_cpf_cnpj: "",
+        servico_descricao: "",
+      });
+    }
+  }, [isOpen, initialPatientId, initialSessionId, initialAmount, initialPatientName, initialPatientCpf]);
 
   const { data: patientSessions = [], isLoading: isLoadingSessions } = useQuery({
     queryKey: ["patient-sessions", selectedPatientId],

@@ -1,4 +1,5 @@
 import { Appointment } from "@/types/appointment";
+import type { PatientProximityConflict } from "@/utils/appointmentProximity";
 
 export interface ScheduleModalsState {
   selectedAppointment: Appointment | null;
@@ -34,6 +35,34 @@ export interface ScheduleModalsState {
       durationMinutes?: number;
     } | null,
   ) => void;
+  confirmDeleteAppointment: Appointment | null;
+  setConfirmDeleteAppointment: (appointment: Appointment | null) => void;
+  isDeletingAppointment: boolean;
+  confirmMoveAppointment: {
+    appointment: Appointment;
+    newDate: Date;
+    newTime: string;
+    durationOverride?: number;
+    revert?: () => void;
+    oldDate: string;
+    oldTime: string;
+    proximityConflicts?: PatientProximityConflict[];
+  } | null;
+  setConfirmMoveAppointment: (
+    data: {
+      appointment: Appointment;
+      newDate: Date;
+      newTime: string;
+      durationOverride?: number;
+      revert?: () => void;
+      oldDate: string;
+      oldTime: string;
+      proximityConflicts?: PatientProximityConflict[];
+    } | null,
+  ) => void;
+  isMovingAppointment: boolean;
+  canUndo: boolean;
+  lastUndoDescription: string | null;
 }
 
 export interface ScheduleActions {
@@ -48,11 +77,29 @@ export interface ScheduleActions {
     durationOverride?: number,
   ) => Promise<void>;
   handleEditAppointment: (appointment: Appointment) => void;
-  handleDeleteAppointment: (appointment: Appointment) => Promise<void>;
+  handleDeleteAppointment: (appointment: Appointment) => void;
+  requestDeleteAppointment: (appointment: Appointment) => void;
+  executeDeleteAppointment: () => Promise<void>;
+  cancelDeleteAppointment: () => void;
+  requestAppointmentReschedule: (params: {
+    appointment: Appointment;
+    newDate: Date;
+    newTime: string;
+    durationOverride?: number;
+    revert?: () => void;
+  }) => void;
+  executeMoveAppointment: () => Promise<void>;
+  cancelMoveAppointment: () => void;
   handleDuplicateAppointment: (appointment: Appointment) => void;
-  handleUpdateStatus: (appointmentId: string, newStatus: string) => Promise<void>;
+  handleUpdateStatus: (
+    appointmentId: string,
+    newStatus: string,
+    previousStatus?: string,
+    patientName?: string,
+  ) => Promise<void>;
   handleAppointmentClick: (appointment: Appointment) => void;
   handleScheduleFromWaitlist: (patientId: string, patientName: string) => void;
   handleCancelAllToday: () => Promise<void>;
   checkEditUrlParam: (appointments: Appointment[]) => void;
+  handleUndoAction: () => Promise<void>;
 }

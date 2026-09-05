@@ -4,8 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { QuickPatientModal } from "../../modals/QuickPatientModal";
 import { DuplicateAppointmentDialog } from "../DuplicateAppointmentDialog";
 import { CapacityExceededDialog } from "../CapacityExceededDialog";
+import { PatientProximityConfirmationDialog } from "../PatientProximityConfirmationDialog";
 import { WaitlistQuickAdd } from "../WaitlistQuickAdd";
 import type { AppointmentFormData, AppointmentBase } from "@/types/appointment";
+import type { PatientProximityConflict } from "@/utils/appointmentProximity";
 
 interface ConflictCheck {
   totalConflictCount?: number;
@@ -42,6 +44,12 @@ interface AppointmentModalAuxDialogsProps {
   setWaitlistQuickAddOpen: (open: boolean) => void;
   pendingFormData: PendingFormData | null;
   setPendingFormData: (data: PendingFormData | null) => void;
+  proximityDialogOpen: boolean;
+  setProximityDialogOpen: (open: boolean) => void;
+  proximityConflicts: PatientProximityConflict[];
+  patientName: string;
+  onConfirmProximity: () => void;
+  isSubmitting?: boolean;
 }
 
 export function AppointmentModalAuxDialogs({
@@ -68,6 +76,12 @@ export function AppointmentModalAuxDialogs({
   setWaitlistQuickAddOpen,
   pendingFormData,
   setPendingFormData,
+  proximityDialogOpen,
+  setProximityDialogOpen,
+  proximityConflicts,
+  patientName,
+  onConfirmProximity,
+  isSubmitting = false,
 }: AppointmentModalAuxDialogsProps) {
   const queryClient = useQueryClient();
 
@@ -94,6 +108,18 @@ export function AppointmentModalAuxDialogs({
         onOpenChange={setDuplicateDialogOpen}
         appointment={appointment || null}
         onDuplicate={onDuplicate}
+      />
+
+      <PatientProximityConfirmationDialog
+        open={proximityDialogOpen}
+        onOpenChange={setProximityDialogOpen}
+        patientName={patientName}
+        targetDate={pendingFormData?.appointment_date || watchedDate || new Date()}
+        targetTime={pendingFormData?.appointment_time || watch("appointment_time") || ""}
+        conflicts={proximityConflicts}
+        onConfirm={onConfirmProximity}
+        onCancel={() => setProximityDialogOpen(false)}
+        isSubmitting={isSubmitting}
       />
 
       <CapacityExceededDialog

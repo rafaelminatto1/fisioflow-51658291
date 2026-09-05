@@ -474,6 +474,88 @@ export function Sidebar() {
     );
   };
 
+  const renderCollapsibleSection = ({
+    icon: Icon,
+    label,
+    isOpen,
+    onOpenChange,
+    isActive,
+    children,
+  }: {
+    icon: React.ComponentType<{ className?: string }>;
+    label: string;
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    isActive: boolean;
+    children: React.ReactNode;
+  }) => (
+    <Collapsible open={isOpen} onOpenChange={onOpenChange}>
+      <CollapsibleTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'group relative flex w-full items-center gap-3 overflow-hidden rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            collapsed ? 'justify-center px-2 py-3' : 'px-3 py-2.5',
+            isActive
+              ? 'bg-primary/10 text-primary font-extrabold'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          )}
+        >
+          <div className="relative flex-shrink-0">
+            <Icon
+              className={cn(
+                'h-[18px] w-[18px] transition-colors duration-150',
+                isActive ? 'text-primary' : 'group-hover:text-primary'
+              )}
+            />
+          </div>
+          {!collapsed && (
+            <div className="flex items-center justify-between flex-1">
+              <span className="text-xs font-bold tracking-[0.035em]">{label}</span>
+              <ChevronDown
+                className={cn(
+                  'h-3.5 w-3.5 transition-transform duration-200 text-muted-foreground group-hover:text-foreground',
+                  isOpen && 'rotate-180'
+                )}
+              />
+            </div>
+          )}
+          {isActive && (
+            <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 bg-primary rounded-r-full" />
+          )}
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent
+        className={cn('space-y-1 mt-1 animate-in slide-in-from-top-2', collapsed ? 'pl-0' : 'pl-6')}
+      >
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+
+  const renderSubmenuLink = (
+    item: { icon: any; label: string; href: string },
+    isSubActive: boolean
+  ) => {
+    const SubIcon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        to={item.href}
+        onMouseEnter={() => preloadRoute(item.href)}
+        className={cn(
+          'flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors',
+          isSubActive
+            ? 'bg-primary/10 text-primary font-semibold'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+        )}
+      >
+        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
+        {!collapsed && <span>{item.label}</span>}
+      </Link>
+    );
+  };
+
   return (
     <>
       <GlobalCommandPalette />
@@ -563,73 +645,28 @@ export function Sidebar() {
             <SidebarSection label="Clínica" collapsed={collapsed}>
               {clinicaMenuItems.map(renderMenuItem)}
 
-              <Collapsible
-                open={biomecanicaOpen || isBiomecanicaActive}
-                onOpenChange={setBiomecanicaOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isBiomecanicaActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Camera className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Biomecânica
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (biomecanicaOpen || isBiomecanicaActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  <Link
-                    to="/biomechanics"
-                    onMouseEnter={() => preloadRoute('/biomechanics')}
-                    className={cn(
-                      'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
+              {renderCollapsibleSection({
+                icon: Camera,
+                label: 'Biomecânica',
+                isOpen: biomecanicaOpen || isBiomecanicaActive,
+                onOpenChange: setBiomecanicaOpen,
+                isActive: isBiomecanicaActive,
+                children: (
+                  <>
+                    {renderSubmenuLink(
+                      { icon: LayoutDashboard, label: 'Dashboard Lab', href: '/biomechanics' },
                       location.pathname === '/biomechanics'
-                        ? 'text-primary bg-primary/5 font-black'
-                        : 'text-muted-foreground hover:text-foreground hover:pl-4'
                     )}
-                  >
-                    <LayoutDashboard className="h-3.5 w-3.5 flex-shrink-0" />
-                    {!collapsed && 'Dashboard Lab'}
-                  </Link>
-                  {biomecanicaSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname + location.search === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
+                    {biomecanicaSubmenu.map((item) =>
+                      renderSubmenuLink(
+                        item,
+                        location.pathname === item.href ||
+                          location.pathname + location.search === item.href
+                      )
+                    )}
+                  </>
+                ),
+              })}
             </SidebarSection>
 
             <SidebarSection label="Inteligência & IA" collapsed={collapsed}>
@@ -637,275 +674,90 @@ export function Sidebar() {
             </SidebarSection>
 
             <SidebarSection label="Gestão & Operação" collapsed={collapsed}>
-              <Collapsible open={rotinaOpen || isRotinaActive} onOpenChange={setRotinaOpen}>
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isRotinaActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
+              {renderCollapsibleSection({
+                icon: CalendarDays,
+                label: 'Rotina Diária',
+                isOpen: rotinaOpen || isRotinaActive,
+                onOpenChange: setRotinaOpen,
+                isActive: isRotinaActive,
+                children: (
+                  <>
+                    {rotinaSubmenu.map((item) =>
+                      renderSubmenuLink(item, location.pathname === item.href)
                     )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <CalendarDays className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Rotina Diária
-                        </span>
-                      )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (rotinaOpen || isRotinaActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {rotinaSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
+                  </>
+                ),
+              })}
 
-              <Collapsible
-                open={clinicaGestaoOpen || isClinicaGestaoActive}
-                onOpenChange={setClinicaGestaoOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isClinicaGestaoActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
+              {renderCollapsibleSection({
+                icon: Building2,
+                label: 'Gestão',
+                isOpen: clinicaGestaoOpen || isClinicaGestaoActive,
+                onOpenChange: setClinicaGestaoOpen,
+                isActive: isClinicaGestaoActive,
+                children: (
+                  <>
+                    {clinicaGestaoSubmenu.map((item) =>
+                      renderSubmenuLink(item, location.pathname === item.href)
                     )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Building2 className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Gestão da Clínica
-                        </span>
+                  </>
+                ),
+              })}
+
+              {isAdmin &&
+                renderCollapsibleSection({
+                  icon: DollarSign,
+                  label: 'Financeiro',
+                  isOpen: financeiroOpen || isFinanceiroActive,
+                  onOpenChange: setFinanceiroOpen,
+                  isActive: isFinanceiroActive,
+                  children: (
+                    <>
+                      {financeiroSubmenu.map((item) =>
+                        renderSubmenuLink(
+                          item,
+                          location.pathname === item.href ||
+                            location.pathname + location.search === item.href
+                        )
                       )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (clinicaGestaoOpen || isClinicaGestaoActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {clinicaGestaoSubmenu.map((item) => {
-                    const SubIcon = item.icon;
-                    const isSubActive = location.pathname === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          isSubActive
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
-              {isAdmin && (
-                <Collapsible
-                  open={financeiroOpen || isFinanceiroActive}
-                  onOpenChange={setFinanceiroOpen}
-                >
-                  <CollapsibleTrigger asChild>
-                    <button
-                      className={cn(
-                        'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                        isFinanceiroActive
-                          ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                          : 'text-slate-500'
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <DollarSign className="h-5 w-5" />
-                        {!collapsed && (
-                          <span className="text-xs font-bold uppercase tracking-widest">
-                            Financeiro
-                          </span>
-                        )}
-                      </div>
-                      {!collapsed && (
-                        <ChevronDown
-                          className={cn(
-                            'h-3.5 w-3.5 transition-transform',
-                            (financeiroOpen || isFinanceiroActive) && 'rotate-180'
-                          )}
-                        />
-                      )}
-                    </button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                    {financeiroSubmenu.map((item) => {
-                      const SubIcon = item.icon;
-                      return (
-                        <Link
-                          key={item.href}
-                          to={item.href}
-                          onMouseEnter={() => preloadRoute(item.href)}
-                          className={cn(
-                            'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                            location.pathname === item.href
-                              ? 'text-primary bg-primary/5'
-                              : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                          )}
-                        >
-                          <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                          {!collapsed && item.label}
-                        </Link>
-                      );
-                    })}
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
+                    </>
+                  ),
+                })}
             </SidebarSection>
 
             <SidebarSection label="Configurações" collapsed={collapsed}>
-              <Collapsible
-                open={configuracoesOpen || isConfiguracoesActive}
-                onOpenChange={setConfiguracoesOpen}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={cn(
-                      'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                      isConfiguracoesActive
-                        ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                        : 'text-slate-500'
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Settings className="h-5 w-5" />
-                      {!collapsed && (
-                        <span className="text-xs font-bold uppercase tracking-widest">
-                          Configurações
-                        </span>
+              {renderCollapsibleSection({
+                icon: Settings,
+                label: 'Configurações',
+                isOpen: configuracoesOpen || isConfiguracoesActive,
+                onOpenChange: setConfiguracoesOpen,
+                isActive: isConfiguracoesActive,
+                children: (
+                  <>
+                    {configuracoesSubmenu
+                      .filter((item) => !item.adminOnly || isAdmin)
+                      .map((item) =>
+                        renderSubmenuLink(item, location.pathname === item.href)
                       )}
-                    </div>
-                    {!collapsed && (
-                      <ChevronDown
-                        className={cn(
-                          'h-3.5 w-3.5 transition-transform',
-                          (configuracoesOpen || isConfiguracoesActive) && 'rotate-180'
-                        )}
-                      />
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                  {configuracoesSubmenu.filter((item) => !item.adminOnly || isAdmin).map((item) => {
-                    const SubIcon = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onMouseEnter={() => preloadRoute(item.href)}
-                        className={cn(
-                          'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                          location.pathname === item.href
-                            ? 'text-primary bg-primary/5'
-                            : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                        )}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                        {!collapsed && item.label}
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
-              {isAdmin && (
-                <Collapsible open={adminOpen || isAdminActive} onOpenChange={setAdminOpen}>
-                  <CollapsibleTrigger asChild>
-                    <button
-                      className={cn(
-                        'flex items-center justify-between w-full px-4 py-3 rounded-2xl transition-all duration-500 group',
-                        isAdminActive
-                          ? 'bg-slate-50 dark:bg-slate-800/30 text-slate-900 dark:text-white font-black'
-                          : 'text-slate-500'
+                  </>
+                ),
+              })}
+
+              {isAdmin &&
+                renderCollapsibleSection({
+                  icon: ShieldAlert,
+                  label: 'Painel Admin',
+                  isOpen: adminOpen || isAdminActive,
+                  onOpenChange: setAdminOpen,
+                  isActive: isAdminActive,
+                  children: (
+                    <>
+                      {adminSubmenu.map((item) =>
+                        renderSubmenuLink(item, location.pathname === item.href)
                       )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <ShieldAlert className="h-5 w-5" />
-                        {!collapsed && (
-                          <span className="text-xs font-bold uppercase tracking-widest">
-                            Painel Admin
-                          </span>
-                        )}
-                      </div>
-                      {!collapsed && (
-                        <ChevronDown
-                          className={cn(
-                            'h-3.5 w-3.5 transition-transform',
-                            (adminOpen || isAdminActive) && 'rotate-180'
-                          )}
-                        />
-                      )}
-                    </button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pl-9 space-y-1 mt-1 animate-in slide-in-from-top-2">
-                    {adminSubmenu.map((item) => {
-                      const AdminIcon = item.icon;
-                      return (
-                        <Link
-                          key={item.href}
-                          to={item.href}
-                          onMouseEnter={() => preloadRoute(item.href)}
-                          className={cn(
-                            'flex items-center gap-2 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                            location.pathname === item.href
-                              ? 'text-primary bg-primary/5'
-                              : 'text-muted-foreground hover:text-foreground hover:pl-4'
-                          )}
-                        >
-                          <AdminIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                          {!collapsed && item.label}
-                        </Link>
-                      );
-                    })}
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
+                    </>
+                  ),
+                })}
             </SidebarSection>
           </div>
         </ScrollArea>
@@ -962,13 +814,13 @@ export function Sidebar() {
             variant="ghost"
             onClick={handleLogout}
             className={cn(
-              'w-full justify-start gap-3 text-muted-foreground hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 rounded-2xl transition-all duration-300 group',
-              collapsed ? 'px-0 justify-center h-12' : 'px-4 py-6'
+              'w-full justify-start gap-3 text-muted-foreground hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 rounded-xl transition-all duration-300 group',
+              collapsed ? 'px-0 justify-center h-10' : 'px-3 py-2.5 h-auto'
             )}
           >
-            <LogOut className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
+            <LogOut className="h-[18px] w-[18px] group-hover:-translate-x-0.5 transition-transform" />
             {!collapsed && (
-              <span className="text-xs font-black uppercase tracking-widest">Sair</span>
+              <span className="text-xs font-bold tracking-[0.035em]">Sair</span>
             )}
           </Button>
         </div>

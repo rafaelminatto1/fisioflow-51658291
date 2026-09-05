@@ -100,7 +100,12 @@ export default function Schedule() {
     updateStatusSelected,
   } = useBulkActions();
 
-  const { modals, actions } = useScheduleHandlers(currentDate, () => refetch(), isSelectionMode);
+  const { modals, actions } = useScheduleHandlers(
+    currentDate,
+    () => refetch(),
+    isSelectionMode,
+    appointments,
+  );
 
   useEffect(() => {
     if (!isLoading) {
@@ -124,6 +129,27 @@ export default function Schedule() {
       setSearchParams(newParams, { replace: true });
     }
   }, [searchParams, actions, setSearchParams]);
+
+  // Atalho global Ctrl+Z / Cmd+Z para retroceder alterações na agenda
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+        e.preventDefault();
+        actions.handleUndoAction();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [actions]);
 
   const handleDateChange = (date: Date) => {
     const newParams = new URLSearchParams(searchParams);
@@ -284,18 +310,24 @@ export default function Schedule() {
                   viewType={viewType}
                   onViewTypeChange={handleViewTypeChange}
                   onTimeSlotClick={handleTimeSlotClick}
-                  onAppointmentReschedule={(id, start, end) => {
+                  onAppointmentReschedule={(id, start, end, revert) => {
                     const appointment = appointments.find((a) => a.id === id);
-                    if (!appointment) return;
+                    if (!appointment) {
+                      revert?.();
+                      return;
+                    }
                     const params = rescheduleParamsFromDrag(start, end, appointment.duration);
-                    if (params)
-                      actions.handleAppointmentReschedule(
+                    if (params) {
+                      actions.requestAppointmentReschedule({
                         appointment,
-                        parseLocalDate(params.date),
-                        params.time,
-                        undefined,
-                        params.durationMinutes
-                      );
+                        newDate: parseLocalDate(params.date),
+                        newTime: params.time,
+                        durationOverride: params.durationMinutes,
+                        revert,
+                      });
+                    } else {
+                      revert?.();
+                    }
                   }}
                   onEditAppointment={(id) => {
                     const appointment = appointments.find((a) => a.id === id);
@@ -303,15 +335,30 @@ export default function Schedule() {
                   }}
                   onDeleteAppointment={(id) => {
                     const appointment = appointments.find((a) => a.id === id);
-                    if (appointment) actions.handleDeleteAppointment(appointment);
+                    if (appointment) actions.requestDeleteAppointment(appointment);
                   }}
                   onMoveAppointmentToToday={(id) => {
                     const appointment = appointments.find((a) => a.id === id);
                     if (!appointment) return;
                     const today = new Date();
-                    actions.handleAppointmentReschedule(appointment, today, appointment.time);
+                    actions.requestAppointmentReschedule({
+                      appointment,
+                      newDate: today,
+                      newTime: appointment.time,
+                    });
                   }}
-                  onStatusChange={actions.handleUpdateStatus}
+                  onStatusChange={(id, newStatus) => {
+                    const appointment = appointments.find((a) => a.id === id);
+                    actions.handleUpdateStatus(
+                      id,
+                      newStatus,
+                      appointment?.status,
+                      appointment?.patientName
+                    );
+                  }}
+                  onUndo={actions.handleUndoAction}
+                  canUndo={modals.canUndo}
+                  lastUndoDescription={modals.lastUndoDescription}
                   isSelectionMode={isSelectionMode}
                   selectedIds={selectedIds}
                   onToggleSelection={toggleSelection}
