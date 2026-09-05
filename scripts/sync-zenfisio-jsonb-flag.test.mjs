@@ -7,7 +7,9 @@ test('sync diário mantém JSONB desligado por padrão e aborta se staging falha
   assert.match(source, /ZENFISIO_JSONB_SYNC === '1'/);
   assert.match(source, /scripts\/stage-zenfisio-calendar-events\.mjs/);
   assert.match(source, /Staging JSONB \(sem alterar appointments\)/);
-  assert.match(source, /if \(JSONB_SYNC\) return 0/);
+  // Modo JSONB: apos staging + import do calendario, roda pipeline clinica
+  assert.match(source, /if \(JSONB_SYNC\)/);
+  assert.match(source, /runClinicalPipeline/);
   assert.match(source, /acquireSyncLock/);
   assert.match(source, /finally/);
 });
