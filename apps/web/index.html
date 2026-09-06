@@ -23,8 +23,69 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/Nunito-Regular.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/Nunito-Bold.woff2" crossorigin />
 
-    <!-- Design System v2.0 - Premium Identity -->
-    <link rel="stylesheet" href="/styles/premium-design-system.css?v=%CACHE_BUSTER%" />
+    <!-- Design System v2.0 - Variáveis críticas inline para evitar FOUC e requisição bloqueante -->
+    <style>
+      /* Subset crítico do premium-design-system.css (tokens usados above-the-fold) */
+      @layer base {
+        :root {
+          --gradient-brand: linear-gradient(135deg, hsl(211,100%,50%) 0%, hsl(219,83%,42%) 100%);
+          --duration-fast: 150ms;
+          --duration-base: 200ms;
+          --ease-out-back: cubic-bezier(0.34,1.56,0.64,1);
+          --ease-in-out-quart: cubic-bezier(0.76,0,0.24,1);
+          --ease-smooth: cubic-bezier(0.4,0,0.2,1);
+        }
+        .dark {
+          --gradient-brand: linear-gradient(135deg, hsl(210,95%,38%) 0%, hsl(199,89%,48%) 100%);
+        }
+      }
+      /* Skeleton de carregamento — visível imediatamente, substituído pelo React sem CLS */
+      #root-skeleton {
+        position: fixed; inset: 0; display: flex; flex-direction: column;
+        background: hsl(0 0% 98%); font-family: system-ui, sans-serif; z-index: 0;
+      }
+      @media (prefers-color-scheme: dark) {
+        #root-skeleton { background: hsl(222 47% 11%); }
+        .sk-header { background: hsl(217 33% 15%) !important; border-color: hsl(217 33% 20%) !important; }
+        .sk-sidebar { background: hsl(217 33% 15%) !important; border-color: hsl(217 33% 20%) !important; }
+        .sk-card { background: hsl(217 33% 17%) !important; }
+        .sk-line, .sk-chip { background: hsl(217 33% 22%) !important; }
+      }
+      .sk-header {
+        height: 56px; display: flex; align-items: center; gap: 12px;
+        padding: 0 20px; background: #fff;
+        border-bottom: 1px solid hsl(220 14% 94%); flex-shrink: 0;
+      }
+      .sk-logo {
+        width: 28px; height: 28px; border-radius: 8px;
+        background: var(--gradient-brand); flex-shrink: 0;
+      }
+      .sk-chip {
+        height: 28px; border-radius: 6px; background: hsl(220 14% 94%);
+        animation: sk-pulse 1.6s ease-in-out infinite;
+      }
+      .sk-body { display: flex; flex: 1; overflow: hidden; }
+      .sk-sidebar {
+        width: 220px; padding: 16px 12px; display: flex; flex-direction: column; gap: 8px;
+        background: #fff; border-right: 1px solid hsl(220 14% 94%); flex-shrink: 0;
+      }
+      @media (max-width: 768px) { .sk-sidebar { display: none; } }
+      .sk-main { flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+      .sk-row { display: flex; gap: 16px; }
+      .sk-card {
+        background: #fff; border-radius: 12px; border: 1px solid hsl(220 14% 92%);
+        padding: 16px; flex: 1;
+        animation: sk-pulse 1.6s ease-in-out infinite;
+      }
+      .sk-line {
+        height: 12px; border-radius: 6px; background: hsl(220 14% 94%);
+        animation: sk-pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes sk-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: .5; }
+      }
+    </style>
 
     <!-- PWA Configuration -->
     <link rel="manifest" href="/manifest.json" />
@@ -66,176 +127,82 @@
         flex-direction: column;
       }
     </style>
+    <!-- Design System completo — carregado de forma assíncrona, não bloqueia render -->
+    <link rel="preload" as="style" href="/styles/premium-design-system.css?v=%CACHE_BUSTER%" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="/styles/premium-design-system.css?v=%CACHE_BUSTER%" /></noscript>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Skeleton anatômico: FCP ocorre aqui (~200ms), React substitui sem CLS -->
+      <div id="root-skeleton" aria-hidden="true">
+        <!-- Header -->
+        <div class="sk-header">
+          <div class="sk-logo"></div>
+          <div class="sk-chip" style="width:80px"></div>
+          <div class="sk-chip" style="width:64px"></div>
+          <div class="sk-chip" style="width:72px"></div>
+          <div style="flex:1"></div>
+          <div class="sk-chip" style="width:32px;height:32px;border-radius:50%"></div>
+        </div>
+        <!-- Body -->
+        <div class="sk-body">
+          <!-- Sidebar -->
+          <div class="sk-sidebar">
+            <div class="sk-line" style="width:70%;margin-bottom:8px"></div>
+            <div class="sk-line" style="width:90%"></div>
+            <div class="sk-line" style="width:80%"></div>
+            <div class="sk-line" style="width:85%"></div>
+            <div class="sk-line" style="width:75%"></div>
+          </div>
+          <!-- Main content -->
+          <div class="sk-main">
+            <div class="sk-line" style="width:200px;height:20px"></div>
+            <div class="sk-row">
+              <div class="sk-card"><div class="sk-line" style="width:60%;margin-bottom:12px"></div><div class="sk-line" style="width:40%;height:28px"></div></div>
+              <div class="sk-card"><div class="sk-line" style="width:60%;margin-bottom:12px"></div><div class="sk-line" style="width:40%;height:28px"></div></div>
+              <div class="sk-card"><div class="sk-line" style="width:60%;margin-bottom:12px"></div><div class="sk-line" style="width:40%;height:28px"></div></div>
+            </div>
+            <div class="sk-card" style="height:180px"></div>
+            <div class="sk-card" style="height:120px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <!-- Expor versão globalmente para cache busting -->
     <script>
-      /**
-       * Polyfill Completo para Constantes Globais (Vite/HMR/Babel/SystemJS)
-       *
-       * Este script inicializa todas as constantes globais que bibliotecas de terceiros
-       * no vendor bundle esperam que existam no window.
-       */
-      (() => {
-        "use strict";
-
-        // ============ HMR CONSTANTS (Vite) ============
-        if (typeof window.__HMR_BASE__ === "undefined") {
-          window.__HMR_BASE__ = "";
-        }
-        if (typeof window.__HMR_CONFIG_NAME__ === "undefined") {
-          window.__HMR_CONFIG_NAME__ = "";
-        }
-        if (typeof window.__HMR_DIRECT_TARGET__ === "undefined") {
-          window.__HMR_DIRECT_TARGET__ = "";
-        }
-        if (typeof window.__HMR_ENABLE_OVERLAY__ === "undefined") {
-          window.__HMR_ENABLE_OVERLAY__ = false;
-        }
-        if (typeof window.__HMR_HOSTNAME__ === "undefined") {
-          window.__HMR_HOSTNAME__ = "localhost";
-        }
-        if (typeof window.__HMR_PORT__ === "undefined") {
-          window.__HMR_PORT__ = "5173";
-        }
-        if (typeof window.__HMR_PROTOCOL__ === "undefined") {
-          window.__HMR_PROTOCOL__ = "ws:";
-        }
-        if (typeof window.__HMR_TIMEOUT__ === "undefined") {
-          window.__HMR_TIMEOUT__ = "60000";
-        }
-        if (typeof window.__WS_TOKEN__ === "undefined") {
-          window.__WS_TOKEN__ = "";
-        }
-
-        // ============ BUILD CONSTANTS ============
-        if (typeof window.__DEFINES__ === "undefined") {
-          window.__DEFINES__ = {};
-        }
-        if (typeof window.__BASE__ === "undefined") {
-          window.__BASE__ = "/";
-        }
-        if (typeof window.__BUNDLED_DEV__ === "undefined") {
-          window.__BUNDLED_DEV__ = false;
-        }
-        if (typeof window.__COMPILER_HALT_OFFSET__ === "undefined") {
-          window.__COMPILER_HALT_OFFSET__ = "";
-        }
-        if (typeof window.__CLASS__ === "undefined") {
-          window.__CLASS__ = "";
-        }
-        if (typeof window.__COMPILER_HALT_OFFSET__ === "undefined") {
-          window.__COMPILER_HALT_OFFSET__ = "";
-        }
-        if (typeof window.__DATA__ === "undefined") {
-          window.__DATA__ = "";
-        }
-        if (typeof window.__DIR__ === "undefined") {
-          window.__DIR__ = "";
-        }
-        if (typeof window.__ENCODING__ === "undefined") {
-          window.__ENCODING__ = "utf8";
-        }
-        if (typeof window.__END__ === "undefined") {
-          window.__END__ = "";
-        }
-        if (typeof window.__FUNCTION__ === "undefined") {
-          window.__FUNCTION__ = "";
-        }
-        if (typeof window.__LINE__ === "undefined") {
-          window.__LINE__ = "";
-        }
-        if (typeof window.__METHOD__ === "undefined") {
-          window.__METHOD__ = "";
-        }
-        if (typeof window.__NAMESPACE__ === "undefined") {
-          window.__NAMESPACE__ = "";
-        }
-        if (typeof window.__NEXT_DATA__ === "undefined") {
-          window.__NEXT_DATA__ = {};
-        }
-
-        // ============ SERVER CONSTANTS ============
-        if (typeof window.__SERVER_HOST__ === "undefined") {
-          window.__SERVER_HOST__ = "localhost:5173";
-        }
-        if (typeof window.__SERVER_FORWARD_CONSOLE__ === "undefined") {
-          window.__SERVER_FORWARD_CONSOLE__ = "true";
-        }
-
-        // ============ SENTRY CONSTANTS ============
-        if (typeof window.__SENTRY__ === "undefined") {
-          window.__SENTRY__ = {};
-        }
-        if (typeof window.__SENTRY_BROWSER_BUNDLE__ === "undefined") {
-          window.__SENTRY_BROWSER_BUNDLE__ = true;
-        }
-        if (typeof window.__SENTRY_DEBUG__ === "undefined") {
-          window.__SENTRY_DEBUG__ = false;
-        }
-        if (typeof window.__SENTRY_EXCLUDE_REPLAY_WORKER__ === "undefined") {
-          window.__SENTRY_EXCLUDE_REPLAY_WORKER__ = false;
-        }
-        if (typeof window.__SENTRY_INSTRUMENTED__ === "undefined") {
-          window.__SENTRY_INSTRUMENTED__ = false;
-        }
-        if (typeof window.__SENTRY_RELEASE__ === "undefined") {
-          window.__SENTRY_RELEASE__ = "";
-        }
-        if (typeof window.__SENTRY_SUPPRESS_TRACING__ === "undefined") {
-          window.__SENTRY_SUPPRESS_TRACING__ = false;
-        }
-        if (typeof window.__SENTRY_TRACING__ === "undefined") {
-          window.__SENTRY_TRACING__ = false;
-        }
-
-        // ============ THIRD-PARTY CONSTANTS ============
-        if (typeof window.__POSTHOG_TOOLBAR__ === "undefined") {
-          window.__POSTHOG_TOOLBAR__ = false;
-        }
-        if (typeof window.__RRWEB_EXCLUDE_IFRAME__ === "undefined") {
-          window.__RRWEB_EXCLUDE_IFRAME__ = false;
-        }
-        if (typeof window.__RRWEB_EXCLUDE_SHADOW_DOM__ === "undefined") {
-          window.__RRWEB_EXCLUDE_SHADOW_DOM__ = false;
-        }
-
-        // ============ SPECIAL CONSTANTS ============
-        if (typeof window.__CANCEL__ === "undefined") {
-          window.__CANCEL__ = null;
-        }
-        if (typeof window.__PRETTY_FUNCTION__ === "undefined") {
-          window.__PRETTY_FUNCTION__ = false;
-        }
-
-        console.log(
-          "[GlobalConstants] Todos os polyfills de constantes globais foram inicializados",
-        );
-      })();
+      // Constantes globais necessárias em runtime (Sentry, PostHog, rrweb)
+      // As constantes de HMR só existem em dev e são injetadas pelo Vite automaticamente
+      window.__SENTRY__ = window.__SENTRY__ || {};
+      window.__SENTRY_BROWSER_BUNDLE__ = true;
+      window.__SENTRY_DEBUG__ = false;
+      window.__SENTRY_EXCLUDE_REPLAY_WORKER__ = false;
+      window.__SENTRY_INSTRUMENTED__ = false;
+      window.__SENTRY_RELEASE__ = "";
+      window.__SENTRY_SUPPRESS_TRACING__ = false;
+      window.__SENTRY_TRACING__ = false;
+      window.__POSTHOG_TOOLBAR__ = false;
+      window.__RRWEB_EXCLUDE_IFRAME__ = false;
+      window.__RRWEB_EXCLUDE_SHADOW_DOM__ = false;
+      window.__NEXT_DATA__ = {};
 
       window.__APP_VERSION__ = "%APP_VERSION%";
       window.__BUILD_TIME__ = "%BUILD_TIME%";
       window.__CACHE_BUSTER__ = window.__BUILD_TIME__ || Date.now().toString();
 
-      // Limpar storage se a versão mudar drasticamente (ex: após 24h)
-      const lastVersion = localStorage.getItem("app_version");
-      const currentVersion = window.__APP_VERSION__;
-
-      if (lastVersion && lastVersion !== currentVersion) {
-        console.log("[Cache] Versão alterada, limpando caches...");
-        // Limpar caches que podem causar problemas
-        sessionStorage.clear();
-        // Não limpar localStorage completamente para preservar preferências
-      }
-
-      localStorage.setItem("app_version", currentVersion);
-      localStorage.setItem("last_build_time", window.__BUILD_TIME__);
+      // Limpar storage apenas quando a versão mudar
+      try {
+        const lastVersion = localStorage.getItem("app_version");
+        if (lastVersion && lastVersion !== window.__APP_VERSION__) {
+          sessionStorage.clear();
+        }
+        localStorage.setItem("app_version", window.__APP_VERSION__);
+        localStorage.setItem("last_build_time", window.__BUILD_TIME__);
+      } catch(e) {}
     </script>
 
-    <!-- Script para detecção e recuperação automática de erros de assets -->
-    <script>
+    <!-- Script de recuperação de assets — defer para não bloquear o parser -->
+    <script defer>
       (() => {
         'use strict';
 

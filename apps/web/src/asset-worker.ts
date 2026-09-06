@@ -36,13 +36,15 @@ function isHtmlShellRequest(url: URL): boolean {
 /**
  * Returns true for immutable, content-hashed assets (JS/CSS/fonts/images).
  * These can be cached aggressively because their filename changes on every build.
+ *
+ * Every file under /assets/ emitted by Vite is content-hashed and therefore
+ * immutable — the filename itself changes on every build, so aggressive caching
+ * is safe regardless of basename length.  The old `basename.length > 20` guard
+ * was too strict: short names like `index-BvFqtiE1.css` (18 chars) were wrongly
+ * given only 1-hour cache instead of the 1-year immutable header.
  */
 function isImmutableAsset(url: URL): boolean {
-  if (!url.pathname.startsWith("/assets/")) return false;
-  // Content-hashed assets have patterns like index-BlYiQUYr.js or vendor-react-XYZ.js
-  const basename = url.pathname.split("/").pop() ?? "";
-  // If the filename contains a hash (e.g. index-BlYiQUYr.js), it's immutable
-  return basename.includes("-") && basename.length > 20;
+  return url.pathname.startsWith("/assets/");
 }
 
 // ============================================================================
