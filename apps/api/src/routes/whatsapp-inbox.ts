@@ -2183,6 +2183,13 @@ app.get("/unread-count", requireAuth, async (c) => {
 
 app.get("/tags", requireAuth, async (c) => {
   const user = c.get("user");
+  const cacheKey = `wa:tags:${user.organizationId}`;
+  if (c.env.FISIOFLOW_CONFIG) {
+    try {
+      const cached = await c.env.FISIOFLOW_CONFIG.get(cacheKey, "json");
+      if (cached) return c.json({ data: cached });
+    } catch {}
+  }
   const pool = await createPool(c.env);
 
   try {
@@ -2201,6 +2208,11 @@ app.get("/tags", requireAuth, async (c) => {
       result = await pool.query(`SELECT * FROM wa_tags WHERE organization_id = $1 ORDER BY name`, [
         user.organizationId,
       ]);
+    }
+    if (c.env.FISIOFLOW_CONFIG && result.rows) {
+      c.executionCtx?.waitUntil(
+        c.env.FISIOFLOW_CONFIG.put(cacheKey, JSON.stringify(result.rows), { expirationTtl: 3600 }),
+      );
     }
     return c.json({ data: result.rows });
   } catch (err) {
@@ -2223,6 +2235,9 @@ app.post("/tags", requireAuth, async (c) => {
       `INSERT INTO wa_tags (organization_id, name, color) VALUES ($1, $2, $3) RETURNING *`,
       [user.organizationId, body.name, body.color ?? null],
     );
+    if (c.env.FISIOFLOW_CONFIG) {
+      c.executionCtx?.waitUntil(c.env.FISIOFLOW_CONFIG.delete(`wa:tags:${user.organizationId}`));
+    }
     return c.json({ data: result.rows[0] }, 201);
   } catch (err) {
     console.error("[WhatsApp Inbox] POST /tags error:", err);
@@ -2280,8 +2295,15 @@ app.delete("/conversations/:id/tags/:tagId", requireAuth, async (c) => {
 
 app.get("/quick-replies", requireAuth, async (c) => {
   const user = c.get("user");
-  const pool = await createPool(c.env);
   const { team } = c.req.query();
+  const cacheKey = `wa:quick_replies:${user.organizationId}:${team || "all"}`;
+  if (c.env.FISIOFLOW_CONFIG) {
+    try {
+      const cached = await c.env.FISIOFLOW_CONFIG.get(cacheKey, "json");
+      if (cached) return c.json({ data: cached });
+    } catch {}
+  }
+  const pool = await createPool(c.env);
 
   try {
     const conditions = ["organization_id = $1"];
@@ -2297,6 +2319,11 @@ app.get("/quick-replies", requireAuth, async (c) => {
       `SELECT * FROM wa_quick_replies WHERE ${conditions.join(" AND ")} ORDER BY title`,
       params,
     );
+    if (c.env.FISIOFLOW_CONFIG && result.rows) {
+      c.executionCtx?.waitUntil(
+        c.env.FISIOFLOW_CONFIG.put(cacheKey, JSON.stringify(result.rows), { expirationTtl: 3600 }),
+      );
+    }
     return c.json({ data: result.rows });
   } catch (err) {
     console.error("[WhatsApp Inbox] GET /quick-replies error:", err);
@@ -2333,6 +2360,16 @@ app.post("/quick-replies", requireAuth, async (c) => {
         user.uid,
       ],
     );
+    if (c.env.FISIOFLOW_CONFIG) {
+      c.executionCtx?.waitUntil(
+        Promise.all([
+          c.env.FISIOFLOW_CONFIG.delete(`wa:quick_replies:${user.organizationId}:all`),
+          body.team
+            ? c.env.FISIOFLOW_CONFIG.delete(`wa:quick_replies:${user.organizationId}:${body.team}`)
+            : Promise.resolve(),
+        ]),
+      );
+    }
     return c.json({ data: result.rows[0] }, 201);
   } catch (err) {
     console.error("[WhatsApp Inbox] POST /quick-replies error:", err);
