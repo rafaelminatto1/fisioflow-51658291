@@ -117,24 +117,48 @@ export function mergeConversations(
 }
 
 /**
- * Obtém mensagens cacheadas de uma conversa individual.
+ * Obtém mensagens cacheadas de forma síncrona (0ms de latência) da memória.
+ */
+export function getCachedMessagesSync(conversationId: string): Message[] | null {
+  const cached = memoryStore.get(`${CACHE_KEY_MESSAGES_PREFIX}${conversationId}`);
+  if (Array.isArray(cached) && cached.length > 0) {
+    return cached as Message[];
+  }
+  return null;
+}
+
+/**
+ * Salva mensagens em memória de forma síncrona imediata.
+ */
+export function setCachedMessagesSync(conversationId: string, messages: Message[]): void {
+  const sliced = messages.slice(-150);
+  memoryStore.set(`${CACHE_KEY_MESSAGES_PREFIX}${conversationId}`, sliced);
+}
+
+/**
+ * Obtém mensagens cacheadas de uma conversa individual (tenta memória primeiro, depois IndexedDB).
  */
 export async function getCachedMessages(conversationId: string): Promise<Message[] | null> {
+  const sync = getCachedMessagesSync(conversationId);
+  if (sync) return sync;
+
   const cached = await safeGet<Message[]>(`${CACHE_KEY_MESSAGES_PREFIX}${conversationId}`);
   if (Array.isArray(cached) && cached.length > 0) {
+    memoryStore.set(`${CACHE_KEY_MESSAGES_PREFIX}${conversationId}`, cached);
     return cached;
   }
   return null;
 }
 
 /**
- * Salva mensagens de uma conversa no cache local.
+ * Salva mensagens de uma conversa no cache local e em memória síncrona.
  */
 export async function saveCachedMessages(
   conversationId: string,
   messages: Message[],
 ): Promise<void> {
   const sliced = messages.slice(-150);
+  memoryStore.set(`${CACHE_KEY_MESSAGES_PREFIX}${conversationId}`, sliced);
   await safeSet(`${CACHE_KEY_MESSAGES_PREFIX}${conversationId}`, sliced);
 }
 

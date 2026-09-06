@@ -95,9 +95,12 @@ import {
   updateMessage,
   type FunnelStage,
   type Message,
+  fetchConversation,
   type QuickReply,
   type Tag,
 } from "@/services/whatsapp-api";
+import { useQueryClient } from "@tanstack/react-query";
+import { saveCachedMessages } from "@/features/whatsapp/whatsappInboxCache";
 import { useWhatsAppConversation, useWhatsAppInbox } from "@/hooks/useWhatsApp";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import {
@@ -510,6 +513,7 @@ const ConversationCard = memo(function ConversationCard({
   isNew,
   funnelMap,
   onSelect,
+  onHover,
   onContextMenu,
   registerRef,
 }: {
@@ -518,6 +522,7 @@ const ConversationCard = memo(function ConversationCard({
   isNew?: boolean;
   funnelMap: Map<string, FunnelStage>;
   onSelect: (id: string) => void;
+  onHover?: (id: string) => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
   registerRef?: (id: string, node: HTMLButtonElement | null) => void;
 }) {
@@ -530,6 +535,7 @@ const ConversationCard = memo(function ConversationCard({
       type="button"
       ref={(node) => registerRef?.(item.id, node)}
       onClick={() => onSelect(item.id)}
+      onMouseEnter={() => onHover?.(item.id)}
       onContextMenu={(e) => {
         e.preventDefault();
         onContextMenu(e, item.id);
@@ -1013,6 +1019,28 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     refetch: refetchConversation,
   } = useWhatsAppConversation(selectedId);
 
+  const queryClient = useQueryClient();
+  const prefetchConversation = useCallback(
+    (id: string) => {
+      if (!id) return;
+      queryClient.prefetchQuery({
+        queryKey: ["whatsapp", "conversation", id],
+        queryFn: async () => {
+          const res = await fetchConversation(id, {
+            includeMessages: true,
+            messageLimit: 100,
+          });
+          if (res?.messages && id) {
+            saveCachedMessages(id, res.messages).catch(() => {});
+          }
+          return res;
+        },
+        staleTime: 60_000,
+      });
+    },
+    [queryClient],
+  );
+
   useEffect(() => {
     if (loadingConversation) return;
     const el = messagesScrollRef.current;
@@ -1176,6 +1204,15 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
     clearUnreadBadge(selectedId);
     markConversationRead(selectedId).catch(() => {});
   }, [selectedId, clearUnreadBadge]);
+
+  // Pré-carrega em segundo plano as 3 primeiras conversas para clique instantâneo (0ms)
+  useEffect(() => {
+    if (filteredConversations.length > 0) {
+      filteredConversations.slice(0, 3).forEach((item) => {
+        prefetchConversation(item.id);
+      });
+    }
+  }, [filteredConversations, prefetchConversation]);
 
   const pipelineCounts = useMemo(() => {
     return {
@@ -2686,6 +2723,7 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                     funnelMap={funnelMap}
                     registerRef={registerConversationRef}
                     onSelect={setSelectedId}
+                    onHover={prefetchConversation}
                     onContextMenu={(e, id) => {
                       // Ancora o menu no próprio card (não no cursor): evita que
                       // ele "voe" para o meio da tela em telas com escala/zoom.
@@ -2699,13 +2737,20 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   />
                 ))}
                 {loading && filteredConversations.length === 0 && (
-                  <div className="p-3 space-y-3">
+                  <div className="divide-y divide-border/30">
                     {[...Array(6)].map((_, i) => (
-                      <div key={i} className="flex items-center gap-3 animate-pulse px-2 py-2.5">
-                        <div className="h-10 w-10 rounded-full bg-muted shrink-0" />
+                      <div key={i} className="flex items-center gap-3 px-3.5 py-3 animate-pulse">
+                        <div className="h-[42px] w-[42px] rounded-full bg-muted/80 shrink-0" />
                         <div className="flex-1 space-y-2 min-w-0">
-                          <div className="h-3.5 w-28 rounded bg-muted" />
-                          <div className="h-3 w-44 rounded bg-muted/70" />
+                          <div className="flex items-center justify-between">
+                            <div className="h-3.5 w-28 rounded bg-muted/80" />
+                            <div className="h-2.5 w-10 rounded bg-muted/40" />
+                          </div>
+                          <div className="h-3 w-40 rounded bg-muted/60" />
+                          <div className="flex gap-1.5 pt-0.5">
+                            <div className="h-3.5 w-12 rounded-full bg-muted/40" />
+                            <div className="h-3.5 w-16 rounded-full bg-muted/30" />
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -3005,18 +3050,38 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                       className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
                     >
                       {loadingConversation && messages.length === 0 ? (
-                        <div className="space-y-4 py-4 animate-pulse">
-                          <div className="flex justify-start">
-                            <div className="h-12 w-56 rounded-2xl rounded-tl-sm bg-muted/70" />
+                        <div className="space-y-4 py-3 px-1">
+                          {/* Data fake */}
+                          <div className="mx-auto w-24 h-5 rounded-full bg-muted/50 animate-pulse" />
+                          {/* Mensagem recebida */}
+                          <div className="flex justify-start items-end gap-2 animate-pulse">
+                            <div className="h-7 w-7 rounded-full bg-muted/80 shrink-0" />
+                            <div className="h-14 w-60 rounded-2xl rounded-bl-xs border border-border/40 bg-card p-3 shadow-2xs space-y-2">
+                              <div className="h-3 w-40 rounded bg-muted/80" />
+                              <div className="h-2.5 w-24 rounded bg-muted/50" />
+                            </div>
                           </div>
-                          <div className="flex justify-end">
-                            <div className="h-10 w-44 rounded-2xl rounded-tr-sm bg-emerald-600/20" />
+                          {/* Mensagem enviada */}
+                          <div className="flex justify-end animate-pulse">
+                            <div className="h-12 w-52 rounded-2xl rounded-br-xs bg-emerald-600/15 border border-emerald-600/20 p-3 shadow-2xs space-y-1.5">
+                              <div className="h-3 w-36 rounded bg-emerald-600/30" />
+                              <div className="h-2.5 w-16 rounded bg-emerald-600/20 ml-auto" />
+                            </div>
                           </div>
-                          <div className="flex justify-start">
-                            <div className="h-16 w-64 rounded-2xl rounded-tl-sm bg-muted/70" />
+                          {/* Mensagem recebida mais longa */}
+                          <div className="flex justify-start items-end gap-2 animate-pulse">
+                            <div className="h-7 w-7 rounded-full bg-muted/80 shrink-0" />
+                            <div className="h-16 w-68 rounded-2xl rounded-bl-xs border border-border/40 bg-card p-3 shadow-2xs space-y-2">
+                              <div className="h-3 w-52 rounded bg-muted/80" />
+                              <div className="h-3 w-36 rounded bg-muted/70" />
+                              <div className="h-2.5 w-20 rounded bg-muted/50" />
+                            </div>
                           </div>
-                          <div className="flex justify-end">
-                            <div className="h-12 w-52 rounded-2xl rounded-tr-sm bg-emerald-600/20" />
+                          {/* Mensagem enviada curta */}
+                          <div className="flex justify-end animate-pulse">
+                            <div className="h-10 w-40 rounded-2xl rounded-br-xs bg-emerald-600/15 border border-emerald-600/20 p-3 shadow-2xs">
+                              <div className="h-3 w-28 rounded bg-emerald-600/30" />
+                            </div>
                           </div>
                         </div>
                       ) : (
@@ -3380,8 +3445,30 @@ export default function CrmWhatsApp({ embedded = false }: { embedded?: boolean }
                   </div>
                 </>
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground p-6 text-center">
-                  Selecione uma conversa para continuar.
+                <div className="flex h-full flex-1 flex-col items-center justify-center p-6 text-center bg-muted/10 select-none">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shadow-xs mb-4">
+                    <MessageCircle className="h-8 w-8" />
+                  </div>
+                  <h3 className="text-base font-bold text-foreground">
+                    Central de Atendimento & CRM WhatsApp
+                  </h3>
+                  <p className="mt-1.5 max-w-sm text-xs font-medium text-muted-foreground leading-relaxed">
+                    Selecione um contato na lista à esquerda para visualizar o histórico de mensagens, gerenciar o funil do paciente ou agendar consultas.
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2 max-w-md">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[11px] font-semibold text-muted-foreground shadow-2xs">
+                      <Zap className="h-3 w-3 text-amber-500" /> Respostas Rápidas
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[11px] font-semibold text-muted-foreground shadow-2xs">
+                      <Calendar className="h-3 w-3 text-sky-500" /> Agendamento Integrado
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-[11px] font-semibold text-muted-foreground shadow-2xs">
+                      <Sparkles className="h-3 w-3 text-blue-500" /> IA de Atendimento
+                    </span>
+                  </div>
+                  <div className="mt-6 rounded-lg border border-border/50 bg-card/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+                    Dica: use <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">↑</kbd> <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">↓</kbd> para navegar e <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">Enter</kbd> para focar
+                  </div>
                 </div>
               )}
             </section>

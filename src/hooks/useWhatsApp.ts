@@ -24,6 +24,8 @@ import {
   saveLastSyncTime,
   mergeConversations,
   getCachedMessages,
+  getCachedMessagesSync,
+  setCachedMessagesSync,
   saveCachedMessages,
 } from "@/features/whatsapp/whatsappInboxCache";
 
@@ -391,7 +393,27 @@ export function useWhatsAppConversation(id: string | null) {
     },
     enabled: Boolean(id),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
+    initialData: () => {
+      if (!id) return undefined;
+      const syncMsgs = getCachedMessagesSync(id);
+      if (syncMsgs && syncMsgs.length > 0) {
+        return {
+          conversation: {
+            id,
+            contactId: "",
+            contactName: "",
+            contactPhone: "",
+            status: "open",
+            unreadCount: 0,
+            tags: [],
+            createdAt: "",
+            updatedAt: "",
+          } as Conversation,
+          messages: syncMsgs,
+        };
+      }
+      return undefined;
+    },
   });
 
   // Invalidate unread badge when conversation loads.
@@ -421,8 +443,8 @@ export function useWhatsAppConversation(id: string | null) {
 
   const conversation = data?.conversation ?? null;
   const messages = data?.messages ?? [];
-  // Only show loading when there's no cached data at all.
-  const loading = isLoading && !data;
+  // Mostra loading/esqueleto imediatamente se não houver mensagens prontas para este ID específico
+  const loading = (!messages || messages.length === 0) && (isLoading || isFetching);
 
   const sendMessage = useCallback(
     async (

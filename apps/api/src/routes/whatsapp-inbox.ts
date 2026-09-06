@@ -716,54 +716,58 @@ app.get("/conversations/:id", requireAuth, async (c) => {
       return c.json({ error: "Conversation not found" }, 404);
     }
 
-    // Marca a conversa como lida (last_read_at = agora) e broadcasta o evento.
-    await pool.query(
-      `UPDATE wa_conversations SET last_read_at = NOW()
-       WHERE id = $1 AND organization_id = $2
-         AND (last_read_at IS NULL OR last_read_at < NOW())`,
-      [id, user.organizationId],
-    );
+    // Monta resposta imediata mapeada
+    const mappedConv = mapConversationRow(result);
+    mappedConv.unreadCount = 0;
 
-    await broadcastToOrg(c.env, user.organizationId, {
-      type: "whatsapp_read",
-      conversationId: id,
-      readBy: user.uid,
-    });
+    // Efeitos colaterais (marcar lido no banco, broadcast e recibo Meta)
+    // executados em segundo plano para não bloquear a entrega dos dados ao usuário
+    const sideEffectsPromise = (async () => {
+      try {
+        await pool.query(
+          `UPDATE wa_conversations SET last_read_at = NOW()
+           WHERE id = $1 AND organization_id = $2
+             AND (last_read_at IS NULL OR last_read_at < NOW())`,
+          [id, user.organizationId],
+        );
 
-    // Espelha a leitura na Meta: o contato passa a ver os tiques azuis.
-    // Best-effort e fora do caminho crítico da resposta.
-    const lastInbound = await pool.query(
-      `SELECT m.meta_message_id
-         FROM wa_messages m
-         JOIN wa_conversations c ON c.id = m.conversation_id
-        WHERE m.conversation_id = $1
-          AND c.organization_id = $2
-          AND m.direction = 'inbound'
-          AND m.meta_message_id IS NOT NULL
-          AND COALESCE(c.channel, 'whatsapp') = 'whatsapp'
-        ORDER BY m.created_at DESC
-        LIMIT 1`,
-      [id, user.organizationId],
-    );
-    const lastInboundMetaId = lastInbound.rows[0]?.meta_message_id as string | undefined;
-    if (lastInboundMetaId) {
-      const receipt = sendWhatsAppReadReceipt(c.env, lastInboundMetaId);
-      if (c.executionCtx?.waitUntil) c.executionCtx.waitUntil(receipt);
-      else await receipt;
+        await broadcastToOrg(c.env, user.organizationId, {
+          type: "whatsapp_read",
+          conversationId: id,
+          readBy: user.uid,
+        });
+
+        const lastInbound = await pool.query(
+          `SELECT m.meta_message_id
+             FROM wa_messages m
+             JOIN wa_conversations c ON c.id = m.conversation_id
+            WHERE m.conversation_id = $1
+              AND c.organization_id = $2
+              AND m.direction = 'inbound'
+              AND m.meta_message_id IS NOT NULL
+              AND COALESCE(c.channel, 'whatsapp') = 'whatsapp'
+            ORDER BY m.created_at DESC
+            LIMIT 1`,
+          [id, user.organizationId],
+        );
+        const lastInboundMetaId = lastInbound.rows[0]?.meta_message_id as string | undefined;
+        if (lastInboundMetaId) {
+          await sendWhatsAppReadReceipt(c.env, lastInboundMetaId);
+        }
+      } catch (sideErr) {
+        console.warn("[WhatsApp Inbox] Async side-effects error:", sideErr);
+      }
+    })();
+
+    if (c.executionCtx?.waitUntil) {
+      c.executionCtx.waitUntil(sideEffectsPromise);
+    } else {
+      sideEffectsPromise.catch(() => {});
     }
 
-    // Refetch para retornar o unread_count atualizado (0 após marcar lido).
-    const refreshed = await getConversationWithMessages(
-      pool,
-      id,
-      user.organizationId,
-      Math.min(100, parseInt(limit) || 50),
-      beforeId ?? undefined,
-    );
-
     return c.json({
-      conversation: mapConversationRow(refreshed ?? result),
-      messages: ((refreshed ?? result).messages || []).map(mapMessageRow),
+      conversation: mappedConv,
+      messages: (result.messages || []).map(mapMessageRow),
     });
   } catch (err) {
     console.error("[WhatsApp Inbox] GET /conversations/:id error:", err);
