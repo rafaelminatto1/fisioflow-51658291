@@ -33,7 +33,6 @@ interface NewEventoModalProps {
 
 export function NewEventoModal({ open, onOpenChange }: NewEventoModalProps) {
   const [isCalendarInicioOpen, setIsCalendarInicioOpen] = useState(false);
-  const [isCalendarFimOpen, setIsCalendarFimOpen] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
   const createEvento = useCreateEvento();
   const { data: templates, isLoading: isLoadingTemplates } = useEventoTemplates();
@@ -102,7 +101,6 @@ export function NewEventoModal({ open, onOpenChange }: NewEventoModalProps) {
   };
 
   const watchedDataInicio = watch("data_inicio");
-  const watchedDataFim = watch("data_fim");
   const watchedGratuito = watch("gratuito");
 
   return (
@@ -238,84 +236,48 @@ export function NewEventoModal({ open, onOpenChange }: NewEventoModalProps) {
                 </div>
               </div>
 
-              {/* Datas */}
+              {/* Data e Horários */}
               <div className="space-y-4">
-                <h3 className="text-lg font-medium">Datas</h3>
+                <h3 className="text-lg font-medium">Data e Horários</h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Data de Início *</Label>
-                    <Popover open={isCalendarInicioOpen} onOpenChange={setIsCalendarInicioOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !watchedDataInicio && "text-muted-foreground",
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {watchedDataInicio
-                            ? format(watchedDataInicio, "dd/MM/yyyy", {
-                                locale: ptBR,
-                              })
-                            : "Selecione uma data"}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={watchedDataInicio}
-                          onSelect={(date) => {
-                            setValue("data_inicio", date || new Date());
-                            setIsCalendarInicioOpen(false);
-                          }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    {errors.data_inicio && (
-                      <p className="text-sm text-destructive">
-                        {String(errors.data_inicio.message)}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Data de Fim *</Label>
-                    <Popover open={isCalendarFimOpen} onOpenChange={setIsCalendarFimOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !watchedDataFim && "text-muted-foreground",
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {watchedDataFim
-                            ? format(watchedDataFim, "dd/MM/yyyy", {
-                                locale: ptBR,
-                              })
-                            : "Selecione uma data"}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={watchedDataFim}
-                          onSelect={(date) => {
-                            setValue("data_fim", date || new Date());
-                            setIsCalendarFimOpen(false);
-                          }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    {errors.data_fim && (
-                      <p className="text-sm text-destructive">{String(errors.data_fim.message)}</p>
-                    )}
-                  </div>
+                <div className="space-y-2">
+                  <Label>Data do Evento *</Label>
+                  <Popover open={isCalendarInicioOpen} onOpenChange={setIsCalendarInicioOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          "w-full justify-start text-left font-normal",
+                          !watchedDataInicio && "text-muted-foreground",
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {watchedDataInicio
+                          ? format(watchedDataInicio, "dd/MM/yyyy", {
+                              locale: ptBR,
+                            })
+                          : "Selecione a data do evento"}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={watchedDataInicio}
+                        onSelect={(date) => {
+                          const chosen = date || new Date();
+                          setValue("data_inicio", chosen);
+                          setValue("data_fim", chosen);
+                          setIsCalendarInicioOpen(false);
+                        }}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {errors.data_inicio && (
+                    <p className="text-sm text-destructive">
+                      {String(errors.data_inicio.message)}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

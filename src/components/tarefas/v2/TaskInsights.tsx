@@ -523,7 +523,7 @@ export default function TaskInsights({
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-violet-500" />
+                <Sparkles className="h-5 w-5 text-sky-500" />
                 Resumo semanal (IA)
               </CardTitle>
               <CardDescription>Estado do board nos últimos 7 dias</CardDescription>

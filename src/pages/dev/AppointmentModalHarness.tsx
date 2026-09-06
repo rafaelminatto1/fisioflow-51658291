@@ -1,7 +1,5 @@
 import React from "react";
 // Os mesmos CSS que a pagina Schedule carrega — sem eles o harness mede o
-// FullCalendar "nu", que nao reproduz o conflito de altura de slot.
-import "@/styles/bundles/schedule.css";
 import "@/styles/schedule.css";
 import { AppointmentModal } from "@/components/schedule/AppointmentModal";
 import ScheduleCalendar from "@/components/schedule/ScheduleCalendar";

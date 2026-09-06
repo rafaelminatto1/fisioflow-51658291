@@ -3,7 +3,6 @@
  * Consulte o arquivo de documentação em 'docs/exercises-page.md' na raiz do projeto
  * antes de fazer qualquer modificação neste arquivo ou em componentes relacionados à biblioteca de exercícios.
  */
-import "@/styles/bundles/exercises-shell.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from "react-router-dom";
 import {

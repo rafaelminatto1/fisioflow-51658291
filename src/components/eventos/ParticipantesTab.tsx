@@ -88,10 +88,11 @@ export function ParticipantesTab({ eventoId }: ParticipantesTabProps) {
     exportParticipantesPDF(
       participantes.map((p) => ({
         nome: p.nome,
-        contato: p.contato,
-        instagram: p.instagram,
+        contato: p.contato || undefined,
+        instagram: p.instagram || undefined,
         segue_perfil: p.segue_perfil,
-        observacoes: p.observacoes,
+        aceitou_comunicado: p.aceitou_comunicado,
+        observacoes: p.observacoes || undefined,
       })),
       evento?.nome || "Evento",
     );
@@ -185,6 +186,17 @@ export function ParticipantesTab({ eventoId }: ParticipantesTabProps) {
                     </Label>
                   </div>
 
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="aceitou_comunicado"
+                      checked={watch("aceitou_comunicado")}
+                      onCheckedChange={(checked) => setValue("aceitou_comunicado", checked as boolean)}
+                    />
+                    <Label htmlFor="aceitou_comunicado" className="cursor-pointer">
+                      Aceitou receber fotos e comunicados (LGPD)
+                    </Label>
+                  </div>
+
                   <div>
                     <Label htmlFor="observacoes">Observações</Label>
                     <Textarea id="observacoes" {...register("observacoes")} />
@@ -220,6 +232,7 @@ export function ParticipantesTab({ eventoId }: ParticipantesTabProps) {
                 <TableHead>Contato</TableHead>
                 <TableHead>Instagram</TableHead>
                 <TableHead>Segue Perfil</TableHead>
+                <TableHead>LGPD / Fotos</TableHead>
                 <TableHead>Observações</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -227,12 +240,24 @@ export function ParticipantesTab({ eventoId }: ParticipantesTabProps) {
             <TableBody>
               {participantes.map((participante) => (
                 <TableRow key={participante.id}>
-                  <TableCell>{participante.nome}</TableCell>
+                  <TableCell className="font-semibold">{participante.nome}</TableCell>
                   <TableCell>{participante.contato || "-"}</TableCell>
                   <TableCell>{participante.instagram || "-"}</TableCell>
                   <TableCell>
                     <Badge variant={participante.segue_perfil ? "default" : "secondary"}>
                       {participante.segue_perfil ? "Sim" : "Não"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={participante.aceitou_comunicado ? "default" : "outline"}
+                      className={
+                        participante.aceitou_comunicado
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                          : "text-muted-foreground border-slate-200"
+                      }
+                    >
+                      {participante.aceitou_comunicado ? "Autorizado" : "Pendente"}
                     </Badge>
                   </TableCell>
                   <TableCell className="max-w-xs truncate">

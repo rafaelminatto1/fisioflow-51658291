@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -137,7 +137,31 @@ export default function Eventos() {
     }
   };
 
-  const eventosFiltrados = eventos;
+  // Ordenação cronológica: evento mais novo para a esquerda, mais antigos para a direita
+  const eventosFiltrados = useMemo(() => {
+    return [...eventos].sort((a, b) => {
+      // 1. Data do evento mais recente/futura primeiro (esquerda)
+      const dateA = a.data_inicio ? new Date(a.data_inicio.slice(0, 10) + "T00:00:00").getTime() : 0;
+      const dateB = b.data_inicio ? new Date(b.data_inicio.slice(0, 10) + "T00:00:00").getTime() : 0;
+      if (dateB !== dateA) {
+        return dateB - dateA;
+      }
+      // 2. Horário de início decrescente
+      const horaA = a.hora_inicio || "";
+      const horaB = b.hora_inicio || "";
+      if (horaB !== horaA) {
+        return horaB.localeCompare(horaA);
+      }
+      // 3. Recém-criado primeiro
+      const createdA = (a as { created_at?: string }).created_at
+        ? new Date((a as { created_at?: string }).created_at!).getTime()
+        : 0;
+      const createdB = (b as { created_at?: string }).created_at
+        ? new Date((b as { created_at?: string }).created_at!).getTime()
+        : 0;
+      return createdB - createdA;
+    });
+  }, [eventos]);
 
   return (
     <PageLayout>

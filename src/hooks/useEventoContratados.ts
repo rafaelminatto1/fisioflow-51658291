@@ -109,6 +109,10 @@ export function useCreateEventoContratado() {
       queryClient.invalidateQueries({
         queryKey: ["evento-contratados", created.evento_id],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["evento", created.evento_id],
+      });
+      queryClient.invalidateQueries({ queryKey: ["eventos"] });
       toast.success("Contratado vinculado ao evento com sucesso.");
     },
     onError: (error: Error) => toast.error(`Erro ao vincular contratado: ${error.message}`),
@@ -143,6 +147,10 @@ export function useUpdateEventoContratado() {
       queryClient.invalidateQueries({
         queryKey: ["evento-contratados", updated.evento_id],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["evento", updated.evento_id],
+      });
+      queryClient.invalidateQueries({ queryKey: ["eventos"] });
       toast.success("Vínculo de contratado atualizado com sucesso.");
     },
     onError: (error: Error) => toast.error(`Erro ao atualizar contratado: ${error.message}`),
@@ -161,6 +169,10 @@ export function useDeleteEventoContratado() {
       queryClient.invalidateQueries({
         queryKey: ["evento-contratados", eventoId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["evento", eventoId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["eventos"] });
       toast.success("Contratado removido do evento com sucesso.");
     },
     onError: (error: Error) => toast.error(`Erro ao remover contratado: ${error.message}`),

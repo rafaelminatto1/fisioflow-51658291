@@ -126,7 +126,7 @@ export function TreatmentAssistant({
       title: 'Resumo técnico',
       description: 'Sintetiza S/O da evolução atual para leitura rápida.',
       icon: Zap,
-      tone: 'border-violet-200 bg-violet-50 text-violet-700',
+      tone: 'border-blue-200 bg-blue-50 text-blue-700',
       run: () => {
         const objective = document.getElementById('objective')?.innerText || '';
         const subjective = document.getElementById('subjective')?.innerText || '';

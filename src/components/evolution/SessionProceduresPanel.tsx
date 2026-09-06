@@ -94,7 +94,7 @@ export const SessionProceduresPanel: React.FC<SessionProceduresPanelProps> = ({
   const getCategoryColor = (category: string) => {
     const colors: Record<string, string> = {
       MANUAL: "bg-blue-100 dark:bg-blue-900/20 text-blue-800 dark:text-blue-400",
-      ELETRO: "bg-purple-100 dark:bg-purple-900/20 text-purple-800 dark:text-purple-400",
+      ELETRO: "bg-sky-100 dark:bg-sky-900/20 text-sky-800 dark:text-sky-400",
       TERMO_FOTO: "bg-orange-100 dark:bg-orange-900/20 text-orange-800 dark:text-orange-400",
       EENM: "bg-emerald-100 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-400",
       OUTROS: "bg-gray-100 dark:bg-gray-900/20 text-gray-800 dark:text-gray-400",

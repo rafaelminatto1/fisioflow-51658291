@@ -758,6 +758,7 @@ export interface Participante {
   contato?: string | null;
   instagram?: string | null;
   segue_perfil?: boolean;
+  aceitou_comunicado?: boolean;
   observacoes?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -1504,7 +1505,26 @@ export interface AssetAnnotationVersionRecord {
 
 export interface Evento {
   id: string;
-  name: string;
+  organization_id?: string;
+  nome: string;
+  name?: string;
+  descricao?: string | null;
+  categoria?: string | null;
+  local?: string | null;
+  data_inicio: string;
+  data_fim?: string | null;
+  hora_inicio?: string | null;
+  hora_fim?: string | null;
+  gratuito?: boolean;
+  link_whatsapp?: string | null;
+  valor_padrao_prestador?: number | null;
+  status?: string;
+  participantes_previstos?: number;
+  minimo_colaboradores?: number;
+  colaboradores_confirmados?: number;
+  total_participantes?: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface EventoTemplateRow {

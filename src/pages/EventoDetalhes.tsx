@@ -1,6 +1,8 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
 import { useEvento } from "@/hooks/useEventos";
+import { useParticipantes } from "@/hooks/useParticipantes";
+import { useEventoContratados } from "@/hooks/useEventoContratados";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,10 +34,25 @@ const _categoriaLabels = {
   outro: "Outro",
 };
 
+function formatDataEvento(dateStr?: string | null) {
+  if (!dateStr) return null;
+  const dateOnly = dateStr.includes("T") ? dateStr.split("T")[0] : dateStr;
+  const parts = dateOnly.split("-");
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day.padStart(2, "0")}/${month.padStart(2, "0")}/${year}`;
+  }
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("pt-BR");
+}
+
 export default function EventoDetalhes() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: evento, isLoading } = useEvento(id!);
+  const { data: participantes = [] } = useParticipantes(id!);
+  const { data: contratados = [] } = useEventoContratados(id!);
   const [editOpen, setEditOpen] = useState(false);
 
   if (isLoading) {
@@ -69,6 +86,18 @@ export default function EventoDetalhes() {
       </PageLayout>
     );
   }
+
+  const dataInicioFormatada = formatDataEvento(evento.data_inicio);
+  const dataFimFormatada = formatDataEvento(evento.data_fim);
+  const temDataFimDiferente =
+    Boolean(dataFimFormatada &&
+    dataFimFormatada !== dataInicioFormatada &&
+    !dataFimFormatada.includes("1969") &&
+    !dataFimFormatada.includes("1970"));
+
+  const totalParticipantes = participantes.length || (evento as any).total_participantes || 0;
+  const totalSeguem = participantes.filter((p) => p.segue_perfil).length;
+  const totalColaboradores = contratados.length || evento.colaboradores_confirmados || 0;
 
   return (
     <PageLayout>
@@ -109,11 +138,11 @@ export default function EventoDetalhes() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm">
-                  {new Date(evento.data_inicio).toLocaleDateString("pt-BR")} até{" "}
-                  {new Date(evento.data_fim).toLocaleDateString("pt-BR")}
+                <p className="text-sm font-semibold">
+                  {dataInicioFormatada || "A definir"}
+                  {temDataFimDiferente && ` até ${dataFimFormatada}`}
                   {(evento.hora_inicio || evento.hora_fim) && (
-                    <span className="text-muted-foreground">
+                    <span className="text-muted-foreground font-normal">
                       {" "}
                       • {evento.hora_inicio || "--:--"} às {evento.hora_fim || "--:--"}
                     </span>
@@ -130,7 +159,7 @@ export default function EventoDetalhes() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm">{evento.local}</p>
+                <p className="text-sm font-semibold">{evento.local || "Não informado"}</p>
               </CardContent>
             </Card>
 
@@ -142,19 +171,50 @@ export default function EventoDetalhes() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm">{evento.gratuito ? "Gratuito" : "Pago"}</p>
+                <p className="text-sm font-semibold">{evento.gratuito ? "Gratuito" : "Pago"}</p>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Calendar className="h-4 w-4" />
-                  Participantes Previstos
+                  <Users className="h-4 w-4 text-primary" />
+                  Participantes
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm">{evento.participantes_previstos || 0} pessoas</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-base font-bold">
+                    {totalParticipantes}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {totalParticipantes === 1 ? "inscrito" : "inscritos"}
+                    </span>
+                    {evento.participantes_previstos && evento.participantes_previstos > 0 ? (
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {" "}/ {evento.participantes_previstos} previstos
+                      </span>
+                    ) : null}
+                  </p>
+                  {evento.participantes_previstos && evento.participantes_previstos > 0 ? (
+                    <Badge
+                      className={cn(
+                        "text-[10px] font-bold ml-auto",
+                        totalParticipantes >= evento.participantes_previstos
+                          ? "bg-green-500"
+                          : totalParticipantes / evento.participantes_previstos >= 0.5
+                            ? "bg-yellow-500"
+                            : "bg-blue-500",
+                      )}
+                    >
+                      {Math.round((totalParticipantes / evento.participantes_previstos) * 100)}%
+                    </Badge>
+                  ) : null}
+                </div>
+                {totalSeguem > 0 && (
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {totalSeguem} {totalSeguem === 1 ? "segue" : "seguem"} no Instagram
+                  </p>
+                )}
               </CardContent>
             </Card>
 
@@ -168,27 +228,25 @@ export default function EventoDetalhes() {
               <CardContent>
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-bold">
-                    {evento.colaboradores_confirmados || 0} / {evento.minimo_colaboradores || 0}
+                    {totalColaboradores} / {evento.minimo_colaboradores || 0}
                   </p>
-                  {evento.minimo_colaboradores > 0 && (
+                  {evento.minimo_colaboradores && evento.minimo_colaboradores > 0 ? (
                     <Badge
                       className={cn(
                         "text-[10px] font-bold",
-                        (evento.colaboradores_confirmados || 0) / evento.minimo_colaboradores >= 1
+                        totalColaboradores / evento.minimo_colaboradores >= 1
                           ? "bg-green-500"
-                          : (evento.colaboradores_confirmados || 0) / evento.minimo_colaboradores >=
-                              0.5
+                          : totalColaboradores / evento.minimo_colaboradores >= 0.5
                             ? "bg-yellow-500"
                             : "bg-red-500",
                       )}
                     >
                       {Math.round(
-                        ((evento.colaboradores_confirmados || 0) / evento.minimo_colaboradores) *
-                          100,
+                        (totalColaboradores / evento.minimo_colaboradores) * 100,
                       )}
                       %
                     </Badge>
-                  )}
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -210,13 +268,13 @@ export default function EventoDetalhes() {
           <Tabs defaultValue="colaboradores" className="w-full">
             <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto gap-1">
               <TabsTrigger value="colaboradores" className="text-sm">
-                Colaboradores
+                Colaboradores {totalColaboradores > 0 ? `(${totalColaboradores})` : ""}
               </TabsTrigger>
               <TabsTrigger value="checklist" className="text-sm">
                 Checklist
               </TabsTrigger>
               <TabsTrigger value="participantes" className="text-sm">
-                Participantes
+                Participantes {totalParticipantes > 0 ? `(${totalParticipantes})` : ""}
               </TabsTrigger>
               <TabsTrigger value="financeiro" className="text-sm">
                 Financeiro
@@ -236,7 +294,7 @@ export default function EventoDetalhes() {
             </TabsContent>
 
             <TabsContent value="checklist">
-              <ChecklistTab eventoId={id!} />
+              <ChecklistTab eventoId={id!} evento={evento} />
             </TabsContent>
 
             <TabsContent value="participantes">

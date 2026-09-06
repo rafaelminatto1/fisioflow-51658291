@@ -3,25 +3,6 @@
 @import "./styles/premium-utilities.css";
 @import "./styles/mobile-utilities.css";
 @source "./**/*.{ts,tsx,js,jsx}";
-/* A agenda VOLTA a ser escaneada. A exclusao entrou num commit de "lint
-   cleanup" e fazia o Tailwind nunca gerar classe alguma que so existisse
-   dentro de components/schedule — o modulo ficava estilizado por coincidencia,
-   pegando carona em classes usadas noutros arquivos. Uma `md:mr-12` no header
-   do modal de agendamento simplesmente nao existia no CSS. */
-@source not "./components/exercises";
-@source not "./pages/Schedule.tsx";
-@source not "./pages/ScheduleSettings.tsx";
-@source not "./pages/configuracoes/CalendarSettings.tsx";
-@source not "./pages/Patients.tsx";
-@source not "./pages/PatientEvolution.tsx";
-@source not "./pages/PatientEvolutionReport.tsx";
-@source not "./pages/SessionEvolutionPage.tsx";
-@source not "./pages/patients/PainMapHistoryPage.tsx";
-@source not "./pages/patients/PatientProfilePage.tsx";
-@source not "./pages/patients/NewEvaluationPage.tsx";
-@source not "./pages/Exercises.tsx";
-@source not "./pages/Protocols.tsx";
-@source not "./pages/Templates.tsx";
 @source "../packages/core/src/**/*.{ts,tsx,js,jsx}";
 @source "../packages/db/src/**/*.{ts,tsx,js,jsx}";
 @source "../packages/jules/src/**/*.{ts,tsx,js,jsx}";

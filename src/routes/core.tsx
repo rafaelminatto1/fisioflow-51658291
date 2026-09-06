@@ -141,13 +141,31 @@ const exerciseEvidenceElement = (
   </RouteErrorBoundary>
 );
 
+function RootRedirect() {
+  const hasStoredSession = (() => {
+    try {
+      return !!(
+        localStorage.getItem("fisioflow_auth_session") ||
+        localStorage.getItem("neon_auth_session") ||
+        sessionStorage.getItem("fisioflow_auth_session") ||
+        localStorage.getItem("fisioflow_neon_token") ||
+        sessionStorage.getItem("fisioflow_neon_token")
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  return <Navigate to={hasStoredSession ? DEFAULT_AUTHENTICATED_ROUTE : "/auth/login"} replace />;
+}
+
 export const coreRoutes = (
   <>
     {/* Public OAuth callbacks */}
     <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
     {/* Redirects */}
-    <Route path="/" element={<Navigate to={DEFAULT_AUTHENTICATED_ROUTE} replace />} />
+    <Route path="/" element={<RootRedirect />} />
     <Route path="/calendar" element={<Navigate to="/agenda" replace />} />
     <Route path="/pacientes" element={<Navigate to="/patients" replace />} />
     <Route path="/pacientes/novo" element={<Navigate to="/patients/new" replace />} />

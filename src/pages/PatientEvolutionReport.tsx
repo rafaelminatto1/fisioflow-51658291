@@ -1,4 +1,3 @@
-import "@/styles/bundles/evolution.css";
 import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";

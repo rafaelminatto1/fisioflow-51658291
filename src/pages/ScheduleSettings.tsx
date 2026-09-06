@@ -1,4 +1,3 @@
-import "@/styles/bundles/schedule.css";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";

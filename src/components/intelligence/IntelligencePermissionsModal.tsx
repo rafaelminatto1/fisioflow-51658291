@@ -25,7 +25,7 @@ interface IntelligencePermissionsModalProps {
 }
 
 const ROLES_TO_CONFIG: Array<{ role: UserRole; label: string; badgeColor: string }> = [
-  { role: "admin", label: "Administrador", badgeColor: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300" },
+  { role: "admin", label: "Administrador", badgeColor: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300" },
   { role: "fisioterapeuta", label: "Fisioterapeuta", badgeColor: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300" },
   { role: "estagiario", label: "Estagiário", badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300" },
   { role: "recepcionista", label: "Recepcionista", badgeColor: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" },

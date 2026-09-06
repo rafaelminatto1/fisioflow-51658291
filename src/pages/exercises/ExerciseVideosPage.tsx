@@ -7,10 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useExercisesRouteContext } from "./exercisesRouteContext";
 
 const ExerciseVideoLibrary = lazy(() =>
-  Promise.all([
-    import("@/styles/bundles/exercises-video.css"),
-    import("@/components/exercises/ExerciseVideoLibrary"),
-  ]).then(([, m]) => ({ default: m.ExerciseVideoLibrary })),
+  import("@/components/exercises/ExerciseVideoLibrary").then((m) => ({ default: m.ExerciseVideoLibrary })),
 );
 
 function TabFallback() {

@@ -201,14 +201,14 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
 
   // Desktop — 3 zonas: navegação (esq) · seletor de visão (centro) · ações (dir)
   const DesktopToolbar = () => (
-    <div className="flex items-center justify-between gap-2 md:gap-3 xl:gap-4 px-3 sm:px-4 py-2 border-b border-border bg-background sticky top-0 z-30 overflow-x-auto overflow-y-hidden scrollbar-hide">
+    <div className="flex items-center justify-between gap-1.5 md:gap-2 xl:gap-2.5 px-2.5 sm:px-4 py-2 border-b border-border bg-background sticky top-0 z-30 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
       {/* Esquerda: navegação de data */}
-      <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
         <Button
           variant="outline"
           size="sm"
           onClick={() => onDateChange(getAdjustedToday())}
-          className="h-8 px-2.5 rounded-lg font-semibold text-xs border-border hover:bg-muted text-foreground transition-colors shrink-0 shadow-2xs cursor-pointer"
+          className="h-8 px-2 sm:px-2.5 rounded-lg font-semibold text-xs border-border hover:bg-muted text-foreground transition-colors shrink-0 shadow-2xs cursor-pointer"
         >
           Hoje
         </Button>
@@ -234,7 +234,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
             <ChevronRight className="w-4 h-4" />
           </Button>
           {/* Freshness indicator */}
-          <div className="ml-2 flex items-center">
+          <div className="ml-1.5 mr-0.5 flex items-center">
             <StatusIndicator
               currentDate={currentDate}
               viewType={viewType}
@@ -243,33 +243,33 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
           </div>
         </div>
 
-        <div className="shrink-0 min-w-0 max-w-[200px] sm:max-w-[260px] md:max-w-[300px] xl:max-w-[360px]">
+        <div className="shrink-0 min-w-0 max-w-[180px] sm:max-w-[220px] md:max-w-[250px] xl:max-w-[280px] 2xl:max-w-[320px]">
           <SmartDatePicker
             date={currentDate}
             onChange={(date) => date && onDateChange(date)}
             displayValue={formattedDateRange}
             className="h-8 border-none bg-transparent hover:bg-muted/50 font-bold text-xs sm:text-sm tracking-tight capitalize transition-colors"
-            buttonClassName="h-8 px-2.5 border-border bg-background hover:bg-muted/80 font-bold text-xs sm:text-sm shadow-2xs rounded-lg cursor-pointer"
+            buttonClassName="h-8 px-2 border-border bg-background hover:bg-muted/80 font-bold text-xs sm:text-sm shadow-2xs rounded-lg cursor-pointer truncate"
             enableManualInput={false}
           />
         </div>
       </div>
 
       {/* Centro: seletor de visão */}
-      <div className="flex shrink-0 justify-center mx-1">
+      <div className="flex shrink-0 justify-center mx-0.5">
         {renderViewSwitcher({
           activeClassName: "bg-background text-foreground shadow-xs font-bold border border-border/60",
           idleClassName: "text-muted-foreground hover:text-foreground font-medium",
           containerClassName:
-            "flex items-center gap-1 bg-muted/60 p-1 rounded-xl border border-border/60 shadow-2xs",
+            "flex items-center gap-0.5 bg-muted/60 p-0.5 sm:p-1 rounded-xl border border-border/60 shadow-2xs",
           buttonClassName:
-            "h-7 px-3 sm:px-3.5 rounded-lg text-xs font-semibold tracking-wide transition-all cursor-pointer",
+            "h-7 px-2.5 sm:px-3 rounded-lg text-xs font-semibold tracking-wide transition-all cursor-pointer",
         })}
       </div>
 
       {/* Direita: busca + ações */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <div className="relative w-[150px] xl:w-[190px] 2xl:w-[220px] hidden lg:block">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="relative w-[120px] lg:w-[135px] xl:w-[155px] 2xl:w-[190px] hidden lg:block">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="agenda-patient-search"
@@ -299,13 +299,14 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
           onClick={onToggleTasks}
           title={showTasks ? "Ocultar tarefas na agenda" : "Mostrar tarefas na agenda"}
           className={cn(
-            "h-8 px-2.5 rounded-lg font-semibold text-xs shadow-2xs transition-colors hidden md:flex items-center gap-1.5 shrink-0 cursor-pointer",
+            "h-8 px-2 sm:px-2.5 rounded-lg font-semibold text-xs shadow-2xs transition-colors hidden md:flex items-center gap-1.5 shrink-0 cursor-pointer",
             showTasks
               ? "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/15"
               : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
         >
-          <span className="hidden xl:inline">Tarefas</span>
+          <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden 2xl:inline">Tarefas</span>
           <span
             className={cn(
               "text-[10px] px-1 py-0.2 rounded-md font-bold uppercase",
@@ -329,14 +330,14 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
                   : "Filtrar apenas seus atendimentos como fisioterapeuta"
             }
             className={cn(
-              "h-8 px-2.5 rounded-lg font-semibold text-xs shadow-2xs transition-colors hidden sm:flex items-center gap-1.5 shrink-0 cursor-pointer",
+              "h-8 px-2 sm:px-2.5 rounded-lg font-semibold text-xs shadow-2xs transition-colors hidden sm:flex items-center gap-1.5 shrink-0 cursor-pointer",
               isMineActive
                 ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
                 : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             <UserCheck className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xl:inline">Meus</span>
+            <span className="hidden 2xl:inline">Meus</span>
             <span
               className={cn(
                 "text-[10px] px-1 py-0.2 rounded-md font-bold uppercase",
@@ -366,7 +367,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
                 onClick={onUndo}
                 disabled={!canUndo}
                 className={cn(
-                  "h-8 px-2.5 rounded-lg font-semibold text-xs transition-colors shrink-0 shadow-2xs gap-1.5 cursor-pointer",
+                  "h-8 px-2 sm:px-2.5 rounded-lg font-semibold text-xs transition-colors shrink-0 shadow-2xs gap-1.5 cursor-pointer",
                   canUndo
                     ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 hover:bg-amber-500/20"
                     : "opacity-40 cursor-not-allowed text-muted-foreground border-border bg-background"
@@ -374,7 +375,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
                 aria-label="Retroceder última alteração (Ctrl+Z)"
               >
                 <Undo2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden xl:inline">Retroceder</span>
+                <span className="hidden 2xl:inline">Retroceder</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>
@@ -396,7 +397,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
 
         <Button
           onClick={onCreateAppointment}
-          className="h-8 px-3 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-bold text-xs tracking-wide shadow-xs transition-all shrink-0 cursor-pointer"
+          className="h-8 px-2.5 sm:px-3 gap-1 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-bold text-xs tracking-wide shadow-xs transition-all shrink-0 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5 shrink-0" />
           <span className="hidden sm:inline">Agendar</span>

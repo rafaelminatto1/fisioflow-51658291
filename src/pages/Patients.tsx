@@ -1,4 +1,3 @@
-import '@/styles/bundles/evolution.css';
 import {
   AlertTriangle,
   BarChart3,

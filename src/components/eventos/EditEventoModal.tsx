@@ -16,18 +16,25 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+
+function extractDateForInput(val?: string | Date | null): string {
+  if (!val) return "";
+  if (val instanceof Date) {
+    return val.toISOString().split("T")[0];
+  }
+  return String(val).slice(0, 10);
+}
+
 const updateSchema = z.object({
   id: z.string().uuid(),
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(100),
   descricao: z.string().optional(),
-  categoria: z.enum(["corrida", "corporativo", "ativacao", "workshop", "outro"]),
-  status: z.enum(["AGENDADO", "EM_ANDAMENTO", "CONCLUIDO", "CANCELADO"]),
+  categoria: z.enum(["corrida", "corporativo", "ativacao", "workshop", "outro"]).default("corrida"),
   local: z.string().min(2, "Local é obrigatório"),
-  data_inicio: z.string(),
-  data_fim: z.string(),
+  data_evento: z.string().min(1, "Data é obrigatória"),
   hora_inicio: z.string().optional().or(z.literal("")),
   hora_fim: z.string().optional().or(z.literal("")),
-  gratuito: z.boolean(),
+  gratuito: z.boolean().default(false),
   link_whatsapp: z.string().optional(),
   valor_padrao_prestador: z.number().nonnegative().default(0),
   participantes_previstos: z.number().int().nonnegative().default(0),
@@ -42,17 +49,17 @@ interface EditEventoModalProps {
   evento: {
     id: string;
     nome: string;
-    descricao: string | null;
-    categoria: string;
-    status: string;
+    descricao?: string | null;
+    categoria?: string | null;
+    status?: string | null;
     local: string;
     data_inicio: string;
-    data_fim: string;
+    data_fim?: string | null;
     hora_inicio?: string | null;
     hora_fim?: string | null;
-    gratuito: boolean;
-    link_whatsapp: string | null;
-    valor_padrao_prestador: number;
+    gratuito?: boolean;
+    link_whatsapp?: string | null;
+    valor_padrao_prestador?: number | null;
     participantes_previstos?: number;
     minimo_colaboradores?: number;
   };
@@ -74,25 +81,19 @@ export function EditEventoModal({ open, onOpenChange, evento }: EditEventoModalP
 
   useEffect(() => {
     if (evento) {
+      const dateVal = extractDateForInput(evento.data_inicio || evento.data_fim);
       reset({
         id: evento.id,
         nome: evento.nome,
         descricao: evento.descricao || "",
-        categoria: evento.categoria as
-          | "corrida"
-          | "corporativo"
-          | "ativacao"
-          | "workshop"
-          | "outro",
-        status: evento.status as "AGENDADO" | "EM_ANDAMENTO" | "CONCLUIDO" | "CANCELADO",
-        local: evento.local,
-        data_inicio: evento.data_inicio,
-        data_fim: evento.data_fim,
-        hora_inicio: evento.hora_inicio || "",
-        hora_fim: evento.hora_fim || "",
-        gratuito: evento.gratuito,
+        categoria: (evento.categoria as any) || "corrida",
+        local: evento.local || "",
+        data_evento: dateVal,
+        hora_inicio: evento.hora_inicio?.slice(0, 5) || "",
+        hora_fim: evento.hora_fim?.slice(0, 5) || "",
+        gratuito: Boolean(evento.gratuito),
         link_whatsapp: evento.link_whatsapp || "",
-        valor_padrao_prestador: Number(evento.valor_padrao_prestador),
+        valor_padrao_prestador: Number(evento.valor_padrao_prestador || 0),
         participantes_previstos: Number(evento.participantes_previstos || 0),
         minimo_colaboradores: Number(evento.minimo_colaboradores || 0),
       });
@@ -100,17 +101,17 @@ export function EditEventoModal({ open, onOpenChange, evento }: EditEventoModalP
   }, [evento, reset]);
 
   const onSubmit = async (formData: UpdateFormData) => {
-    const { id, data_inicio, data_fim, ...rest } = formData;
-    const data: Record<string, Date | undefined> = {
-      data_inicio: data_inicio ? new Date(data_inicio) : undefined,
-      data_fim: data_fim ? new Date(data_fim) : undefined,
+    const { id, data_evento, ...rest } = formData;
+    const payload = {
+      ...rest,
+      data_inicio: data_evento,
+      data_fim: data_evento,
     };
-    await updateEvento.mutateAsync({ id, data: { ...rest, ...data } });
+    await updateEvento.mutateAsync({ id, data: payload as any });
     onOpenChange(false);
   };
 
   const categoria = watch("categoria");
-  const status = watch("status");
   const gratuito = watch("gratuito");
 
   return (
@@ -129,14 +130,19 @@ export function EditEventoModal({ open, onOpenChange, evento }: EditEventoModalP
 
           <div>
             <Label htmlFor="descricao">Descrição</Label>
-            <Textarea id="descricao" {...register("descricao")} rows={3} />
+            <Textarea
+              id="descricao"
+              {...register("descricao")}
+              rows={3}
+              placeholder="Descreva detalhes ou observações do evento..."
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="categoria">Categoria *</Label>
               <Select
-                value={categoria}
+                value={categoria || "corrida"}
                 onValueChange={(value) =>
                   setValue(
                     "categoria",
@@ -144,64 +150,40 @@ export function EditEventoModal({ open, onOpenChange, evento }: EditEventoModalP
                   )
                 }
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione" />
+                <SelectTrigger id="categoria">
+                  <SelectValue placeholder="Selecione a categoria" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="corrida">Corrida</SelectItem>
-                  <SelectItem value="corporativo">Corporativo</SelectItem>
-                  <SelectItem value="ativacao">Ativação</SelectItem>
-                  <SelectItem value="workshop">Workshop</SelectItem>
-                  <SelectItem value="outro">Outro</SelectItem>
+                  <SelectItem value="corrida">🏃 Corrida</SelectItem>
+                  <SelectItem value="corporativo">💼 Corporativo</SelectItem>
+                  <SelectItem value="ativacao">⚡ Ativação</SelectItem>
+                  <SelectItem value="workshop">🎓 Workshop</SelectItem>
+                  <SelectItem value="outro">📋 Outro</SelectItem>
                 </SelectContent>
               </Select>
+              {errors.categoria && (
+                <p className="text-sm text-destructive mt-1">{errors.categoria.message}</p>
+              )}
             </div>
 
             <div>
-              <Label htmlFor="status">Status *</Label>
-              <Select
-                value={status}
-                onValueChange={(value) =>
-                  setValue(
-                    "status",
-                    value as "AGENDADO" | "EM_ANDAMENTO" | "CONCLUIDO" | "CANCELADO",
-                  )
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="AGENDADO">Agendado</SelectItem>
-                  <SelectItem value="EM_ANDAMENTO">Em Andamento</SelectItem>
-                  <SelectItem value="CONCLUIDO">Concluído</SelectItem>
-                  <SelectItem value="CANCELADO">Cancelado</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="local">Local *</Label>
+              <Input id="local" {...register("local")} placeholder="Ex: PACAEMBU" />
+              {errors.local && (
+                <p className="text-sm text-destructive mt-1">{errors.local.message}</p>
+              )}
             </div>
           </div>
 
-          <div>
-            <Label htmlFor="local">Local *</Label>
-            <Input id="local" {...register("local")} />
-            {errors.local && (
-              <p className="text-sm text-destructive mt-1">{errors.local.message}</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <Label htmlFor="data_inicio">Data Início *</Label>
-              <Input id="data_inicio" type="date" {...register("data_inicio")} />
+              <Label htmlFor="data_evento">Data do Evento *</Label>
+              <Input id="data_evento" type="date" {...register("data_evento")} />
+              {errors.data_evento && (
+                <p className="text-sm text-destructive mt-1">{errors.data_evento.message}</p>
+              )}
             </div>
 
-            <div>
-              <Label htmlFor="data_fim">Data Fim *</Label>
-              <Input id="data_fim" type="date" {...register("data_fim")} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="hora_inicio">Horário Início</Label>
               <Input id="hora_inicio" type="time" {...register("hora_inicio")} />
@@ -213,21 +195,21 @@ export function EditEventoModal({ open, onOpenChange, evento }: EditEventoModalP
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-1">
             <input
               type="checkbox"
               id="gratuito"
               checked={gratuito}
               onChange={(e) => setValue("gratuito", e.target.checked)}
-              className="rounded border-input"
+              className="rounded border-input h-4 w-4"
             />
-            <Label htmlFor="gratuito" className="cursor-pointer">
+            <Label htmlFor="gratuito" className="cursor-pointer font-medium">
               Evento Gratuito
             </Label>
           </div>
 
           <div>
-            <Label htmlFor="link_whatsapp">Link WhatsApp</Label>
+            <Label htmlFor="link_whatsapp">Link WhatsApp do Evento</Label>
             <Input
               id="link_whatsapp"
               {...register("link_whatsapp")}
@@ -235,32 +217,34 @@ export function EditEventoModal({ open, onOpenChange, evento }: EditEventoModalP
             />
           </div>
 
-          <div>
-            <Label htmlFor="valor_padrao_prestador">Valor Padrão Prestador (R$)</Label>
-            <Input
-              id="valor_padrao_prestador"
-              type="number"
-              step="0.01"
-              {...register("valor_padrao_prestador", { valueAsNumber: true })}
-            />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <Label htmlFor="valor_padrao_prestador">Valor Padrão Prestador (R$)</Label>
+              <Input
+                id="valor_padrao_prestador"
+                type="number"
+                step="0.01"
+                {...register("valor_padrao_prestador", { valueAsNumber: true })}
+              />
+            </div>
 
-          <div>
-            <Label htmlFor="participantes_previstos">Quantidade de Participantes</Label>
-            <Input
-              id="participantes_previstos"
-              type="number"
-              {...register("participantes_previstos", { valueAsNumber: true })}
-            />
-          </div>
+            <div>
+              <Label htmlFor="participantes_previstos">Participantes Previstos</Label>
+              <Input
+                id="participantes_previstos"
+                type="number"
+                {...register("participantes_previstos", { valueAsNumber: true })}
+              />
+            </div>
 
-          <div>
-            <Label htmlFor="minimo_colaboradores">Mínimo de Colaboradores</Label>
-            <Input
-              id="minimo_colaboradores"
-              type="number"
-              {...register("minimo_colaboradores", { valueAsNumber: true })}
-            />
+            <div>
+              <Label htmlFor="minimo_colaboradores">Mínimo de Colaboradores</Label>
+              <Input
+                id="minimo_colaboradores"
+                type="number"
+                {...register("minimo_colaboradores", { valueAsNumber: true })}
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-4">

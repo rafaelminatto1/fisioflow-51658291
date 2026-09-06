@@ -1,5 +1,3 @@
-import '@/styles/bundles/exercises-protocols.css';
-
 import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {

@@ -93,8 +93,8 @@ const AGENTS = [
     name: "FisioFlow Brain",
     description: "Pesquise em todo o histórico da clínica e descubra padrões de recuperação.",
     icon: Activity,
-    color: "text-purple-500",
-    bg: "bg-purple-500/10",
+    color: "text-sky-500",
+    bg: "bg-sky-500/10",
     prompt:
       "Olá! Eu sou o FisioFlow Brain. Sobre o que você gostaria de pesquisar no histórico clínico?",
   },

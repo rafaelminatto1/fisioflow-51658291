@@ -54,7 +54,7 @@ export function MetricsStrip({ metrics }: MetricsStripProps) {
       </div>
 
       {/* Conversão Instagram vs WhatsApp */}
-      <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 font-semibold ml-auto shadow-2xs">
+      <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 font-semibold ml-auto shadow-2xs">
         <Instagram className="h-3.5 w-3.5 text-rose-500" />
         <span>IG Direct: 68% conv.</span>
         <span className="text-muted-foreground font-normal">|</span>

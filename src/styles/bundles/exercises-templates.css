@@ -1,8 +1,0 @@
-@reference "../../index.css";
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
-
-@source "../../pages/Templates.tsx";
-@source "../../components/exercises/Template*.tsx";
-
-/* Prevent empty bundle chunk discard by bundler */
-.exercises-templates-bundle-force { display: none; }

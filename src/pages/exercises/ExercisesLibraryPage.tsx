@@ -1,4 +1,3 @@
-import "@/styles/bundles/exercises-library.css";
 import { lazy, Suspense } from "react";
 import { ComponentErrorBoundary } from "@/components/error/ComponentErrorBoundary";
 import { Skeleton } from "@/components/ui/skeleton";

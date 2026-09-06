@@ -40,7 +40,7 @@ const PROVENANCE_CONFIG: Record<
   },
   container_pose: {
     label: "Workers AI",
-    className: "bg-violet-100 text-violet-700 border-violet-200",
+    className: "bg-sky-100 text-sky-700 border-sky-200",
     description: "Estimado pelo pipeline Workers AI (server-side)",
   },
   manual: {

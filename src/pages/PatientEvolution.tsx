@@ -2,8 +2,6 @@
  * Patient Evolution Page - Migrated to Neon/Cloudflare
  * Optimized with modular hooks and components for better maintainability.
  */
-import '@/styles/bundles/evolution.css';
-
 import { lazy, Suspense, useMemo, useEffect, useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';

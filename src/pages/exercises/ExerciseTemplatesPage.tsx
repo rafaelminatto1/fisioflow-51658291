@@ -3,10 +3,7 @@ import { ComponentErrorBoundary } from "@/components/error/ComponentErrorBoundar
 import { Skeleton } from "@/components/ui/skeleton";
 
 const TemplateManager = lazy(() =>
-  Promise.all([
-    import("@/styles/bundles/exercises-templates.css"),
-    import("@/components/exercises/TemplateManager"),
-  ]).then(([, m]) => ({ default: m.TemplateManager })),
+  import("@/components/exercises/TemplateManager").then((m) => ({ default: m.TemplateManager })),
 );
 
 function TabFallback() {

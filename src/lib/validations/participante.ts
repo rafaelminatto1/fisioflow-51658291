@@ -51,6 +51,7 @@ export const participanteCreateSchema = z.object({
   contato: contatoValidation,
   instagram: instagramValidation,
   segue_perfil: z.boolean().default(false),
+  aceitou_comunicado: z.boolean().default(false).optional(),
   observacoes: z
     .string()
     .max(500, "Observações não podem ter mais de 500 caracteres")

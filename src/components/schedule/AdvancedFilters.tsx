@@ -152,11 +152,16 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
         size="sm"
         onClick={() => setIsOpen(true)}
         className={cn(
-          "relative gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider shadow-xs transition-all shrink-0",
+          "relative gap-1.5 h-8 px-2 sm:px-2.5 rounded-lg font-bold text-[10px] uppercase tracking-wider shadow-xs transition-all shrink-0 cursor-pointer",
           activeFiltersCount > 0
             ? "border-primary bg-primary/5 text-primary ring-1 ring-primary/20"
             : "border-border/60",
         )}
+        title={
+          activeFiltersCount > 0
+            ? `Filtros avançados (${activeFiltersCount} ativos)`
+            : "Filtros avançados"
+        }
         aria-label={
           activeFiltersCount > 0
             ? `Abrir filtros avançados (${activeFiltersCount} ativos)`
@@ -164,7 +169,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
         }
       >
         <Filter className="h-3.5 w-3.5 shrink-0" />
-        <span className="hidden xl:inline">Filtros</span>
+        <span className="hidden 2xl:inline">Filtros</span>
         {activeFiltersCount > 0 && (
           <Badge
             variant="default"

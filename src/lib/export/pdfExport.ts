@@ -14,6 +14,7 @@ export type ParticipanteExport = {
   contato?: string;
   instagram?: string;
   segue_perfil: boolean;
+  aceitou_comunicado?: boolean;
   observacoes?: string;
 };
 
@@ -92,12 +93,13 @@ export function exportParticipantesPDF(participantes: ParticipanteExport[], even
   // Tabela
   autoTable(doc, {
     startY: 45,
-    head: [["Nome", "Contato", "Instagram", "Segue Perfil"]],
+    head: [["Nome", "Contato", "Instagram", "Segue Perfil", "LGPD / Comunicado"]],
     body: participantes.map((p) => [
       p.nome,
       p.contato || "-",
       p.instagram || "-",
       p.segue_perfil ? "Sim" : "Não",
+      p.aceitou_comunicado ? "Autorizado" : "Pendente",
     ]),
     theme: "grid",
     headStyles: { fillColor: [59, 130, 246] },

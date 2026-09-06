@@ -1,4 +1,3 @@
-import "@/styles/bundles/exercises-library.css";
 import React, { Suspense, lazy, useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExerciseLibrary } from "./ExerciseLibrary";

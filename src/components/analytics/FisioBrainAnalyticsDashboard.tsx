@@ -213,8 +213,8 @@ export function FisioBrainAnalyticsDashboard() {
               value={kpisData.clinical.avgSessions.toFixed(1)}
               subtitle="LTV Médio (Histórico)"
               icon={Activity}
-              gradient="from-purple-500/20 to-fuchsia-500/5"
-              iconColor="text-purple-500"
+              gradient="from-sky-500/20 to-blue-500/5"
+              iconColor="text-sky-500"
             />
           </motion.div>
           <motion.div variants={itemVariants}>

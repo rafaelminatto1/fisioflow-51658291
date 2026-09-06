@@ -59,7 +59,11 @@ export function useCreateParticipante() {
         queryClient.invalidateQueries({
           queryKey: ["participantes", created.evento_id],
         });
+        queryClient.invalidateQueries({
+          queryKey: ["evento", created.evento_id],
+        });
       }
+      queryClient.invalidateQueries({ queryKey: ["eventos"] });
       queryClient.invalidateQueries({ queryKey: ["eventos-stats"] });
     },
   });
@@ -110,7 +114,11 @@ export function useUpdateParticipante() {
         queryClient.invalidateQueries({
           queryKey: ["participantes", updated.evento_id],
         });
+        queryClient.invalidateQueries({
+          queryKey: ["evento", updated.evento_id],
+        });
       }
+      queryClient.invalidateQueries({ queryKey: ["eventos"] });
       queryClient.invalidateQueries({ queryKey: ["eventos-stats"] });
     },
   });
@@ -151,7 +159,9 @@ export function useDeleteParticipante() {
     onSettled: (eventoId) => {
       if (eventoId) {
         queryClient.invalidateQueries({ queryKey: ["participantes", eventoId] });
+        queryClient.invalidateQueries({ queryKey: ["evento", eventoId] });
       }
+      queryClient.invalidateQueries({ queryKey: ["eventos"] });
       queryClient.invalidateQueries({ queryKey: ["eventos-stats"] });
     },
   });

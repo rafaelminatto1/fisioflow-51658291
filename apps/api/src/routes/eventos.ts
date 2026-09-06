@@ -50,8 +50,9 @@ app.get("/activities", requireAuth, async (c) => {
 
   const result = await pool.query(
     `SELECT *,
-      (SELECT COUNT(*)::int FROM evento_contratados ec WHERE ec.evento_id = eventos.id) as colaboradores_confirmados
-     FROM eventos WHERE ${conditions.join(" AND ")} ORDER BY data_inicio DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      (SELECT COUNT(*)::int FROM evento_contratados ec WHERE ec.evento_id = eventos.id) as colaboradores_confirmados,
+      (SELECT COUNT(*)::int FROM participantes p WHERE p.evento_id = eventos.id) as total_participantes
+     FROM eventos WHERE ${conditions.join(" AND ")} ORDER BY data_inicio DESC NULLS LAST, hora_inicio DESC NULLS LAST, created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
   try {
@@ -68,7 +69,8 @@ app.get("/activities/:id", requireAuth, async (c) => {
 
   const result = await pool.query(
     `SELECT *,
-      (SELECT COUNT(*)::int FROM evento_contratados ec WHERE ec.evento_id = eventos.id) as colaboradores_confirmados
+      (SELECT COUNT(*)::int FROM evento_contratados ec WHERE ec.evento_id = eventos.id) as colaboradores_confirmados,
+      (SELECT COUNT(*)::int FROM participantes p WHERE p.evento_id = eventos.id) as total_participantes
      FROM eventos WHERE id = $1 AND organization_id = $2 LIMIT 1`,
     [id, user.organizationId],
   );
@@ -715,36 +717,62 @@ app.post("/participantes", requireAuth, async (c) => {
   if (!eventoCheck.rows.length) return c.json({ error: "Evento não encontrado" }, 404);
 
   const hasOrg = await tableHasColumn(pool, "participantes", "organization_id");
-  const result = hasOrg
-    ? await pool.query(
-        `INSERT INTO participantes
-         (organization_id, evento_id, nome, contato, instagram, segue_perfil, observacoes, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,NOW(),NOW())
-       RETURNING *`,
-        [
-          user.organizationId,
-          body.evento_id,
-          String(body.nome),
-          body.contato ?? null,
-          body.instagram ?? null,
-          body.segue_perfil === true,
-          body.observacoes ?? null,
-        ],
-      )
-    : await pool.query(
-        `INSERT INTO participantes
-         (evento_id, nome, contato, instagram, segue_perfil, observacoes, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW())
-       RETURNING *`,
-        [
-          body.evento_id,
-          String(body.nome),
-          body.contato ?? null,
-          body.instagram ?? null,
-          body.segue_perfil === true,
-          body.observacoes ?? null,
-        ],
-      );
+  const hasAceitou = await tableHasColumn(pool, "participantes", "aceitou_comunicado");
+  const aceitouComunicado =
+    body.aceitou_comunicado === true ||
+    body.aceitou_comunicado === "true" ||
+    body.aceitou_comunicado === 1;
+
+  let result;
+  if (hasOrg && hasAceitou) {
+    result = await pool.query(
+      `INSERT INTO participantes
+       (organization_id, evento_id, nome, contato, instagram, segue_perfil, aceitou_comunicado, observacoes, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW(),NOW())
+     RETURNING *`,
+      [
+        user.organizationId,
+        body.evento_id,
+        String(body.nome),
+        body.contato ?? null,
+        body.instagram ?? null,
+        body.segue_perfil === true,
+        aceitouComunicado,
+        body.observacoes ?? null,
+      ],
+    );
+  } else if (hasOrg) {
+    result = await pool.query(
+      `INSERT INTO participantes
+       (organization_id, evento_id, nome, contato, instagram, segue_perfil, observacoes, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,NOW(),NOW())
+     RETURNING *`,
+      [
+        user.organizationId,
+        body.evento_id,
+        String(body.nome),
+        body.contato ?? null,
+        body.instagram ?? null,
+        body.segue_perfil === true,
+        body.observacoes ?? null,
+      ],
+    );
+  } else {
+    result = await pool.query(
+      `INSERT INTO participantes
+       (evento_id, nome, contato, instagram, segue_perfil, observacoes, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW())
+     RETURNING *`,
+      [
+        body.evento_id,
+        String(body.nome),
+        body.contato ?? null,
+        body.instagram ?? null,
+        body.segue_perfil === true,
+        body.observacoes ?? null,
+      ],
+    );
+  }
 
   return c.json({ data: result.rows[0] }, 201);
 });
@@ -772,6 +800,14 @@ app.put("/participantes/:id", requireAuth, async (c) => {
   if (body.segue_perfil !== undefined) {
     params.push(body.segue_perfil);
     sets.push(`segue_perfil = $${params.length}`);
+  }
+  if (body.aceitou_comunicado !== undefined) {
+    const aceitou =
+      body.aceitou_comunicado === true ||
+      body.aceitou_comunicado === "true" ||
+      body.aceitou_comunicado === 1;
+    params.push(aceitou);
+    sets.push(`aceitou_comunicado = $${params.length}`);
   }
   if (body.observacoes !== undefined) {
     params.push(body.observacoes);
