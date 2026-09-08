@@ -626,7 +626,7 @@ export const EvolutionNoScrollPanel = memo(
           variants={cardVariants}
           initial="hidden"
           animate="visible"
-          className="custom-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto pb-2 pr-1"
+          className="evolution-col-side custom-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto pb-2 pr-1"
         >
           {/* alerta de retorno médico — vermelho até o relatório ser enviado */}
           <MedicalReturnAlertCard

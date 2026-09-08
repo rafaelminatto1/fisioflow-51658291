@@ -459,22 +459,73 @@
   transition: all 0.3s ease;
 }
 
+/*
+ * Grade da aba Evolução (observações | procedimentos | dor).
+ *
+ * Container query, não media query: a grade divide a largura do CONTEUDO, que
+ * muda quando a sidebar recolhe — a mesma janela de 1150px dá ~810px ou
+ * ~1060px de grade. Media query enxerga só a janela e erra os dois casos.
+ *
+ * Toda coluna tem mínimo próprio. A versão anterior dava `minmax(0, ...)` só à
+ * primeira e mínimos fixos às outras duas (400px + 300px), então observações
+ * era a única que podia encolher e absorvia sozinha toda a falta de espaço:
+ * em 900px de janela sobravam 45px para ela — o campo principal do prontuário
+ * sumia enquanto as duas colunas de apoio ficavam intactas.
+ *
+ * Abaixo do limiar de 3 colunas a grade empilha e passa a rolar, em vez de
+ * espremer os cards na altura.
+ */
 @utility evolution-main-grid {
   display: grid;
   min-height: 0;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(20rem, auto);
   gap: 1rem;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 1rem;
 
-  @variant md {
-    grid-template-columns: minmax(0, 1.42fr) minmax(400px, 1.05fr) minmax(300px, 0.72fr);
+  /*
+   * Cada limiar é a soma dos mínimos das colunas + gaps + padding, não um
+   * breakpoint redondo: a grade só ganha uma coluna quando ela cabe inteira.
+   *   2 col = 22 + 20 rem + 1 gap + padding  ≈ 45rem
+   *   3 col = 22 + 20 + 17 rem + 2 gaps + padding ≈ 63rem
+   */
+
+  /* 2 colunas: observações + procedimentos; dor ocupa a linha inteira abaixo. */
+  @container evolution-main (min-width: 46rem) {
+    grid-template-columns: minmax(22rem, 1.3fr) minmax(20rem, 1fr);
+
+    & .evolution-col-side {
+      grid-column: 1 / -1;
+    }
   }
 
-  @variant xl {
-    grid-template-columns: minmax(0, 1.48fr) minmax(430px, 1.08fr) minmax(320px, 0.74fr);
+  /* 3 colunas só quando as três cabem sem espremer nenhuma. */
+  @container evolution-main (min-width: 64rem) {
+    grid-template-columns: minmax(22rem, 1.42fr) minmax(20rem, 1.05fr) minmax(17rem, 0.72fr);
+    grid-auto-rows: auto;
+    overflow: hidden;
+
+    & .evolution-col-side {
+      grid-column: auto;
+    }
   }
+
+  @container evolution-main (min-width: 80rem) {
+    grid-template-columns: minmax(24rem, 1.48fr) minmax(21rem, 1.08fr) minmax(18rem, 0.74fr);
+  }
+}
+
+/*
+ * O elemento medido pelas container queries acima — o painel da aba Evolução.
+ * Só define o contexto de container; layout (flex, altura) fica nas classes
+ * utilitárias do próprio TabsContent.
+ */
+@utility evolution-main-shell {
+  container-type: inline-size;
+  container-name: evolution-main;
 }
 
 .dark .glass-panel {

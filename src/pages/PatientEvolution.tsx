@@ -860,7 +860,7 @@ const PatientEvolution = () => {
             >
               <TabsContent
                 value="evolucao"
-                className="m-0 h-full md:flex-1 md:min-h-0 data-[state=active]:flex flex-col"
+                className="evolution-main-shell m-0 h-full md:flex-1 md:min-h-0 data-[state=active]:flex flex-col"
               >
                 <Suspense fallback={<LoadingSkeleton />}>
                   <EvolutionNoScrollPanel
