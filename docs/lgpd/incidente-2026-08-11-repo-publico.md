@@ -198,9 +198,13 @@ em 2026-09-08 (`0a3a81cc2`) com o glob `.env*`.
 
 ## Ações pendentes
 
-1. **Rotacionar a senha de `neondb_owner` no projeto Neon `minatto`** (prioridade sobre
-   todo o resto deste adendo). Conferir depois quem consome esse papel: as migrations o
-   usam para criar tabela, e a API roda como `app_rls`, não como owner.
+1. ~~Rotacionar a senha de `neondb_owner` no projeto Neon `minatto`.~~ **Feito pelo
+   controlador em 2026-09-08.** A credencial vazada perde valor a partir desta data.
+   Verificado após a troca, no mesmo dia: site em produção HTTP 200, `/api/health` com
+   `status: ok`, e banco respondendo consultas. Nada quebrou, como esperado — o
+   Hyperdrive de produção conecta como `app_rls` e os scripts de migration buscam a
+   senha do owner sob demanda via `reveal_password` da API do Neon, em vez de
+   armazená-la.
 2. ~~Revogar o segredo do worker `r2-presigned-url-worker`.~~ **Encerrado sem ação em
    2026-09-08:** `wrangler secret list --name r2-presigned-url-worker` responde
    "Worker not found" — o worker não existe mais na conta, e o host
