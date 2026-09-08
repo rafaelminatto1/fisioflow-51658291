@@ -27,7 +27,22 @@ export function initSentry(config: Partial<SentryConfig> = {}) {
   const dsn = config.dsn || import.meta.env.VITE_SENTRY_DSN;
 
   if (!dsn) {
-    logger.warn("[Sentry] DSN não configurado, Sentry não será inicializado");
+    // Em produção isto NÃO pode passar como aviso de log: sem DSN o Sentry não
+    // sobe, nenhum erro é reportado, e o painel fica limpo -- o que se parece
+    // exatamente com "a aplicação não tem erros". Este projeto passou 90 dias
+    // sem UM único erro de JS registrado enquanto rodava com 1.055 pacientes;
+    // ausência de alerta virou sinal de saúde.
+    //
+    // `console.error` de propósito: aparece no console do navegador mesmo com
+    // o logger silenciado em produção.
+    if (import.meta.env.PROD) {
+      console.error(
+        "[Sentry] VITE_SENTRY_DSN ausente no build de produção. " +
+          "Nenhum erro será reportado -- painel vazio NÃO significa ausência de erros.",
+      );
+    } else {
+      logger.warn("[Sentry] DSN não configurado, Sentry não será inicializado");
+    }
     return;
   }
 
@@ -57,6 +72,25 @@ export function initSentry(config: Partial<SentryConfig> = {}) {
 
       // Filter errors
       beforeSend(event, hint) {
+        // Validacao de formulario NAO e erro de aplicacao. O resolver do
+        // react-hook-form lanca ZodError toda vez que alguem submete um campo
+        // vazio, e isso chegava ao Sentry como excecao: 29 ocorrencias em seis
+        // minutos vindas de um unico login vazio, promovidas a "escalating",
+        // com zero usuarios impactados. Ruido assim treina o time a ignorar o
+        // Sentry, que e pior do que nao ter Sentry.
+        //
+        // Este filtro existia em src/lib/sentry/config.ts, que nunca foi
+        // importado por ninguem -- ou seja, o diagnostico estava feito e a
+        // correcao nunca entrou em vigor. Trazido para ca, que e a unica
+        // configuracao que de fato roda.
+        {
+          const erro = hint.originalException;
+          if (erro && typeof erro === "object") {
+            if ((erro as { name?: string }).name === "ZodError") return null;
+            // O resolver as vezes embrulha o ZodError num objeto com `issues`.
+            if (Array.isArray((erro as { issues?: unknown[] }).issues)) return null;
+          }
+        }
         // Ignorar erros de extensões de navegador
         if (event.exception) {
           const error = hint.originalException;
