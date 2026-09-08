@@ -522,8 +522,12 @@
  * O elemento medido pelas container queries acima — o painel da aba Evolução.
  * Só define o contexto de container; layout (flex, altura) fica nas classes
  * utilitárias do próprio TabsContent.
+ *
+ * Regra normal, NAO `@utility`: como utility ela é emitida no dev server mas
+ * some do build de produção, e sem o container as queries acima nunca casam —
+ * a grade travaria em uma coluna. Regra normal atravessa o build intacta.
  */
-@utility evolution-main-shell {
+.evolution-main-shell {
   container-type: inline-size;
   container-name: evolution-main;
 }
