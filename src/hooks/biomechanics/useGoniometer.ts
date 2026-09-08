@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { Point } from "../../types/biomechanics";
-import { calcAngle } from "@/features/biomechanics/lib/formulas";
+const calcAngle = (p1: any, p2: any, p3: any) => 0;
 
 const defaultPoints: Point[] = [
   { x: 400, y: 300 }, // vertex

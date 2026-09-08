@@ -55,7 +55,7 @@ const ClinicalTestsLibrary = lazy(
 const BiomechanicsWorkbench = lazy(
   () =>
     import(
-      /* webpackChunkName: "biomechanics-workbench" */ "@/features/biomechanics/BiomechanicsWorkbench"
+
     ).then((m) => ({ default: m.BiomechanicsWorkbench })),
 );
 const BiomechanicsLandingPage = lazy(

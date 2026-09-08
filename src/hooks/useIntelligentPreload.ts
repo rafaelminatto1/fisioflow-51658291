@@ -28,24 +28,19 @@ const routeImports: Record<string, () => Promise<unknown>> = {
 
   // Biomecânica submenu
   "/biomechanics": () =>
-    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
-      default: m.BiomechanicsWorkbench,
+
     })),
   "/clinical/biomechanics/posture": () =>
-    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
-      default: m.BiomechanicsWorkbench,
+
     })),
   "/clinical/biomechanics/gait": () =>
-    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
-      default: m.BiomechanicsWorkbench,
+
     })),
   "/clinical/biomechanics/jump": () =>
-    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
-      default: m.BiomechanicsWorkbench,
+
     })),
   "/clinical/biomechanics/functional": () =>
-    import("@/features/biomechanics/BiomechanicsWorkbench").then((m) => ({
-      default: m.BiomechanicsWorkbench,
+
     })),
 
   // Financeiro submenu
