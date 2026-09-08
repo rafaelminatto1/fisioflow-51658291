@@ -1,3 +1,9 @@
 # Scripts de shell precisam de LF: com CRLF o bash falha em "$: command not found",
 # que foi o que travou o deploy de producao em 28/08/2026.
 *.sh text eol=lf
+
+# Os hooks do husky tambem sao executados por shell e nao tem extensao .sh,
+# entao a regra acima nao os pegava. Com core.autocrlf=true (padrao do Git for
+# Windows) um clone novo os traria com CRLF e o pre-push quebraria na maquina
+# de quem acabou de clonar.
+.husky/* text eol=lf
