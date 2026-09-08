@@ -201,10 +201,13 @@ em 2026-09-08 (`0a3a81cc2`) com o glob `.env*`.
 1. **Rotacionar a senha de `neondb_owner` no projeto Neon `minatto`** (prioridade sobre
    todo o resto deste adendo). Conferir depois quem consome esse papel: as migrations o
    usam para criar tabela, e a API roda como `app_rls`, não como owner.
-2. **Revogar ou rotacionar o segredo do worker `r2-presigned-url-worker`.** O código que
-   o consumia (`NotionEvolutionEditor.tsx`, via `import.meta.env`) foi removido em
-   `b6aec9bf0` (2026-04-06); não há consumidor neste repositório hoje. Pela mesma lógica
-   do documento principal — sem uso operacional, revogar é preferível a rotacionar.
+2. ~~Revogar o segredo do worker `r2-presigned-url-worker`.~~ **Encerrado sem ação em
+   2026-09-08:** `wrangler secret list --name r2-presigned-url-worker` responde
+   "Worker not found" — o worker não existe mais na conta, e o host
+   `r2-presigned-url-worker.rafalegollas.workers.dev` devolve 404. A credencial não tem
+   contra o que autenticar. O código que a consumia (`NotionEvolutionEditor.tsx`, via
+   `import.meta.env`) já havia sido removido em `b6aec9bf0` (2026-04-06). Permanece
+   apenas o item 3 quanto a esse arquivo: o valor segue legível no histórico.
 3. **Estender o expurgo do histórico** a `workers/.dev.vars` e `.env.dev-run`, no mesmo
    procedimento (cópia forense antes; ticket de garbage collection no Suporte do GitHub
    depois, sem o qual os blobs seguem acessíveis por SHA).
