@@ -181,7 +181,12 @@ export const EvolutionHeaderV3 = memo(
           <div className="text-[11px] text-muted-foreground font-semibold tabular-nums truncate">
             {sessionNumber}ª sessão · {evolutionStats.totalEvolutions} evoluções ·{" "}
             {evolutionStats.totalMeasurements} medições ·{" "}
-            <span className="text-[#059669]">100% sucesso</span>
+            {/* Presenca real ate esta data. Era o literal "100% sucesso",
+                que aparecia igual para todo paciente — inclusive para quem
+                tinha faltas registradas. */}
+            <span className={evolutionStats.completionRate >= 80 ? "text-[#059669]" : "text-amber-600"}>
+              {evolutionStats.completionRate}% presença
+            </span>
             {sessionWhen && (
               <span className="ml-1 inline-flex items-center gap-1 text-slate-600">
                 <span className="text-muted-foreground/50">·</span>

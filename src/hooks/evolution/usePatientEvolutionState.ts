@@ -1,7 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useParams, useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { appointmentsApi } from "@/api/v2";
 import { useAuth } from "@/hooks/useAuth";
 import { useTherapists, getTherapistById } from "@/hooks/useTherapists";
 import { useInterns } from "@/hooks/useInterns";
@@ -122,13 +120,13 @@ export function usePatientEvolutionState() {
     prefetchNextTab: false,
   });
 
-  const { data: allAppointmentsResponse } = useQuery({
-    queryKey: ["patient-appointments-all", patientId],
-    queryFn: () => appointmentsApi.list({ patientId: patientId || "", limit: 1000 }),
-    enabled: !!patientId,
-  });
-
-  const allAppointments = allAppointmentsResponse?.data || [];
+  /*
+   * Aqui havia uma query que trazia ate 1000 agendamentos do paciente a cada
+   * abertura da evolucao. Servia so para calcular o numero da sessao pela
+   * POSICAO no array — conta que ignorava status e por isso somava faltas e
+   * agendamentos futuros. O numero agora vem de
+   * GET /api/patients/:id/session-stats, e a query saiu junto.
+   */
 
   usePrefetchStrategy({
     patientId: patientId || "",
@@ -566,6 +564,5 @@ export function usePatientEvolutionState() {
     evolutionTemplates,
     user,
     isEdited,
-    allAppointments,
   };
 }

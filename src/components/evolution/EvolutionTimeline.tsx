@@ -59,6 +59,7 @@ import {
   usePatientSurgeries,
 } from "@/hooks/usePatientEvolution";
 import { type SoapRecord, useSessionAttachments, useInfiniteSoapRecords } from "@/hooks/useSoapRecords";
+import { usePatientSessionStats } from "@/hooks/usePatientSessionStats";
 import { getAffectedSideAbbreviation } from "@/lib/constants/surgery";
 import { cn } from "@/lib/utils";
 import { stripHtml } from "@/lib/utils/stripHtml";
@@ -109,6 +110,10 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
     return infiniteSoapData.pages.flat();
   }, [infiniteSoapData]);
 
+  // Totais do servidor (COUNT). O chip antes mostrava soapRecords.length, que
+  // e quantas paginas o scroll infinito ja tinha carregado — subia sozinho
+  // conforme o usuario rolava a lista.
+  const { stats: sessionStats } = usePatientSessionStats(patientId);
   const { data: surgeries = [] } = usePatientSurgeries(patientId);
   const { data: goals = [] } = usePatientGoals(patientId);
   const { data: pathologies = [] } = usePatientPathologies(patientId);
@@ -151,7 +156,15 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
     const events: TimelineEvent[] = [];
 
     // Adicionar sessões SOAP
-    soapRecords.forEach((record) => {
+    /*
+     * A lista vem do servidor em ORDER BY date DESC, entao o indice 0 e a
+     * evolucao mais recente: o numero cronologico dela e o total, e cada item
+     * seguinte vale um a menos. Antes o card usava `record.session_number`, a
+     * coluna gravada pela importacao — com nulos (virava "Sessao ?") e fora de
+     * ordem (a sessao das 15:00 era a #20 e a das 12:00 a #18).
+     */
+    soapRecords.forEach((record, indice) => {
+      const numeroCronologico = sessionStats.totalEvolutions - indice;
       const obsText = stripHtml(record.observacao || "");
       const hasContent = obsText.length > 0;
 
@@ -170,13 +183,13 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
         id: `soap-${record.id}`,
         type: "session",
         date: new Date(record.created_at),
-        title: `Sessão ${record.session_number || "?"} - ${safeFormat(record.created_at, "dd/MM/yyyy")}`,
+        title: `Sessão ${numeroCronologico > 0 ? numeroCronologico : "—"} - ${safeFormat(record.created_at, "dd/MM/yyyy")}`,
         description: hasContent
           ? `${obsText.slice(0, 80)}${obsText.length > 80 ? "..." : ""}${painValue != null ? ` | EVA: ${painValue}/10` : ""}${hasAttachments ? " | 📎" : ""}`
           : legacySoap.length > 0
             ? `SOAP: ${legacySoap.join(" - ")}${painValue != null ? ` | EVA: ${painValue}/10` : ""}${hasAttachments ? " | 📎" : ""}`
             : "Sessão registrada",
-        data: { ...record, hasAttachments, hasExercises },
+        data: { ...record, hasAttachments, hasExercises, numeroCronologico },
       });
     });
 
@@ -260,7 +273,15 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
       if (isNaN(timeB)) return -1;
       return timeB - timeA;
     });
-  }, [soapRecords, surgeries, goals, pathologies, measurements, attachments]);
+  }, [
+    soapRecords,
+    sessionStats.totalEvolutions,
+    surgeries,
+    goals,
+    pathologies,
+    measurements,
+    attachments,
+  ]);
 
   // Filtrar eventos (memoizado por filtros + dados)
   const filteredEvents = useMemo<TimelineEvent[]>(() => {
@@ -330,14 +351,15 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
   // Estatísticas (memoizado)
   const stats = useMemo(
     () => ({
-      sessions: soapRecords.length,
+      // Total real de evolucoes do paciente, nao o tamanho da pagina carregada.
+      sessions: sessionStats.totalEvolutions,
       surgeries: surgeries.length,
       goals: goals.filter((g) => g.status === "concluido").length,
       totalGoals: goals.length,
       measurements: measurements.length,
       attachments: attachments.length,
     }),
-    [soapRecords, surgeries, goals, measurements, attachments],
+    [sessionStats.totalEvolutions, surgeries, goals, measurements, attachments],
   );
 
   const handleViewSessionDetails = useCallback((session: SoapRecord) => {
@@ -447,7 +469,11 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
           <div className="flex flex-wrap gap-2 mt-4">
             <Badge variant="outline" className="gap-1.5 px-3 py-1">
               <FileText className="h-3 w-3" />
-              <span className="font-medium">{stats.sessions} sessões</span>
+              {/* "evolucoes registradas", nao "sessoes": este chip conta
+                  registros clinicos, que e coisa diferente de sessoes
+                  realizadas (ha atendimento sem evolucao escrita). Rotulos
+                  distintos evitam que os dois numeros parecam contradicao. */}
+              <span className="font-medium">{stats.sessions} evoluções</span>
             </Badge>
             <Badge variant="outline" className="gap-1.5 px-3 py-1">
               <Bone className="h-3 w-3" />
@@ -651,7 +677,9 @@ export const EvolutionTimeline: React.FC<EvolutionTimelineProps> = ({
                                             <div>
                                               <span className="text-muted-foreground">Sessão:</span>{" "}
                                               <span className="font-medium">
-                                                #{(event.data as SoapRecord).session_number}
+                                                #
+                                                {(event.data as SoapRecord & { numeroCronologico?: number })
+                                                  .numeroCronologico ?? "—"}
                                               </span>
                                             </div>
                                             <div>

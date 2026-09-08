@@ -124,6 +124,7 @@ import { stripPainDetail } from '@/lib/evolution/painDetail';
 import type { EvolutionV2Data } from '@/components/evolution/v2-improved/types';
 
 import { sessionsApi } from '@/api/v2/clinical';
+import { usePatientSessionStats } from '@/hooks/usePatientSessionStats';
 
 export interface PainScaleData {
   level: number;
@@ -138,6 +139,9 @@ const PatientEvolution = () => {
   const { CommandPaletteComponent } = useCommandPalette();
   const state = usePatientEvolutionState();
   const handlers = usePatientEvolutionHandlers(state);
+  // Contadores de sessao vindos do servidor (COUNT, nao LIMIT) — fonte unica de
+  // "Na sessao" e "N evolucoes". Ver usePatientSessionStats.
+  const { stats: sessionStats } = usePatientSessionStats(state.patientId, state.appointmentId);
   // Scope serializa autosaves por evolução: evita races out-of-order entre
   // mutations concorrentes (debounce + unmount + maxDelay forçado).
   const autoSaveScopeId = state.appointmentId
@@ -597,7 +601,10 @@ const PatientEvolution = () => {
 
   const evolutionStats = useMemo(
     () => ({
-      totalEvolutions: state.previousEvolutions.length,
+      // Evolucoes ATE a data deste atendimento. Antes era
+      // previousEvolutions.length, que e o LIMIT 10 da query — a tela dizia
+      // "10 evolucoes" para qualquer paciente com 10 ou mais.
+      totalEvolutions: sessionStats.evolutionsUpTo,
       totalGoals: state.goals.length,
       completedGoals: state.goals.filter((g: any) => g.status === 'concluido').length,
       activePathologiesCount: state.activePathologies.length,
@@ -610,39 +617,40 @@ const PatientEvolution = () => {
                 100
             )
           : 0,
-      completionRate: state.previousEvolutions.length > 0 ? 100 : 0, // Placeholder logic
+      // Taxa de comparecimento real ate a data: realizadas / (realizadas + faltas).
+      // Antes era `length > 0 ? 100 : 0`, marcado no codigo como "Placeholder
+      // logic" — a tela mostrava "100% sucesso" para todo mundo, sempre.
+      completionRate:
+        sessionStats.completedUpTo + sessionStats.absencesUpTo > 0
+          ? Math.round(
+              (sessionStats.completedUpTo /
+                (sessionStats.completedUpTo + sessionStats.absencesUpTo)) *
+                100
+            )
+          : 0,
     }),
     [
-      state.previousEvolutions.length,
+      sessionStats.evolutionsUpTo,
+      sessionStats.completedUpTo,
+      sessionStats.absencesUpTo,
       state.goals,
       state.activePathologies.length,
       state.measurements.length,
     ]
   );
 
-  const sessionNumber = useMemo(() => {
-    if (!state.appointment || !state.allAppointments?.length) {
-      return state.previousEvolutions.length + 1;
-    }
-
-    const sortedApts = [...state.allAppointments].sort((a, b) => {
-      const dateA = new Date(a.date || 0).getTime();
-      const dateB = new Date(b.date || 0).getTime();
-      if (dateA !== dateB) return dateA - dateB;
-
-      const timeA = a.start_time || '';
-      const timeB = b.start_time || '';
-      return timeA.localeCompare(timeB);
-    });
-
-    const index = sortedApts.findIndex((a: any) => a.id === state.appointmentId);
-    return index !== -1 ? index + 1 : state.previousEvolutions.length + 1;
-  }, [
-    state.appointment,
-    state.allAppointments,
-    state.appointmentId,
-    state.previousEvolutions.length,
-  ]);
+  /*
+   * Numero da sessao = quantas o paciente REALIZOU antes desta, + 1.
+   *
+   * A versao anterior usava a posicao do agendamento entre TODOS os
+   * agendamentos do paciente, sem olhar status: faltas, cancelados e futuros
+   * entravam na conta. Era o que fazia a Fernanda abrir como "24a sessao"
+   * tendo comparecido 19 vezes (4 faltas + 1 agendado inflavam o numero).
+   *
+   * A conta agora vem do servidor, junto dos demais contadores da tela, para
+   * que "SESSAO #N", "Na sessao" e "N evolucoes" nao possam divergir entre si.
+   */
+  const sessionNumber = sessionStats.sessionNumber;
 
   const treatmentDuration = useMemo(() => {
     if (sessionNumber === 1) return 'Primeira sessão';

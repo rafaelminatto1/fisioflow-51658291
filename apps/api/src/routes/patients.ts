@@ -1340,6 +1340,99 @@ app.get('/pending-counts', async (c) => {
   }
 });
 
+/*
+ * Contadores de sessao do paciente — FONTE UNICA.
+ *
+ * Antes, quatro lugares da tela contavam por conta propria e davam quatro
+ * numeros diferentes para a mesma paciente: "SESSAO #24" (posicao entre TODOS
+ * os agendamentos, faltas incluidas), "10 evolucoes" (o LIMIT 10 da query, nao
+ * um total), "22 sessoes" (quantas paginas o infinite scroll tinha carregado) e
+ * "Sessao 20" (a coluna `session_number`, vinda da importacao, com nulos e fora
+ * de ordem). Contar com LIMIT e paginacao nao e contar.
+ *
+ * Regra: sessao REALIZADA e a que teve comparecimento, pelo status do
+ * agendamento. Nao se conta pela existencia de evolucao — na abertura do
+ * atendimento a evolucao ainda nao existe, e ha atendimentos reais sem
+ * evolucao escrita (881 no banco) que sumiriam da conta.
+ *
+ * O numero da sessao ATUAL e "realizadas antes + 1", nao "realizadas ate":
+ * assim o cabecalho ja mostra o numero certo enquanto o atendimento esta
+ * acontecendo, antes de alguem marcar o status como atendido.
+ */
+const STATUS_REALIZADA = ['atendido', 'avaliacao'];
+
+app.get('/:patientId/session-stats', async (c) => {
+  const user = c.get('user');
+  const patientId = c.req.param('patientId');
+  const appointmentId = c.req.query('appointmentId');
+
+  if (!isUuid(patientId)) return c.json({ error: 'patientId invalido' }, 400);
+  if (appointmentId && !isUuid(appointmentId))
+    return c.json({ error: 'appointmentId invalido' }, 400);
+
+  const pool = createPool(c.env);
+
+  // Sem agendamento (ou com um que nao existe), a data-limite vira o infinito e
+  // os contadores "ate a data" passam a valer a vida toda do paciente.
+  const sql = `
+    WITH alvo AS (
+      SELECT COALESCE(MAX(a.date), DATE '9999-12-31') AS d,
+             COALESCE(MAX(a.start_time), TIME '23:59:59') AS t
+        FROM appointments a
+       WHERE a.organization_id = $1 AND a.id = $3::uuid
+    )
+    SELECT
+      (SELECT count(*) FROM appointments a, alvo
+        WHERE a.organization_id = $1 AND a.patient_id = $2
+          AND a.status::text = ANY($4)
+          AND (a.date, a.start_time) < (alvo.d, alvo.t))            AS realizadas_antes,
+      (SELECT count(*) FROM appointments a, alvo
+        WHERE a.organization_id = $1 AND a.patient_id = $2
+          AND a.status::text = ANY($4)
+          AND (a.date, a.start_time) <= (alvo.d, alvo.t))           AS realizadas_ate,
+      (SELECT count(*) FROM appointments a
+        WHERE a.organization_id = $1 AND a.patient_id = $2
+          AND a.status::text = ANY($4))                             AS realizadas_total,
+      (SELECT count(*) FROM appointments a, alvo
+        WHERE a.organization_id = $1 AND a.patient_id = $2
+          AND a.status::text LIKE 'faltou%'
+          AND (a.date, a.start_time) <= (alvo.d, alvo.t))           AS faltas_ate,
+      (SELECT count(*) FROM sessions s, alvo
+        WHERE s.organization_id = $1 AND s.patient_id = $2
+          AND s.status::text = 'finalized'
+          AND s.date::date <= alvo.d)                               AS evolucoes_ate,
+      (SELECT count(*) FROM sessions s
+        WHERE s.organization_id = $1 AND s.patient_id = $2
+          AND s.status::text = 'finalized')                         AS evolucoes_total
+  `;
+
+  try {
+    const { rows } = await pool.query(sql, [
+      user.organizationId,
+      patientId,
+      appointmentId ?? null,
+      STATUS_REALIZADA,
+    ]);
+    const r = (rows[0] ?? {}) as Record<string, unknown>;
+    const n = (v: unknown) => Number(v ?? 0);
+
+    return c.json({
+      data: {
+        // "esta e a Na sessao" — vale mesmo antes de o status virar atendido
+        sessionNumber: n(r.realizadas_antes) + 1,
+        completedUpTo: n(r.realizadas_ate),
+        evolutionsUpTo: n(r.evolucoes_ate),
+        absencesUpTo: n(r.faltas_ate),
+        totalCompleted: n(r.realizadas_total),
+        totalEvolutions: n(r.evolucoes_total),
+      },
+    });
+  } catch (error) {
+    console.error('[Patients/SessionStats] Error:', error);
+    return c.json({ error: 'Erro ao calcular contadores de sessao' }, 500);
+  }
+});
+
 app.get('/last-updated', async (c) => {
   const user = c.get('user');
   const db = createDb(c.env, 'read');

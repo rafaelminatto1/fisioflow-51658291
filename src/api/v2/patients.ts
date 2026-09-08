@@ -131,6 +131,21 @@ function buildPatientsQueryString(params?: PatientsListParams) {
   return query.toString();
 }
 
+export interface PatientSessionStats {
+  /** Numero desta sessao: realizadas ANTES desta + 1 (vale antes do status virar atendido). */
+  sessionNumber: number;
+  /** Sessoes realizadas ate a data deste atendimento (inclusive). */
+  completedUpTo: number;
+  /** Evolucoes finalizadas ate a data deste atendimento. */
+  evolutionsUpTo: number;
+  /** Faltas ate a data deste atendimento. */
+  absencesUpTo: number;
+  /** Sessoes realizadas na vida toda do paciente. */
+  totalCompleted: number;
+  /** Evolucoes finalizadas na vida toda do paciente. */
+  totalEvolutions: number;
+}
+
 export const patientsApi = {
   list: (params?: PatientsListParams) => {
     const qs = buildPatientsQueryString(params);
@@ -142,6 +157,17 @@ export const patientsApi = {
       `/api/patients/by-profile/${encodeURIComponent(profileId)}`,
     ),
   get: (id: string) => request<{ data: PatientRow }>(`/api/patients/${id}`),
+  /**
+   * Contadores de sessao calculados no servidor (COUNT, nao LIMIT).
+   * Fonte unica para "Na sessao", "N evolucoes" e o chip da linha do tempo —
+   * antes cada tela contava por conta propria e davam numeros diferentes.
+   */
+  sessionStats: (patientId: string, appointmentId?: string) =>
+    request<{ data: PatientSessionStats }>(
+      `/api/patients/${encodeURIComponent(patientId)}/session-stats${
+        appointmentId ? `?appointmentId=${encodeURIComponent(appointmentId)}` : ""
+      }`,
+    ),
   create: (data: Partial<PatientRow>) =>
     request<{ data: PatientRow }>("/api/patients", {
       method: "POST",
