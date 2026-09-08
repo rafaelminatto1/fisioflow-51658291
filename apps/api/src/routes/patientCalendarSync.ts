@@ -96,7 +96,7 @@ patientCalendarSyncRoutes.post('/sync', async (c) => {
           start: mapResult.startsAt,
           end: mapResult.endsAt,
           status: 'agendado',
-          description: null, // NUNCA incluímos descrição livre com dados sensíveis
+          description: undefined, // NUNCA incluímos descrição livre com dados sensíveis
           location: mapResult.location,
         });
 

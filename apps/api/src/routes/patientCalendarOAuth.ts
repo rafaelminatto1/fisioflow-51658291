@@ -16,6 +16,7 @@ type OAuthStatePayload = {
   patientId: string;
   nonce: string;
   issuedAt: number;
+  tokenHash: string;
 };
 
 type GoogleTokenResponse = {
@@ -141,6 +142,7 @@ patientCalendarOAuthRoutes.get('/oauth/start', async (c) => {
     patientId: link.patient_id,
     nonce: crypto.randomUUID(),
     issuedAt: Date.now(),
+    tokenHash,
   };
   const state = await buildState(clientSecret, payload);
   await pool.query(
@@ -217,8 +219,8 @@ patientCalendarOAuthRoutes.get('/oauth/callback', async (c) => {
   const encrypted = await encryptToken(c.env, tokens.refresh_token, 1);
 
   const profileResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-    headers: { Authorization: `Bearer ${tokens.access_token}` },
-  });
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
   const profile = profileResponse.ok ? await profileResponse.json<{ email?: string }>() : {};
 
   // Upsert na tabela de preferências do paciente
@@ -254,7 +256,7 @@ patientCalendarOAuthRoutes.get('/oauth/callback', async (c) => {
   // Revoga o link usado (uso único para consentimento)
   await pool.query(
     `UPDATE patient_calendar_links SET revoked_at = NOW() WHERE token_hash = $1`,
-    [tokenHash]
+    [payload.tokenHash]
   );
 
   // Redireciona para página de sucesso do paciente

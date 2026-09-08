@@ -3,19 +3,19 @@
 // para sincronização automática de eventos Google Calendar.
 // Todas as rotas exigem autenticação (AuthUser) e isolamento por organização.
 import { Hono } from "hono";
-import { verifyAuth } from "../lib/auth";
-import type { Env, Bindings } from "../types/env";
-import type { PatientCalendarPreferences } from "../lib/patientCalendarRepository";
+import { requireAuth, type AuthVariables } from "../lib/auth";
+import type { Env } from "../types/env";
+import { createPool } from "../lib/db";
 
-export const patientCalendarPreferencesRoutes = new Hono<{ Bindings: Env, Variables: { user: AuthUser } }>();
+export const patientCalendarPreferencesRoutes = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
 // GET /api/patient/calendar/preferences — consultar consentimento atual
 patientCalendarPreferencesRoutes.get(
   "/preferences",
-  verifyAuth,
+  requireAuth,
   async (c) => {
     const pool = createPool(c.env);
-    const { organizationId } = c.get("auth").user;
+    const { organizationId } = c.get("user");
 
     const res = await pool.query(
       `SELECT id, organization_id, patient_id, mode, status, consented_at, revoked_at,
@@ -47,10 +47,10 @@ patientCalendarPreferencesRoutes.get(
 // PATCH /api/patient/calendar/preferences — atualizar status/consentimento
 patientCalendarPreferencesRoutes.patch(
   "/preferences",
-  verifyAuth,
+  requireAuth,
   async (c) => {
     const pool = createPool(c.env);
-    const { organizationId } = c.get("auth").user;
+    const { organizationId } = c.get("user");
     const { mode, status } = await c.req.json<{ mode?: string; status?: string }>();
 
     if (!mode || !status) {
@@ -62,13 +62,13 @@ patientCalendarPreferencesRoutes.patch(
       `INSERT INTO patient_calendar_preferences
           (organization_id, patient_id, mode, status, consented_at, created_at, updated_at)
        VALUES ($1, $2, $3, $4, NOW(), NOW(), NOW())
-       ON CONFLICT (organization_id)
+       ON CONFLICT (organization_id, patient_id)
        DO UPDATE SET
           mode = EXCLUDED.mode,
           status = EXCLUDED.status,
           consented_at = EXCLUDED.consented_at,
           updated_at = NOW()`,
-      [organizationId, c.get("auth").user.patientId ?? "unknown", mode, status]
+      [organizationId, c.get("user").profileId ?? "unknown", mode, status]
     );
 
     // Busca o registro atualizado
@@ -92,10 +92,10 @@ patientCalendarPreferencesRoutes.patch(
 // POST /api/patient/calendar/preferences/revoke — revogar consentimento
 patientCalendarPreferencesRoutes.post(
   "/preferences/revoke",
-  verifyAuth,
+  requireAuth,
   async (c) => {
     const pool = createPool(c.env);
-    const { organizationId } = c.get("auth").user;
+    const { organizationId } = c.get("user");
 
     await pool.query(
       `UPDATE patient_calendar_preferences
