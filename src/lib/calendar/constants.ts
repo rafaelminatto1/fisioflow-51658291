@@ -123,14 +123,14 @@ export const STATUS_COLORS = {
     shadow: "shadow-emerald-500/30",
   },
   cancelado: {
-    bg: "from-red-500 to-red-600",
-    border: "border-red-400",
-    shadow: "shadow-red-500/30",
+    bg: "from-slate-800 to-slate-900",
+    border: "border-slate-700",
+    shadow: "shadow-slate-900/30",
   },
   avaliacao: {
-    bg: "from-indigo-500 to-indigo-600",
-    border: "border-indigo-400",
-    shadow: "shadow-indigo-500/30",
+    bg: "from-violet-500 to-violet-600",
+    border: "border-violet-400",
+    shadow: "shadow-violet-500/30",
   },
   faltou: {
     bg: "from-rose-500 to-rose-600",
@@ -138,14 +138,14 @@ export const STATUS_COLORS = {
     shadow: "shadow-rose-500/30",
   },
   faltou_com_aviso: {
-    bg: "from-amber-500 to-amber-600",
-    border: "border-amber-400",
-    shadow: "shadow-amber-500/30",
+    bg: "from-orange-500 to-orange-600",
+    border: "border-orange-400",
+    shadow: "shadow-orange-500/30",
   },
   faltou_sem_aviso: {
-    bg: "from-rose-700 to-rose-800",
-    border: "border-rose-600",
-    shadow: "shadow-rose-700/30",
+    bg: "from-red-600 to-red-700",
+    border: "border-red-500",
+    shadow: "shadow-red-600/30",
   },
   nao_atendido: {
     bg: "from-slate-500 to-slate-600",
@@ -158,9 +158,9 @@ export const STATUS_COLORS = {
     shadow: "shadow-slate-400/30",
   },
   remarcar: {
-    bg: "from-orange-500 to-orange-600",
-    border: "border-orange-400",
-    shadow: "shadow-orange-500/30",
+    bg: "from-slate-400 to-slate-500",
+    border: "border-slate-300",
+    shadow: "shadow-slate-400/30",
   },
   excedente: {
     bg: "from-amber-600 to-orange-600",

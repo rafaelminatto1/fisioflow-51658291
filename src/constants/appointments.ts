@@ -44,13 +44,13 @@ export const STATUS_LABELS: Record<string, string> = {
 export const STATUS_COLORS: Record<string, string> = {
   agendado: "bg-blue-500",
   atendido: "bg-emerald-500",
-  avaliacao: "bg-emerald-500",
+  avaliacao: "bg-violet-600",
   cancelado: "bg-slate-950",
   faltou: "bg-red-500",
-  faltou_com_aviso: "bg-teal-400",
-  faltou_sem_aviso: "bg-orange-500",
+  faltou_com_aviso: "bg-orange-500",
+  faltou_sem_aviso: "bg-red-600",
   nao_atendido: "bg-gray-600",
-  nao_atendido_sem_cobranca: "bg-slate-950",
+  nao_atendido_sem_cobranca: "bg-slate-600",
   presenca_confirmada: "bg-blue-900",
   remarcar: "bg-slate-400",
 };
