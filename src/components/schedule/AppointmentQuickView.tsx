@@ -163,7 +163,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
   const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
 
   const Content = (
-    <div className="flex flex-col h-full min-w-0 max-w-full overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 min-w-0 max-w-full overflow-hidden">
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-muted/40 relative overflow-hidden">
         <div className="flex items-center gap-2 relative z-10">
           <div className="p-1.5 bg-primary/10 rounded-md ring-1 ring-primary/20">
@@ -685,7 +685,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             )}
           </PopoverAnchor>
           <PopoverContent
-            className="w-[360px] p-0 bg-card border border-border/80 shadow-xl z-50 rounded-xl overflow-hidden"
+            className="w-[360px] max-h-[min(55vh,400px)] flex flex-col p-0 bg-card border border-border/80 shadow-xl z-50 rounded-xl overflow-hidden"
             align="start"
             side="right"
             sideOffset={12}
@@ -724,6 +724,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -4, scale: 0.98 }}
                 transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                className="flex flex-col flex-1 min-h-0"
               >
                 {Content}
               </motion.div>
