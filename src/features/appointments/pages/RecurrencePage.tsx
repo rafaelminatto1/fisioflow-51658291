@@ -125,12 +125,11 @@ export function RecurrencePage() {
     setPreviewError(null);
     const timer = setTimeout(async () => {
       try {
-        const res = await request("/api/recurrence/preview", {
+        const json = await request<PreviewResponse>("/api/recurrence/preview", {
           method: "POST",
           signal: ctrl.signal,
           body: JSON.stringify({ rrule, dtstart, limit: 50 }),
         });
-        const json = (await res.json()) as PreviewResponse;
         setPreview(json.data);
         setPreviewError(null);
       } catch (err: any) {
@@ -151,7 +150,12 @@ export function RecurrencePage() {
     if (!appointmentId) return;
     setSaving(true);
     try {
-      const res = await request("/api/recurrence/from-appointment", {
+      // `request` ja lanca RequestError quando a resposta nao e ok — chegar aqui
+      // significa serie persistida. Checar `res.ok` fazia o oposto: o helper
+      // devolve o corpo parseado, entao `ok` era undefined e todo salvamento
+      // bem-sucedido virava "Falha ao criar recorrencia", convidando o usuario
+      // a repetir o POST e duplicar a serie.
+      await request("/api/recurrence/from-appointment", {
         method: "POST",
         body: JSON.stringify({
           appointment_id: appointmentId,
@@ -161,10 +165,6 @@ export function RecurrencePage() {
           is_active: true,
         }),
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? `HTTP ${res.status}`);
-      }
       toast({
         title: "Recorrência criada",
         description: `Pacote com ${preview?.count ?? "?"} sessões agendadas.`,

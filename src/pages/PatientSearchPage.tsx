@@ -87,7 +87,7 @@ export function PatientSearchPage() {
         "/api/patient-search/search",
         { query: trimmed, limit: 10 },
       );
-      setResults(res.data?.data?.hits ?? []);
+      setResults(res.data?.hits ?? []);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Erro na busca";
       toast.error("Falha na busca semântica", { description: message });
