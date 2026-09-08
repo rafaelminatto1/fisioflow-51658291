@@ -161,7 +161,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
 
   // Desktop — 3 zonas: navegação (esq) · seletor de visão (centro) · ações (dir)
   const DesktopToolbar = () => (
-    <div className="flex items-center gap-4 px-3 py-1.5 border-b border-border bg-background sticky top-0 z-40">
+    <div className="flex items-center gap-4 px-3 pt-1.5 pb-1 bg-background sticky top-0 z-40">
       {/* Esquerda: navegação de data */}
       <div className="flex items-center gap-2">
         <Button

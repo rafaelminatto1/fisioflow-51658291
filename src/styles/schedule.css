@@ -75,7 +75,7 @@
   /* a11y: --muted-foreground em 10px não batia 4.5:1; --foreground passa e
      mantém o header legível (cabeçalhos de dia devem ser bem lidos). */
   color: hsl(var(--foreground)) !important;
-  padding: 8px 4px !important;
+  padding: 4px 4px !important;
 }
 
 /* Header do dia de hoje recebe o azul primário */
@@ -124,12 +124,15 @@
   width: 100% !important;
 }
 
-/* Nome do paciente: até 3 linhas, sem truncar numa linha só */
+/* Nome do paciente: até 3 linhas, sem truncar numa linha só.
+   Corte por max-height (e não -webkit-line-clamp) para o excedente sumir
+   sem reticências — o "..." só consumia espaço de letra no card estreito. */
 .fc-event-patient-name {
-  display: -webkit-box !important;
-  -webkit-line-clamp: 3 !important;
-  -webkit-box-orient: vertical !important;
+  display: block !important;
   overflow: hidden !important;
+  text-overflow: clip !important;
+  line-height: 1.25 !important;
+  max-height: 3.75em !important;
   overflow-wrap: break-word !important;
   word-break: break-word !important;
   white-space: normal !important;
@@ -378,7 +381,7 @@
   }
 
   .fc-event-patient-name {
-    -webkit-line-clamp: 2 !important;
+    max-height: 2.5em !important;
     letter-spacing: -0.01em !important;
   }
 
@@ -416,13 +419,13 @@
   }
 
   .fc-event-patient-name {
-    -webkit-line-clamp: 2 !important;
+    max-height: 2.5em !important;
   }
 }
 
 /* Muito baixo: uma linha só */
 @container fc-card (max-height: 24px) {
   .fc-event-patient-name {
-    -webkit-line-clamp: 1 !important;
+    max-height: 1.25em !important;
   }
 }
