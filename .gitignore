@@ -35,6 +35,12 @@ build/
 .env.dev-run
 .env.yaml
 .env*.local
+# Lista exata nao cobria sufixo novo: `scripts/.env.sync` aparecia como
+# nao rastreado e entraria num `git add .`. O glob pega qualquer .env em
+# qualquer diretorio; a excecao preserva os *.example, que sao versionados
+# de proposito. Mesmo tipo de furo que versionou functions/.env.fisioflow-migration.
+.env*
+!.env*.example
 **/.dev.vars
 apps/api/.dev.vars
 apps/jules-bot/.dev.vars
