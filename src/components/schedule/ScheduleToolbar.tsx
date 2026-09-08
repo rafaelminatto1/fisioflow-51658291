@@ -201,7 +201,7 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
 
   // Desktop — 3 zonas: navegação (esq) · seletor de visão (centro) · ações (dir)
   const DesktopToolbar = () => (
-    <div className="flex items-center justify-between gap-1.5 md:gap-2 xl:gap-2.5 px-2.5 sm:px-4 py-2 border-b border-border bg-background sticky top-0 z-30 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex items-center justify-between gap-1.5 md:gap-2 xl:gap-2.5 px-2.5 sm:px-4 pt-1.5 pb-1 bg-background sticky top-0 z-30 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
       {/* Esquerda: navegação de data */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
         <Button
