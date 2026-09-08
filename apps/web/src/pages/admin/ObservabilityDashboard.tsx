@@ -8,17 +8,25 @@ export default function ObservabilityDashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulando fetch aos endpoints criados
+    const controller = new AbortController();
+    const { signal } = controller;
+
     Promise.all([
-      fetch("/api/admin/observability/ai-cost", { headers: { "x-organization-id": "org-1" } }),
-      fetch("/api/admin/observability/jobs", { headers: { "x-organization-id": "org-1" } })
+      fetch("/api/admin/observability/ai-cost", { headers: { "x-organization-id": "org-1" }, signal }),
+      fetch("/api/admin/observability/jobs", { headers: { "x-organization-id": "org-1" }, signal })
     ])
     .then(async ([resCost, resJobs]) => {
       setCostData(await resCost.json());
       setJobData(await resJobs.json());
       setLoading(false);
     })
-    .catch(console.error);
+    .catch((error) => {
+      if (error.name !== "AbortError") {
+        console.error(error);
+      }
+    });
+
+    return () => controller.abort();
   }, []);
 
   if (loading) return <div className="p-8 text-center text-gray-500">Carregando Observabilidade...</div>;
