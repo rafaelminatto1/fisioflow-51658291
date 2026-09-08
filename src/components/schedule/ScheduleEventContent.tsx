@@ -7,6 +7,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { getStatusConfig } from "@/components/schedule/shared/appointment-status";
 
 export interface ScheduleEventColors {
   background: string;
@@ -105,14 +106,11 @@ export function ScheduleEventContent({
   const baseLabel = isTask ? "Tarefa" : isGroup ? "Grupo" : startTime || "Consulta";
   const metaLabel = isGroup ? `${baseLabel} · ${groupCount}` : baseLabel;
 
-  const STATUS_LABELS: Record<string, string> = {
-    CONFIRMED: "Confirmado",
-    ATTENDED: "Compareceu",
-    CANCELLED: "Cancelado",
-    NO_SHOW: "Falta",
-    PENDING: "Pendente",
-  };
-  const statusLabel = status ? STATUS_LABELS[status] || "Agendado" : "";
+  // O mapa local usava chaves em ingles maiusculo (CONFIRMED, NO_SHOW...) que
+  // nenhum status real do sistema usa — sao PT-BR snake_case (`faltou_com_aviso`).
+  // Todo card errava o mapa e caia no fallback, anunciando "Agendado" para
+  // leitor de tela e no title do hover, qualquer que fosse o status de verdade.
+  const statusLabel = status ? getStatusConfig(status).label : "";
 
   return (
     <div
@@ -135,7 +133,7 @@ export function ScheduleEventContent({
       {/* Linha 1: nome dominante (o horário fica só na linha de meta) */}
       <div className="flex items-start justify-between gap-1.5">
         <p
-          className="fc-event-patient-name min-w-0 leading-tight text-slate-900 dark:text-white line-clamp-2"
+          className="fc-event-patient-name min-w-0 leading-tight text-slate-900 dark:text-white"
           style={{
             fontFamily: "var(--font-display, Nunito, sans-serif)",
             fontWeight: "var(--agenda-font-weight, 800)",
@@ -223,14 +221,14 @@ export function ScheduleEventContent({
         {/* O status já é comunicado pela cor do card e pela faixa lateral;
             o marcador redondo só roubava espaço do horário. */}
         {statusLabel && <span className="sr-only">{statusLabel}</span>}
-        <span className="min-w-0 truncate tabular-nums" title={statusLabel}>
+        <span className="min-w-0 overflow-hidden whitespace-nowrap tabular-nums" title={statusLabel}>
           {metaLabel}
         </span>
         {show.duration && durationLabel && (
           <span className="fc-event-meta-extra shrink-0 opacity-80">· {durationLabel}</span>
         )}
         {show.type && typeLabel && (
-          <span className="fc-event-meta-extra min-w-0 truncate opacity-80">· {typeLabel}</span>
+          <span className="fc-event-meta-extra min-w-0 overflow-hidden whitespace-nowrap opacity-80">· {typeLabel}</span>
         )}
         {show.phone && phone && (
           <span className="fc-event-meta-extra shrink-0 tabular-nums opacity-70">· {phone}</span>
