@@ -32,7 +32,8 @@
  *   Remove-Item Env:PGURL
  *
  * Branches (projeto `minatto`, purple-union-72678311):
- *   dev-local  br-rapid-dew-acq6lqa7   — o endpoint do .env.local
+ *   dev-local  br-odd-butterfly-acdizpfq — o endpoint do .env.local (a antiga
+ *              br-rapid-dew-acq6lqa7 foi recriada em 28/08/2026)
  *   production br-dawn-block-acf1bzzv
  *   `staging` nao e usada; nao aplicar la.
  *
