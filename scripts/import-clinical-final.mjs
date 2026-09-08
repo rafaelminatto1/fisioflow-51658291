@@ -10,8 +10,36 @@ function parseBrDateTime(raw) {
   return `${yyyy}-${mm}-${dd} ${hh}:${min}:00`;
 }
 
+/*
+ * Trechos de interface do ZenFisio que o extrator captura junto da nota. O
+ * texto e cortado no PRIMEIRO marcador encontrado — o que vem depois e chrome
+ * da pagina, nao conteudo clinico. 'Envelopes' abre o modal de assinatura, que
+ * sozinho colou ~187 caracteres em 259 sessoes (limpas pela migration 0228).
+ */
+const STOP_MARKERS = [
+  'Envelopes',
+  'Criar novo envelope',
+  'Criar envelope para assinatura',
+  'Selecione as informações que deseja incluir no PDF',
+  'Navegação principal',
+  'Central de ajuda',
+  'Indique o ZenFisio',
+];
+
+function cortarBoilerplate(text) {
+  let corte = -1;
+  for (const marcador of STOP_MARKERS) {
+    const i = text.indexOf(marcador);
+    if (i >= 0 && (corte < 0 || i < corte)) corte = i;
+  }
+  // Nunca esvaziar a nota: se o marcador abre o texto, o registro e so chrome
+  // e quem decide o que fazer com ele e o chamador, nao esta funcao.
+  if (corte > 0) return text.slice(0, corte);
+  return text;
+}
+
 function cleanClinicalText(value) {
-  return String(value ?? '')
+  return cortarBoilerplate(String(value ?? ''))
     .replace(/<br\s*\/?\s*>/gi, '\n')
     .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n')
     .replace(/<(p|div|li|h[1-6]|tr|section|article)\b[^>]*>/gi, '\n')
@@ -65,7 +93,7 @@ async function main() {
       .filter(e => /^(evolução|avaliação)/i.test(e.tipo?.trim()))
       .map(e => ({
         date: parseBrDateTime(e.data_completa),
-        observacao: e.conteudo_texto.trim(),
+        observacao: cleanClinicalText(e.conteudo_texto),
         tipo: e.tipo
       }))
       .filter(item => item.date && item.observacao);

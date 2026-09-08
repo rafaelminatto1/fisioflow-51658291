@@ -24,6 +24,14 @@ const STOP_MARKERS = [
   'Configuração geral',
   'Central de ajuda',
   'Indique o ZenFisio',
+  // Modal de assinatura de documento: o extrator o capturava junto da nota e
+  // ~187 caracteres de interface acabavam dentro do prontuario (migration 0228
+  // limpou 259 sessoes ja gravadas). A ancora e 'Envelopes'; os demais itens
+  // cobrem variacoes em que so parte do modal foi capturada.
+  'Envelopes',
+  'Criar novo envelope',
+  'Criar envelope para assinatura',
+  'Selecione as informações que deseja incluir no PDF',
 ];
 
 function cleanText(text) {
