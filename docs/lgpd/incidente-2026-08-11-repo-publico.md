@@ -145,3 +145,82 @@ mais um gate por tipo e tamanho de arquivo.
 Os ~1.022 pacientes são a carga migrada do ZenFisio (30/jul), pacientes reais da clínica.
 O sistema não está em uso operacional, o que significa que não há dependência de negócio
 sobre esses registros — mas não altera a natureza do dado nem os deveres do controlador.
+
+---
+
+# Adendo — 2026-09-08: duas credenciais sobreviveram ao expurgo
+
+**Descoberto:** 2026-09-08, durante varredura não relacionada (rastreio de um token em
+bundles publicados). **Não altera** os fatos apurados acima; acrescenta dois itens que o
+inventário original de credenciais não capturou.
+
+> Como o documento principal: nenhum valor de credencial foi lido, impresso ou
+> transmitido. Caracterização por nome de variável, forma e comprimento.
+
+## Verificação de que o expurgo rodou
+
+Os cinco artefatos listados nas seções anteriores (`backups/*.dump`,
+`ios_distribution.key`, `functions/.env.yaml`, `functions/.env.fisioflow-migration`,
+o ambiente Postman) retornam **zero commits** em `git log --all` nesta data. O
+`git filter-repo` recomendado foi executado e removeu o que estava na lista.
+
+## O que ficou de fora da lista
+
+| Arquivo | Commit | Adicionado | Removido do HEAD | Conteúdo |
+| --- | --- | --- | --- | --- |
+| `workers/.dev.vars` | `0dabe9e45` | 2026-03-07 | — | `WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`: connection string `postgresql://` com papel **`neondb_owner`**, senha de 22 caracteres embutida, host `ep-wandering-bonus-...-pooler.sa-east-1.aws.neon.tech` (**produção**) |
+| `.env.dev-run` | `8dac5a270` | 2026-02-06 | 2026-04-07 (`65085e490`) | `VITE_CLOUDFLARE_AUTH_TOKEN`, 40 caracteres, bearer do worker externo `r2-presigned-url-worker` |
+
+Ambos estiveram no histórico durante toda a janela de exposição pública
+(2026-05-09 a 2026-08-11), portanto recuperáveis por `git clone` — 2.656 clones,
+470 únicos, conforme telemetria já registrada acima.
+
+**`neondb_owner` é o papel dono do banco.** Se a senha continuar válida, ela concede
+leitura e escrita diretas sobre o mesmo conjunto de dados que motivou este incidente,
+sem passar por RLS. Isso é o cenário que a seção "Categorias de dado presentes"
+levantou como hipótese ("se contiverem material de chave ou token ativo, o incidente
+deixa de ser apenas de PHI") — aqui deixa de ser hipótese quanto à existência da
+credencial. **A validade atual não foi testada**, deliberadamente: verificar exigiria
+usar a credencial vazada ou trazer a senha de produção para um registro de sessão.
+
+## Por que o inventário original não pegou
+
+O documento principal já identifica a causa: TruffleHog com `--only-verified` só reporta
+o que consegue validar contra o provedor. Um bearer de worker próprio não é validável por
+nenhum detector genérico. A connection string do Neon, essa, é detectável por forma —
+`postgresql://user:senha@host` — o que sugere que a varredura de credenciais foi feita
+por nomes de arquivo conhecidos, e não por forma de conteúdo.
+
+`workers/.dev.vars` também não casava com o `.gitignore` da época, que listava
+`apps/api/.dev.vars` e `apps/jules-bot/.dev.vars` por caminho exato — o diretório
+`workers/` não estava coberto. Mesmo padrão de falha do `scripts/.env.sync`, corrigido
+em 2026-09-08 (`0a3a81cc2`) com o glob `.env*`.
+
+## Ações pendentes
+
+1. **Rotacionar a senha de `neondb_owner` no projeto Neon `minatto`** (prioridade sobre
+   todo o resto deste adendo). Conferir depois quem consome esse papel: as migrations o
+   usam para criar tabela, e a API roda como `app_rls`, não como owner.
+2. **Revogar ou rotacionar o segredo do worker `r2-presigned-url-worker`.** O código que
+   o consumia (`NotionEvolutionEditor.tsx`, via `import.meta.env`) foi removido em
+   `b6aec9bf0` (2026-04-06); não há consumidor neste repositório hoje. Pela mesma lógica
+   do documento principal — sem uso operacional, revogar é preferível a rotacionar.
+3. **Estender o expurgo do histórico** a `workers/.dev.vars` e `.env.dev-run`, no mesmo
+   procedimento (cópia forense antes; ticket de garbage collection no Suporte do GitHub
+   depois, sem o qual os blobs seguem acessíveis por SHA).
+4. **Reavaliar juridicamente.** A existência de credencial de banco de produção no
+   material exposto é fato novo para a análise do Art. 48 que este dossiê registra como
+   pendente.
+
+## Exposição do token em bundles públicos (item à parte)
+
+`VITE_CLOUDFLARE_AUTH_TOKEN` era lido via `import.meta.env` dentro de
+`src/components/evolution/NotionEvolutionEditor.tsx`, um componente React. O Vite
+substitui essas referências pelo literal em tempo de build, então builds de produção
+entre 2026-03-07 e 2026-04-06 provavelmente serviram o token no JavaScript público,
+independentemente do repositório.
+
+Verificado em 2026-09-08: os 133 assets servidos hoje por `www.moocafisio.com.br` e os
+1.335 arquivos do `dist` local **não contêm** o valor. Não foi possível determinar se
+bundles antigos seguem acessíveis por nome com hash no bucket de assets do Workers, que
+retém arquivos de deploys anteriores.
