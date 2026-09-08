@@ -479,7 +479,16 @@ export * from "./metricsCollector";
 export * from "./schedulePerformance";
 export { ProfilerWrapper, withProfiler, useRenderPerformance, measureSync } from "./ReactProfiler";
 
-// Inicializar monitoring automaticamente
-if (import.meta.env.PROD || import.meta.env.VITE_SENTRY_DSN) {
-  initMonitoring();
-}
+// O auto-init foi removido de proposito.
+//
+// Ele chamava uma SEGUNDA `Sentry.init()` no simples ato de importar este
+// modulo -- e a init que vale e a de `./sentry`, disparada por
+// `lib/services/initialization.ts` no boot. Duas inits no mesmo app fazem a
+// ultima sobrescrever o client da primeira, e qual das duas vence depende da
+// ordem de import, que ninguem controla.
+//
+// Hoje isso nao explodia so porque ninguem importa `@/lib/monitoring` como
+// modulo (apenas submodulos como `@/lib/monitoring/web-vitals`, que nao
+// executam este arquivo). Era uma armadilha esperando o primeiro import.
+//
+// Para inicializar o Sentry, use `initSentry` de `@/lib/monitoring/sentry`.
