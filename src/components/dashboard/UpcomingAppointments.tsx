@@ -56,9 +56,10 @@ export function UpcomingAppointments() {
       case "agendado":
       case "avaliacao":
         return "bg-blue-500/10 text-blue-600 border-blue-500/20";
-      case "remarcar":
       case "faltou_com_aviso":
-        return "bg-yellow-500/10 text-yellow-600 border-yellow-500/20";
+        return "bg-orange-500/10 text-orange-600 border-orange-500/20";
+      case "remarcar":
+        return "bg-slate-500/10 text-slate-600 border-slate-500/20";
       case "cancelado":
       case "faltou":
       case "faltou_sem_aviso":

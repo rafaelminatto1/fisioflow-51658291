@@ -66,7 +66,7 @@ const getStatusBadge = (status: string) => {
       return <Badge className="bg-red-500/20 text-red-700 border-red-500/30">Faltou</Badge>;
     case "faltou_com_aviso":
       return (
-        <Badge className="bg-teal-500/20 text-teal-700 border-teal-500/30">Faltou (Aviso)</Badge>
+        <Badge className="bg-orange-500/20 text-orange-700 border-orange-500/30">Faltou (Aviso)</Badge>
       );
     case "cancelado":
       return (
