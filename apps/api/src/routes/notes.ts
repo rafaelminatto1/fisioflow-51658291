@@ -293,7 +293,10 @@ app.get("/", requireAuth, async (c) => {
       patientName: patients.fullName,
     })
     .from(notes)
-    .leftJoin(profiles, eq(profiles.id, notes.ownerId))
+    // notes.owner_id guarda o uid do Neon Auth, que e profiles.user_id -- nao
+    // profiles.id (uuid proprio da tabela). Juntar pelo id derrubava a
+    // listagem com "operator does not exist: uuid = text".
+    .leftJoin(profiles, eq(profiles.userId, notes.ownerId))
     .leftJoin(patients, eq(patients.id, notes.patientId))
     .where(
       withTenant(
@@ -345,7 +348,8 @@ app.get("/", requireAuth, async (c) => {
     })
     .from(notePermissions)
     .innerJoin(notes, eq(notePermissions.noteId, notes.id))
-    .leftJoin(profiles, eq(profiles.id, notes.ownerId))
+    // Mesmo join por user_id da listagem de notas proprias, acima.
+    .leftJoin(profiles, eq(profiles.userId, notes.ownerId))
     .leftJoin(patients, eq(patients.id, notes.patientId))
     .where(
       and(
