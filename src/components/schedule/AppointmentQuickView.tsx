@@ -1,25 +1,23 @@
-import React, { Suspense, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   Play,
   Edit,
   Trash2,
-  Clock,
   X,
   Users,
   UserPlus,
   FileText,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Package,
   MessageCircle,
-  Timer,
   NotepadText,
   CreditCard,
   Calendar,
-  UserRound,
-  ClipboardList,
+  ChevronRight,
   ExternalLink,
   Save,
   Plus,
@@ -27,9 +25,12 @@ import {
   Receipt,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { LazyTaskQuickCreateModal } from "@/components/tarefas/v2/LazyComponents";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverAnchor } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverAnchor,
+} from "@/components/ui/popover";
 import {
   Drawer,
   DrawerContent,
@@ -53,8 +54,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
   useTherapists,
@@ -62,7 +61,11 @@ import {
   getTherapistById,
   THERAPIST_SELECT_NONE,
 } from "@/hooks/useTherapists";
-import { useInterns, INTERN_SELECT_NONE, INTERN_PLACEHOLDER } from "@/hooks/useInterns";
+import {
+  useInterns,
+  INTERN_SELECT_NONE,
+  INTERN_PLACEHOLDER,
+} from "@/hooks/useInterns";
 import { WaitlistQuickAdd } from "./WaitlistQuickAdd";
 import { PaymentRegistrationModal } from "./PaymentRegistrationModal";
 import { Appointment } from "@/types/appointment";
@@ -96,7 +99,6 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
   const { interns = [] } = useInterns();
   const { profile } = useAuth();
   const { createNFSe } = useNFSeActions(profile?.organization_id);
-  const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [isNfseDialogOpen, setIsNfseDialogOpen] = useState(false);
 
   const logic = useAppointmentQuickViewLogic({
@@ -121,8 +123,6 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
     handleStartAttendance,
     handleOpenProfile,
     handleOpenEvolutionInNewTab,
-    handleOpenEvaluation,
-    handleOpenAppointmentNote,
     handleStatusChange,
     handleNoShowConfirm,
     handleNoShowReschedule,
@@ -147,174 +147,152 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
 
   const linkedPackage = useMemo(() => {
     if (!appointment.session_package_id) return null;
-    return patientPackages.find((p) => p.id === appointment.session_package_id) ?? null;
+    return (
+      patientPackages.find((p) => p.id === appointment.session_package_id) ??
+      null
+    );
   }, [patientPackages, appointment.session_package_id]);
 
   const sessionNumber = linkedPackage ? linkedPackage.sessions_used + 1 : null;
   const sessionTotal = linkedPackage ? linkedPackage.sessions_purchased : null;
   const isPaid = localPaymentStatus === "paid" || localPaymentStatus === "pago";
   const isPackagePayment =
-    Boolean(appointment.session_package_id) || appointment.payment_method === "package";
+    Boolean(appointment.session_package_id) ||
+    appointment.payment_method === "package";
 
-  const time = appointment.time && appointment.time.trim() ? appointment.time : "00:00";
+  const time =
+    appointment.time && appointment.time.trim() ? appointment.time : "00:00";
   const startHour = parseInt(time.split(":")[0] || "0");
   const startMinute = parseInt(time.split(":")[1] || "0");
-  const endMinutes = startHour * 60 + startMinute + (appointment.duration || 60);
+  const endMinutes =
+    startHour * 60 + startMinute + (appointment.duration || 60);
   const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+
+  const fieldLabel =
+    "flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.08em] text-muted-foreground";
+  const fieldTrigger =
+    "h-9 w-full min-w-0 rounded-[14px] border-border bg-background text-[11px] font-medium hover:bg-muted/50 transition-colors";
 
   const Content = (
     <div className="flex flex-col h-full min-h-0 min-w-0 max-w-full overflow-hidden">
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-muted/40 relative overflow-hidden">
-        <div className="flex items-center gap-2 relative z-10">
-          <div className="p-1.5 bg-primary/10 rounded-md ring-1 ring-primary/20">
-            <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="font-bold text-sm tracking-tight text-foreground">
-              {appointment.time} — {endTime}
-            </span>
-            <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
-              <Timer className="h-2.5 w-2.5" />
-              {appointment.duration || 60} min
-            </div>
-          </div>
+      {/* Cabeçalho — o horário é o dado âncora */}
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="text-base font-bold tracking-tight text-foreground tabular-nums">
+            {appointment.time}
+            <span className="mx-1 font-normal text-muted-foreground">—</span>
+            {endTime}
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground tabular-nums shrink-0">
+            · {appointment.duration || 60} min
+          </span>
         </div>
         {!isMobile && (
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground relative z-10"
+            className="h-7 w-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground shrink-0"
             onClick={() => onOpenChange?.(false)}
             aria-label="Fechar detalhes"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </Button>
         )}
       </div>
 
-      <div className="p-3.5 space-y-3 flex-1 overflow-y-auto custom-scrollbar">
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="space-y-1 min-w-0 flex-1">
-            <h3 className="text-base font-bold text-foreground truncate leading-snug tracking-tight">
+      <div className="px-4 py-3 space-y-3 flex-1 overflow-y-auto custom-scrollbar">
+        {/* Paciente — leva ao perfil */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-bold leading-tight tracking-tight">
               <button
                 type="button"
                 onClick={handleOpenProfile}
-                className="block w-full truncate text-left hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-sm"
+                title="Abrir perfil do paciente"
+                className="group flex w-full items-center gap-0.5 rounded-md text-left text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
-                {appointment.patientName}
+                <span className="truncate underline-offset-4 group-hover:underline">
+                  {appointment.patientName}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
               </button>
             </h3>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge
-                variant="outline"
-                className="font-bold text-[9px] uppercase tracking-wider py-0 h-4.5 bg-primary/5 text-primary border-primary/20"
-              >
-                {appointment.type || "Sessão Regular"}
-              </Badge>
-              {appointment.phone && (
-                <span className="text-[10px] text-muted-foreground font-medium">
-                  {appointment.phone}
-                </span>
-              )}
-            </div>
           </div>
           {appointment.phone && (
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8 rounded-lg text-emerald-600 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 shrink-0 shadow-xs transition-all active:scale-95 group"
+              className="h-8 w-8 shrink-0 rounded-[14px] border-border text-muted-foreground transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-600"
               onClick={() =>
-                window.open(`https://wa.me/55${appointment.phone?.replace(/\D/g, "")}`, "_blank")
+                window.open(
+                  `https://wa.me/55${appointment.phone?.replace(/\D/g, "")}`,
+                  "_blank",
+                )
               }
               title="Conversar no WhatsApp"
+              aria-label="Conversar no WhatsApp"
             >
-              <MessageCircle className="h-3.5 w-3.5 group-hover:rotate-12 transition-transform" />
+              <MessageCircle className="h-4 w-4" />
             </Button>
           )}
         </div>
 
-        <Separator className="bg-border/60" />
-
         {appointment.pendencyTitle && (
-          <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 p-2.5 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2">
-            <AlertCircle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-0.5 min-w-0 flex-1">
-              <p className="font-bold text-[11px] text-amber-800 dark:text-amber-300">
-                Pendência Clínica Detectada
+          <div className="flex items-start gap-2 rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.08em]">
+                Pendência clínica
               </p>
-              <p className="text-[10px] leading-relaxed whitespace-pre-line text-amber-700/90 dark:text-amber-300/80">
+              <p className="text-[11px] leading-snug whitespace-pre-line text-amber-800/90 dark:text-amber-200/80">
                 {appointment.pendencyTitle}
               </p>
             </div>
           </div>
         )}
 
-        <div className="grid grid-cols-4 gap-1.5">
-          <button
-            type="button"
-            onClick={handleOpenProfile}
-            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
-            title="Ver perfil do paciente"
+        {/* Equipe, status e financeiro — grade de dois campos */}
+        <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
+          <div
+            className={cn(
+              "min-w-0 space-y-1",
+              interns.length === 0 && "col-span-2",
+            )}
           >
-            <UserRound className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Perfil</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTaskModalOpen(true)}
-            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
-            title="Criar tarefa rápida"
-          >
-            <ClipboardList className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Tarefa</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleOpenAppointmentNote()}
-            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
-            title="Ver prontuário/notas"
-          >
-            <NotepadText className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Notas</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenEvaluation}
-            className="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/60 hover:text-foreground text-muted-foreground text-xs font-medium transition-all active:scale-95 group"
-            title="Ficha de avaliação"
-          >
-            <FileText className="h-3.5 w-3.5 text-primary shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="truncate text-[10px] font-semibold uppercase tracking-wider">Avaliação</span>
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                <Users className="h-3 w-3" />
+            <div className="flex items-center justify-between gap-1">
+              <span className={fieldLabel}>
+                <Users className="h-2.5 w-2.5" />
                 Fisioterapeuta
-              </div>
+              </span>
               {pendingAppointmentField === "therapist" && (
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                  Atualizando...
-                </span>
+                <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
               )}
             </div>
             <Select
               value={localTherapistId || THERAPIST_SELECT_NONE}
-              onValueChange={(v) => handleTherapistChange(v === THERAPIST_SELECT_NONE ? "" : v)}
+              onValueChange={(v) =>
+                handleTherapistChange(v === THERAPIST_SELECT_NONE ? "" : v)
+              }
               disabled={isUpdatingAppointment}
             >
-              <SelectTrigger className="h-8.5 w-full bg-muted/20 border-border/70 hover:bg-muted/40 transition-colors text-xs">
+              <SelectTrigger className={fieldTrigger}>
                 <SelectValue>
-                  {getTherapistById(therapists, localTherapistId)?.name ?? "Activity Fisioterapia"}
+                  <span className="block truncate">
+                    {getTherapistById(therapists, localTherapistId)?.name ??
+                      "Activity Fisioterapia"}
+                  </span>
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={THERAPIST_SELECT_NONE}>Activity Fisioterapia</SelectItem>
+                <SelectItem value={THERAPIST_SELECT_NONE}>
+                  Activity Fisioterapia
+                </SelectItem>
                 {therapists.map((t) => (
-                  <SelectItem key={t.id} value={t.id} disabled={t.selectable === false}>
+                  <SelectItem
+                    key={t.id}
+                    value={t.id}
+                    disabled={t.selectable === false}
+                  >
                     {formatTherapistLabel(t)}
                   </SelectItem>
                 ))}
@@ -323,32 +301,41 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           </div>
 
           {interns.length > 0 && (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                  <Users className="h-3 w-3" />
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className={fieldLabel}>
+                  <Users className="h-2.5 w-2.5" />
                   Estagiário
-                </div>
+                </span>
                 {pendingAppointmentField === "intern" && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                    Atualizando...
-                  </span>
+                  <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
                 )}
               </div>
               <Select
                 value={localInternId || INTERN_SELECT_NONE}
-                onValueChange={(v) => handleInternChange(v === INTERN_SELECT_NONE ? "" : v)}
+                onValueChange={(v) =>
+                  handleInternChange(v === INTERN_SELECT_NONE ? "" : v)
+                }
                 disabled={isUpdatingAppointment}
               >
-                <SelectTrigger className="h-8.5 w-full bg-muted/20 border-border/70 hover:bg-muted/40 transition-colors text-xs">
+                <SelectTrigger className={fieldTrigger}>
                   <SelectValue>
-                    {interns.find((i) => i.id === localInternId)?.name ?? INTERN_PLACEHOLDER}
+                    <span className="block truncate">
+                      {interns.find((i) => i.id === localInternId)?.name ??
+                        INTERN_PLACEHOLDER}
+                    </span>
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={INTERN_SELECT_NONE}>{INTERN_PLACEHOLDER}</SelectItem>
+                  <SelectItem value={INTERN_SELECT_NONE}>
+                    {INTERN_PLACEHOLDER}
+                  </SelectItem>
                   {interns.map((i) => (
-                    <SelectItem key={i.id} value={i.id} disabled={i.selectable === false}>
+                    <SelectItem
+                      key={i.id}
+                      value={i.id}
+                      disabled={i.selectable === false}
+                    >
                       {i.selectable === false ? `${i.name} — inativo` : i.name}
                     </SelectItem>
                   ))}
@@ -357,167 +344,170 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                  <div
-                    className={cn(
-                      "w-1.5 h-1.5 rounded-full",
-                      statusConfig.iconColor.replace("text-", "bg-"),
-                    )}
-                  />
-                  Status
-                </div>
-                {isUpdatingStatus && (
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-primary">
-                    ...
-                  </span>
-                )}
-              </div>
-              <Select
-                value={localStatus}
-                onValueChange={handleStatusChange}
-                disabled={isUpdatingStatus}
-              >
-                <SelectTrigger className="h-8.5 w-full bg-muted/20 border-border/70 text-xs">
-                  <SelectValue>
-                    <div className="flex items-center gap-1.5 truncate">
-                      <div
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: (statusConfig as any).color }}
-                      />
-                      <span className="truncate text-xs">{statusConfig.label}</span>
-                    </div>
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {allStatuses.map((val) => {
-                    const cfg = statusConfigMap[val] || statusConfigMap.agendado;
-                    return (
-                      <SelectItem key={val} value={val}>
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="w-2 h-2 rounded-full"
-                            style={{ backgroundColor: (cfg as any).color }}
-                          />
-                          <span>{cfg.label}</span>
-                        </div>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                  <CreditCard className="h-3 w-3" />
-                  Financeiro
-                </div>
-                {pendingAppointmentField === "payment" && (
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-primary">
-                    ...
-                  </span>
-                )}
-              </div>
-              <Select
-                value={isPaid ? "paid" : "pending"}
-                onValueChange={handlePaymentStatusChange}
-                disabled={isUpdatingAppointment}
-              >
-                <SelectTrigger
-                  className={cn(
-                    "h-8.5 w-full border-border/70 text-xs",
-                    isPaid
-                      ? isPackagePayment
-                        ? "bg-blue-500/10 text-blue-700 dark:text-blue-400"
-                        : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-                  )}
-                >
-                  <SelectValue>
-                    {isPaid ? (
-                      isPackagePayment ? (
-                        <span className="flex items-center gap-1 font-semibold text-[11px]">
-                          <Package className="h-3 w-3 shrink-0" />
-                          Pacote
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 font-semibold text-[11px]">
-                          <CheckCircle2 className="h-3 w-3 shrink-0" />
-                          Pago
-                        </span>
-                      )
-                    ) : (
-                      <span className="flex items-center gap-1 font-semibold text-[11px]">
-                        <AlertCircle className="h-3 w-3 shrink-0" />
-                        Pendente
-                      </span>
-                    )}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="paid">Pago</SelectItem>
-                  <SelectItem value="pending">Pendente</SelectItem>
-                </SelectContent>
-              </Select>
-              {isPaid && !isPackagePayment && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsNfseDialogOpen(true)}
-                  className="w-full mt-1 h-6 text-[10px] font-semibold gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border-emerald-500/20 shadow-xs cursor-pointer"
-                >
-                  <Receipt className="w-2.5 h-2.5 text-emerald-600" />
-                  <span>Emitir NFS-e</span>
-                </Button>
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className={fieldLabel}>
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: (statusConfig as any).color }}
+                />
+                Status
+              </span>
+              {isUpdatingStatus && (
+                <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
               )}
             </div>
+            <Select
+              value={localStatus}
+              onValueChange={handleStatusChange}
+              disabled={isUpdatingStatus}
+            >
+              <SelectTrigger className={fieldTrigger}>
+                <SelectValue>
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: (statusConfig as any).color }}
+                    />
+                    <span className="truncate">{statusConfig.label}</span>
+                  </span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {allStatuses.map((val) => {
+                  const cfg = statusConfigMap[val] || statusConfigMap.agendado;
+                  return (
+                    <SelectItem key={val} value={val}>
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: (cfg as any).color }}
+                        />
+                        <span>{cfg.label}</span>
+                      </div>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className={fieldLabel}>
+                <CreditCard className="h-2.5 w-2.5" />
+                Financeiro
+              </span>
+              {pendingAppointmentField === "payment" && (
+                <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
+              )}
+            </div>
+            <Select
+              value={isPaid ? "paid" : "pending"}
+              onValueChange={handlePaymentStatusChange}
+              disabled={isUpdatingAppointment}
+            >
+              <SelectTrigger
+                className={cn(
+                  fieldTrigger,
+                  "font-semibold",
+                  isPaid
+                    ? isPackagePayment
+                      ? "border-blue-500/30 bg-blue-500/10 text-blue-700 hover:bg-blue-500/15 dark:text-blue-400"
+                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400"
+                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400",
+                )}
+              >
+                <SelectValue>
+                  <span className="flex items-center gap-1.5">
+                    {isPaid ? (
+                      isPackagePayment ? (
+                        <>
+                          <Package className="h-3 w-3 shrink-0" />
+                          Pacote
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          Pago
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <AlertCircle className="h-3 w-3 shrink-0" />
+                        Pendente
+                      </>
+                    )}
+                  </span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="paid">Pago</SelectItem>
+                <SelectItem value="pending">Pendente</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
-        {/* Observações do Agendamento com Edição Direta */}
-        <div className="space-y-1.5 p-2.5 rounded-lg bg-muted/20 border border-border/60">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              <NotepadText className="h-3 w-3 text-primary" />
-              Observações
+        {linkedPackage != null &&
+          sessionNumber != null &&
+          sessionTotal != null &&
+          sessionTotal > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={fieldLabel}>
+                  <Package className="h-2.5 w-2.5" />
+                  Pacote
+                </span>
+                <span className="text-[10px] font-bold text-foreground tabular-nums">
+                  Sessão {sessionNumber} / {sessionTotal}
+                </span>
+              </div>
+              <Progress
+                value={(sessionNumber / sessionTotal) * 100}
+                className="h-1 w-full bg-muted"
+              />
             </div>
+          )}
+
+        {/* Observações — edição direta */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className={fieldLabel}>
+              <NotepadText className="h-2.5 w-2.5" />
+              Observações
+            </span>
             {!isEditingNotes && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-6 px-1.5 text-[10px] font-semibold text-primary hover:bg-primary/10 rounded-md gap-1"
+                className="-mr-1 h-5 rounded-md px-1.5 text-[10px] font-semibold text-primary hover:bg-primary/10"
                 onClick={() => {
                   setNotesDraft(localNotes);
                   setIsEditingNotes(true);
                 }}
               >
-                <Edit className="h-2.5 w-2.5" />
                 {localNotes ? "Editar" : "Adicionar"}
               </Button>
             )}
           </div>
 
           {isEditingNotes ? (
-            <div className="space-y-2 pt-0.5">
+            <div className="space-y-1.5">
               <Textarea
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
-                placeholder="Escreva observações importantes sobre este agendamento..."
-                className="min-h-[64px] text-xs bg-background resize-none border-border"
+                placeholder="Anote o que importa para esta sessão..."
+                className="min-h-[52px] resize-none rounded-[14px] border-border bg-background text-[11px]"
                 autoFocus
               />
               <div className="flex items-center justify-end gap-1.5">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  className="h-7 text-xs font-medium rounded-md"
+                  className="h-7 rounded-[12px] text-[11px] font-medium hover:bg-muted hover:text-foreground"
                   onClick={() => setIsEditingNotes(false)}
                   disabled={isSavingNotes}
                 >
@@ -526,7 +516,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 <Button
                   type="button"
                   size="sm"
-                  className="h-7 text-xs font-semibold rounded-md gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="h-7 gap-1 rounded-[12px] text-[11px] font-semibold"
                   onClick={() => handleSaveNotes(notesDraft)}
                   disabled={isSavingNotes}
                 >
@@ -540,66 +530,56 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
               </div>
             </div>
           ) : (
-            <div
+            <button
+              type="button"
               onClick={() => {
                 setNotesDraft(localNotes);
                 setIsEditingNotes(true);
               }}
-              className="group/note cursor-pointer rounded-md p-1 -mx-1 hover:bg-muted/50 transition-colors"
+              className="w-full rounded-[14px] border border-border bg-muted/30 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               {localNotes ? (
-                <p className="text-xs text-foreground/90 italic leading-relaxed line-clamp-3">
-                  "{localNotes}"
-                </p>
+                <span className="line-clamp-2 text-[11px] leading-snug text-foreground/90">
+                  {localNotes}
+                </span>
               ) : (
-                <p className="text-[11px] text-muted-foreground/70 italic flex items-center gap-1">
-                  <Plus className="h-3 w-3" /> Nenhuma observação inserida
-                </p>
+                <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Plus className="h-3 w-3" />
+                  Sem observações
+                </span>
               )}
-            </div>
+            </button>
           )}
         </div>
 
-        {linkedPackage != null &&
-          sessionNumber != null &&
-          sessionTotal != null &&
-          sessionTotal > 0 && (
-            <div className="space-y-2 p-2.5 rounded-lg bg-blue-500/5 border border-blue-500/20">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                  <Package className="h-3 w-3" />
-                  Uso do Pacote
-                </div>
-                <span className="text-[10px] font-extrabold text-blue-700 dark:text-blue-400">
-                  Sessão {sessionNumber} / {sessionTotal}
-                </span>
-              </div>
-              <Progress
-                value={(sessionNumber / sessionTotal) * 100}
-                className="h-1.5 w-full bg-blue-100 dark:bg-blue-950"
-              />
-            </div>
-          )}
+        {isPaid && !isPackagePayment && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsNfseDialogOpen(true)}
+            className="h-6 w-full gap-1.5 rounded-[12px] text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Receipt className="h-3 w-3" />
+            Emitir NFS-e
+          </Button>
+        )}
       </div>
 
-      <div className="p-2.5 bg-muted/40 border-t border-border space-y-1.5">
+      {/* Ações */}
+      <div className="space-y-1.5 border-t border-border px-4 py-3">
         <Button
           onClick={handleStartAttendance}
-          className={cn(
-            "w-full h-10 rounded-lg font-bold text-xs shadow-md transition-all active:scale-[0.98] tracking-wide",
-            localStatus === "avaliacao"
-              ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/15"
-              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/15",
-          )}
+          className="h-10 w-full gap-2 rounded-[14px] text-[13px] font-bold tracking-tight"
         >
-          <div className="flex items-center justify-center gap-1.5">
-            {localStatus === "avaliacao" ? (
-              <FileText className="h-3.5 w-3.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5 fill-current" />
-            )}
-            {localStatus === "avaliacao" ? "INICIAR AVALIAÇÃO" : "INICIAR ATENDIMENTO"}
-          </div>
+          {localStatus === "avaliacao" ? (
+            <FileText className="h-4 w-4" />
+          ) : (
+            <Play className="h-4 w-4 fill-current" />
+          )}
+          {localStatus === "avaliacao"
+            ? "Iniciar Avaliação"
+            : "Iniciar Atendimento"}
         </Button>
 
         <div className="flex items-center gap-1.5">
@@ -607,13 +587,13 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             <Button
               variant="outline"
               size="sm"
-              className="h-8.5 flex-1 rounded-lg font-semibold text-xs gap-1.5 border-emerald-300 dark:border-emerald-800 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all"
+              className="h-8 flex-1 gap-1.5 rounded-[14px] border-border text-[11px] font-semibold hover:bg-muted hover:text-foreground"
               onClick={() => {
                 onEdit();
                 onOpenChange?.(false);
               }}
             >
-              <Edit className="h-3.5 w-3.5" />
+              <Edit className="h-3.5 w-3.5 text-muted-foreground" />
               Editar
             </Button>
           )}
@@ -621,7 +601,7 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           <Button
             variant="outline"
             size="sm"
-            className="h-8.5 flex-1 rounded-lg font-semibold text-xs gap-1.5 border-border/80 bg-muted/30 text-foreground hover:bg-muted/70 transition-all"
+            className="h-8 flex-1 gap-1.5 rounded-[14px] border-border text-[11px] font-semibold hover:bg-muted hover:text-foreground"
             onClick={handleOpenEvolutionInNewTab}
             title="Abrir evolução em nova aba"
           >
@@ -632,12 +612,13 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all shrink-0"
+            className="h-8 w-8 shrink-0 rounded-[14px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
             onClick={() => {
               setShowWaitlistQuickAdd(true);
               onOpenChange?.(false);
             }}
-            title="Adicionar à Lista de Espera"
+            title="Adicionar à lista de espera"
+            aria-label="Adicionar à lista de espera"
           >
             <UserPlus className="h-3.5 w-3.5" />
           </Button>
@@ -646,12 +627,13 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8.5 w-8.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-500/10 transition-all shrink-0"
+              className="h-8 w-8 shrink-0 rounded-[14px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               onClick={() => {
                 onDelete();
                 onOpenChange?.(false);
               }}
-              title="Excluir Agendamento"
+              title="Excluir agendamento"
+              aria-label="Excluir agendamento"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
@@ -668,9 +650,13 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
           <DrawerContent className="max-h-[90vh]" data-week-appointment="true">
             <DrawerHeader className="text-left border-b pb-4 hidden">
               <DrawerTitle>Detalhes do Agendamento</DrawerTitle>
-              <DrawerDescription>Visualizar e editar detalhes do agendamento</DrawerDescription>
+              <DrawerDescription>
+                Visualizar e editar detalhes do agendamento
+              </DrawerDescription>
             </DrawerHeader>
-            <div className="pb-6 animate-in slide-in-from-bottom-4 duration-300">{Content}</div>
+            <div className="pb-6 animate-in slide-in-from-bottom-4 duration-300">
+              {Content}
+            </div>
           </DrawerContent>
         </Drawer>
       ) : (
@@ -681,11 +667,13 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
                 "data-appointment-popover-anchor": appointment.id,
               })
             ) : (
-              <div data-appointment-popover-anchor={appointment.id}>{children}</div>
+              <div data-appointment-popover-anchor={appointment.id}>
+                {children}
+              </div>
             )}
           </PopoverAnchor>
           <PopoverContent
-            className="w-[360px] max-h-[min(55vh,400px)] flex flex-col p-0 bg-card border border-border/80 shadow-xl z-50 rounded-xl overflow-hidden"
+            className="z-50 flex max-h-[min(55vh,400px)] w-[360px] flex-col overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-[0_10px_38px_-10px_rgba(22,23,24,0.35),0_10px_20px_-15px_rgba(22,23,24,0.2)]"
             align="start"
             side="right"
             sideOffset={12}
@@ -697,7 +685,11 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
             onInteractOutside={(e) => {
               const target = e.target as HTMLElement;
               // Não fechar se o clique foi no anchor do próprio popover
-              if (target.closest(`[data-appointment-popover-anchor="${appointment.id}"]`)) {
+              if (
+                target.closest(
+                  `[data-appointment-popover-anchor="${appointment.id}"]`,
+                )
+              ) {
                 e.preventDefault();
                 return;
               }
@@ -740,7 +732,10 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
         time={time}
       />
 
-      <AlertDialog open={showNoShowConfirmDialog} onOpenChange={setShowNoShowConfirmDialog}>
+      <AlertDialog
+        open={showNoShowConfirmDialog}
+        onOpenChange={setShowNoShowConfirmDialog}
+      >
         <AlertDialogContent
           className="max-w-md p-0 overflow-hidden rounded-2xl"
           data-week-appointment="true"
@@ -817,23 +812,11 @@ export const AppointmentQuickView: React.FC<AppointmentQuickViewProps> = ({
         isSubmitting={createNFSe.isPending}
         initialPatientId={appointment.patientId}
         initialPatientName={appointment.patientName}
-        initialAmount={Number(appointment.payment_amount || (appointment as any).price || 180)}
+        initialAmount={Number(
+          appointment.payment_amount || (appointment as any).price || 180,
+        )}
         initialSessionId={appointment.id}
       />
-
-      {taskModalOpen && (
-        <Suspense fallback={null}>
-          <LazyTaskQuickCreateModal
-            open={taskModalOpen}
-            onOpenChange={setTaskModalOpen}
-            initialData={{
-              titulo: `Follow-up — ${appointment.patientName ?? "paciente"}`,
-              linked_entity_type: "appointment",
-              linked_entity_id: appointment.id,
-            }}
-          />
-        </Suspense>
-      )}
     </>
   );
 };

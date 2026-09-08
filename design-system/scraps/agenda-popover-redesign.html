@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Popover do agendamento — redesign</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  @font-face { font-family: "Nunito"; src: url("../fonts/Nunito-Regular.ttf"); font-weight: 400; }
+  @font-face { font-family: "Nunito"; src: url("../fonts/Nunito-SemiBold.ttf"); font-weight: 600; }
+  @font-face { font-family: "Nunito"; src: url("../fonts/Nunito-Bold.ttf"); font-weight: 700; }
+  :root{
+    --background:210 20% 98%; --foreground:224 71.4% 4.1%; --card:0 0% 100%;
+    --primary:211 100% 50%; --primary-foreground:210 20% 98%;
+    --muted:220 14.3% 95.9%; --muted-foreground:220 8.9% 46.1%;
+    --border:220 13% 91%; --destructive:0 84.2% 60.2%;
+    --shadow-popover:0 10px 38px -10px rgba(22,23,24,.35),0 10px 20px -15px rgba(22,23,24,.2);
+  }
+  .dark{
+    --background:222.2 47.4% 7%; --foreground:210 20% 98%; --card:222.2 47.4% 9%;
+    --muted:217 33% 17%; --muted-foreground:215 20% 65%; --border:217 33% 20%;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px;font-family:Nunito,ui-rounded,system-ui,sans-serif;background:hsl(220 14% 88%);display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+  .stage{background:hsl(var(--background));padding:28px;border-radius:20px}
+  .stage.dark{background:hsl(222.2 47.4% 5%)}
+  .caption{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5b6472;margin:0 0 10px 2px}
+  .pop{width:360px;background:hsl(var(--card));color:hsl(var(--foreground));border:1px solid hsl(var(--border));border-radius:16px;box-shadow:var(--shadow-popover);overflow:hidden}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid hsl(var(--border))}
+  .time{font-size:16px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .time .dash{color:hsl(var(--muted-foreground));font-weight:400;margin:0 4px}
+  .dur{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+  .iconbtn{display:grid;place-items:center;border:0;background:transparent;color:hsl(var(--muted-foreground));cursor:pointer;border-radius:999px;width:28px;height:28px}
+  .iconbtn:hover{background:hsl(var(--muted))}
+  .body{padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+  .patient{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .name{display:flex;align-items:center;gap:2px;font-size:15px;font-weight:700;letter-spacing:-.01em;background:none;border:0;padding:0;cursor:pointer;color:hsl(var(--foreground));font-family:inherit;text-align:left;min-width:0}
+  .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name:hover{color:hsl(var(--primary))}
+  .name:hover span{text-decoration:underline;text-underline-offset:4px}
+  .name svg{color:hsl(var(--muted-foreground));width:16px;height:16px;flex:none}
+  .name:hover svg{color:hsl(var(--primary));transform:translateX(2px)}
+  .phone{display:block;margin-top:2px;font-size:11px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+  .wa{width:32px;height:32px;border:1px solid hsl(var(--border));border-radius:14px;background:transparent;color:hsl(var(--muted-foreground));display:grid;place-items:center;cursor:pointer;flex:none}
+  .wa:hover{border-color:rgb(16 185 129/.4);background:rgb(16 185 129/.1);color:#059669}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px}
+  .field{min-width:0;display:flex;flex-direction:column;gap:4px}
+  .label{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:hsl(var(--muted-foreground))}
+  .label svg{width:10px;height:10px}
+  .dot{width:6px;height:6px;border-radius:999px;display:inline-block}
+  .sel{height:36px;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--card));display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;font-size:11px;font-weight:500;min-width:0;cursor:pointer}
+  .sel:hover{background:hsl(var(--muted)/.5)}
+  .sel > span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .sel svg.chev{width:14px;height:14px;color:hsl(var(--muted-foreground));flex:none}
+  .sel.pago{border-color:rgb(16 185 129/.3);background:rgb(16 185 129/.1);color:#047857;font-weight:600}
+  .sel.pend{border-color:rgb(245 158 11/.3);background:rgb(245 158 11/.1);color:#b45309;font-weight:600}
+  .notes{width:100%;text-align:left;border:1px solid hsl(var(--border));background:hsl(var(--muted)/.4);border-radius:14px;padding:6px 10px;font:inherit;font-size:11px;line-height:1.35;color:hsl(var(--foreground));cursor:pointer}
+  .notes.empty{color:hsl(var(--muted-foreground));display:flex;align-items:center;gap:4px}
+  .rowlbl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+  .link{background:none;border:0;font:inherit;font-size:10px;font-weight:700;color:hsl(var(--primary));cursor:pointer;padding:2px 6px;border-radius:6px}
+  .bar{height:4px;border-radius:999px;background:hsl(var(--muted));overflow:hidden}
+  .bar i{display:block;height:100%;background:hsl(var(--primary));width:30%}
+  .count{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+  .foot{border-top:1px solid hsl(var(--border));padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+  .cta{height:40px;border:0;border-radius:14px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));font:inherit;font-size:13px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+  .cta:hover{background:hsl(211 100% 46%)}
+  .acts{display:flex;align-items:center;gap:6px}
+  .out{height:32px;flex:1;border:1px solid hsl(var(--border));border-radius:14px;background:transparent;color:hsl(var(--foreground));font:inherit;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+  .out:hover{background:hsl(var(--muted))}
+  .out svg{width:14px;height:14px;color:hsl(var(--muted-foreground))}
+  .gh{width:32px;height:32px;border:0;border-radius:14px;background:transparent;color:hsl(var(--muted-foreground));display:grid;place-items:center;cursor:pointer;flex:none}
+  .gh:hover{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+  .gh.del:hover{background:hsl(var(--destructive)/.1);color:hsl(var(--destructive))}
+</style>
+</head>
+<body>
+<div>
+  <p class="caption">Light</p>
+  <div class="stage"><div class="pop" id="light"></div></div>
+</div>
+<div>
+  <p class="caption">Dark</p>
+  <div class="stage dark"><div class="pop dark" id="dark"></div></div>
+</div>
+
+<template id="tpl">
+  <div class="head">
+    <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
+      <span class="time">16:00<span class="dash">—</span>17:00</span>
+      <span class="dur">· 60 min</span>
+    </div>
+    <button class="iconbtn"><i data-lucide="x" style="width:16px;height:16px"></i></button>
+  </div>
+  <div class="body">
+    <div class="patient">
+      <div style="min-width:0;flex:1">
+        <button class="name"><span>Antônio José Ferreira de Lima</span><i data-lucide="chevron-right"></i></button>
+      </div>
+      <button class="wa"><i data-lucide="message-circle" style="width:16px;height:16px"></i></button>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <span class="label"><i data-lucide="users"></i>Fisioterapeuta</span>
+        <div class="sel"><span>Rafael Minatto de Martino</span><i data-lucide="chevron-down" class="chev"></i></div>
+      </div>
+      <div class="field">
+        <span class="label"><i data-lucide="users"></i>Estagiário</span>
+        <div class="sel"><span>Sem estagiário</span><i data-lucide="chevron-down" class="chev"></i></div>
+      </div>
+      <div class="field">
+        <span class="label"><span class="dot" style="background:#10b981"></span>Status</span>
+        <div class="sel"><span><span class="dot" style="width:8px;height:8px;background:#10b981"></span>Confirmado</span><i data-lucide="chevron-down" class="chev"></i></div>
+      </div>
+      <div class="field">
+        <span class="label"><i data-lucide="credit-card"></i>Financeiro</span>
+        <div class="sel pago"><span><i data-lucide="check-circle-2" style="width:12px;height:12px"></i>Pago</span><i data-lucide="chevron-down" class="chev"></i></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="rowlbl">
+        <span class="label"><i data-lucide="package"></i>Pacote</span>
+        <span class="count">Sessão 3 / 10</span>
+      </div>
+      <div class="bar"><i></i></div>
+    </div>
+
+    <div>
+      <div class="rowlbl">
+        <span class="label"><i data-lucide="notepad-text"></i>Observações</span>
+        <button class="link">Editar</button>
+      </div>
+      <button class="notes">Manter carga leve no ombro direito; paciente relatou dor 4/10 após a última sessão.</button>
+    </div>
+  </div>
+  <div class="foot">
+    <button class="cta"><i data-lucide="play" style="width:16px;height:16px;fill:currentColor"></i>Iniciar Atendimento</button>
+    <div class="acts">
+      <button class="out"><i data-lucide="pencil"></i>Editar</button>
+      <button class="out"><i data-lucide="external-link"></i>Evolução</button>
+      <button class="gh"><i data-lucide="user-plus" style="width:14px;height:14px"></i></button>
+      <button class="gh del"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+    </div>
+  </div>
+</template>
+
+<script>
+  const tpl = document.getElementById('tpl');
+  for (const id of ['light','dark']) {
+    document.getElementById(id).appendChild(tpl.content.cloneNode(true));
+  }
+  lucide.createIcons();
+</script>
+</body>
+</html>
