@@ -11,6 +11,12 @@ import type { Env } from '../types/env';
 
 export const patientCalendarSyncRoutes = new Hono<{ Bindings: Env }>();
 
+// Status que significam "o atendimento nao acontece" e cujo evento precisa sair
+// do Google Calendar do paciente. Uma unica lista alimenta a consulta e a
+// checagem em JS: quando eram duas, elas divergiram — a consulta filtrava os
+// cancelados fora e a checagem nunca via nenhum.
+const CANCELLED_STATUSES: readonly string[] = ['cancelado', 'cancelled'];
+
 // Endpoint POST /api/patient/calendar/sync — trigger manual ou agendado
 patientCalendarSyncRoutes.post('/sync', async (c) => {
   const pool = createPool(c.env);
@@ -55,7 +61,6 @@ patientCalendarSyncRoutes.post('/sync', async (c) => {
          LEFT JOIN profiles tp ON tp.id = a.therapist_id
          WHERE a.patient_id = $1
            AND a.date >= $2
-           AND a.status::text NOT IN ('cancelado','cancelled')
          ORDER BY a.date ASC, a.start_time ASC`,
         [patientId, thirtyDaysAgo]
       );
@@ -66,8 +71,11 @@ patientCalendarSyncRoutes.post('/sync', async (c) => {
         // Gera event_uid idempotente: google:{org}:{apt.id}:{date}:{start}
         const eventUid = `google:${orgId}:${apt.appointment_id}:${apt.date}:${apt.start_time || '09:00'}`;
 
-        // Se o agendamento for cancelado, marca evento como revogado
-        if (apt.apt_status === 'cancelado' || apt.apt_status === 'cancelado') {
+        // Se o agendamento for cancelado, marca evento como revogado.
+        // A segunda metade da condicao repetia 'cancelado' em vez de 'cancelled',
+        // mas o ramo era inalcancavel de qualquer jeito: a consulta acima
+        // descartava os cancelados antes de chegar aqui.
+        if (CANCELLED_STATUSES.includes(String(apt.apt_status))) {
           const revokeResult = await revokeGoogleCalendarEvent(pool as any, {
             organizationId: orgId,
             patientId,
