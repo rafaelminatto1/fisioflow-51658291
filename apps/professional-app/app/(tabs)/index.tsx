@@ -16,7 +16,6 @@ import { addHours, isBefore, isValid } from "date-fns";
 import { useColors } from "@/hooks/useColorScheme";
 import { useAuthStore } from "@/store/auth";
 import { Card, Skeleton, SummaryCardSkeleton } from "@/components";
-import { ProactiveRiskDashboard } from "@/components/biomechanics/ProactiveRiskDashboard";
 import { ClinicHealthKPIs } from "@/components/dashboard/ClinicHealthKPIs";
 import { useAppointments } from "@/hooks/useAppointments";
 import { usePatients } from "@/hooks/usePatients";
@@ -339,7 +338,6 @@ export default function DashboardScreen() {
               </TouchableOpacity>
 
               {/* Proactive Clinical Alerts (RTM) */}
-              <ProactiveRiskDashboard />
 
               {/* Grid Actions */}
               <View style={styles.quickActionsGrid}>

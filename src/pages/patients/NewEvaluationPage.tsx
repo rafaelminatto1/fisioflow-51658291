@@ -56,7 +56,6 @@ import { RichTextToolbar } from "@/components/ui/RichTextToolbar";
 import { RichTextProvider } from "@/contexts/RichTextContext";
 
 const KinoveaStudio = lazy(() =>
-  import("@/components/analysis/KinoveaStudio").then((module) => ({
     default: module.KinoveaStudio,
   })),
 );

@@ -138,6 +138,7 @@ export function TarefaCard({ tarefa, onMoveCard }: Props) {
             )}
           </View>
         </View>
+      )}
       </Card>
     </TouchableOpacity>
   );

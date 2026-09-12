@@ -133,7 +133,7 @@ function RootLayoutContent() {
                 serverData: error.serverData || {
                   aviso: "Versão do servidor atualizada e mais recente.",
                 },
-                localData: mutation.data,
+                localData: (mutation.data || {}) as Record<string, unknown>,
               });
               break;
             } else if (
@@ -201,7 +201,6 @@ function RootLayoutContent() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="biomecanica" options={{ headerShown: false }} />
         <Stack.Screen
           name="patient/[id]"
           options={{ title: "Paciente", headerBackTitle: "Voltar" }}

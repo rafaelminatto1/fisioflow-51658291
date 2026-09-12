@@ -90,7 +90,7 @@ function normalizeNote(row: any) {
     organization_id: String(row.organizationId ?? row.organization_id),
     patient_id: row.patientId || row.patient_id ? String(row.patientId ?? row.patient_id) : null,
     appointment_id: row.appointmentId || row.appointment_id ? String(row.appointmentId ?? row.appointment_id) : null,
-    session_id: row.sessionId || row.sessionId ? String(row.sessionId ?? row.session_id) : null,
+    session_id: row.sessionId || row.session_id ? String(row.sessionId ?? row.session_id) : null,
     created_at: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt ?? row.created_at),
     updated_at: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt ?? row.updated_at),
   };

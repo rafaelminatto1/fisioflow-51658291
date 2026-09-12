@@ -9,7 +9,6 @@
 
 import React, { useState } from "react";
 import { PageLayout, PageContainer, PageHeader } from "@/components/layout/PageLayout";
-import { ServerSideVideoAnalyzer } from "@/components/analysis/video/ServerSideVideoAnalyzer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScanFace, History } from "lucide-react";
