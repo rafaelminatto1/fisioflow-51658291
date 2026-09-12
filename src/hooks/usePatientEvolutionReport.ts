@@ -72,8 +72,9 @@ export interface PatientEvolutionData {
 const fetchSessions = async (patientId: string, limit = 1000): Promise<SessionRecord[]> => {
   const sessions: SessionRecord[] = [];
   let offset = 0;
+  let guard = 0;
 
-  while (true) {
+  while (guard < 100) {
     const res = await sessionsApi.list({
       patientId,
       status: "finalized",
@@ -84,6 +85,7 @@ const fetchSessions = async (patientId: string, limit = 1000): Promise<SessionRe
     sessions.push(...chunk);
     if (chunk.length < limit) break;
     offset += limit;
+    guard++;
   }
 
   return sessions.sort((a, b) => {

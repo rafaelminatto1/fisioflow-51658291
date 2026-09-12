@@ -28,13 +28,15 @@ async function fetchAllEventos() {
   const all: Evento[] = [];
   const limit = 500;
   let offset = 0;
+  let guard = 0;
 
-  while (true) {
+  while (guard < 100) {
     const res = await eventosApi.list({ limit, offset });
     const chunk = (res?.data ?? []) as Evento[];
     all.push(...chunk);
     if (chunk.length < limit) break;
     offset += limit;
+    guard++;
   }
   return all;
 }
@@ -43,13 +45,15 @@ async function fetchAllParticipantes() {
   const all: Participante[] = [];
   const limit = 500;
   let offset = 0;
+  let guard = 0;
 
-  while (true) {
+  while (guard < 100) {
     const res = await participantesApi.list({ limit, offset });
     const chunk = (res?.data ?? []) as Participante[];
     all.push(...chunk);
     if (chunk.length < limit) break;
     offset += limit;
+    guard++;
   }
   return all;
 }
@@ -58,13 +62,15 @@ async function fetchAllPagamentos() {
   const all: Pagamento[] = [];
   const limit = 500;
   let offset = 0;
+  let guard = 0;
 
-  while (true) {
+  while (guard < 100) {
     const res = await financialApi.pagamentos.list({ limit, offset });
     const chunk = (res?.data ?? []) as Pagamento[];
     all.push(...chunk);
     if (chunk.length < limit) break;
     offset += limit;
+    guard++;
   }
   return all;
 }
